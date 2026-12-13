@@ -119,15 +119,42 @@ output {
   font-size: 13px;
   padding: 6px 8px;
 }
-#results {
-  max-height: 200px;
+#lookup {
+  position: relative;
+}
+#results,
+#search-note {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline: 0;
+  z-index: 10;
+  max-height: min(264px, 36vh);
   overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+  background: #10202c;
+  border: 1px solid #567686;
+  box-shadow: 0 10px 22px #06101875;
+  padding: 4px;
+}
+#search-note {
+  padding: 12px;
+  color: #c0ced8;
+  font-size: 14px;
 }
 #results button {
   display: block;
   text-align: left;
   width: 100%;
-  margin-top: 4px;
+  min-height: 42px;
+  background: transparent;
+  border: 0;
+  font-weight: 500;
+}
+#results button:hover,
+#results button[aria-selected="true"] {
+  background: #245164;
+  color: #c1fbff;
 }
 .position {
   margin: 19px 0 12px;

@@ -8,8 +8,8 @@
 <section>
 <h1>Choose a viewpoint</h1>
 <p>Find a place or click the map to position the camera.</p>
-<form id="lookup"><label for="query">Place or coordinates</label><div class="flex"><input id="query" placeholder="Zermatt or 46.02, 7.75" autocomplete="off" required maxlength="80"><button>Search</button></div></form>
-<div id="results" aria-live="polite"></div>
+<form id="lookup"><label for="query">Place or coordinates</label><div class="flex"><input id="query" type="search" role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" spellcheck="false" placeholder="Zermatt or 46.02, 7.75" autocomplete="off" required maxlength="80"><button>Search</button></div>
+<div id="results" role="listbox" aria-label="Matching places" hidden></div><div id="search-note" role="status" hidden></div></form>
 <div id="shortcuts"><button data-site="0">Grindelwald</button><button data-site="1">Zermatt</button><button data-site="2">Chamonix</button></div>
 <div class="position"><b id="place"></b><span id="coords"></span></div>
 <div class="flex"><label for="bearing">Direction</label><output id="angle"></output><button id="aim">Aim on map</button></div>

@@ -87,14 +87,30 @@ function draw() {
   cone.setLatLngs(arc);
   dot.bringToFront();
 }
+const queryBox = $("query"),
+  list = $("results"),
+  note = $("search-note");
+let delay,
+  pending,
+  active = -1;
+function closeSuggestions() {
+  clearTimeout(delay);
+  pending?.abort();
+  pending = null;
+  active = -1;
+  queryBox.removeAttribute("aria-activedescendant");
+  queryBox.setAttribute("aria-expanded", "false");
+  list.replaceChildren();
+  list.hidden = note.hidden = true;
+}
 function choose(name, lat, lon, br, zoom = true) {
+  closeSuggestions();
   if (lat < 42 || lat > 51 || lon < -1 || lon > 18)
     return message("Outside ICON-CH1. See the coverage outline.");
   pin = L.latLng(+lat.toFixed(5), +lon.toFixed(5));
   if (br !== undefined) $("bearing").value = br;
   $("place").textContent = name;
   $("coords").textContent = pin.lat.toFixed(5) + ", " + pin.lng.toFixed(5);
-  $("results").replaceChildren();
   $("query").value = "";
   dot.setLatLng(pin);
   if (zoom) map.setView(pin, 11, { animate: false });
@@ -143,27 +159,105 @@ api("area.json").then((a) => {
 });
 for (const b of document.querySelectorAll("[data-site]"))
   b.onclick = () => choose(...sites[b.dataset.site]);
-$("lookup").onsubmit = async (e) => {
-  e.preventDefault();
-  const q = $("query").value.trim(),
-    c = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
-  if (c) return choose("Coordinates", +c[1], +c[2]);
-  $("results").textContent = "Searching…";
-  try {
-    const rows = await (hosted
-      ? publicSearch(q)
-      : api("/search?q=" + encodeURIComponent(q)));
-    if (q !== $("query").value.trim()) return;
-    $("results").textContent = rows.length ? "" : "No match in the model area.";
-    for (const row of rows) {
-      const b = document.createElement("button");
-      b.textContent = row[0];
-      b.onclick = () => choose(...row);
-      $("results").append(b);
-    }
-  } catch (e) {
-    $("results").textContent = e.message;
+function highlight(index) {
+  const options = list.children;
+  if (!options.length) return;
+  if (active >= 0) options[active].setAttribute("aria-selected", "false");
+  active = (index + options.length) % options.length;
+  const option = options[active];
+  option.setAttribute("aria-selected", "true");
+  queryBox.setAttribute("aria-activedescendant", option.id);
+  option.scrollIntoView({ block: "nearest" });
+}
+const fold = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+function offer(row) {
+  const option = document.createElement("button");
+  option.type = "button";
+  option.id = "place-" + list.children.length;
+  option.tabIndex = -1;
+  option.setAttribute("role", "option");
+  option.setAttribute("aria-selected", "false");
+  option.textContent = row[0];
+  option.onmousedown = (e) => e.preventDefault();
+  option.onclick = () => choose(...row);
+  list.append(option);
+  note.hidden = true;
+  list.hidden = false;
+  queryBox.setAttribute("aria-expanded", "true");
+}
+function searchPlaces(submit = false) {
+  closeSuggestions();
+  const q = queryBox.value.trim();
+  const coords = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+  if (coords) {
+    if (submit) choose("Coordinates", +coords[1], +coords[2]);
+    return;
   }
+  if (q.length < 2 || /^[\d.,+\s-]+$/.test(q)) {
+    if (submit)
+      message("Enter at least two letters or a latitude and longitude.");
+    return;
+  }
+  const prefix = fold(q);
+  for (const row of sites) if (fold(row[0]).startsWith(prefix)) offer(row);
+  const controller = (pending = new AbortController());
+  const { signal } = controller;
+  delay = setTimeout(
+    async () => {
+      note.hidden = !!list.children.length;
+      note.textContent = "Searching…";
+      try {
+        const rows = await (hosted
+          ? publicSearch(q, signal)
+          : api("/search?q=" + encodeURIComponent(q), { signal }));
+        if (signal.aborted) return;
+        const rank = ([name]) =>
+          fold(name).startsWith(prefix)
+            ? 0
+            : fold(name).includes(prefix)
+              ? 1
+              : 2;
+        for (const row of rows.sort((a, b) => rank(a) - rank(b))) offer(row);
+        if (!list.children.length)
+          note.textContent = "No match in the model area.";
+      } catch (e) {
+        if (!signal.aborted) note.textContent = e.message;
+      }
+    },
+    submit ? 0 : 260,
+  );
+}
+queryBox.onfocus = () => {
+  if (queryBox.value.trim()) searchPlaces();
+};
+queryBox.oninput = (e) => {
+  if (e.isComposing) closeSuggestions();
+  else searchPlaces();
+};
+queryBox.onkeydown = (e) => {
+  if (e.isComposing) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeSuggestions();
+  } else if (["ArrowUp", "ArrowDown"].includes(e.key) && list.children.length) {
+    e.preventDefault();
+    highlight(
+      e.key === "ArrowDown" ? active + 1 : active < 0 ? -1 : active - 1,
+    );
+  } else if (e.key === "Enter" && active >= 0) {
+    e.preventDefault();
+    list.children[active].click();
+  }
+};
+$("lookup").onsubmit = (e) => {
+  e.preventDefault();
+  searchPlaces(true);
+};
+document.addEventListener("pointerdown", (e) => {
+  if (!$("lookup").contains(e.target)) closeSuggestions();
+});
+$("lookup").onfocusout = (e) => {
+  if (!$("lookup").contains(e.relatedTarget)) closeSuggestions();
 };
 function time(run, k = 0) {
   return Date.UTC(
@@ -272,12 +366,13 @@ window.onpageshow = (e) => {
   if (e.persisted) location.reload();
 };
 
-async function publicSearch(q) {
+async function publicSearch(q, signal) {
   const query = encodeURIComponent(q);
   const results = await Promise.allSettled([
     api(
       "https://geocoding-api.open-meteo.com/v1/search?count=30&language=en&name=" +
         query,
+      { signal },
     ).then((x) =>
       (x.results || []).map((c) => [
         [c.name, c.admin1, c.country_code].filter(Boolean).join(", "),
@@ -288,6 +383,7 @@ async function publicSearch(q) {
     api(
       "https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=8&origins=zipcode,gazetteer,gg25&searchText=" +
         query,
+      { signal },
     ).then((x) =>
       (x.results || []).map(({ attrs: c }) => [
         c.label.replace(/<[^>]+>/g, ""),

@@ -2,7 +2,7 @@
 
 ## Public archive
 
-[Open the map](https://tehoro.github.io/local-weather-view/). Enter a place name or decimal latitude and longitude. Click **Aim on map**, then a second point to set the direction. A wedge shows the initial horizontal field of view. Use **ICON-CH1 coverage** to see the approximate model boundary. The native grid determines whether a camera is accepted.
+[Open the map](https://tehoro.github.io/local-weather-view/). Type two or more letters for place suggestions, then click or tap a result or use the arrow keys and Enter. Escape closes the list. Decimal latitude and longitude are also accepted. Click **Aim on map**, then a second point to set the direction. A wedge shows the initial horizontal field of view. Use **ICON-CH1 coverage** to see the approximate model boundary. The native grid determines whether a camera is accepted.
 
 The 00 UTC control run of 13 December 2026 is a fixed example with eleven valid hours from 08:00 to 18:00 CET. Choose an hour, drag to turn and use **Copy view link** to share what you see. The link includes the original terrain orientation and current camera settings. It also includes the selected coordinates and label. Anyone with the link can read them.
 
@@ -12,7 +12,7 @@ Each tile retains ICON cell positions, terrain and heights for 80 levels, with c
 
 The default Grindelwald and Zermatt bearings have cached Swiss elevation patches. Other views request [Mapterhorn terrain](https://mapterhorn.com/attribution) directly in the browser. Native resolution varies. Detailed mode samples an inset at 2 m intervals where tiles are available. A cold start on mountainous terrain can take tens of seconds. Turn off detail to load fewer tiles. The terrain and weather are illustrative. There are no buildings or forest geometry.
 
-[OpenStreetMap](https://www.openstreetmap.org/copyright) supplies the basemap. Public searches send the submitted text to [geo.admin.ch](https://www.geo.admin.ch/) and [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) / GeoNames. Coordinate input bypasses place search. The map, elevation and weather tile providers receive requests for the displayed area. External services may be unavailable.
+[OpenStreetMap](https://www.openstreetmap.org/copyright) supplies the basemap. Place search sends partial names as you type to [geo.admin.ch](https://www.geo.admin.ch/) and [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) / GeoNames. Coordinate input bypasses place search. The map, elevation and weather tile providers receive requests for the displayed area. External services may be unavailable.
 
 ## Current forecasts on your own machine
 
