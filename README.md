@@ -6,9 +6,9 @@
 
 [Paris from the Trocadéro](https://localweatherview.neilgordon.me/view.html?lat=48.86255&lon=2.288&axis=135&pitch=8&height=32&fov=72&step=11&name=Paris) uses simplified building volumes and a model of the Eiffel Tower. Choose **Record video** on any public forecast view to capture the complete timeline with its meteogram. Keep the tab visible, then select **Save video**.
 
-[New Zealand WRF forecasts and automatic publication](docs/new-zealand.md) cover 42 hours at 20-minute intervals for Cook Strait and hourly nationwide.
+[New Zealand WRF forecasts and automatic publication](docs/new-zealand.md) start at 30 hours and extend to 54 hours at 20-minute intervals for Cook Strait and hourly nationwide.
 
-The scene fills the window. Tap or click the image to hide and restore controls. Drag to look around and pinch or scroll to zoom. Use two fingers vertically or Shift-drag vertically for height. Slide two fingers horizontally to scrub time. Open the chart for the meteogram and the gear for units, playback and optional motion controls. Bookmarks stay in this browser and select the finest available grid when reopened.
+The scene fills the window. Tap or click the image to hide and restore controls. Drag to look around and pinch or scroll to zoom. Slide two fingers down to rise or up to descend. Shift-drag does the same. Reverse this under Camera & imagery. Slide two fingers horizontally to scrub time. Open the chart for the meteogram and the gear for units, playback and optional motion controls. Bookmarks stay in this browser and select the finest available grid when reopened.
 
 Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Press Play for smooth transitions at three seconds per hour or choose an hour on the meteogram. Drag the timeline to pause, then use the arrow keys to find an exact minute. Playback settings control speed, hourly stepping, gentle wind-driven cloud texture and dawn and dusk lighting. Copy a link to share the camera position and selected minute. The public map uses the archived forecast for 13 December 2026 from 06:00 to 20:00 CET.
 

@@ -1,4 +1,4 @@
-"""Export just the public weather fields of the first complete 42 hours of NZ WRF."""
+"""Export just the public weather fields of the first 30 to 54 complete hours of NZ WRF."""
 
 import datetime as dt
 import gzip
@@ -18,7 +18,7 @@ def encode(v):
     return np.rint(20 * np.log1p(1e4 * np.maximum(0, v))).clip(0, 255).astype("u1")
 
 
-def export(source, root, km, minutes):
+def export(source, root, km, minutes, end, after=0):
     folder = root / str(km)
     folder.mkdir(parents=True, exist_ok=True)
     start = dt.datetime.strptime(source.name, "%Y%m%d%H")
@@ -26,8 +26,9 @@ def export(source, root, km, minutes):
     files = {p.name: p for p in sorted(source.glob("segment-*/wrfout/" + prefix + "*"))}
     interval = 3
     size = 24
-    steps = list(range(2520 // minutes + 1))
-    for step in steps:
+    steps = list(range(end * 60 // minutes + 1))
+    first = after * 60 // minutes + 1 if after else 0
+    for step in steps[first:]:
         t = start + dt.timedelta(minutes=step * minutes)
         with nc.Dataset(files[prefix + t.strftime("%Y-%m-%d_%H_%M_00")]) as f:
             f.set_auto_mask(False)
@@ -38,7 +39,7 @@ def export(source, root, km, minutes):
             assert f.DX == km * 1000 and f["Times"][0].tobytes().decode() == t.strftime(
                 "%Y-%m-%d_%H:%M:%S"
             )
-            if step == 0:
+            if step == first:
                 lat, lon = field("XLAT"), field("XLONG")
                 ny, nx = lat.shape
                 write(
@@ -52,7 +53,7 @@ def export(source, root, km, minutes):
                 }
                 series = {key: bytearray() for key in tiles}
                 c, s = field("COSALPHA"), field("SINALPHA")
-            if step % interval == 0:
+            if step == first or step % interval == 0:
                 chunks = {key: bytearray() for key in tiles}
 
             def rotate(u, v):
@@ -70,6 +71,18 @@ def export(source, root, km, minutes):
             solid = field("SNOWNC") + field("GRAUPELNC")
             if not step:
                 prev, ice = total, solid
+            elif step == first:
+                before = t - dt.timedelta(minutes=minutes)
+                with nc.Dataset(
+                    files[prefix + before.strftime("%Y-%m-%d_%H_%M_00")]
+                ) as last:
+                    last.set_auto_mask(False)
+
+                    def accumulation(a, b):
+                        return last[a][0].astype("f") + last[b][0].astype("f")
+
+                    prev = accumulation("RAINNC", "RAINC")
+                    ice = accumulation("SNOWNC", "GRAUPELNC")
             assert (total - prev).min() > -0.01 and (solid - ice).min() > -0.01
             rate = np.maximum(0, solid - ice) * 60 / minutes
             liquid = np.maximum(0, total - prev - solid + ice) * 60 / minutes
@@ -105,7 +118,7 @@ def export(source, root, km, minutes):
                 series[key].extend(surface[:, j, i].tobytes())
                 if step % interval == interval - 1 or step == steps[-1]:
                     write(folder / f"{step//interval}-{key}.bin", chunks[key])
-            if step % interval == 0:
+            if step == first or step % interval == 0:
                 print(km, step, t, flush=True)
     for key, data in series.items():
         write(folder / f"s-{key}.bin", data)
@@ -125,27 +138,33 @@ def export(source, root, km, minutes):
     )
 
 
-def ready(source):
+def horizon(source):
+    """Largest complete whole hour on both domains, or zero before T+30."""
     start = dt.datetime.strptime(source.name, "%Y%m%d%H")
+    complete = (source / "complete.json").is_file()
+    end = 54
     for domain in ("01", "02"):
-        files = {p.name: p for p in source.glob(f"segment-*/wrfout/wrfout_d{domain}_*")}
-
-        def frame(offset):
+        files = {
+            p.name: p
+            for p in sorted(source.glob(f"segment-*/wrfout/wrfout_d{domain}_*"))
+        }
+        # Require the following output as a write barrier during a live run.
+        for offset in range(0, end * 60 + (10 if complete else 20), 10):
             t = start + dt.timedelta(minutes=offset)
-            return files.get(f"wrfout_d{domain}_{t:%Y-%m-%d_%H_%M_00}")
-
-        # Require both grids through T+42. The following output is a write
-        # barrier for a running WRF job. A finished cycle needs no such guard.
-        if not (source / "complete.json").is_file() and not frame(2530):
-            return False
-        if any(not frame(i) or not frame(i).stat().st_size for i in range(0, 2521, 10)):
-            return False
-    return True
+            frame = files.get(f"wrfout_d{domain}_{t:%Y-%m-%d_%H_%M_00}")
+            if not frame or not frame.stat().st_size:
+                end = (offset - (10 if complete else 20)) // 60
+                break
+        if end < 30:
+            return 0
+    return end
 
 
 if __name__ == "__main__":
-    source, root = map(Path, sys.argv[1:])
-    if not ready(source):
-        raise SystemExit("Waiting for complete T+42 output on both domains")
+    source, root = map(Path, sys.argv[1:3])
+    available = horizon(source)
+    end, after = map(int, sys.argv[3:]) if len(sys.argv) > 3 else (available, 0)
+    if not (30 <= end <= available and (after == 0 or 30 <= after < end)):
+        raise SystemExit("Invalid or incomplete WRF forecast window")
     for km, minutes in [(1, 20), (5, 60)]:
-        export(source, root / source.name, km, minutes)
+        export(source, root / source.name, km, minutes, end, after)
