@@ -1,5 +1,12 @@
 import { meteogram } from "./meteogram.js";
-import { scene, readView, shareURL, sunlight, textureDrift } from "./view.mjs";
+import {
+  playbackClock,
+  scene,
+  readView,
+  shareURL,
+  sunlight,
+  textureDrift,
+} from "./view.mjs";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -416,7 +423,8 @@ function remember(step, data, group, path) {
     chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
   if (frames.size > (hosted && !scene.km ? steps.length : 11)) {
     const stale = [...frames.keys()].find(
-      (k) => k !== live.step && k !== live.step + 1 && k !== step,
+      (k) =>
+        k !== step && (k < live.step || k > live.step + (scene.km ? 7 : 1)),
     );
     frames.delete(stale);
   }
@@ -661,8 +669,22 @@ bar.onpointerup = bar.onpointercancel = () => {
   // Releasing over the original minute sometimes fires no change event.
   if (seeking !== null) seekTime(bar.valueAsNumber, true);
 };
+// Decode sequentially in the worker. A ten-minute forecast needs six
+// frames of lead time to cover the next hour's tile download.
+async function bufferAhead(step, id) {
+  const count = Math.ceil(60 / intervalMinutes);
+  for (
+    let i = 1;
+    i <= count && id === generation && step + i <= lastHour;
+    i++
+  ) {
+    await getFrame(step + i);
+  }
+}
 async function play() {
   const id = ++generation;
+  const clock = playbackClock(intervalMinutes, elapsed);
+  let started = false;
   playing = true;
   playbackUI();
   hourMessage("");
@@ -672,7 +694,8 @@ async function play() {
       const step = restart ? first : current() + 1;
       if (live && !steps.includes(step))
         throw Error("The next forecast hour is unavailable.");
-      if (live && !frames.has(step))
+      const buffering = live && !frames.has(step);
+      if (buffering)
         hourMessage(
           "Loading " + formatTime(Date.parse(scene.run) + step * stepMs) + "…",
         );
@@ -681,21 +704,16 @@ async function play() {
       hourMessage("");
       if (!restart) {
         following = frame;
-        // One additional archived hour can load while this interval plays.
-        if (hosted && steps.includes(step + 1))
-          getFrame(step + 1).catch(() => {});
-        let start = performance.now(),
-          minute = -1;
+        if (hosted) bufferAhead(step, id).catch(() => {}); // Retry on demand.
+        // Exclude real stalls. Synchronous UI updates and frame rounding
+        // are part of playback time and must not add a delay each step.
+        if (!started || buffering) clock.start(performance.now());
+        started = true;
+        let minute = -1;
         while (id === generation && !failed) {
           const now = await raf();
           if (id !== generation) return;
-          elapsed = Math.min(
-            1,
-            elapsed +
-              Math.max(0, now - start) /
-                ((1000 * Number($("speed").value) * intervalMinutes) / 60),
-          );
-          start = now;
+          elapsed = clock.advance(now, Number($("speed").value));
           if (elapsed >= 1) break;
           if (Math.floor(elapsed * intervalMinutes) !== minute) {
             minute = Math.floor(elapsed * intervalMinutes);

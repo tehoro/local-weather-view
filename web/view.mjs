@@ -137,3 +137,22 @@ export function textureDrift(profile, bearing, index, f, hours = 1) {
   }
   return offsets;
 }
+
+// Accumulate forecast minutes continuously across model samples. Carry the
+// final animation frame's overshoot into the next interval.
+export function playbackClock(minutes, fraction = 0) {
+  let last,
+    progress = minutes * fraction;
+  return {
+    start(now) {
+      last = now;
+    },
+    advance(now, secondsPerHour) {
+      progress += (Math.max(0, now - last) * 60) / (1000 * secondsPerHour);
+      last = Math.max(now, last);
+      if (progress < minutes) return progress / minutes;
+      progress -= minutes;
+      return 1;
+    },
+  };
+}
