@@ -75,10 +75,35 @@ async function cloudWind({ tile }, p, steps) {
   return profile;
 }
 async function start() {
-  if (!navigator.gpu || !(await navigator.gpu.requestAdapter()))
-    throw Error(
-      "WebGPU is unavailable. Use a browser with hardware acceleration, such as Chrome.",
-    );
+  if (!isSecureContext) {
+    status("WebGPU requires a secure connection. Open this view over HTTPS.");
+    if (location.protocol === "http:" && location.hostname === "localweatherview.neilgordon.me") {
+      const link = document.createElement("a");
+      link.href = location.href.replace(/^http:/, "https:");
+      link.textContent = "Open this view securely";
+      document.querySelector("#msg").append(link);
+    }
+    return;
+  }
+  const safari = navigator.userAgent.match(/Version\/([\d.]+).*Safari\//);
+  if (!navigator.gpu?.requestAdapter) {
+    status(safari
+      ? "Safari " + safari[1] + " does not offer WebGPU on this page. Check for Safari and macOS updates, or open this same link in Chrome."
+      : "This browser does not offer WebGPU on this page. Try an updated browser with hardware acceleration enabled.");
+    return;
+  }
+  let adapter;
+  try {
+    adapter = await navigator.gpu.requestAdapter();
+  } catch (error) {
+    status("WebGPU failed to start (" + error.name + "). Restart the browser or open this link in another browser.");
+    return;
+  }
+  if (!adapter) {
+    status((safari ? "Safari " + safari[1] : "This browser") +
+      " supports WebGPU but could not find a compatible GPU. Restart the browser or try this link in another browser.");
+    return;
+  }
   const url = new URL(location.href),
     q = url.searchParams;
   const nz = ["1", "5"].includes(q.get("nz")) ? Number(q.get("nz")) : 0;
@@ -205,6 +230,7 @@ async function start() {
     localData: { peak: land.peak, alps: land.alps, h0: air.raw.buffer },
   });
   status("Drawing the view…");
+  globalThis.viewerAdapter = adapter;
   await import("./app.js");
 }
 start().catch((e) =>

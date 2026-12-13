@@ -913,7 +913,8 @@ async function start() {
     throw Error(
       "WebGPU is unavailable here. Open the saved HTML file in a current Chrome browser with hardware acceleration enabled.",
     );
-  const a = await navigator.gpu.requestAdapter();
+  const a = globalThis.viewerAdapter ?? await navigator.gpu.requestAdapter();
+  delete globalThis.viewerAdapter;
   if (!a)
     throw Error(
       "No WebGPU adapter found. Try Chrome with hardware acceleration enabled.",
@@ -923,13 +924,13 @@ async function start() {
     ctx = cv.getContext("webgpu"),
     fmt = navigator.gpu.getPreferredCanvasFormat();
   deviceName = [
-    a.info.vendor,
-    a.info.architecture,
-    a.info.description,
-    a.info.isFallbackAdapter ? "software fallback" : "",
+    a.info?.vendor,
+    a.info?.architecture,
+    a.info?.description,
+    a.info?.isFallbackAdapter ? "software fallback" : "",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(" · ") || "GPU";
   $("device").textContent = "WebGPU · " + deviceName + " · Forecast details";
   dev.onuncapturederror = (e) => fail(e.error.message);
   dev.lost.then((i) =>
