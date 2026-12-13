@@ -409,8 +409,13 @@
       <button id="record" hidden disabled>● Record video</button>
       <dialog id="movieDialog" aria-label="Record full forecast">
         <div class="group"><strong id="movieStatus" role="status"></strong><button id="cancelMovie">Cancel</button></div>
+        <div id="movieActions">
+          <a id="saveMovie" hidden>Save video</a>
+          <button id="shareMovie" type="button" hidden>Share…</button>
+        </div>
+        <small id="shareNote" role="status" hidden></small>
         <canvas id="movie" hidden></canvas>
-        <div class="group"><small id="movieNote">Keep this tab visible during recording.</small><a id="saveMovie" hidden>Save video</a></div>
+        <div class="group"><small id="movieNote">Keep this tab visible during recording.</small></div>
       </dialog>
     </div>
     <details id="met" open>

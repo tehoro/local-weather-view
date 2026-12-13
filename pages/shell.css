@@ -657,3 +657,30 @@ body.clearView #linzCredit {
     max-height: 52dvh;
   }
 }
+
+/* Keep saving within reach even with mobile browser bars or a tall preview. */
+#movieActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#movieActions > * {
+  flex: 1 0 auto;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+#movieActions:has(#saveMovie:not([hidden])) {
+  margin-bottom: 10px;
+}
+#movieDialog #movie {
+  touch-action: pan-y;
+  max-height: min(70dvh, max(72px, 94dvh - 205px));
+}
+#shareNote {
+  display: block;
+  margin: 8px 0;
+  color: #ffcf93;
+}

@@ -1771,7 +1771,8 @@ $("record").onclick = async () => {
   save.hidden = true;
   canvas.hidden = true;
   $("movieNote").textContent = "Keep this tab visible during recording.";
-  if (movieURL) URL.revokeObjectURL(movieURL);
+  $("shareMovie").hidden = true;
+  $("shareNote").hidden = true;
   function check() {
     if (cancelled) throw Error("Cancelled");
     if (failed || document.hidden)
@@ -1905,16 +1906,16 @@ $("record").onclick = async () => {
     finish = null;
     const blob = await done();
     check();
+    const previousURL = movieURL;
     movieURL = URL.createObjectURL(blob);
+    if (previousURL) URL.revokeObjectURL(previousURL);
     save.href = movieURL;
     save.download =
       scene.place.replace(/[^a-z0-9-]+/gi, "-") +
       "-" +
       scene.run.slice(0, 10) +
       (blob.type.includes("mp4") ? ".mp4" : ".webm");
-    save.hidden = false;
-    status.textContent = "Video ready";
-    $("movieNote").textContent =
+    const details =
       canvas.width +
       " × " +
       canvas.height +
@@ -1922,6 +1923,51 @@ $("record").onclick = async () => {
       (blob.size / 1e6).toFixed(1) +
       " MB · " +
       blob.type.split("/")[1].toUpperCase();
+    const share = $("shareMovie"),
+      note = $("shareNote");
+    // Test the actual encoded file. Some devices can share links but not videos.
+    let payload;
+    try {
+      const files = [new File([blob], save.download, { type: blob.type })];
+      if (navigator.share && navigator.canShare?.({ files }))
+        payload = { files };
+    } catch {
+      // A direct download remains available without native file sharing.
+    }
+    share.onclick = async () => {
+      note.hidden = true;
+      try {
+        await navigator.share(payload);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          note.textContent =
+            "Sharing unavailable. Tap Save video to download the file.";
+          note.hidden = false;
+        }
+      }
+    };
+    function showResult() {
+      save.hidden = false;
+      share.hidden = !payload;
+      note.hidden = true;
+      status.textContent = "Video ready";
+      $("movieNote").textContent = details;
+      dialog.scrollTop = 0;
+    }
+    showResult();
+    const last = $("lastMovie");
+    last.hidden = false;
+    last.onclick = () => {
+      if (busy) return;
+      // The canvas may have been reused by a cancelled recording.
+      canvas.hidden = true;
+      cancel.textContent = "Close";
+      cancel.onclick = () => dialog.close();
+      dialog.oncancel = null;
+      showResult();
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    };
   } catch (e) {
     if (!cancelled && !dialog.open) dialog.showModal();
     status.textContent = e.message;

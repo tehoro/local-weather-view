@@ -51,6 +51,22 @@ const assert = require("node:assert/strict");
       .locator("#movie")
       .evaluate((c) => [c.width, c.height]);
     assert(Math.abs(width / height - 1280 / 940) < 0.003);
+    const url = await p.getAttribute("#saveMovie", "href");
+    for (const viewport of [
+      { width: 320, height: 568 },
+      { width: 568, height: 280 },
+    ]) {
+      await p.setViewportSize(viewport);
+      const save = await p.locator("#saveMovie").boundingBox();
+      assert(save.y >= 0 && save.y + save.height <= viewport.height);
+      assert(
+        save.y + save.height <= (await p.locator("#movie").boundingBox()).y,
+      );
+    }
+    await p.click("#cancelMovie");
+    await p.click("#gear");
+    await p.click("#lastMovie");
+    assert.equal(await p.getAttribute("#saveMovie", "href"), url);
     const job = p.waitForEvent("download");
     await p.click("#saveMovie");
     const download = await job;

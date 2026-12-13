@@ -130,6 +130,11 @@ ${[
 );
 $("movieDialog").setAttribute("aria-label", "Record video");
 $("quick").append($("record"));
+$("record").insertAdjacentHTML(
+  "afterend",
+  '<button type="button" id="lastMovie" hidden>Last video</button>',
+);
+$("lastMovie").addEventListener("click", () => panel.close());
 function openPanel(book) {
   panel.querySelector(".saved").hidden = !book;
   options.hidden = book;
