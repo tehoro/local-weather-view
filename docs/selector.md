@@ -6,7 +6,7 @@
 
 The 00 UTC control run of 13 December 2026 is a fixed example with eleven valid hours from 08:00 to 18:00 CET. Choose an hour, drag to turn and use **Copy view link** to share what you see. The link includes the original terrain orientation and current camera settings. It also includes the selected coordinates and label. Anyone with the link can read them.
 
-GitHub Pages serves the gh-pages branch, including the website, two terrain presets and about 460 MiB of derived model data. This is the total archive size. The browser requests only intersecting one-degree tiles around the camera for the selected hour. Neither a local server nor an account is needed to use the archive. No R2 bucket, scheduled download or server-side compute is attached to the public site.
+GitHub Pages serves the gh-pages branch, including the website, two terrain presets and about 590 MiB of derived model data. This is the total archive size. The browser requests only intersecting one-degree tiles around the camera for the selected hour. Neither a local server nor an account is needed to use the archive. No R2 bucket, scheduled download or server-side compute is attached to the public site.
 
 Each tile retains ICON cell positions, terrain and heights for 80 levels, with compressed cloud, snow and surface values. The browser interpolates in height and blends up to three nearby columns by inverse squared distance onto the ray tracer's 64 × 64 × 121 grid. Near the edge, missing cells have no rendered weather. A warning flags partial coverage. Clear-looking areas beyond the domain are unknown. Surface readings are from the closest available model cell. The public rendering approximates snow transitions from neighbouring cells. The Python renderer uses triangular interpolation and an additional regional snow estimate, so the two can differ.
 
@@ -27,7 +27,7 @@ python3 -m venv .venv
 
 Open http://127.0.0.1:18748/ or use Local Weather View.command on macOS after installation. This is a local development service. Keep it on loopback. Links it generates refer to the local cache.
 
-The local server checks recent MeteoSwiss catalogue cycles for the required fields. Opening a view or changing the hour requests one forecast step plus the preceding accumulated snowfall value. It caches full model input files across locations and terrain independently of the run. Allow roughly 500 MB per new forecast hour plus constants and terrain. There is no automatic eviction. Stop the service before clearing unneeded generated data from .cache. The browser downloads only the processed view. The local terrain path uses swissALTI3D 2 m where available with Copernicus GLO-30 elsewhere.
+The local server checks recent MeteoSwiss catalogue cycles for the required fields. Opening a view or changing the hour requests one forecast step plus the preceding rain and snowfall accumulations. It caches full model input files across locations and terrain independently of the run. Allow roughly 760 MB per new forecast hour plus constants and terrain. There is no automatic eviction. Stop the service before clearing unneeded generated data from .cache. The browser downloads only the processed view. The local terrain path uses swissALTI3D 2 m where available with Copernicus GLO-30 elsewhere.
 
 ## Reproducing the published site
 
@@ -42,7 +42,21 @@ python3 -m http.server 18749 --bind 127.0.0.1 --directory dist/site
 
 With Chrome and playwright-core installed, run `node tests/pages.cjs http://127.0.0.1:18749/`. The test opens a shared view, steps the hour, checks both presets, searches for Chamonix, clicks the map and aims across the valley.
 
-To recreate the forecast archive from the original inputs, use `python tools/export_area.py .cache/2026121300 dist/site/weather 7 17` before building. The archive inputs follow the local server's naming conventions and can expire upstream. The static labels and links assume that specific cycle. Keep published snapshots stable. Recurring updates would need versioned storage and retention planning.
+To recreate the forecast archive from the original inputs, use `python tools/export_area.py .cache/2026121300 dist/site/weather 7 17` followed by `python tools/export_meteogram.py .cache/2026121300 dist/site/weather` before building. Include RAIN_GSP and SNOW_GSP from steps 6 through 17. Also run `python tools/export_rain.py .cache/2026121300 dist/site/weather` with QR and TQR for steps 7 through 17. The archive inputs follow the local server's naming conventions and can expire upstream. The static labels and links assume that specific cycle. Keep published snapshots stable. Recurring updates would need versioned storage and retention planning.
+
+## Playback and the hourly meteogram
+
+Play advances from the selected time to the last available hour. Replay starts at the first hour. Playback settings allow 1, 2, 5 (default), 10, 15 or 30 seconds per hour. Turn off smooth transitions for discrete hourly frames. Loading can add time. Pause preserves the blend. Selecting a forecast hour ends playback. Links and figures use the preceding whole hour during a blend.
+
+WebGPU interpolates cloud, rain and snow concentrations along each ray, the surface snow fraction, the sun direction and the illustrative snow particle inputs. This does not track cloud motion. The public viewer prepares one more hour ahead using a worker. The local selector loads each requested interval in turn and can transfer approximately 760 MB per uncached forecast hour on the Mac.
+
+The public meteogram uses one compressed surface tile per site. The local chart shows cached hours and fills as additional hours load. A dash indicates a missing value. Rain and snow are separate one-hour differences of RAIN_GSP and SNOW_GSP, expressed as hourly mean mm/h of water equivalent. Graupel is excluded. The hourly mean rain rate is separate from instantaneous rainwater in the renderer. Wind is the 10 m wind in km/h with direction from true north. Air temperature is at 2 m.
+
+Test with Chrome and playwright-core using `node tests/playback.cjs https://tehoro.github.io/local-weather-view/` and `node tests/meteogram.cjs https://tehoro.github.io/local-weather-view/`.
+
+## Rain attenuation
+
+The archived and newly generated selector views estimate rainwater concentration from QR at 80 model levels, with the same approximate density profile and bounded column correction used for snow. TQR constrains the rain column. The browser samples the rain field along each ray and uses an approximate extinction coefficient of 2.24 × C^0.75 per km for rainwater concentration C in g/m³. This is the original rain coefficient discussed in [IFS physical processes, visibility](https://www.ecmwf.int/sites/default/files/elibrary/112024/81626-ifs-documentation-cy49r1-part-iv-physical-processes.pdf#page=69). The rendered contrast also depends on cloud, lighting and illustrative scattering. It is unsuitable for estimating visibility for navigation. Uncheck **Rain haze** to isolate the contribution. Rain is absent from older offline packs.
 
 ## Stepping through hours
 

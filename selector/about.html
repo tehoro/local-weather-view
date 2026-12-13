@@ -91,9 +91,26 @@
       <h2>How the view is made</h2>
       <p>
         Your browser uses WebGPU to trace rays through a three-dimensional
-        forecast of cloud and falling snow until they reach terrain or sky. It
+        forecast of cloud, rain and falling snow until they reach terrain or sky. It
         estimates lighting, shadow and haze. The shapes of the smaller clouds
         and the motion of individual flakes are illustrative.
+      </p>
+      <p>
+        Play blends the 3D cloud, rain and snow fields, ground snow shading
+        and sunlight between adjacent forecast hours. This estimates how the view
+        might change. A cloud can fade in one place and appear in another.
+        The intermediate minutes are illustrative. The chart and readings show
+        the hourly model values at the closest grid cell.
+      </p>
+      <p>
+        The meteogram shows 2 m air temperature, 10 m wind and hourly mean
+        precipitation rates. We subtract consecutive model accumulations
+        of rain and snow separately. Snow is expressed as water equivalent.
+        The renderer estimates how cloud water, ice, rain and falling snow dim the view
+        along each ray. The <strong>Rain haze</strong> checkbox isolates the effect of rain.
+        The viewer uses the three-dimensional rainwater field at the forecast time.
+        This can differ from the preceding hour’s rate on the chart. It does not draw individual drops.
+        Older offline and cached views may lack this field.
       </p>
       <p>
         In Switzerland, the viewer drapes aerial photographs over the terrain.

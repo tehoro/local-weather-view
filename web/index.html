@@ -315,6 +315,39 @@
       #heightReadout{min-width:60px;color:#bdeaff;font-variant-numeric:tabular-nums}
       #photoNote{font-size:13px;color:#b6ccda}
       #trial .alt{flex:1;min-width:245px}
+      #play { background:#a7e2ff;color:#102637;font-weight:650;min-width:90px }
+      #play:disabled { opacity:.55 }
+      #playback {display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin:6px 0 12px;font-size:14px}
+      #playback details {margin:0}
+      #playback summary {color:#ade6ff}
+      #playback .group {margin:8px 0}
+      #playNote {color:#bdd2df;flex:1;min-width:210px}
+      #progress {height:4px;width:100%;accent-color:#97ddff;display:block;margin-top:6px}
+      #progress[hidden],#playback[hidden] {display:none}
+      @media(max-width:580px){nav {gap:6px} nav select {max-width:none!important;flex-basis:100%!important;order:2} #play{min-width:78px}}
+      #met {background:#112330;border:1px solid #2b4556;border-radius:12px;padding:8px 12px; margin:8px 0; font-variant-numeric:tabular-nums}
+      #met summary {display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;font-size:14px}
+      #met summary:before {content:"▸"}
+      #met[open] summary:before {content:"▾"}
+      #metReadout {color:#e2eff6}
+      #metGrid {display:flex;margin:8px 0 3px;font-size:14px}
+      #metAxis {width:115px;flex-shrink:0;position:relative;color:#b9d1e1}
+      #metAxis span {position:absolute;left:0}
+      #metScroll {flex:1;overflow-x:auto;scrollbar-width:thin}
+      #metPlot {height:183px;position:relative;cursor:crosshair;touch-action:pan-x pan-y;user-select:none}
+      #metPlot:focus-visible {outline:2px solid #92daff;outline-offset:-2px}
+      #metPlot svg,.metCols {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+      .metCols {display:flex;text-align:center}
+      .metCols div {position:relative;flex:1}
+      .metCols b,.metCols span,.metCols em {position:absolute;left:50%;transform:translateX(-50%);background:#112330;line-height:18px;white-space:nowrap;padding:0 3px}
+      .metCols b {top:0;color:#b4d3e6}
+      .metCols strong {display:inline-block;color:#91dfef;font-size:18px}
+      .metCols em {bottom:46px;display:flex;gap:2px;align-items:end;background:none}
+      .metCols i {width:14px;border-radius:3px 3px 0 0}
+      #metMarker {position:absolute;top:0;bottom:0;background:#91dcff20;border-left:2px solid #95dbff;border-right:2px solid #95dbff;transform:translateX(-50%);pointer-events:none;border-radius:5px}
+      #met small {display:block;font-size:13px}
+      nav {margin-top:9px}
+      @media(max-width:600px){#metAxis {width:93px} #metGrid {font-size:12px} #met {padding:8px}}
     </style>
   </head>
   <body>
@@ -339,13 +372,8 @@
       </div>
       <div id="msg">Preparing terrain and eleven forecast hours…</div>
     </figure>
-    <div id="trial" hidden>
-      <label hidden><input type="checkbox" id="photo">Aerial imagery</label>
-      <label class="alt">Height above ground<input type="range" id="height" min="2" max="500" step="1"><output id="heightReadout" for="height"></output></label>
-      <div class="group"><button id="villageView">Across the valley</button><button id="summitView">Eiger</button></div>
-      <span id="photoNote" role="status"></span>
-    </div>
     <nav>
+      <button id="play" disabled>▶ Play</button>
       <button id="prev">−1 h</button>
       <div id="hours"></div>
       <input
@@ -356,6 +384,42 @@
         max="10"
       /><button id="next">+1 h</button>
     </nav>
+    <progress id="progress" aria-label="Forecast playback" max="1" value="0" hidden></progress>
+    <div id="playback">
+      <details>
+        <summary>Playback settings</summary>
+        <div class="group">
+          <label for="speed">Seconds per hour</label>
+          <select id="speed">
+            <option>1</option><option>2</option><option selected>5</option>
+            <option>10</option><option>15</option><option>30</option>
+          </select>
+          <label><input type="checkbox" id="smooth" checked> Smooth transitions</label>
+        </div>
+        <small>Play starts at the selected hour and stops at the last. Replay starts at the first. Select an hour to exit playback. Shared links open at the selected whole hour.</small>
+      </details>
+      <span id="playNote"></span>
+    </div>
+    <details id="met" open>
+      <summary><b>Hourly meteogram</b><span id="metReadout"></span></summary>
+      <div id="metGrid">
+        <div id="metAxis"><span style="top:0">Local time</span><span style="top:28px;color:#ffcc8d">Temp · °C</span>
+          <span style="top:61px">Wind · km/h</span><span style="top:82px">From</span>
+          <span style="top:113px">mm/h</span><span style="top:140px;color:#67e4d5">Rain</span><span style="top:161px;color:#c6e6ff">Snow</span>
+        </div>
+        <div id="metScroll"><div id="metPlot" role="slider" tabindex="0" aria-label="Select forecast hour" aria-valuemin="0">
+          <svg aria-hidden="true"></svg><div class="metCols" aria-hidden="true"></div><div id="metMarker"></div>
+        </div></div>
+      </div>
+      <small>Click, tap or drag to choose an hour · Nearest ICON cell · 10 m wind arrows point downwind · Hourly mean rates ending at the labelled time · Snow as water equivalent · — unavailable</small>
+    </details>
+    <div id="trial" hidden>
+      <label hidden><input type="checkbox" id="photo">Aerial imagery</label>
+      <label id="rainOption" hidden><input type="checkbox" id="rain" checked> Rain haze</label>
+      <label class="alt">Height above ground<input type="range" id="height" min="2" max="500" step="1"><output id="heightReadout" for="height"></output></label>
+      <div class="group"><button id="villageView">Across the valley</button><button id="summitView">Eiger</button></div>
+      <span id="photoNote" role="status"></span>
+    </div>
     <div id="village">
       <div><strong>Zermatt village</strong><small id="period"></small></div>
       <div>
@@ -432,7 +496,7 @@
         Snow shading uses hourly snow cover, snow water equivalent and elevation
         using the Weather Explorer method. Terrain is most detailed around the
         Matterhorn. Snow on individual faces and cloud textures are
-        illustrative. Buildings, trees, rain shafts and graupel are omitted.
+        illustrative. Buildings and trees are flat. Individual raindrops and graupel are omitted.
         This is a model simulation, not a visibility or route assessment.
       </p>
     </details>

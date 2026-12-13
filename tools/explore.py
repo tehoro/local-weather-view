@@ -12,10 +12,13 @@ from fetch_scene import constants, forecast, root
 from local_terrain import make, skyline
 from outline import grid
 from probe import collection
+from local_series import cached_points
 
 UTC = timezone.utc
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
-FIELDS = "QC QI QS TQC TQI TQS W_SNOW SNOWC SNOW_GSP H_SNOW T_2M U_10M V_10M".split()
+FIELDS = (
+    "QC QI QS QR TQC TQI TQS TQR W_SNOW SNOWC SNOW_GSP H_SNOW T_2M U_10M V_10M".split()
+)
 jobs = {}
 queue = ThreadPoolExecutor(1)
 lock = threading.Lock()
@@ -242,7 +245,7 @@ def request_view(raw):
     key = (
         p["run"]
         + "-"
-        + hashlib.sha256(json.dumps([2, p], sort_keys=True).encode()).hexdigest()[:20]
+        + hashlib.sha256(json.dumps([3, p], sort_keys=True).encode()).hexdigest()[:20]
     )
     with lock:
         if (workdir(key) / "ready").exists():
@@ -357,6 +360,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/leaflet.css",
                 "/app.js",
                 "/aerial.js",
+                "/meteogram.js",
                 "/border.js",
                 "/about.html",
                 "/view.mjs",
@@ -366,7 +370,14 @@ class Handler(BaseHTTPRequestHandler):
                     "node_modules/leaflet/dist"
                     if path.startswith("/leaflet")
                     else "web"
-                    if path in ("/app.js", "/view.mjs", "/aerial.js", "/border.js")
+                    if path
+                    in (
+                        "/app.js",
+                        "/view.mjs",
+                        "/aerial.js",
+                        "/border.js",
+                        "/meteogram.js",
+                    )
                     else "web/examples/zermatt"
                     if path == "/noise.gz"
                     else "selector"
@@ -391,7 +402,7 @@ class Handler(BaseHTTPRequestHandler):
                     cache=True,
                 )
             m = re.fullmatch(
-                r"/(status|v)/(\d{10}-[a-f0-9]{20})(/|/data.js|/frame.json|/ray.wgsl|/h0.gz)?",
+                r"/(status|v)/(\d{10}-[a-f0-9]{20})(/|/data.js|/series.json|/frame.json|/ray.wgsl|/h0.gz)?",
                 path,
             )
             if m:
@@ -408,6 +419,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_error(404)
                 if suffix == "/":
                     return self.send(page(site), "text/html; charset=utf-8")
+                if suffix == "/series.json":
+                    return self.send(cached_points(work))
                 if suffix == "/frame.json":
                     # Existing cached packs store a JSON literal per declaration.
                     frame = {}

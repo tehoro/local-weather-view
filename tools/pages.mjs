@@ -11,6 +11,7 @@ const text = (f) => readFileSync(f, "utf8"),
   put = (f, t) => writeFileSync(root + f, t);
 for (const path of [
   "web/app.js",
+  "web/meteogram.js",
   "web/aerial.js",
   "web/border.js",
   "selector/about.html",
@@ -19,6 +20,7 @@ for (const path of [
   "web/examples/zermatt/noise.gz",
   "pages/view.js",
   "pages/weather.js",
+  "pages/forecast-worker.js",
   "pages/terrain.js",
   "selector/area.json",
   "selector/selector.js",

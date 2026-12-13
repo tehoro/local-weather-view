@@ -50,7 +50,10 @@ def values(name, k=None):
             ):
                 if ec.codes_get(h, key) != v:
                     raise ValueError(name)
-            if name.startswith("SNOW_GSP") and ec.codes_get(h, "startStep") != 0:
+            if (
+                name.startswith(("SNOW_GSP", "RAIN_GSP"))
+                and ec.codes_get(h, "startStep") != 0
+            ):
                 raise ValueError(name)
         elif ec.codes_get(h, "shortName") != "h":
             continue
@@ -132,6 +135,13 @@ for j, k in enumerate(steps):
     u, v, temp, depth, cover = [
         sample(var, k) for var in ["U_10M", "V_10M", "T_2M", "H_SNOW", "SNOWC"]
     ]
+    rain = None
+    if all(not i or Path(f"../RAIN_GSP{i:02}").exists() for i in [k - 1, k]):
+        rain = max(
+            0.0,
+            sample("RAIN_GSP", k)[village]
+            - (sample("RAIN_GSP", k - 1)[village] if k > 1 else 0.0),
+        )
     weather.append(
         [
             max(0, (amounts[j + 1] - amounts[j])[cells[0]]),
@@ -139,6 +149,7 @@ for j, k in enumerate(steps):
             (u * a + v * b)[village],
             (-u * b + v * a)[village],
             depth[village] * 100,
+            rain,
         ]
     )
     snow.append(

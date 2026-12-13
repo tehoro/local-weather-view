@@ -70,18 +70,24 @@ export async function atmosphere(p, manifest, time) {
   const bins = new Map();
   await Promise.all(
     tiles.map(async (name) => {
-      const [g, f] = await Promise.all([
+      const [g, f, rainBytes] = await Promise.all([
         gridTile(name),
         unpack(step + "/" + name),
+        unpack(step + "/rain-" + name),
       ]);
       const n = g.byteLength / 171;
-      if (!Number.isInteger(n) || f.byteLength !== n * 176)
+      if (
+        !Number.isInteger(n) ||
+        f.byteLength !== n * 176 ||
+        rainBytes.byteLength !== n * 80
+      )
         throw Error("Unexpected weather tile size");
       const coords = new Float32Array(g, 0, 2 * n),
         heights = new Int16Array(g, 8 * n, n),
         land = new Uint8Array(g, 10 * n, n),
         levels = new Uint16Array(g.slice(11 * n)),
         surface = new Uint16Array(f, 0, n * 8),
+        rain = new Uint8Array(rainBytes),
         cloud = new Uint8Array(f, 16 * n);
       for (let i = 0; i < n; i++) {
         const e = (coords[i + n] - lon) * scale,
@@ -98,8 +104,10 @@ export async function atmosphere(p, manifest, time) {
           n,
           z: heights[i],
           land: land[i],
+          name,
           levels,
           cloud,
+          rain,
           s: Array.from({ length: 8 }, (_, j) => halves[surface[j * n + i]]),
         });
       }
@@ -129,7 +137,7 @@ export async function atmosphere(p, manifest, time) {
     throw Error("Choose a camera inside the ICON-CH1 coverage outline.");
   const target = nearest(8.45, 0) || center;
   const size = 4096,
-    raw = new Uint8Array(size * (242 + 12)),
+    raw = new Uint8Array(size * (242 + 12 + 121)),
     ground = new DataView(raw.buffer, 242 * size);
   function plane(j, i, value) {
     const v = Math.fround(Math.max(0, value));
@@ -146,7 +154,7 @@ export async function atmosphere(p, manifest, time) {
   function column(c) {
     if (c.profile) return c.profile;
     const { n, i, levels, cloud } = c;
-    const q = new Float32Array(242);
+    const q = new Float32Array(363);
     let k = 79;
     for (let l = 0; l < 121; l++) {
       const z = l <= 80 ? l * 100 : 8000 + (l - 80) * 200;
@@ -158,6 +166,8 @@ export async function atmosphere(p, manifest, time) {
           0,
           Math.min(1, (z - h) / Math.max(1, levels[k * n + i] - h)),
         );
+      q[242 + l] =
+        (1 - w) * decoded[c.rain[lo * n + i]] + w * decoded[c.rain[k * n + i]];
       for (let j = 0; j < 2; j++)
         q[2 * l + j] =
           (1 - w) * decoded[cloud[(lo + 80 * j) * n + i]] +
@@ -177,7 +187,7 @@ export async function atmosphere(p, manifest, time) {
       continue;
     }
     const c = (cells[i] = near[0][0]);
-    const profile = new Float32Array(242);
+    const profile = new Float32Array(363);
     let sum = 0,
       cover = 0;
     for (const [other, r] of near) {
@@ -185,12 +195,17 @@ export async function atmosphere(p, manifest, time) {
       sum += w;
       cover += other.s[4] * w;
       const q = column(other);
-      for (let j = 0; j < 242; j++) profile[j] += w * q[j];
+      for (let j = 0; j < 363; j++) profile[j] += w * q[j];
     }
     for (let j = 0; j < 242; j++)
       raw[(j >> 1) * 8192 + i * 2 + (j & 1)] = Math.min(
         255,
         Math.round(Math.log1p(profile[j] / sum) * 20),
+      );
+    for (let l = 0; l < 121; l++)
+      raw[(254 + l) * size + i] = Math.min(
+        255,
+        Math.round(Math.log1p(profile[242 + l] / sum) * 20),
       );
     plane(0, i, cover / sum / 100);
     plane(5, i, c.z / 1000);
@@ -268,6 +283,7 @@ export async function atmosphere(p, manifest, time) {
   const [temp, u, v, depth, , , before, after] = center.s;
   return {
     raw,
+    point: { tile: center.name, index: center.i, count: center.n },
     partial,
     modelHeights: [center.z, target.z],
     sun: [solar(time, lat, lon, a, b)],

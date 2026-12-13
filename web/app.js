@@ -1,3 +1,4 @@
+import { meteogram } from "./meteogram.js";
 import { scene, readView, shareURL } from "./view.mjs";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
@@ -235,8 +236,9 @@ function sync() {
   az = ((az % 360) + 360) % 360;
   pitch = clamp(pitch, camera ? -89 : -24, 77);
   fov = clamp(fov, 16, 95);
-  $("clock").textContent =
-    buttons[h].textContent + " " + zoneAt(scene.times[h]);
+  playbackUI();
+  if (fraction() && show && air)
+    $("label").textContent = "Interpolated weather";
   $("scrub").value = h;
   buttons.forEach((b, i) => b.setAttribute("aria-current", i === h));
   if (live) controls();
@@ -327,7 +329,7 @@ async function draw() {
     await raf();
     if (busy) break;
     dirty = false;
-    const motion = drag,
+    const motion = drag || (playing && !!fraction()),
       q = $("quality").value,
       preview = q === "auto" && motion;
     const width = q === "auto" ? (preview ? 720 : 1440) : Number(q),
@@ -367,7 +369,7 @@ async function localForecast(request) {
   ).json();
   const key = job.key;
   while (job.state === "loading") {
-    hourMessage(job.message + "…");
+    if (loadingHour || playing) hourMessage(job.message + "…");
     await new Promise((r) => setTimeout(r, 850));
     job = await (await fetch("/status/" + key)).json();
   }
@@ -385,7 +387,7 @@ async function localForecast(request) {
   };
 }
 function remember(step, data, group, path) {
-  // Keep at most eleven pairs of GPU weather textures. Terrain lives in
+  // Keep at most eleven sets of GPU weather textures. Terrain lives in
   // the shared bindings. Never retain the decompressed source volume here.
   const frame = {
     sun: data.sun[0],
@@ -396,8 +398,161 @@ function remember(step, data, group, path) {
     path,
   };
   frames.set(step, frame);
-  if (frames.size > 11) frames.delete(frames.keys().next().value);
+  if (!hosted || !globalThis.hasSeries)
+    chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
+  if (frames.size > 11) {
+    const stale = [...frames.keys()].find(
+      (k) => k !== live.step && k !== live.step + 1 && k !== step,
+    );
+    frames.delete(stale);
+  }
   return frame;
+}
+// Only one playback task may commit an hour. Stale downloads still populate
+// the cache when the user pauses or picks a different time during buffering.
+const pendingFrames = new Map();
+const chartTimes = live
+  ? steps.map((step) => Date.parse(scene.run) + step * 3600000)
+  : scene.times;
+function chooseChart(i, preview = false) {
+  if (!ready || busy || loadingHour) return;
+  const interrupted = playing || elapsed;
+  if (interrupted) stopPlay(true);
+  if (preview && live && !frames.has(steps[i])) {
+    if (interrupted) update();
+    return;
+  }
+  if (live && steps[i] === live.step) {
+    if (interrupted) update();
+    return;
+  }
+  hour(live ? steps[i] - live.step : i);
+}
+const chart = meteogram(
+  chartTimes,
+  scene.zone,
+  (i) => chooseChart(i),
+  (i) => chooseChart(i, true),
+);
+function pointValues([amount, temp, x, y, , rain]) {
+  const a = Math.sin(home * deg),
+    b = Math.cos(home * deg);
+  return [temp, x * a - y * b, x * b + y * a, rain, amount];
+}
+if (!live) chart.add(weather.map((row, i) => [i, pointValues(row)]));
+else if (hosted) {
+  globalThis.seriesReady.then((rows) => {
+    if (rows) chart.add(rows.entries());
+  });
+} else {
+  fetch("series.json")
+    .then((r) => r.json())
+    .then((rows) => chart.add(rows.map(([k, p]) => [steps.indexOf(k), p])))
+    .catch(() => {});
+}
+$("metMarker").style.width = 100 / chartTimes.length + "%";
+$("met").ontoggle = () => {
+  if ($("met").open) showTime();
+};
+let playing = false,
+  generation = 0,
+  elapsed = 0,
+  following = null;
+const first = live ? steps[0] : 0,
+  lastHour = live ? steps.at(-1) : sun.length - 1;
+const current = () => (live ? live.step : h);
+const fraction = () => (following && $("smooth").checked ? elapsed : 0);
+const canPlay = first !== lastHour;
+const localWarning =
+  live && !hosted
+    ? " · Each uncached hour can download about 760 MB on this Mac."
+    : "";
+function mixed(values, next) {
+  const f = fraction();
+  return f ? values.map((v, i) => v + (next[i] - v) * f) : values;
+}
+function showTime() {
+  const f = fraction();
+  const minutes = Math.floor(f * 60);
+  const t = Date.parse(scene.times[h]) + minutes * 60000;
+  $("clock").textContent =
+    (minutes ? formatTime(t) : buttons[h].textContent) + " " + zoneAt(t);
+  $("playNote").textContent =
+    (f
+      ? "Interpolated view · Readings and links at " + buttons[h].textContent
+      : $("speed").value +
+        " s per hour · " +
+        ($("smooth").checked ? "Smooth transitions" : "Hourly steps")) +
+    localWarning;
+  chart.mark((live ? steps.indexOf(current()) : h) + f, true);
+  $("progress").value = (current() - first + elapsed) / (lastHour - first || 1);
+  $("progress").hidden = !playing && !elapsed;
+}
+function playbackUI() {
+  $("play").hidden = $("playback").hidden = !canPlay;
+  $("play").disabled = !ready || busy || loadingHour || failed;
+  $("play").textContent = playing
+    ? "Ⅱ Pause"
+    : elapsed
+      ? "▶ Resume"
+      : current() === lastHour
+        ? "↻ Replay"
+        : "▶ Play";
+  showTime();
+}
+function stopPlay(reset = false) {
+  if (playing) hourMessage("");
+  playing = false;
+  generation++;
+  if (reset) {
+    elapsed = 0;
+    following = null;
+  }
+  playbackUI();
+}
+function getFrame(step) {
+  if (!live) return Promise.resolve({ sun: sun[step], weather: weather[step] });
+  if (frames.has(step)) return Promise.resolve(frames.get(step));
+  if (!pendingFrames.has(step)) {
+    const task = (async () => {
+      const data = hosted
+        ? await globalThis.loadForecast(step)
+        : await localForecast({ ...live, step });
+      if (![254, 375].includes(data.raw.byteLength / 4096))
+        throw Error("Incomplete weather volume.");
+      return remember(step, data, makeWeatherGroup(data.raw.buffer), data.path);
+    })().finally(() => pendingFrames.delete(step));
+    pendingFrames.set(step, task);
+  }
+  return pendingFrames.get(step);
+}
+function selectFrame(step, frame) {
+  elapsed = 0;
+  following = null;
+  if (!live) {
+    h = step;
+    return;
+  }
+  const url = hosted
+    ? viewLink(step)
+    : frame.path +
+      "?" +
+      new URLSearchParams({ bearing: az, pitch, fov, ...cameraSettings() });
+  history.replaceState(null, "", url);
+  live.step = step;
+  timeline.value = step;
+  scene.times[0] = new Date(Date.parse(scene.run) + 3600000 * step)
+    .toISOString()
+    .replace(".000Z", "Z");
+  sun[0] = frame.sun;
+  weather[0] = frame.weather;
+  snow[0] = frame.snow;
+  Object.assign(swath, frame.swath);
+  buttons[0].textContent = formatTime(scene.times[0]);
+  updateDate();
+  try {
+    sessionStorage.setItem("viewpoint", JSON.stringify(live));
+  } catch {}
 }
 async function stepView(n) {
   const step = live.step + n;
@@ -405,43 +560,12 @@ async function stepView(n) {
   loadingHour = true;
   timeline.value = step;
   controls();
-  const request = { ...live, step };
+  playbackUI();
   try {
-    let frame = frames.get(step);
-    if (!frame) {
+    if (!frames.has(step))
       hourMessage("Loading " + timeline.selectedOptions[0].textContent + "…");
-      const data = hosted
-        ? await globalThis.loadForecast(step)
-        : await localForecast(request);
-      if (data.raw.byteLength !== 64 * 64 * (121 * 2 + 12))
-        throw Error("Incomplete weather volume.");
-      frame = remember(
-        step,
-        data,
-        makeWeatherGroup(data.raw.buffer),
-        data.path,
-      );
-    }
-    const url = hosted
-      ? viewLink(step)
-      : frame.path +
-        "?" +
-        new URLSearchParams({ bearing: az, pitch, fov, ...cameraSettings() });
-    history.replaceState(null, "", url);
-    live.step = step;
-    scene.times[0] = new Date(Date.parse(scene.run) + 3600000 * step)
-      .toISOString()
-      .replace(".000Z", "Z");
-    sun[0] = frame.sun;
-    weather[0] = frame.weather;
-    snow[0] = frame.snow;
-    Object.assign(swath, frame.swath);
-    buttons[0].textContent = formatTime(scene.times[0]);
-    updateDate();
+    selectFrame(step, await getFrame(step));
     hourMessage("");
-    try {
-      sessionStorage.setItem("viewpoint", JSON.stringify(request));
-    } catch {}
   } catch (e) {
     hourMessage(e.message);
   } finally {
@@ -450,8 +574,88 @@ async function stepView(n) {
     update();
   }
 }
+async function play() {
+  const id = ++generation;
+  playing = true;
+  playbackUI();
+  hourMessage("");
+  try {
+    while (id === generation && !failed) {
+      const restart = current() === lastHour;
+      const step = restart ? first : current() + 1;
+      if (live && !steps.includes(step))
+        throw Error("The next forecast hour is unavailable.");
+      if (live && !frames.has(step))
+        hourMessage(
+          "Loading " + formatTime(Date.parse(scene.run) + step * 3600000) + "…",
+        );
+      const frame = await getFrame(step);
+      if (id !== generation) return;
+      hourMessage("");
+      if (!restart) {
+        following = frame;
+        // One additional archived hour can load while this interval plays.
+        if (hosted && steps.includes(step + 1))
+          getFrame(step + 1).catch(() => {});
+        let start = performance.now(),
+          minute = -1;
+        while (id === generation && !failed) {
+          const now = await raf();
+          if (id !== generation) return;
+          elapsed = Math.min(
+            1,
+            elapsed +
+              Math.max(0, now - start) / (1000 * Number($("speed").value)),
+          );
+          start = now;
+          if (elapsed >= 1) break;
+          if (Math.floor(elapsed * 60) !== minute) {
+            minute = Math.floor(elapsed * 60);
+            showTime();
+            $("pause").disabled =
+              !show || !air || mixed(weather[h], following.weather)[0] < 0.001;
+            if (fraction() && show && air)
+              $("label").textContent = "Interpolated weather";
+          }
+          if (fraction()) {
+            dirty = true;
+            if (!running) draw();
+          }
+        }
+      }
+      if (id !== generation || failed) return;
+      selectFrame(step, frame);
+      if (step === lastHour) stopPlay(true);
+      update();
+    }
+  } catch (e) {
+    if (id !== generation) return;
+    stopPlay(true);
+    hourMessage(e.message);
+    update();
+  }
+}
+$("play").onclick = () => {
+  if (playing) {
+    stopPlay();
+    update();
+  } else if (ready && !loadingHour && !busy) play();
+};
+$("speed").onchange = playbackUI;
+$("smooth").onchange = () => update();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && playing) {
+    stopPlay();
+    update();
+  }
+});
 function hour(n) {
-  if (live && !busy && n) return stepView(n);
+  if (busy || loadingHour) return;
+  if (playing || elapsed) {
+    stopPlay(true);
+    update();
+  }
+  if (live) return n ? stepView(n) : update();
   if (!busy) {
     h = clamp(n, 0, sun.length - 1);
     update();
@@ -479,6 +683,7 @@ $("clouds").onclick = () => {
   }
 };
 $("quality").onchange = () => update();
+$("rain").onchange = () => update();
 $("az").oninput = (e) => {
   if (!busy) {
     az = +e.target.value;
@@ -752,12 +957,13 @@ async function start() {
       addressModeW: "repeat",
     });
   const buf = dev.createBuffer({
-    size: 112,
+    size: 128,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
     half(Math.expm1(i / 20) / 1e4),
   );
+  const noRain = texture(new Uint16Array(2), 1, 1, 2);
   makeWeatherGroup = (r) => {
     const size = 2 * 64 * 64 * 121,
       vol = texture(
@@ -767,8 +973,24 @@ async function start() {
         121,
         "rg16float",
       ),
-      snowtex = texture(new Uint16Array(r, size), 64, 64, 6);
-    return dev.createBindGroup({
+      snowtex = texture(new Uint16Array(r, size, 4096 * 6), 64, 64, 6);
+    const rain =
+      r.byteLength === 4096 * 375
+        ? texture(
+            Uint16Array.from(new Uint8Array(r, 4096 * 254), (v) => lut[v]),
+            64,
+            64,
+            121,
+          )
+        : noRain;
+    return { vol, snowtex, rain };
+  };
+  let bound, left, right;
+  function bind(a, b) {
+    if (left === a && right === b) return bound;
+    left = a;
+    right = b;
+    return (bound = dev.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
       entries: [
         { buffer: buf },
@@ -777,12 +999,16 @@ async function start() {
         alps,
         peak,
         noise,
-        vol,
-        snowtex,
+        a.vol,
+        a.snowtex,
         photoView,
+        b.vol,
+        b.snowtex,
+        a.rain,
+        b.rain,
       ].map((resource, binding) => ({ binding, resource })),
-    });
-  };
+    }));
+  }
   const groups = await Promise.all(
     sun.map(async (_, i) => makeWeatherGroup(await raw("h" + i))),
   );
@@ -801,11 +1027,14 @@ async function start() {
       cv.width = w;
       cv.height = height;
     }
+    const f = fraction();
+    const light = mixed(sun[h], following?.sun);
+    const norm = f ? Math.hypot(...light) : 1;
     q.writeBuffer(
       buf,
       0,
       new Float32Array([
-        ...sun[h],
+        ...light.map((v) => v / norm),
         +show,
         (home - az) * deg,
         pitch * deg,
@@ -818,8 +1047,12 @@ async function start() {
         Math.sin(home * deg),
         Math.cos(home * deg),
         +(photo && !!maps),
-        0,
+        f,
         ...(maps ?? Array(12).fill(0)),
+        +($("rain").checked && show),
+        0,
+        0,
+        0,
       ]),
     );
     const cmd = dev.createCommandEncoder(),
@@ -834,7 +1067,10 @@ async function start() {
         ],
       });
     pass.setPipeline(pipe);
-    pass.setBindGroup(0, live ? frames.get(live.step).group : groups[h]);
+    const a = live ? frames.get(live.step).group : groups[h];
+    const b = f ? (live ? following.group : groups[h + 1]) : a;
+    $("rainOption").hidden = a.rain === noRain && b.rain === noRain;
+    pass.setBindGroup(0, bind(a, b));
     pass.draw(3);
     pass.end();
     q.submit([cmd.finish()]);
@@ -896,6 +1132,7 @@ async function start() {
 }
 async function benchmark() {
   if (!ready || busy || loadingHour) return;
+  stopPlay();
   busy = true;
   clearTimeout(timer);
   while (running) await raf();
@@ -1051,7 +1288,8 @@ function makeFlakes(dev, fmt) {
     token = 0;
   function tick(now) {
     token = 0;
-    if (!ready || !show || !air || weather[h][0] < 0.001 || busy || failed) {
+    const [amount, , east, north] = mixed(weather[h], following?.weather);
+    if (!ready || !show || !air || amount < 0.001 || busy || failed) {
       layer.hidden = true;
       last = 0;
       return;
@@ -1073,7 +1311,7 @@ function makeFlakes(dev, fmt) {
     }
     if (!paused) time += Math.min(0.08, (now - last) / 1000);
     last = now;
-    const [amount, , east, north] = weather[h];
+
     const distant = Math.min(120000, Math.round(390000 * amount));
     const nearby = Math.round(3200 * Math.sqrt(distant / 120000));
     dev.queue.writeBuffer(

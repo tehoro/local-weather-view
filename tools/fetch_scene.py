@@ -50,18 +50,16 @@ def batch(label, jobs):
 
 def forecast(run, step):
     jobs = []
-    variables = (
-        "QC QI QS TQC TQI TQS W_SNOW SNOWC SNOW_GSP H_SNOW T_2M U_10M V_10M".split()
-    )
+    variables = "QC QI QS QR TQC TQI TQS TQR W_SNOW SNOWC SNOW_GSP RAIN_GSP H_SNOW T_2M U_10M V_10M".split()
     for v in variables:
-        for k in [step - 1, step] if v == "SNOW_GSP" else [step]:
+        for k in [step - 1, step] if v in ("SNOW_GSP", "RAIN_GSP") else [step]:
             if k == 0:  # Accumulation since initialisation is zero at step zero.
                 continue
             valid = run + timedelta(hours=k)
             name = (
                 run.strftime("%Y%m%d%H/")
                 + f"{v}{k:02}"
-                + (".grb" if v in ("QC", "QI", "QS") else "")
+                + (".grb" if v in ("QC", "QI", "QS", "QR") else "")
             )
             stamp = "%Y-%m-%dT%H:%M:%SZ"
             jobs.append(
@@ -72,7 +70,12 @@ def forecast(run, step):
                     ),
                 )
             )
-    batch("ICON", jobs)
+    batch("ICON", [job for job in jobs if "/RAIN_GSP" not in job[0]])
+    # Rain is an optional chart series. A missing rain field must not block a scene.
+    try:
+        batch("Rain", [job for job in jobs if "/RAIN_GSP" in job[0]])
+    except RuntimeError as exc:
+        print(exc, flush=True)
 
 
 def terrain():

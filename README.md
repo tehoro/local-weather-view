@@ -4,7 +4,7 @@
 
 [Look across Grindelwald from 260 m above the village](https://tehoro.github.io/local-weather-view/view.html?lat=46.624&lon=8.041&axis=208&step=8&name=Grindelwald&fine=1&height=260&photo=1&bearing=278&pitch=-4&fov=68) with SWISSIMAGE aerial photography ©swisstopo. Aerial imagery loads on demand across Switzerland. Switch it off to compare.
 
-Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Open a view, change the hour and copy a link to share the camera position. The public map uses the archived forecast for 13 December 2026.
+Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Press Play for smooth transitions at five seconds per hour or choose an hour on the meteogram. Playback settings control speed and hourly stepping. Copy a link to share the camera position and selected whole hour. The public map uses the archived forecast for 13 December 2026.
 
 Look towards the Eiger from Grindelwald or the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.
 
@@ -40,7 +40,7 @@ The [local map selector](docs/selector.md#current-forecasts-on-your-own-machine)
 
 1. Reduce cold-start transfers and evaluate versioned public forecast updates.
 2. Open a Local View from a [Weather Explorer](https://weatherexplorer.neilgordon.me/) map selection. Keep the viewer usable independently.
-3. Add automatic hourly playback through a day, then optional movie export with forecast timestamps.
+3. Add optional movie export with forecast timestamps.
 4. Add regional providers as suitable open model and terrain data become available.
 
 ## Code and data

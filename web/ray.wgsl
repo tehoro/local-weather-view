@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3> }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f }
 @group(0) @binding(0) var<uniform> s:Settings;
 @group(0) @binding(1) var lin:sampler;
 @group(0) @binding(2) var rep:sampler;
@@ -8,6 +8,10 @@ struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4
 @group(0) @binding(6) var atm:texture_3d<f32>;
 @group(0) @binding(7) var ground:texture_3d<f32>;
 @group(0) @binding(8) var aerial:texture_2d_array<f32>;
+@group(0) @binding(9) var nextAir:texture_3d<f32>;
+@group(0) @binding(10) var nextGround:texture_3d<f32>;
+@group(0) @binding(11) var rain:texture_3d<f32>;
+@group(0) @binding(12) var nextRain:texture_3d<f32>;
 @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
  let p=array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));return vec4f(p[i],0,1);
 }
@@ -26,23 +30,43 @@ fn height(p:vec2f)->f32 {
  let h=textureSampleLevel(peak,lin,(pos+.5)/size,0.).x+baseHeight;
  return mix(v,h,smoothstep(0.,.15,a));
 }
-fn snow(p:vec3f)->f32 {
+fn coverage(p:vec3f, field:texture_3d<f32>)->f32 {
  let uv=(p.xy+32.5)/64.;
- let base=textureSampleLevel(ground,lin,vec3f(uv,.5/6.),0.).x;
- let line=textureSampleLevel(ground,lin,vec3f(uv,1.5/6.),0.).x;
- let w=textureSampleLevel(ground,lin,vec3f(uv,2.5/6.),0.).x;
+ let base=textureSampleLevel(field,lin,vec3f(uv,.5/6.),0.).x;
+ let line=textureSampleLevel(field,lin,vec3f(uv,1.5/6.),0.).x;
+ let w=textureSampleLevel(field,lin,vec3f(uv,2.5/6.),0.).x;
  let local=line/max(.0001,w);
  let cover=mix(base,smoothstep(local-.15,local+.15,p.z)*max(base,.65),w);
- let c=textureSampleLevel(ground,lin,vec3f(uv,4.5/6.),0.).x;
- let reg=textureSampleLevel(ground,lin,vec3f(uv,3.5/6.),0.).x/max(.0001,c);
- let z=textureSampleLevel(ground,lin,vec3f(uv,5.5/6.),0.).x;
+ let c=textureSampleLevel(field,lin,vec3f(uv,4.5/6.),0.).x;
+ let reg=textureSampleLevel(field,lin,vec3f(uv,3.5/6.),0.).x/max(.0001,c);
+ let z=textureSampleLevel(field,lin,vec3f(uv,5.5/6.),0.).x;
  let e=.15+.2*(1.-c);
  return mix(cover,max(cover,smoothstep(reg-e,reg+e,p.z)),smoothstep(.3,.6,p.z-z)*smoothstep(0.,.3,c)*(1.-w));
 }
+fn snow(p:vec3f)->f32 {
+ let a=coverage(p,ground);
+ if(s.geo.w==0.){return a;}
+ return mix(a,coverage(p,nextGround),s.geo.w);
+}
 fn noise(p:vec3f)->f32{return textureSampleLevel(tex,rep,p,0.).x-.5;}
-fn volume(p:vec3f)->vec2f{
+fn coordinates(p:vec3f)->vec3f{
  let z=min(p.z,8.)*10.+max(0.,p.z-8.)*5.;
- return textureSampleLevel(atm,lin,vec3f((p.xy+32.5)/64.,(z+.5)/121.),0.).xy*s.sun.w;
+ return vec3f((p.xy+32.5)/64.,(z+.5)/121.);
+}
+// Rainwater content in g/m³. Extinction in km^-1 using the
+// Stoelinga and Warner (1999) rain parameterisation.
+fn rainExtinction(p:vec3f)->f32{
+ if(s.options.x==0.){return 0.;}
+ let point=coordinates(p);
+ var mass=textureSampleLevel(rain,lin,point,0.).x;
+ if(s.geo.w>0.){mass=mix(mass,textureSampleLevel(nextRain,lin,point,0.).x,s.geo.w);}
+ return 2.24*pow(max(0.,mass),.75);
+}
+fn volume(p:vec3f)->vec2f{
+ let point=coordinates(p);
+ let a=textureSampleLevel(atm,lin,point,0.).xy;
+ if(s.geo.w==0.){return a*s.sun.w;}
+ return mix(a,textureSampleLevel(nextAir,lin,point,0.).xy,s.geo.w)*s.sun.w;
 }
 fn cloud(p:vec3f)->f32{
  let q=volume(p);return q.x+.11*q.y*s.screen.z;
@@ -135,8 +159,9 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
    }
    let rough=noise(hit*1.8)+.46*noise(hit*7.)+.17*noise(hit*24.);
    let rock=mix(vec3f(.066,.078,.062),vec3f(.22,.20,.18),smoothstep(2.,2.6,hit.z+rough*.25));
-   var albedo=mix(rock*(.88+.63*rough),vec3f(.86,.91,.94)*(.93+.12*rough),.92*snow(hit)*retention(n));
-   if(s.geo.z>0.){albedo=photograph(x,stop,n,snow(hit),albedo);}
+   let cover=snow(hit);
+   var albedo=mix(rock*(.88+.63*rough),vec3f(.86,.91,.94)*(.93+.12*rough),.92*cover*retention(n));
+   if(s.geo.z>0.){albedo=photograph(x,stop,n,cover,albedo);}
    bg=albedo*(day*vec3f(.18,.26,.41)*(.38+.72*n.z)+light*bright*exp(-shade*10.)*1.42);
    break;
   }
@@ -188,9 +213,11 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
   // Approximate scattering by falling snow in g/m3, integrated over distance in km.
   let snowExt=sampleAir.y*s.screen.z*3.0;
   let snowLight=day*vec3f(.37,.43,.52)+light*.18;
-  let total=ext+fog+snowExt;
+  let rainExt=rainExtinction(p);
+  let rainLight=day*vec3f(.24,.29,.35)+light*.12;
+  let total=ext+fog+snowExt+rainExt;
   let op=1.-exp(-total*step);
-  col+=tr*op*(ext*scatter+fog*haze+snowExt*snowLight)/total;
+  col+=tr*op*(ext*scatter+fog*haze+snowExt*snowLight+rainExt*rainLight)/total;
   tr*=1.-op;
   dist+=step;
  }

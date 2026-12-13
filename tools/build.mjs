@@ -46,7 +46,8 @@ const js = [
   read((input ? input + "/" : root) + "data.js", "utf8"),
   "const bundle=" + JSON.stringify(bundle) + ";",
   text("view.mjs").replace(/^export /gm, ""),
-  text("app.js").replace(/^import [^;]+;/m, ""),
+  text("meteogram.js").replace(/^export /gm, ""),
+  text("app.js").replace(/^import [^;]+;/gm, ""),
 ].join("\n");
 if (/\bimport\s|<\/script/i.test(js))
   throw Error("Check offline script dependencies");

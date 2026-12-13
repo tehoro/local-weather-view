@@ -55,7 +55,8 @@ def grid(c):
 
 def field(k):
     c = np.zeros_like(zc)
-    for var in ("QC", "QI", "QS"):
+    has_rain = Path(f"../QR{k:02}.grb").exists() and Path(f"../TQR{k:02}").exists()
+    for var in ["QC", "QI", "QS", "QR"] if has_rain else ["QC", "QI", "QS"]:
         q = read(f"{var}{k:02}.grb")
         assert q.shape == zc.shape
         col = read(f"T{var}{k:02}")[0]
@@ -64,7 +65,9 @@ def field(k):
         factor = np.divide(col, agg, out=np.ones_like(col), where=agg > 0.0001).clip(
             0.7, 1.3
         )
-        if var == "QS":
+        if var == "QR":
+            rainair = dens * factor
+        elif var == "QS":
             snowair = dens * factor
         else:
             c += dens * factor * (0.23 if var == "QI" else 1)
@@ -81,6 +84,15 @@ def field(k):
         .tobytes()
         + surf.tobytes()
     )
+    if has_rain:
+        rain = grid(rainair)
+        assert np.isfinite(rain).all()
+        raw += (
+            np.rint(np.log1p(np.maximum(0, rain) * 1e4) * 20)
+            .clip(0, 255)
+            .astype("u1")
+            .tobytes()
+        )
     Path(f"site/h{steps.index(k)}.gz").write_bytes(gzip.compress(raw, mtime=0))
     print("Packed forecast step", k)
 
