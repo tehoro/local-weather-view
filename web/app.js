@@ -28,8 +28,6 @@ function fail(e) {
 }
 addEventListener("unhandledrejection", (e) => fail(e.reason));
 addEventListener("error", (e) => fail(e.message));
-$("scrub").max = sun.length - 1;
-$("scrub").disabled = sun.length === 1;
 const formatTime = (t) =>
   new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
@@ -133,8 +131,10 @@ function controls() {
   $("next").disabled = timeline.disabled || !steps.includes(live.step + 1);
 }
 
-function viewLink(step) {
+function viewLink(step, minute = 0) {
   const url = new URL(location.href);
+  if (minute) url.searchParams.set("minute", minute);
+  else url.searchParams.delete("minute");
   for (const [key, value] of Object.entries({
     step,
     ...cameraSettings(),
@@ -146,7 +146,6 @@ function viewLink(step) {
   return url.href;
 }
 if (live) {
-  $("scrub").style.display = "none";
   $("hours").style.display = "none";
   timeline.setAttribute("aria-label", "Forecast hour");
   timeline.style.cssText = "flex:1;min-width:0;max-width:320px";
@@ -239,7 +238,6 @@ function sync() {
   playbackUI();
   if (fraction() && show && air)
     $("label").textContent = "Interpolated weather";
-  $("scrub").value = h;
   buttons.forEach((b, i) => b.setAttribute("aria-current", i === h));
   if (live) controls();
   else {
@@ -416,7 +414,7 @@ const chartTimes = live
   : scene.times;
 function chooseChart(i, preview = false) {
   if (!ready || busy || loadingHour) return;
-  const interrupted = playing || elapsed;
+  const interrupted = playing || elapsed || seeking !== null;
   if (interrupted) stopPlay(true);
   if (preview && live && !frames.has(steps[i])) {
     if (interrupted) update();
@@ -463,6 +461,22 @@ const first = live ? steps[0] : 0,
 const current = () => (live ? live.step : h);
 const fraction = () => (following && $("smooth").checked ? elapsed : 0);
 const canPlay = first !== lastHour;
+const bar = $("progress"),
+  origin = new Date(chartTimes[0]).getTime();
+const endMinute = (lastHour - first) * 60;
+let seeking = null,
+  seekTimer;
+$("seek").hidden = !canPlay;
+bar.max = endMinute;
+$("seekStart").textContent = formatTime(origin);
+$("seekEnd").textContent = formatTime(origin + endMinute * 60000);
+function positionBar(value) {
+  const t = origin + value * 60000;
+  const label = formatTime(t);
+  bar.value = value;
+  bar.setAttribute("aria-valuetext", label + " " + zoneAt(t));
+  $("seekTime").textContent = label;
+}
 const localWarning =
   live && !hosted
     ? " · Each uncached hour can download about 760 MB on this Mac."
@@ -473,24 +487,26 @@ function mixed(values, next) {
 }
 function showTime() {
   const f = fraction();
-  const minutes = Math.floor(f * 60);
+  const minutes = Math.floor(f * 60 + 1e-8);
   const t = Date.parse(scene.times[h]) + minutes * 60000;
   $("clock").textContent =
     (minutes ? formatTime(t) : buttons[h].textContent) + " " + zoneAt(t);
   $("playNote").textContent =
     (f
-      ? "Interpolated view · Readings and links at " + buttons[h].textContent
+      ? "Interpolated view · Readings at " + buttons[h].textContent
       : $("speed").value +
         " s per hour · " +
         ($("smooth").checked ? "Smooth transitions" : "Hourly steps")) +
     localWarning;
   chart.mark((live ? steps.indexOf(current()) : h) + f, true);
-  $("progress").value = (current() - first + elapsed) / (lastHour - first || 1);
-  $("progress").hidden = !playing && !elapsed;
+  bar.disabled = !ready || busy || loadingHour || failed;
+  bar.step = $("smooth").checked ? 1 : 60;
+  positionBar(seeking ?? (current() - first) * 60 + minutes);
 }
 function playbackUI() {
   $("play").hidden = $("playback").hidden = !canPlay;
-  $("play").disabled = !ready || busy || loadingHour || failed;
+  $("play").disabled =
+    !ready || busy || loadingHour || failed || seeking !== null;
   $("play").textContent = playing
     ? "Ⅱ Pause"
     : elapsed
@@ -501,7 +517,9 @@ function playbackUI() {
   showTime();
 }
 function stopPlay(reset = false) {
-  if (playing) hourMessage("");
+  if (playing || seeking !== null) hourMessage("");
+  seeking = null;
+  clearTimeout(seekTimer);
   playing = false;
   generation++;
   if (reset) {
@@ -574,6 +592,54 @@ async function stepView(n) {
     update();
   }
 }
+// Show cached pairs immediately. Avoid fetching every crossed hour while
+// dragging, especially in the local viewer where a new hour can start a job.
+function seekTime(value, commit = false) {
+  if (!ready || busy || loadingHour || failed) return;
+  const step = first + Math.floor(value / 60),
+    minute = value % 60;
+  const need = minute ? [step, step + 1] : [step];
+  const cached = !live || need.every((k) => frames.has(k));
+  const id = ++generation;
+  playing = false;
+  clearTimeout(seekTimer);
+  seeking = value;
+  playbackUI();
+  hourMessage(cached ? "" : "Loading " + $("seekTime").textContent + "…");
+  async function applyTime() {
+    try {
+      const [frame, next] = await Promise.all(need.map(getFrame));
+      if (id !== generation) return;
+      if (step !== current()) selectFrame(step, frame);
+      following = next ?? null;
+      elapsed = minute / 60;
+      seeking = null;
+      hourMessage("");
+      if (commit && hosted)
+        history.replaceState(null, "", viewLink(step, minute));
+      update(!commit);
+    } catch (e) {
+      if (id !== generation) return;
+      stopPlay();
+      hourMessage(e.message);
+      update();
+    }
+  }
+  if (commit || cached) applyTime();
+  else if (hosted) seekTimer = setTimeout(applyTime, 130);
+}
+bar.oninput = () => seekTime(bar.valueAsNumber);
+bar.onchange = () => seekTime(bar.valueAsNumber, true);
+bar.onpointerdown = () => {
+  if (playing) {
+    stopPlay();
+    update();
+  }
+};
+bar.onpointerup = bar.onpointercancel = () => {
+  // Releasing over the original minute sometimes fires no change event.
+  if (seeking !== null) seekTime(bar.valueAsNumber, true);
+};
 async function play() {
   const id = ++generation;
   playing = true;
@@ -642,7 +708,10 @@ $("play").onclick = () => {
   } else if (ready && !loadingHour && !busy) play();
 };
 $("speed").onchange = playbackUI;
-$("smooth").onchange = () => update();
+$("smooth").onchange = () => {
+  if (seeking !== null || (!playing && !$("smooth").checked)) stopPlay(true);
+  update();
+};
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && playing) {
     stopPlay();
@@ -651,7 +720,7 @@ document.addEventListener("visibilitychange", () => {
 });
 function hour(n) {
   if (busy || loadingHour) return;
-  if (playing || elapsed) {
+  if (playing || elapsed || seeking !== null) {
     stopPlay(true);
     update();
   }
@@ -663,7 +732,6 @@ function hour(n) {
 }
 $("prev").onclick = () => hour(h - 1);
 $("next").onclick = () => hour(h + 1);
-$("scrub").oninput = (e) => hour(+e.target.value);
 $("reset").onclick = () => {
   if (!busy) {
     az = home;
@@ -786,7 +854,7 @@ async function start() {
   $("share").onclick = async () => {
     const link = new URL(
       hosted
-        ? viewLink(live.step)
+        ? viewLink(live.step, Math.floor(fraction() * 60 + 1e-8))
         : shareURL(location.href, { az, pitch, fov, h }),
     );
     for (const [key, value] of Object.entries(cameraSettings()))
@@ -1099,6 +1167,15 @@ async function start() {
   animate = makeFlakes(dev, fmt);
   ready = true;
   update();
+  const initialMinute = Number(params.get("minute"));
+  if (
+    hosted &&
+    current() < lastHour &&
+    Number.isInteger(initialMinute) &&
+    initialMinute > 0 &&
+    initialMinute < 60
+  )
+    seekTime((current() - first) * 60 + initialMinute, true);
   if (imagery) {
     const note = $("photoNote");
     const credit = "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC";

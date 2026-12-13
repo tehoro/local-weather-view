@@ -170,9 +170,6 @@
       footer {
         font-size: 14px;
       }
-      #scrub {
-        display: none;
-      }
       .group {
         display: flex;
         gap: 8px;
@@ -182,10 +179,6 @@
       @media (max-width: 830px) {
         #hours {
           display: none;
-        }
-        #scrub {
-          display: block;
-          flex: 1;
         }
         body {
           font-size: 14px;
@@ -322,8 +315,14 @@
       #playback summary {color:#ade6ff}
       #playback .group {margin:8px 0}
       #playNote {color:#bdd2df;flex:1;min-width:210px}
-      #progress {height:4px;width:100%;accent-color:#97ddff;display:block;margin-top:6px}
-      #driftOption[hidden],#progress[hidden],#playback[hidden] {display:none}
+      #seek {display:flex;align-items:center;gap:10px;color:#b1c9d8;
+        font-size:14px;font-variant-numeric:tabular-nums;margin-top:6px}
+      #progress {flex:1;width:0;height:36px;touch-action:pan-y;margin:0;cursor:ew-resize}
+      #progress:focus-visible {outline:2px solid #a7e2ff;outline-offset:2px}
+      #seekTime {color:#a7e2ff;font-weight:650;min-width:4.4em;text-align:center;
+        border-radius:6px;background:#193041;padding:4px}
+      @media(max-width:580px){#seek {gap:6px;font-size:13px} #progress {height:42px}}
+      #driftOption[hidden],#seek[hidden],#playback[hidden] {display:none}
       @media(max-width:580px){nav {gap:6px} nav select {max-width:none!important;flex-basis:100%!important;order:2} #play{min-width:78px}}
       #met {background:#112330;border:1px solid #2b4556;border-radius:12px;padding:8px 12px; margin:8px 0; font-variant-numeric:tabular-nums}
       #met summary {display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;font-size:14px}
@@ -376,15 +375,15 @@
       <button id="play" disabled>▶ Play</button>
       <button id="prev">−1 h</button>
       <div id="hours"></div>
-      <input
-        id="scrub"
-        aria-label="Hour"
-        type="range"
-        min="0"
-        max="10"
-      /><button id="next">+1 h</button>
+      <button id="next">+1 h</button>
     </nav>
-    <progress id="progress" aria-label="Forecast playback" max="1" value="0" hidden></progress>
+    <div id="seek" hidden>
+      <span id="seekStart"></span>
+      <input id="progress" type="range" min="0" step="1" value="0" disabled
+        aria-label="Forecast time" aria-describedby="seekHelp" />
+      <span id="seekEnd"></span>
+      <output for="progress" id="seekTime" aria-live="off"></output>
+    </div>
     <div id="playback">
       <details>
         <summary>Playback settings</summary>
@@ -398,7 +397,7 @@
           <label id="driftOption" hidden><input type="checkbox" id="drift" checked> Gentle cloud motion</label>
           <label><input type="checkbox" id="spectral" checked> Dawn and dusk lighting</label>
         </div>
-        <small>Play starts at the selected hour and stops at the last. Replay starts at the first. Select an hour to exit playback. Shared links open at the selected whole hour.</small>
+        <small id="seekHelp">Click or drag the timeline to pause at a time. With smooth transitions on, use the arrow keys to move a minute at a time. Replay starts at the first hour.</small>
       </details>
       <span id="playNote"></span>
     </div>

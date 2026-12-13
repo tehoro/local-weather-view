@@ -46,7 +46,7 @@ To recreate the forecast archive from the original inputs, use `python tools/exp
 
 ## Playback and the hourly meteogram
 
-Play advances from the selected time to the last available hour. Replay starts at the first hour. Playback settings allow 1, 2, 3 (default), 5, 10, 15 or 30 seconds per hour. Turn off smooth transitions for discrete hourly frames. Loading can add time. Pause preserves the blend. Selecting a forecast hour ends playback. Links and figures use the preceding whole hour during a blend.
+Play advances from the selected time to the last available hour. Replay starts at the first hour. Playback settings allow 1, 2, 3 (default), 5, 10, 15 or 30 seconds per hour. Turn off smooth transitions for discrete hourly frames. Loading can add time. Pause preserves the blend. Selecting a forecast hour ends playback. Click or drag the timeline to pause, then use the left and right arrow keys to move one minute at a time. With smooth transitions off, the timeline snaps to whole hours. The public viewer includes the minute in copied links. Numerical readings still use the preceding hourly forecast.
 
 WebGPU interpolates cloud, rain and snow concentrations along each ray, the surface snow fraction, the sun direction and the illustrative snow particle inputs. This does not track cloud motion. The public viewer prepares one more hour ahead using a worker. The local selector loads each requested interval in turn and can transfer approximately 760 MB per uncached forecast hour on the Mac.
 
