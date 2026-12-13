@@ -291,7 +291,7 @@ def page(site):
             '<a href="/" id="back">← Choose location and hour</a> · <a href="/about.html">About &amp; credits</a><header>',
         )
         .replace(
-            "https://tehoro.github.io/local-weather-view/about.html", "/about.html"
+            "https://localweatherview.neilgordon.me/about.html", "/about.html"
         )
         .replace('src="app.js"', 'src="/app.js"')
         .encode()

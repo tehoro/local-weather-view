@@ -36,6 +36,7 @@ for (const path of [
   copyFileSync(path, root + path.split("/").at(-1));
 put("leaflet-license.txt", text("node_modules/leaflet/LICENSE"));
 put(".nojekyll", "");
+put("CNAME", "localweatherview.neilgordon.me");
 put(
   "weather/README.txt",
   "Source: MeteoSwiss. Derived ICON-CH1-EPS control fields for 13 December 2026 00 UTC. https://opendatadocs.meteoswiss.ch/general/terms-of-use",
@@ -73,7 +74,7 @@ put(
       '<a href="./" id="back">← Choose location and hour</a> · <a href="./about.html">About &amp; credits</a><header>',
     )
     .replace(
-      "https://tehoro.github.io/local-weather-view/about.html",
+      "https://localweatherview.neilgordon.me/about.html",
       "./about.html",
     )
     .replace("Zermatt village", "Camera")

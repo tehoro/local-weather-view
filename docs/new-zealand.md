@@ -2,7 +2,7 @@
 
 ## Public trial
 
-The [Cook Strait](https://tehoro.github.io/local-weather-view/?nz=1) and [national](https://tehoro.github.io/local-weather-view/?nz=5) views use a single [archived snapshot](https://github.com/tehoro/local-weather-view-nz). Run `python tools/export_wrf.py PATH_TO_COMPLETED_CYCLE OUTPUT_DIRECTORY` locally with netCDF4, NumPy and SciPy to reproduce the derived data. The cycle directory name must be YYYYMMDDHH in UTC. The published 2026121218 export totals 290 MB at 1 km and 147 MB at 5 km. This includes per-cell surface and layer winds and snowline estimates. Each grid is independent. The viewer fetches 24 × 24 cell tiles covering the camera, with six ten-minute or three hourly frames per volume file. It keeps two chunks in its worker and up to eleven GPU frames.
+The [Cook Strait](https://localweatherview.neilgordon.me/?nz=1) and [national](https://localweatherview.neilgordon.me/?nz=5) views use a single [archived snapshot](https://github.com/tehoro/local-weather-view-nz). Run `python tools/export_wrf.py PATH_TO_COMPLETED_CYCLE OUTPUT_DIRECTORY` locally with netCDF4, NumPy and SciPy to reproduce the derived data. The cycle directory name must be YYYYMMDDHH in UTC. The published 2026121218 export totals 290 MB at 1 km and 147 MB at 5 km. This includes per-cell surface and layer winds and snowline estimates. Each grid is independent. The viewer fetches 24 × 24 cell tiles covering the camera, with six ten-minute or three hourly frames per volume file. It keeps two chunks in its worker and up to eleven GPU frames.
 
 ## Future rolling publication
 

@@ -2,7 +2,7 @@
 
 ## Public archive
 
-[Open the map](https://tehoro.github.io/local-weather-view/). Type two or more letters for place suggestions, then click or tap a result or use the arrow keys and Enter. Escape closes the list. Decimal latitude and longitude are also accepted. Click **Aim on map**, then a second point to set the direction. A wedge shows the initial horizontal field of view. Use **ICON-CH1 coverage** to see the approximate model boundary. The native grid determines whether a camera is accepted.
+[Open the map](https://localweatherview.neilgordon.me/). Type two or more letters for place suggestions, then click or tap a result or use the arrow keys and Enter. Escape closes the list. Decimal latitude and longitude are also accepted. Click **Aim on map**, then a second point to set the direction. A wedge shows the initial horizontal field of view. Use **ICON-CH1 coverage** to see the approximate model boundary. The native grid determines whether a camera is accepted.
 
 The 00 UTC control run of 13 December 2026 is a fixed example with fifteen valid hours from 06:00 to 20:00 CET. Choose an hour, drag to turn and use **Copy view link** to share what you see. The link includes the original terrain orientation and current camera settings. It also includes the selected coordinates and label. Anyone with the link can read them.
 
@@ -52,7 +52,7 @@ WebGPU interpolates cloud, rain and snow concentrations along each ray, the surf
 
 The public meteogram uses one compressed surface tile per site. The local chart shows cached hours and fills as additional hours load. A dash indicates a missing value. Rain and snow are separate one-hour differences of RAIN_GSP and SNOW_GSP, expressed as hourly mean mm/h of water equivalent. Graupel is excluded. The hourly mean rain rate is separate from instantaneous rainwater in the renderer. Wind is the 10 m wind in km/h with direction from true north. Air temperature is at 2 m.
 
-Test with Chrome and playwright-core using `node tests/playback.cjs https://tehoro.github.io/local-weather-view/` and `node tests/meteogram.cjs https://tehoro.github.io/local-weather-view/`.
+Test with Chrome and playwright-core using `node tests/playback.cjs https://localweatherview.neilgordon.me/` and `node tests/meteogram.cjs https://localweatherview.neilgordon.me/`.
 
 ## Rain attenuation
 
@@ -62,7 +62,7 @@ The archived and newly generated selector views estimate rainwater concentration
 
 Both map viewers keep the camera, terrain textures and WebGPU pipeline alive while switching hours. The public viewer retains the native model grid and requests only the new weather tiles. The local viewer requests a processed volume and the corresponding readings from the loopback server. The previous picture stays visible until the new weather is ready. Each frame still uses the selected hour's sunlight, shadows, snow cover and atmospheric volume. The public viewer retains all fifteen visited hours and the local viewer keeps up to eleven until the viewer is closed or the location changes.
 
-Run `node tests/step.cjs https://tehoro.github.io/local-weather-view/` with the browser test dependencies to check a forward and backward change. The test checks canvas identity, terrain texture allocation, network requests, camera state and a repeat render. A local /v/ URL with a cached preceding hour can be supplied instead.
+Run `node tests/step.cjs https://localweatherview.neilgordon.me/` with the browser test dependencies to check a forward and backward change. The test checks canvas identity, terrain texture allocation, network requests, camera state and a repeat render. A local /v/ URL with a cached preceding hour can be supplied instead.
 
 ## Swiss aerial imagery
 
@@ -72,9 +72,9 @@ Within Switzerland the browser requests [SWISSIMAGE](https://www.swisstopo.admin
 
 The original Grindelwald example keeps its three prepacked eight-by-eight mosaics. Regenerate these optionally with `.venv/bin/python tools/grindelwald_imagery.py`. Without a pack the viewer requests tiles directly. Build the Pages viewer with `node tools/pages.mjs` after preparing the forecast archive.
 
-Use **Elevated view** and **Ground view** or adjust height between 2 and 500 metres. Grindelwald retains **Across the valley** and **Eiger**. Share links preserve height and imagery settings. The viewer reduces snow shading on steep slopes and estimates woodland from image colour. Trees and buildings are flat. Old shadows and snow may be visible. See [About & credits](https://tehoro.github.io/local-weather-view/about.html) for data sources, limitations and reuse terms.
+Use **Elevated view** and **Ground view** or adjust height between 2 and 500 metres. Grindelwald retains **Across the valley** and **Eiger**. Share links preserve height and imagery settings. The viewer reduces snow shading on steep slopes and estimates woodland from image colour. Trees and buildings are flat. Old shadows and snow may be visible. See [About & credits](https://localweatherview.neilgordon.me/about.html) for data sources, limitations and reuse terms.
 
-With playwright-core and Chrome, run `node tests/swiss.cjs https://tehoro.github.io/local-weather-view/` to check Swiss and foreign locations, a simulated outage and the About page. Run `node tests/aerial.cjs https://tehoro.github.io/local-weather-view/` for the Grindelwald presets and shared views.
+With playwright-core and Chrome, run `node tests/swiss.cjs https://localweatherview.neilgordon.me/` to check Swiss and foreign locations, a simulated outage and the About page. Run `node tests/aerial.cjs https://localweatherview.neilgordon.me/` for the Grindelwald presets and shared views.
 
 ## Browser cache regression check
 
