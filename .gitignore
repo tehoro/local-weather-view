@@ -1,0 +1,15 @@
+.DS_Store
+.cache/
+.env*
+.dev.vars*
+.wrangler/
+node_modules/
+dist/
+__pycache__/
+*.grib*
+*.grb
+*.part
+*.npy
+*.npz
+*.tif
+*.log

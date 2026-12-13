@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Local Weather View · Zermatt</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: auto;
+        max-width: 1530px;
+        background: #0c171f;
+        color: #f1f6fa;
+        font: 16px/1.45 system-ui;
+        padding: 15px 2vw;
+      }
+      h1 {
+        font-size: clamp(22px, 2.5vw, 33px);
+        line-height: 1.2;
+        letter-spacing: -0.025em;
+        margin: 0;
+      }
+      small,
+      summary,
+      footer,
+      .muted {
+        color: #a6bdce;
+      }
+      header,
+      nav,
+      .row {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      header {
+        margin-bottom: 12px;
+      }
+      #clock {
+        font-size: 25px;
+        font-weight: 600;
+      }
+      output,
+      #clock,
+      button {
+        font-variant-numeric: tabular-nums;
+      }
+      figure {
+        margin: 0;
+        position: relative;
+        background: #172d3b;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: clamp(280px, 61vh, 880px);
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      #msg {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 2em;
+        background: #142939ed;
+        white-space: pre-wrap;
+        overflow: auto;
+      }
+      #msg:empty {
+        display: none;
+      }
+      .hud {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        justify-content: space-between;
+        pointer-events: none;
+        gap: 6px;
+      }
+      .hud span {
+        border-radius: 8px;
+        background: #081922ba;
+        color: white;
+        font-size: 14px;
+        padding: 6px 11px;
+        backdrop-filter: blur(6px);
+      }
+      nav,
+      .row {
+        margin: 12px 0;
+      }
+      button,
+      select {
+        font: inherit;
+        padding: 9px 13px;
+        background: #1b3140;
+        border: 1px solid #36546a;
+        border-radius: 8px;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        border-color: #9fe2ff;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button[aria-current="true"] {
+        background: #a7e2ff;
+        color: #102637;
+      }
+      #hours {
+        flex: 1;
+        display: grid;
+        grid-template-columns: repeat(11, 1fr);
+        gap: 5px;
+      }
+      #hours button {
+        padding: 10px 0;
+      }
+      input {
+        accent-color: #97ddff;
+        cursor: pointer;
+        vertical-align: middle;
+        min-width: 0;
+      }
+      label {
+        white-space: nowrap;
+      }
+      #az {
+        flex: 1;
+        min-width: 110px;
+      }
+      #bearing {
+        min-width: 52px;
+      }
+      #zoom {
+        width: 115px;
+      }
+      #bench {
+        color: #a7e2ff;
+      }
+      #stats {
+        margin: 8px 0;
+        color: #bdeaff;
+      }
+      details {
+        margin: 14px 0;
+      }
+      a {
+        color: #ade6ff;
+      }
+      summary {
+        cursor: pointer;
+      }
+      footer {
+        font-size: 14px;
+      }
+      #scrub {
+        display: none;
+      }
+      .group {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      @media (max-width: 830px) {
+        #hours {
+          display: none;
+        }
+        #scrub {
+          display: block;
+          flex: 1;
+        }
+        body {
+          font-size: 14px;
+          padding: 10px;
+        }
+        button,
+        select {
+          padding: 9px;
+        }
+        canvas {
+          height: 48vh;
+        }
+        .hud span {
+          font-size: 12px;
+        }
+        .hud {
+          left: 5px;
+          right: 5px;
+          top: 5px;
+        }
+        #clock {
+          font-size: 20px;
+        }
+        #zoom {
+          width: 84px;
+        }
+        header {
+          gap: 6px;
+        }
+      }
+      #flakes[hidden] {
+        display: none !important;
+      }
+      #flakes {
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #label {
+        position: absolute;
+        bottom: 12px;
+        left: 12px;
+        background: #081922cf;
+        padding: 5px 10px;
+        border-radius: 7px;
+        font-size: 14px;
+        pointer-events: none;
+      }
+      #hours .wet {
+        box-shadow: inset 0 -4px #51bde6;
+      }
+      #village {
+        display: flex;
+        gap: 12px 24px;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 12px;
+        background: #132938;
+        border-radius: 10px;
+      }
+      #village small {
+        display: block;
+      }
+      #village strong {
+        font-size: 19px;
+      }
+      #village .group {
+        margin-left: auto;
+      }
+      canvas {
+        height: clamp(265px, 53vh, 820px);
+      }
+      @media (max-width: 830px) {
+        #village .group {
+          margin: 0;
+        }
+        canvas {
+          height: 43vh;
+        }
+      }
+      #line {
+        font-size: 14px;
+        background: #101f2b;
+        padding: 10px 15px;
+        border-radius: 10px;
+        margin-bottom: 10px;
+      }
+      #line table {
+        width: 100%;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        border-spacing: 0 3px;
+      }
+      #line td:first-child,
+      #line th:first-child {
+        text-align: left;
+      }
+      #line tr:nth-child(3) {
+        color: #a7e2ff;
+      }
+      #line summary {
+        color: #c8ebff;
+        font-weight: 500;
+      }
+      #line td {
+        padding: 0 3px;
+      }
+      #line small {
+        font-size: 13px;
+      }
+      @media (max-width: 650px) {
+        #line {
+          font-size: 12px;
+          padding: 7px;
+        }
+        #line table {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Local Weather View · Zermatt</h1>
+        <span class="muted"
+          >Archived ICON-CH1 · 00 UTC forecast · Sunday 13 December 2026</span
+        >
+      </div>
+      <div id="clock"></div>
+    </header>
+    <figure>
+      <canvas
+        id="view"
+        tabindex="0"
+        aria-label="Interactive mountain view. Drag to look around, scroll to zoom."
+      ></canvas
+      ><canvas id="flakes" hidden></canvas><span id="label"></span>
+      <div class="hud">
+        <span id="angle"></span><span id="rate">WebGPU</span>
+      </div>
+      <div id="msg">Preparing terrain and eleven forecast hours…</div>
+    </figure>
+    <nav>
+      <button id="prev">−1 h</button>
+      <div id="hours"></div>
+      <input
+        id="scrub"
+        aria-label="Hour"
+        type="range"
+        min="0"
+        max="10"
+      /><button id="next">+1 h</button>
+    </nav>
+    <div id="village">
+      <div><strong>Zermatt village</strong><small id="period"></small></div>
+      <div>
+        <strong id="amount"></strong><small>Snowfall · water equivalent</small>
+      </div>
+      <div><strong id="temp"></strong><small>Air temperature</small></div>
+      <div><strong id="depth"></strong><small>Snow on ground</small></div>
+      <div class="group">
+        <button id="fall">Hide falling snow</button
+        ><button id="pause">Pause flakes</button>
+      </div>
+    </div>
+    <div class="row">
+      <label for="az">Bearing</label
+      ><input id="az" type="range" min="0" max="360" step=".1" /><output
+        id="bearing"
+      ></output
+      ><button id="share" hidden>Copy view link</button
+      ><button id="reset">↺ Matterhorn</button
+      ><button id="clouds">Hide clouds</button>
+    </div>
+    <details id="line" open>
+      <summary id="summary"></summary>
+      <table aria-label="Snowfall along bearing">
+        <tbody id="transect"></tbody>
+      </table>
+      <small
+        >Ground samples along the centre bearing, including terrain hidden
+        behind ridges. Snowfall is in mm of water equivalent. Heights are ICON
+        grid averages.</small
+      >
+    </details>
+    <div class="row">
+      <label
+        >Field of view
+        <input id="zoom" type="range" min="16" max="95" step="1" />
+        <output id="fov"></output
+      ></label>
+      <div class="group">
+        <label for="quality">Quality</label
+        ><select id="quality">
+          <option value="auto">Adaptive</option>
+          <option value="640">640 px</option>
+          <option value="960">960 px</option>
+          <option value="1440">1440 px</option>
+          <option value="1920">1920 px</option></select
+        ><button id="bench">Test performance</button>
+      </div>
+    </div>
+    <div id="stats" role="status"></div>
+    <div class="muted">
+      Drag to look around · Scroll or pinch to zoom · ← / → change hour · R
+      returns to the summit
+    </div>
+    <details>
+      <summary id="device">WebGPU and forecast details</summary>
+      <p id="snow"></p>
+      <p>
+        The blue underline marks hours with forecast snow at the nearest village
+        cell. Close flakes illustrate the previous hour’s snowfall with slowed,
+        variable drift following the model wind direction. Twilight exposure is
+        lifted for clarity. Distant snow and cloud use instantaneous 3D fields
+        across the view. These can differ if a shower has passed. Flake sizes
+        and extinction are estimates. Temperature and snow depth apply at the
+        end of each hour. Fixed viewpoint in Zermatt at 1,609 m. The view is ray
+        traced on your device. Adaptive mode uses a lighter preview during
+        movement and refines it at rest. Flake animation pauses during
+        benchmarking. The test pans across the same arc twice at 16:9, timing
+        completed frames including browser scheduling. At fixed quality it runs
+        only that width. The live readout shows recent motion speed or the most
+        recent draw time when still.
+      </p>
+      <p>
+        Snow shading uses hourly snow cover, snow water equivalent and elevation
+        using the Weather Explorer method. Terrain is most detailed around the
+        Matterhorn. Snow on individual faces and cloud textures are
+        illustrative. Buildings, trees, rain shafts and graupel are omitted.
+        This is a model simulation, not a visibility or route assessment.
+      </p>
+    </details>
+    <footer>
+      Source:
+      <a
+        href="https://opendatadocs.meteoswiss.ch/e-forecast-data/e2-e3-numerical-weather-forecasting-model"
+        >MeteoSwiss</a
+      >
+      ICON-CH1-EPS · 13 Dec 2026 00 UTC control · 1 km · 80 levels ·
+      <a href="https://www.swisstopo.admin.ch/en/height-model-swissalti3d"
+        >©swisstopo swissALTI3D</a
+      >
+      · Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and ©
+      Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the
+      European Union and ESA; all rights reserved. ·
+      <a href="https://github.com/tehoro/local-weather-view">Source code</a>
+    </footer>
+    <script src="examples/zermatt/data.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

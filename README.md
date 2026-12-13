@@ -1,0 +1,40 @@
+# Local Weather View
+
+Look towards the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.
+
+[Download the single-file viewer](https://github.com/tehoro/local-weather-view/releases/download/v0.1.0/local-weather-view-zermatt.html) · [Architecture and experiments](docs/architecture.md)
+
+![Morning light on the Matterhorn as rendered from Zermatt at 09:00 CET](docs/preview.jpg)
+
+Open the saved HTML in a WebGPU-capable browser with hardware acceleration. The file works offline. Drag to turn, scroll or pinch to zoom, use the arrow keys to step by one hour and press **R** to face the summit again. Try **16:00 CET** for snow in the foreground.
+
+**Archived forecast** for Sunday 13 December 2026, 08:00–18:00 CET. The first release has one camera location and eleven hours from the 00 UTC ICON-CH1-EPS control run. The forecast does not update. Close flakes illustrate village snowfall over the preceding hour. Clouds and distant snow use instantaneous fields along each ray. Terrain detail is highest around the summit. The 1 km model cannot resolve snow on individual rock faces. This simulation omits buildings, trees, rain shafts and graupel.
+
+## Run locally
+
+Use Node 24 and Python 3. The viewer has no package dependencies.
+
+```sh
+npm test
+npm run build
+npm run serve
+```
+
+Visit [the local site](http://127.0.0.1:18746/) or open `dist/local-weather-view-zermatt.html`. The hosted version can copy a link with the current camera and time. Serve the contents of `web/` over HTTPS for remote use. Keep the gzip files as raw binary assets without HTTP Content-Encoding. The app decompresses them itself.
+
+For the optional browser test, install playwright-core locally with `npm install --no-save --no-package-lock playwright-core`. With Chrome installed, the server running and the offline build ready, run `node tests/browser.cjs` in another terminal.
+
+## Roadmap
+
+1. Test on-demand Swiss forecast extraction and terrain loading at a second viewpoint.
+2. Open a Local View from a [Weather Explorer](https://weatherexplorer.neilgordon.me/) map selection. Keep the viewer usable independently.
+3. Add automatic hourly playback through a day, then optional movie export with forecast timestamps.
+4. Add regional providers as suitable open model and terrain data become available.
+
+## Code and data
+
+[MIT](LICENSE) covers the code, including snow shading adapted from Neil Gordon’s Weather Explorer. The data retain their own terms. Keep the following credits with derived views.
+
+* Source: [MeteoSwiss](https://opendatadocs.meteoswiss.ch/general/terms-of-use) — ICON-CH1-EPS
+* [©swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) — swissALTI3D
+* Regional terrain [COP-DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.

@@ -1,0 +1,654 @@
+import { scene, readView, shareURL } from "./view.mjs";
+const $ = (id) => document.getElementById(id),
+  cv = $("view"),
+  deg = Math.PI / 180,
+  home = scene.bearing;
+let animate = () => {},
+  air = true,
+  paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let az = home,
+  pitch = 14.324,
+  fov = 43,
+  h = 10,
+  show = true,
+  ready = false,
+  busy = false,
+  drag = false,
+  running = false,
+  dirty = false,
+  timer,
+  render,
+  deviceName = "",
+  failed = false;
+
+function fail(e) {
+  failed = true;
+  $("msg").textContent = String(e);
+}
+addEventListener("unhandledrejection", (e) => fail(e.reason));
+addEventListener("error", (e) => fail(e.message));
+const buttons = sun.map((_, i) => {
+  const b = document.createElement("button");
+  b.textContent = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: scene.zone,
+  }).format(new Date(scene.times[i]));
+  if (weather[i][0] > 0) b.className = "wet";
+  b.onclick = () => hour(i);
+  $("hours").append(b);
+  return b;
+});
+const clamp = (v, l, u) => Math.min(u, Math.max(l, v));
+$("fall").onclick = () => {
+  if (!busy) {
+    air = !air;
+    update();
+  }
+};
+$("pause").onclick = () => {
+  paused = !paused;
+  update();
+};
+function sync() {
+  const [amount, temp, , , depth] = weather[h];
+  $("amount").textContent = (amount > 0 ? amount.toFixed(3) : "0") + " mm";
+  $("period").textContent = h + 7 + ":00–" + (h + 8) + ":00 CET";
+  $("temp").textContent = temp.toFixed(1) + " °C";
+  $("depth").textContent = depth.toFixed(1) + " cm";
+  $("fall").textContent = air ? "Hide falling snow" : "Show falling snow";
+  $("fall").disabled = !show;
+  $("pause").textContent = paused ? "Animate flakes" : "Pause flakes";
+  $("pause").disabled = !show || !air || amount === 0;
+  $("label").textContent = !show
+    ? "Terrain only"
+    : !air
+      ? "Falling snow hidden"
+      : amount > 0
+        ? "Illustrative flakes · past hour"
+        : "No village snowfall this hour";
+  animate();
+  az = ((az % 360) + 360) % 360;
+  pitch = clamp(pitch, -24, 77);
+  fov = clamp(fov, 16, 95);
+  $("clock").textContent = buttons[h].textContent + " CET";
+  $("scrub").value = h;
+  buttons.forEach((b, i) => b.setAttribute("aria-current", i === h));
+  $("prev").disabled = !h;
+  $("next").disabled = h === sun.length - 1;
+  const offset = (Math.round(az * 10) % 3600) * 5;
+  const ids = swath.cells.slice(offset, offset + 5);
+  const row = (key, items) =>
+    "<tr><th>" +
+    key +
+    "</th>" +
+    items.map((v) => "<td>" + v + "</td>").join("") +
+    "</tr>";
+  $("summary").textContent =
+    "Snowfall along " +
+    az.toFixed(1) +
+    "° · " +
+    buttons[h].textContent +
+    " CET";
+  $("transect").innerHTML =
+    row("Distance", ["Village", "2 km", "4 km", "6 km", "8.45 km"]) +
+    row(
+      "Model height",
+      ids.map((i) => swath.z[i] + " m"),
+    ) +
+    row(
+      "Past hour",
+      ids.map((i) =>
+        Math.max(0, swath.amount[h + 1][i] - swath.amount[h][i]).toFixed(3),
+      ),
+    ) +
+    row(
+      "Since 01:00",
+      ids.map((i) => swath.amount[h + 1][i].toFixed(2)),
+    );
+  $("angle").textContent =
+    az.toFixed(1) +
+    "° " +
+    ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(az / 45) % 8] +
+    "  ·  " +
+    (pitch >= 0 ? "+" : "") +
+    pitch.toFixed(1) +
+    "°";
+  $("az").value = az;
+  $("bearing").textContent = az.toFixed(1) + "°";
+  $("zoom").value = fov;
+  $("fov").textContent = Math.round(fov) + "°";
+  $("clouds").textContent = show ? "Hide clouds" : "Show clouds";
+  $("snow").textContent =
+    "Nearest ICON cells · Snow cover and depth · Zermatt (1,737 m) " +
+    snow[h][0] +
+    " / Matterhorn (3,670 m) " +
+    snow[h][1];
+}
+const raf = () => new Promise((r) => requestAnimationFrame(r));
+let times = [];
+function update(moving = false) {
+  if (busy) return;
+  sync();
+  drag = moving;
+  clearTimeout(timer);
+  if (moving) timer = setTimeout(() => update(false), 170);
+  dirty = true;
+  if (!running && ready) draw();
+}
+async function draw() {
+  running = true;
+  while (dirty && !busy && !failed) {
+    await raf();
+    if (busy) break;
+    dirty = false;
+    const motion = drag,
+      q = $("quality").value,
+      preview = q === "auto" && motion;
+    const width = q === "auto" ? (preview ? 720 : 1440) : Number(q),
+      height = Math.round((width * cv.clientHeight) / cv.clientWidth);
+    const ms = await render(width, height, preview);
+    animate();
+    const now = performance.now();
+    times = times.filter((t) => now - t < 650);
+    times.push(now);
+    $("rate").textContent =
+      width +
+      " × " +
+      height +
+      " · " +
+      (motion && times.length > 2
+        ? Math.round(((times.length - 1) * 1000) / (now - times[0])) + " fps"
+        : ms.toFixed(1) + " ms");
+  }
+  running = false;
+}
+function hour(n) {
+  if (!busy) {
+    h = clamp(n, 0, sun.length - 1);
+    update();
+  }
+}
+$("prev").onclick = () => hour(h - 1);
+$("next").onclick = () => hour(h + 1);
+$("scrub").oninput = (e) => hour(+e.target.value);
+$("reset").onclick = () => {
+  if (!busy) {
+    az = home;
+    pitch = 14.324;
+    fov = 43;
+    update();
+  }
+};
+$("clouds").onclick = () => {
+  if (!busy) {
+    show = !show;
+    update();
+  }
+};
+$("quality").onchange = () => update();
+$("az").oninput = (e) => {
+  if (!busy) {
+    az = +e.target.value;
+    update(true);
+  }
+};
+$("zoom").oninput = (e) => {
+  if (!busy) {
+    fov = +e.target.value;
+    update(true);
+  }
+};
+addEventListener("keydown", (e) => {
+  if (busy || ["SELECT", "INPUT"].includes(e.target.tagName)) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    hour(h + (e.key === "ArrowLeft" ? -1 : 1));
+  }
+  if (e.key.toLowerCase() === "r") $("reset").click();
+});
+const ptr = new Map();
+cv.onpointerdown = (e) => {
+  if (!busy) {
+    cv.setPointerCapture(e.pointerId);
+    ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  }
+};
+cv.onpointermove = (e) => {
+  if (busy || !ptr.has(e.pointerId)) return;
+  const [x, y] = ptr.get(e.pointerId),
+    a = e.clientX,
+    b = e.clientY;
+  if (ptr.size === 1) {
+    az -= ((a - x) * fov) / cv.clientWidth;
+    pitch += ((b - y) * fov) / cv.clientWidth;
+  } else {
+    const [u, v] = [...ptr].find(([id]) => id !== e.pointerId)[1];
+    fov *= Math.hypot(u - x, v - y) / Math.max(1, Math.hypot(u - a, v - b));
+  }
+  ptr.set(e.pointerId, [a, b]);
+  update(true);
+};
+cv.onlostpointercapture =
+  cv.onpointercancel =
+  cv.onpointerup =
+    (e) => {
+      if (ptr.delete(e.pointerId)) update();
+    };
+cv.onwheel = (e) => {
+  e.preventDefault();
+  if (!busy) {
+    fov *= Math.exp(clamp(e.deltaY, -90, 90) * 0.0018);
+    update(true);
+  }
+};
+addEventListener("resize", () => update(true));
+async function raw(name) {
+  let bytes;
+  if (typeof bundle === "undefined") {
+    const response = await fetch("examples/zermatt/" + name + ".gz");
+    if (!response.ok) throw Error("Cannot load " + name);
+    bytes = await response.blob();
+  } else
+    bytes = new Blob([
+      Uint8Array.from(atob(bundle[name]), (c) => c.charCodeAt(0)),
+    ]);
+  const header = new Uint8Array(await bytes.slice(0, 2).arrayBuffer());
+  if (header[0] !== 31 || header[1] !== 139) return bytes.arrayBuffer();
+  return new Response(
+    bytes.stream().pipeThrough(new DecompressionStream("gzip")),
+  ).arrayBuffer();
+}
+async function start() {
+  try {
+    ({ az, pitch, fov, h } = readView(location.href));
+  } catch (err) {
+    $("msg").textContent = err.message + " ";
+    const link = document.createElement("a");
+    link.href = location.pathname;
+    link.textContent = "Open Zermatt instead";
+    $("msg").append(link);
+    return;
+  }
+  $("share").hidden = location.protocol === "file:";
+  $("share").onclick = async () => {
+    const url = shareURL(location.href, { az, pitch, fov, h });
+    try {
+      await navigator.clipboard.writeText(url);
+      $("stats").textContent = "View link copied.";
+    } catch {
+      window.prompt("Copy this link", url);
+    }
+  };
+
+  sync();
+  if (!navigator.gpu)
+    throw Error(
+      "WebGPU is unavailable here. Open the saved HTML file in a current Chrome browser with hardware acceleration enabled.",
+    );
+  const a = await navigator.gpu.requestAdapter();
+  if (!a)
+    throw Error(
+      "No WebGPU adapter found. Try Chrome with hardware acceleration enabled.",
+    );
+  const dev = await a.requestDevice(),
+    q = dev.queue,
+    ctx = cv.getContext("webgpu"),
+    fmt = navigator.gpu.getPreferredCanvasFormat();
+  deviceName = [
+    a.info.vendor,
+    a.info.architecture,
+    a.info.description,
+    a.info.isFallbackAdapter ? "software fallback" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  $("device").textContent = "WebGPU · " + deviceName + " · Forecast details";
+  dev.onuncapturederror = (e) => fail(e.error.message);
+  dev.lost.then((i) =>
+    fail("GPU connection lost. Reload the page. " + i.message),
+  );
+  ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
+  const code =
+    typeof bundle === "undefined"
+      ? await (await fetch("ray.wgsl")).text()
+      : bundle.shader;
+  const module = dev.createShaderModule({ code });
+  const errs = (await module.getCompilationInfo()).messages.filter(
+    (m) => m.type === "error",
+  );
+  if (errs.length)
+    throw Error(errs.map((m) => m.lineNum + " " + m.message).join("\n"));
+  const pipe = await dev.createRenderPipelineAsync({
+    layout: "auto",
+    vertex: { module, entryPoint: "vs" },
+    fragment: { module, entryPoint: "fs", targets: [{ format: fmt }] },
+  });
+  function texture(data, w, h, d = 1, fmt = "r16float") {
+    const size = [w, h, d],
+      t = dev.createTexture({
+        size,
+        format: fmt,
+        dimension: d === 1 ? "2d" : "3d",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      });
+    q.writeTexture(
+      { texture: t },
+      data,
+      {
+        bytesPerRow: w * data.BYTES_PER_ELEMENT * (fmt === "rg16float" ? 2 : 1),
+        rowsPerImage: h,
+      },
+      size,
+    );
+    return t.createView();
+  }
+  // Convert metres and cloud samples to positive IEEE half floats.
+  const f = new Float32Array(1),
+    u = new Uint32Array(f.buffer);
+  function half(v) {
+    if (v < 0.00006103515625) return Math.round(v * 16777216);
+    f[0] = v;
+    return ((u[0] + 4096) >>> 13) - 114688;
+  }
+  const relative = Uint16Array.from({ length: 65536 }, (_, i) => {
+    const v = (i << 16) >> 16;
+    return half(Math.abs(v) / 1000) | (v < 0 ? 32768 : 0);
+  });
+  const heights = Uint16Array.from({ length: 5500 }, (_, i) => half(i / 1000));
+  async function land(name, w, height) {
+    const delta = new Int16Array(await raw(name)),
+      bits = new Uint16Array(delta.buffer);
+    for (let i = 0; i < bits.length;) {
+      let z = 0;
+      for (let x = 0; x < w; x++, i++) {
+        z += delta[i];
+        bits[i] = name === "peak" ? relative[z & 65535] : heights[z];
+      }
+    }
+    if (name === "peak") {
+      for (let y = -240; y <= 240; y++)
+        for (let x = -240; x <= 240; x++)
+          if (x * x + y * y < 57600) {
+            const i = (y + 2048) * w + x + 2048;
+            // The extra three precision bits in the village are a factor of eight.
+            const mag = bits[i] & 32767;
+            if (mag) bits[i] = (bits[i] & 32768) | (mag - 3072);
+          }
+    }
+    return texture(bits, w, height);
+  }
+  const alps = await land("alps", 2048, 2048),
+    peak = await land("peak", 6144, 4096),
+    noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
+  const lin = dev.createSampler({ magFilter: "linear", minFilter: "linear" }),
+    rep = dev.createSampler({
+      magFilter: "linear",
+      minFilter: "linear",
+      addressModeU: "repeat",
+      addressModeV: "repeat",
+      addressModeW: "repeat",
+    });
+  const buf = dev.createBuffer({
+    size: 48,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const lut = Uint16Array.from({ length: 256 }, (_, i) =>
+    half(Math.expm1(i / 20) / 1e4),
+  );
+  const groups = await Promise.all(
+    sun.map(async (_, i) => {
+      const r = await raw("h" + i),
+        size = 2 * 64 * 64 * 121,
+        vol = texture(
+          Uint16Array.from(new Uint8Array(r, 0, size), (v) => lut[v]),
+          64,
+          64,
+          121,
+          "rg16float",
+        ),
+        snowtex = texture(new Uint16Array(r, size), 64, 64, 6);
+      return dev.createBindGroup({
+        layout: pipe.getBindGroupLayout(0),
+        entries: [
+          { buffer: buf },
+          lin,
+          rep,
+          alps,
+          peak,
+          noise,
+          vol,
+          snowtex,
+        ].map((resource, binding) => ({ binding, resource })),
+      });
+    }),
+  );
+  render = async (w, height, low) => {
+    const start = performance.now();
+    if (cv.width !== w || cv.height !== height) {
+      cv.width = w;
+      cv.height = height;
+    }
+    q.writeBuffer(
+      buf,
+      0,
+      new Float32Array([
+        ...sun[h],
+        +show,
+        (home - az) * deg,
+        pitch * deg,
+        2 * Math.tan((fov * deg) / 2),
+        +low,
+        w,
+        height,
+        +air,
+        0,
+      ]),
+    );
+    const cmd = dev.createCommandEncoder(),
+      pass = cmd.beginRenderPass({
+        colorAttachments: [
+          {
+            view: ctx.getCurrentTexture().createView(),
+            loadOp: "clear",
+            storeOp: "store",
+            clearValue: [0, 0, 0, 1],
+          },
+        ],
+      });
+    pass.setPipeline(pipe);
+    pass.setBindGroup(0, groups[h]);
+    pass.draw(3);
+    pass.end();
+    q.submit([cmd.finish()]);
+
+    await q.onSubmittedWorkDone();
+    return performance.now() - start;
+  };
+  await render(960, 540, true);
+  if (failed) return;
+  $("msg").textContent = "";
+  animate = makeFlakes(dev, fmt);
+  ready = true;
+  update();
+}
+async function benchmark() {
+  if (!ready || busy) return;
+  busy = true;
+  clearTimeout(timer);
+  while (running) await raf();
+  animate();
+  const prev = az,
+    mode = $("quality").value,
+    results = [];
+  try {
+    for (const width of mode === "auto" ? [720, 1440] : [+mode]) {
+      const low = width === 720,
+        ht = Math.round((width * 9) / 16);
+      $("stats").textContent = "Testing " + width + " × " + ht + "…";
+      const ms = [];
+      let begin;
+      for (let i = -4; i < 60; i++) {
+        await raf();
+        az = home + 16 * Math.sin((2 * Math.PI * i) / 60);
+        sync();
+        if (i === 0) begin = performance.now();
+        const elapsed = await render(width, ht, low);
+        if (i >= 0) ms.push(elapsed);
+      }
+      const fps = 59000 / (performance.now() - begin);
+      ms.sort((a, b) => a - b);
+      results.push(
+        width +
+          " × " +
+          ht +
+          (low ? " preview" : " full") +
+          " · " +
+          fps.toFixed(1) +
+          " fps · median " +
+          ms[30].toFixed(1) +
+          " ms · p95 " +
+          ms[56].toFixed(1) +
+          " ms",
+      );
+    }
+    $("stats").textContent =
+      buttons[h].textContent +
+      " CET · " +
+      (show ? "Clouds on" : "Terrain only") +
+      " — " +
+      results.join("   /   ");
+  } finally {
+    busy = false;
+    az = prev;
+    update();
+  }
+}
+$("bench").onclick = benchmark;
+start().catch(fail);
+
+// Draw wind-advected snow in a local 3D volume. The distant snow stays in the ray marcher.
+function makeFlakes(dev, fmt) {
+  const layer = $("flakes"),
+    context = layer.getContext("webgpu");
+  context.configure({ device: dev, format: fmt, alphaMode: "premultiplied" });
+  const code = `
+ struct Inputs{cam:vec4f,wind:vec4f,size:vec4f}
+ @group(0) @binding(0) var<uniform> u:Inputs;
+ struct Vertex{@builtin(position) clip:vec4f,@location(0) xy:vec2f,@location(1) alpha:f32}
+ fn rand(a:u32)->f32{
+   var x=a*1664525u+1013904223u;x^=x>>16u;x*=2246822519u;x^=x>>13u;
+   return f32(x)/4294967296.;
+ }
+ @vertex fn vs(@builtin(vertex_index) j:u32,@builtin(instance_index) i:u32)->Vertex{
+   let r=i*7u;
+   let seed=vec3f(rand(r),rand(r+1u),rand(r+2u));
+   // Slow the foreground display while keeping the model wind bearing.
+   let t=u.wind.z;
+   let phase=6.283185*rand(r+3u);
+   let spin=6.283185*rand(r+17u);
+   let freq=.55+.61*rand(r+19u);
+   let wind=u.wind.xy*(.026+.035*rand(r+4u));
+   let fall=.085+.095*rand(r+5u);
+   let sweep=vec2f(sin(t*.42+seed.y*4.),cos(t*.53+seed.x*3.))*.084;
+   let drift=vec2f(sin(freq*t+phase),cos(.87*freq*t+spin))*(.065+.075*rand(r+26u));
+   let swirl=vec2f(cos(1.93*freq*t+spin),sin(1.57*freq*t+phase))*.025;
+   let lift=.044*sin(t*freq+spin)+.016*cos(t*1.72*freq+phase);
+   let p=(fract(seed+vec3f(t*wind+sweep+drift+swirl,lift-t*fall)/16.)-.5)*16.;
+   let dir=vec2f(cos(u.cam.x),sin(u.cam.x));
+   let forward=dot(dir,p.xy);
+   let depth=forward*cos(u.cam.y)+p.z*sin(u.cam.y);
+   let pos=vec2f(dot(p.xy,vec2f(dir.y,-dir.x)),p.z*cos(u.cam.y)-forward*sin(u.cam.y));
+   let corner=array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3))[j];
+   let scale=2./(max(.15,depth)*u.cam.z);
+   let radius=clamp((.0013+.003*rand(r+6u))*scale*u.size.x*.5,1.15,5.);
+   let aspect=u.size.x/u.size.y;
+   let clip=pos*scale*vec2f(1.,aspect)+corner*vec2f(1.,1.08)*radius*2./u.size.xy;
+   let alpha=(1.-smoothstep(2.,8.,length(p)))*smoothstep(.55,1.35,depth)*(.55+.4*rand(r+3u));
+   return Vertex(vec4f(clip,0.,1.),corner,alpha);
+ }
+ @fragment fn fs(in:Vertex)->@location(0) vec4f {
+   let a=in.alpha*(1.-smoothstep(.05,1.,length(in.xy)));
+   return vec4f(vec3f(.89,.95,1.)*a,a);
+ }`;
+  const mod = dev.createShaderModule({ code });
+  const blend = {
+    srcFactor: "one",
+    dstFactor: "one-minus-src-alpha",
+    operation: "add",
+  };
+  const pipeline = dev.createRenderPipeline({
+    layout: "auto",
+    vertex: { module: mod, entryPoint: "vs" },
+    fragment: {
+      module: mod,
+      entryPoint: "fs",
+      targets: [{ format: fmt, blend: { color: blend, alpha: blend } }],
+    },
+  });
+  const buffer = dev.createBuffer({
+    size: 48,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const group = dev.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer } }],
+  });
+  let last = 0,
+    time = 0,
+    token = 0;
+  function tick(now) {
+    token = 0;
+    if (!ready || !show || !air || !weather[h][0] || busy || failed) {
+      layer.hidden = true;
+      last = 0;
+      return;
+    }
+    layer.hidden = false;
+    if (layer.width !== cv.width || layer.height !== cv.height) {
+      layer.width = cv.width;
+      layer.height = cv.height;
+    }
+    if (!paused) time += Math.min(0.08, (now - last) / 1000);
+    last = now;
+    const [amount, , east, north] = weather[h];
+    dev.queue.writeBuffer(
+      buffer,
+      0,
+      new Float32Array([
+        (home - az) * deg,
+        pitch * deg,
+        2 * Math.tan((fov * deg) / 2),
+        0,
+        east,
+        north,
+        time,
+        0,
+        layer.width,
+        layer.height,
+        0,
+        0,
+      ]),
+    );
+    const cmd = dev.createCommandEncoder(),
+      pass = cmd.beginRenderPass({
+        colorAttachments: [
+          {
+            view: context.getCurrentTexture().createView(),
+            loadOp: "clear",
+            clearValue: [0, 0, 0, 0],
+            storeOp: "store",
+          },
+        ],
+      });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.draw(3, Math.round(390000 * amount));
+    pass.end();
+    dev.queue.submit([cmd.finish()]);
+    if (!paused) token = requestAnimationFrame(tick);
+  }
+  return () => {
+    if (!token) token = requestAnimationFrame(tick);
+  };
+}

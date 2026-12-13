@@ -1,0 +1,154 @@
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f }
+@group(0) @binding(0) var<uniform> s:Settings;
+@group(0) @binding(1) var lin:sampler;
+@group(0) @binding(2) var rep:sampler;
+@group(0) @binding(3) var alps:texture_2d<f32>;
+@group(0) @binding(4) var peak:texture_2d<f32>;
+@group(0) @binding(5) var tex:texture_3d<f32>;
+@group(0) @binding(6) var atm:texture_3d<f32>;
+@group(0) @binding(7) var ground:texture_3d<f32>;
+@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+ let p=array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));return vec4f(p[i],0,1);
+}
+fn height(p:vec2f)->f32 {
+ let v=textureSampleLevel(alps,lin,(p/.018+1024.5)/2048.,0.).x;
+ let a=min(min(p.x+5.12,10.23-p.x),5.11-abs(p.y));
+ if(a<0.){return v;}
+ let h=textureSampleLevel(peak,lin,(p/.0025+vec2f(2048.5))/vec2f(6144,4096),0.).x+1.605;
+ return mix(v,h,smoothstep(0.,.15,a));
+}
+fn snow(p:vec3f)->f32 {
+ let uv=(p.xy+32.5)/64.;
+ let base=textureSampleLevel(ground,lin,vec3f(uv,.5/6.),0.).x;
+ let line=textureSampleLevel(ground,lin,vec3f(uv,1.5/6.),0.).x;
+ let w=textureSampleLevel(ground,lin,vec3f(uv,2.5/6.),0.).x;
+ let local=line/max(.0001,w);
+ let cover=mix(base,smoothstep(local-.15,local+.15,p.z)*max(base,.65),w);
+ let c=textureSampleLevel(ground,lin,vec3f(uv,4.5/6.),0.).x;
+ let reg=textureSampleLevel(ground,lin,vec3f(uv,3.5/6.),0.).x/max(.0001,c);
+ let z=textureSampleLevel(ground,lin,vec3f(uv,5.5/6.),0.).x;
+ let e=.15+.2*(1.-c);
+ return mix(cover,max(cover,smoothstep(reg-e,reg+e,p.z)),smoothstep(.3,.6,p.z-z)*smoothstep(0.,.3,c)*(1.-w));
+}
+fn noise(p:vec3f)->f32{return textureSampleLevel(tex,rep,p,0.).x-.5;}
+fn volume(p:vec3f)->vec2f{
+ let z=min(p.z,8.)*10.+max(0.,p.z-8.)*5.;
+ return textureSampleLevel(atm,lin,vec3f((p.xy+32.5)/64.,(z+.5)/121.),0.).xy*s.sun.w;
+}
+fn cloud(p:vec3f)->f32{
+ let q=volume(p);return q.x+.11*q.y*s.screen.z;
+}
+fn sky(d:vec3f,day:f32,warm:f32)->vec3f {
+ let mu=clamp(dot(d,s.sun.xyz),0.,1.);
+ let h=max(0.,d.z);
+ var b=mix(vec3f(.62,.81,1.1),vec3f(.009,.15,.46),1.-exp(-5.*h));
+ b=mix(b,vec3f(.96,.485,.234)*(.47+.6*mu)+vec3f(.1,.06,.09),exp(-abs(s.sun.z)*6.-5.*h));
+ let glow=mix(vec3f(1.,.97,.86),vec3f(1.,.42,.125),warm);
+ return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)+1.1*pow(mu,600.)+5.*pow(mu,7800.)))+glow*30.*smoothstep(.999979,.999993,mu)*smoothstep(-.012,.004,s.sun.z);
+}
+@fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{
+ let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
+ let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
+ let d=normalize(vec3f(dir*(cos(s.cam.y)+uv.y*sin(s.cam.y))+vec2f(dir.y,-dir.x)*uv.x,sin(s.cam.y)-uv.y*cos(s.cam.y)));
+ let eye=vec3f(0,0,1.609);
+ let sun=s.sun.xyz;
+ let day=.065+.935*smoothstep(-.105,.135,sun.z);
+ let warm=exp(-max(0.,sun.z)*6.);
+ let light=mix(vec3f(1.,.976,.92),vec3f(1.35,.57,.23),warm)*smoothstep(-.035,.16,sun.z);
+ let mu=max(0.,dot(sun,d));
+ let low=s.cam.w>0.;
+ var bg=sky(d,day,warm);
+ var stop=30.;
+ var t=.003;
+ var last=0.;
+ for(var i=0;i<480;i++){
+  let p=eye+t*d;
+  if(t>17.8 || p.z>4.85){break;}
+  let gap=p.z-height(p.xy)+t*t/12742.;
+  if(gap<0.){
+   for(var j=0;j<7;j++){
+    let mid=(last+t)*.5;
+    let a=eye+d*mid;
+    if(a.z<height(a.xy)-mid*mid/12742.){t=mid;}else{last=mid;}
+   }
+   stop=t;
+   let hit=eye+d*t;
+   let x=hit.xy;
+   let delta=select(.009,.0027,x.x> -5. && x.x<10. && abs(x.y)<5.);
+   let e=vec2f(delta,0.);
+   let n=normalize(vec3f(height(x-e)-height(x+e),height(x-e.yx)-height(x+e.yx),2.*delta));
+   var bright=max(0.,dot(n,sun));
+   var shade=0.;
+   if(bright>0. && sun.z>0.){
+    for(var k=.025;k<14.;k+=select(.027,.06,low)+k*.028){
+     let q=hit+sun*k;
+     if(q.z>4.8 || max(abs(q.x),abs(q.y))>18.){break;}
+     if(q.z<height(q.xy)-.007){bright*=.025;break;}
+    }
+    for(var k=.2;k<19.;k+=.48){shade+=cloud(hit+sun*k);}
+   }
+   let rough=noise(hit*1.8)+.46*noise(hit*7.)+.17*noise(hit*24.);
+   let rock=mix(vec3f(.066,.078,.062),vec3f(.22,.20,.18),smoothstep(2.,2.6,hit.z+rough*.25));
+   let albedo=mix(rock*(.88+.63*rough),vec3f(.86,.91,.94)*(.93+.12*rough),.92*snow(hit));
+   bg=albedo*(day*vec3f(.18,.26,.41)*(.38+.72*n.z)+light*bright*exp(-shade*10.)*1.42);
+   break;
+  }
+  last=t;
+  t+=clamp(gap*.35,select(.003,.007,low)+.00065*t,.29);
+ }
+ let haze=sky(normalize(vec3f(d.xy,.055)),day,warm);
+ var col=vec3f(0.);var tr=1.;var dist=.03;
+ let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))))*.35+.325;
+ for(var i=0;i<380;i++){
+  if(dist>=stop || tr<.006){break;}
+  let step=min(stop-dist,min(.185,.029+dist*.007)*select(1.,2.3,low));
+  let p=eye+d*(dist+step*jitter);
+  if(p.z>16.){break;}
+  let sampleAir=volume(p);let q=sampleAir.x;
+  var ext=0.;var scatter=vec3f(0.);
+  if(q>.00001){
+   let warp=vec3f(noise(p*.21),noise(p*.21+.341),noise(p*.21+.587));
+   let w=p+warp*.185;
+   let qq=mix(q,volume(p+warp*vec3f(.98,.98,.79)).x,.78);
+   let f=noise(w*.48)+.5*noise(w*1.41)+.21*noise(w*4.2);
+   let c=max(0.,qq*(.72+f*1.65)-.055+f*.27)*smoothstep(.0004,.026,qq);
+   let st=p*vec3f(.009,.084,.38);
+   let ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);
+   ext=mix(c,ice,smoothstep(6.4,8.6,p.z))*27.;
+   if(ext>.0002){
+    var depth=0.;var above=0.;var ds=.075;
+    for(var k=0;k<7;k++){
+     let pt=p+sun*ds;
+     let oc=cloud(pt);
+     let detail=noise(pt*.48+warp*.115);
+     depth+=mix(max(0.,oc*(.78+detail*1.3)-.033+.21*detail),oc*.51,smoothstep(6.4,8.6,pt.z))*ds*9.;
+     above+=cloud(p+vec3f(0,0,ds))*ds*5.;
+     ds*=1.91;
+    }
+    if(!low && sun.z>.02 && depth<6.){
+     for(var k=max(6.,(7.5-p.z)/sun.z);k<29.;k+=1.75){
+      let a=p+sun*k;
+      if(a.z>16. || max(abs(a.x),abs(a.y))>31.){break;}
+      depth+=cloud(a)*12.*smoothstep(7.5,8.5,a.z);
+     }
+    }
+    let rim=exp(-depth*1.5);
+    scatter=day*(vec3f(.057,.076,.11)+vec3f(.195,.225,.27)*exp(-above*.68))
+      +light*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
+   }
+  }
+  let fog=(.014+.019*warm)*exp(-p.z*.57);
+  // Approximate scattering by falling snow in g/m3, integrated over distance in km.
+  let snowExt=sampleAir.y*s.screen.z*3.0;
+  let snowLight=day*vec3f(.37,.43,.52)+light*.18;
+  let total=ext+fog+snowExt;
+  let op=1.-exp(-total*step);
+  col+=tr*op*(ext*scatter+fog*haze+snowExt*snowLight)/total;
+  tr*=1.-op;
+  dist+=step;
+ }
+ col*=1.+2.6*(1.-smoothstep(-.1,.04,sun.z));
+ col=pow(max(vec3f(0.),(col+tr*bg)*(1.04-.125*dot(uv,uv))),vec3f(1.13));
+ col=col*(1.+col*.16)/(1.+col*.89);
+ return vec4f(pow(clamp(col,vec3f(0.),vec3f(1.)),vec3f(.4545)),1.);
+}
