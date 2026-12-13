@@ -1,4 +1,4 @@
-"""Export just the public weather fields of a completed NZ WRF run."""
+"""Export just the public weather fields of the first complete 42 hours of NZ WRF."""
 
 import datetime as dt
 import gzip
@@ -24,9 +24,9 @@ def export(source, root, km, minutes):
     start = dt.datetime.strptime(source.name, "%Y%m%d%H")
     prefix = "wrfout_d02_" if km == 1 else "wrfout_d01_"
     files = {p.name: p for p in sorted(source.glob("segment-*/wrfout/" + prefix + "*"))}
-    interval = 6 if km == 1 else 3
+    interval = 3
     size = 24
-    steps = list(range(2160 // minutes + 1))
+    steps = list(range(2520 // minutes + 1))
     for step in steps:
         t = start + dt.timedelta(minutes=step * minutes)
         with nc.Dataset(files[prefix + t.strftime("%Y-%m-%d_%H_%M_00")]) as f:
@@ -125,8 +125,27 @@ def export(source, root, km, minutes):
     )
 
 
+def ready(source):
+    start = dt.datetime.strptime(source.name, "%Y%m%d%H")
+    for domain in ("01", "02"):
+        files = {p.name: p for p in source.glob(f"segment-*/wrfout/wrfout_d{domain}_*")}
+
+        def frame(offset):
+            t = start + dt.timedelta(minutes=offset)
+            return files.get(f"wrfout_d{domain}_{t:%Y-%m-%d_%H_%M_00}")
+
+        # Require both grids through T+42. The following output is a write
+        # barrier for a running WRF job. A finished cycle needs no such guard.
+        if not (source / "complete.json").is_file() and not frame(2530):
+            return False
+        if any(not frame(i) or not frame(i).stat().st_size for i in range(0, 2521, 10)):
+            return False
+    return True
+
+
 if __name__ == "__main__":
     source, root = map(Path, sys.argv[1:])
-    assert (source / "complete.json").is_file()
-    for km, minutes in [(1, 10), (5, 60)]:
+    if not ready(source):
+        raise SystemExit("Waiting for complete T+42 output on both domains")
+    for km, minutes in [(1, 20), (5, 60)]:
         export(source, root / source.name, km, minutes)

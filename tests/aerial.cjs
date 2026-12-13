@@ -37,14 +37,28 @@ const assert = require("node:assert/strict");
     await page.goto(url);
     await ready();
     assert.equal(requests.length, 3);
+    async function openCamera() {
+      if (!local) {
+        await page.click("#gear");
+        if (!(await page.isVisible("#height")))
+          await page.click("#camera summary");
+      }
+    }
+    await openCamera();
     await page.click("#villageView");
     assert.equal(await page.locator("#height").inputValue(), "260");
     await page.addStyleTag({ content: ".hud{visibility:hidden}" });
     async function shot(name) {
+      if (!local) await page.click("#dismiss");
       await page.waitForTimeout(450);
-      return page
+      const frame = await page
         .locator("#view")
-        .screenshot({ path: "dist/" + name + ".png" });
+        .screenshot({
+          path: "dist/" + name + ".png",
+          style: "#top,#bottom,#notice{visibility:hidden!important}",
+        });
+      await openCamera();
+      return frame;
     }
     const valley = await shot("valley");
     await page.uncheck("#photo");
@@ -57,6 +71,7 @@ const assert = require("node:assert/strict");
     const link = await page.evaluate(() => navigator.clipboard.readText());
     console.log("Shared", link);
     const prev = await page.locator("#clock").innerText();
+    if (await page.isVisible("#dismiss")) await page.click("#dismiss");
     await page.click("#next");
     await page.waitForFunction(
       (t) => document.querySelector("#clock").innerText !== t,
@@ -69,6 +84,7 @@ const assert = require("node:assert/strict");
     await ready();
     assert.equal(await page.locator("#height").inputValue(), "100");
     assert.equal(await page.locator("#az").inputValue(), "278");
+    await openCamera();
     await page.click("#summitView");
     assert.equal(await page.locator("#height").inputValue(), "4");
     assert.deepEqual(errors, []);

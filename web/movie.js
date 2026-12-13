@@ -1,4 +1,4 @@
-import { rate, windFrom } from "./meteogram.js";
+import { rate, windFrom, tempText, speedText, unit } from "./meteogram.js";
 
 // Compose from the same model readings as the interactive chart. Canvas text
 // stays legible regardless of browser zoom or the width of the phone screen.
@@ -53,11 +53,11 @@ export function movie(canvas, scene, rows, labels, caption, credits) {
   );
   text(caption, 24, 65, 17, "#b8d7ea", "left", 500, 1160);
   text("Local time", 20, 674, 17, "#bbd6e4", "left");
-  text("Temp °C", 20, 706, 17, "#ffcf93", "left");
-  text("Wind km/h", 20, 756, 17, "#bde9fa", "left");
+  text("Temp " + unit("°C"), 20, 706, 17, "#ffcf93", "left");
+  text("Wind " + unit("m/s"), 20, 756, 17, "#bde9fa", "left");
   text("From", 20, 780, 16, "#a7c9df", "left");
-  text("Rain mm/h", 20, 830, 17, "#67e4d5", "left");
-  text("Snow mm/h", 20, 854, 17, "#c6e6ff", "left");
+  text("Rain " + unit("mm/h"), 20, 830, 17, "#67e4d5", "left");
+  text("Snow " + unit("mm/h"), 20, 854, 17, "#c6e6ff", "left");
   ctx.strokeStyle = "#ffc47d";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -67,8 +67,8 @@ export function movie(canvas, scene, rows, labels, caption, credits) {
     const cx = x(i),
       wind = windFrom(u, v);
     text(labels[i], cx, 674, 18, "#fff", "center", 650);
-    text(t.toFixed(1), cx, ty(i) - 7, 17, "#ffcf93");
-    text(Math.round(wind.speed), cx - 9, 756, 18);
+    text(tempText(t), cx, ty(i) - 7, 17, "#ffcf93");
+    text(speedText(wind.speed), cx - 9, 756, 18);
     if (wind.speed >= 0.5) {
       ctx.save();
       ctx.translate(cx + 16, 750);

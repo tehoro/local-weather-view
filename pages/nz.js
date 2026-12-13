@@ -1,0 +1,15 @@
+// Pin both grids to one Pages snapshot per navigation. Public data live
+// separately from the UI so publishing a forecast never rebuilds the app.
+const root = "https://tehoro.github.io/local-weather-view-nz/";
+export async function dataset(requested) {
+  const r = await fetch(
+    root + "latest.json?v=" + Math.floor(Date.now() / 180000),
+    { cache: "no-store" },
+  );
+  if (!r.ok) throw Error("NZ forecast index unavailable. Reload to retry.");
+  const { run, previous } = await r.json();
+  const cycle =
+    requested === previous && previous !== "2026121218" ? previous : run;
+  if (!/^\d{10}$/.test(cycle)) throw Error("Invalid forecast cycle");
+  return { cycle, latest: run, base: root + cycle + "/" };
+}

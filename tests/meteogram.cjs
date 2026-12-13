@@ -24,6 +24,7 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(
       () => document.querySelectorAll(".metCols em").length === 15,
     );
+    if (!local) await page.click("#graph");
     const col = page.locator(".metCols div").nth(local ? 15 : 11);
     console.log("17:00", await col.innerText());
     assert.match(await col.innerText(), /1\.7\s+0\.4$/);

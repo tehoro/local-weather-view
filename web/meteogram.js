@@ -29,8 +29,16 @@ export function windFrom(u, v) {
           ][Math.round(degrees / 22.5) % 16],
   };
 }
+export const unit = (k) =>
+  globalThis.Units?.unit(k) ?? (k === "m/s" ? "km/h" : k);
+export const tempText = (n) =>
+  (globalThis.Units?.convert(n, "°C") ?? n).toFixed(1);
+export const speedText = (n) =>
+  Math.round(globalThis.Units?.convert(n / 3.6, "m/s") ?? n);
 // Only round the readouts. Bar heights and rendering retain model precision.
 export function rate(n) {
+  if (unit("mm/h") === "in/h")
+    return Number.isFinite(n) ? (Math.max(0, n) / 25.4).toFixed(3) : "—";
   return Number.isFinite(n)
     ? (Math.round(Math.max(0, n) * 10) / 10).toFixed(1)
     : "—";
@@ -63,20 +71,45 @@ export function meteogram(times, zone, seek, preview) {
     return (
       t +
       " · " +
-      temp.toFixed(1) +
-      " °C · " +
+      tempText(temp) +
+      " " +
+      unit("°C") +
+      " · " +
       direction +
       " " +
-      Math.round(speed) +
-      " km/h · Rain " +
+      speedText(speed) +
+      " " +
+      unit("m/s") +
+      " · Rain " +
       rate(rain) +
       " · Snow " +
       rate(snow) +
-      " mm/h"
+      " " +
+      unit("mm/h")
     );
   }
   function mark(value, follow = false) {
     position = value;
+    const current = data.get(Math.floor(value));
+    if (!current && globalThis.viewerUI) {
+      document
+        .querySelectorAll("#readings b")
+        .forEach((el) => (el.textContent = "—"));
+    }
+    if (current && globalThis.viewerUI) {
+      const [t, u, v, rain, snow] = current;
+      const wind = windFrom(u, v);
+      const readings = {
+        temp: tempText(t) + unit("°C"),
+        wind: wind.direction + " " + speedText(wind.speed) + " " + unit("m/s"),
+        rain: rate(rain) + " " + unit("mm/h"),
+        snow: rate(snow) + " " + unit("mm/h"),
+      };
+      for (const [key, val] of Object.entries(readings)) {
+        const el = document.getElementById("wx" + key);
+        if (el.textContent !== val) el.textContent = val;
+      }
+    }
     const i =
       follow && drag === null
         ? Math.floor(value)
@@ -96,6 +129,12 @@ export function meteogram(times, zone, seek, preview) {
     }
   }
   function plot() {
+    if (globalThis.Units) {
+      const axis = document.querySelectorAll("#metAxis span");
+      axis[1].textContent = "Temp · " + unit("°C");
+      axis[2].textContent = "Wind · " + unit("m/s");
+      axis[4].textContent = unit("mm/h");
+    }
     const points = [...data.values()];
     const min = Math.min(...points.map((p) => p[0])),
       max = Math.max(...points.map((p) => p[0]));
@@ -146,10 +185,10 @@ export function meteogram(times, zone, seek, preview) {
         '<span style="top:' +
         (ty(t) - 7) +
         'px;color:#ffcc8d">' +
-        t.toFixed(1) +
+        tempText(t) +
         "°</span>" +
         '<span style="top:61px">' +
-        Math.round(speed) +
+        speedText(speed) +
         ' <strong style="transform:rotate(' +
         (degrees + 180) +
         'deg)">' +
@@ -231,6 +270,7 @@ export function meteogram(times, zone, seek, preview) {
           : Math.floor(position) + (k === "ArrowLeft" ? -1 : 1);
     if (i >= 0 && i < times.length) seek(i);
   };
+  window.addEventListener("unitschange", plot);
   plot();
   return {
     mark,

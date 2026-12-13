@@ -1,0 +1,290 @@
+import "./display.js";
+import { saved } from "./saved.js";
+const $ = (id) => document.getElementById(id);
+const path = {
+  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
+  bookmark: "M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z",
+  gear: "M10 2h4l.6 2.6 2 .9 2.5-1.1 2 3.4-2 1.9.1 3.4 2.1 1.9-2 3.6-2.7-.9-2 1.3-.6 3h-4l-.6-3-2-1.3-2.7.9-2-3.6 2.1-1.9.1-3.4-2-1.9 2-3.4 2.5 1.1 2-.9z M15.5 12a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0",
+  close: "M5 5l14 14M5 19L19 5",
+  temp: "M9 14V5a3 3 0 1 1 6 0v9a5 5 0 1 1-6 0M12 11v7",
+  wind: "M2 8h11a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M4 16h10a3 3 0 1 1-3 3",
+  rain: "M12 2C9 7 5 11 5 15a7 7 0 1 0 14 0c0-4-4-8-7-13Z",
+  snow: "M12 2v20M3 7l18 10M3 17L21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4M17 18l-1-4 4-1M4 13l4 1-1 4M17 6l-1 4 4 1",
+  chart: "M3 4v16h18M6 15l5-6 4 3 6-8",
+};
+const icon = (k) =>
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="' +
+  path[k] +
+  '"/></svg>';
+const button = (id, k, title) =>
+  '<button class="orb" id="' +
+  id +
+  '" title="' +
+  title +
+  '" aria-label="' +
+  title +
+  '">' +
+  icon(k) +
+  "</button>";
+const pref = (key, value) => {
+  try {
+    if (value === undefined) return localStorage.getItem("lwv." + key);
+    localStorage.setItem("lwv." + key, value);
+  } catch {}
+};
+const back = $("back"),
+  header = document.querySelector("header"),
+  nav = document.querySelector("nav"),
+  [direction, quality] = document.querySelectorAll("body>.row");
+const [about] = document.querySelectorAll("body>a:not(#back)");
+const extra = $("device").parentElement;
+const intro = document.createElement("div");
+intro.id = "top";
+intro.innerHTML =
+  '<div id="titleBlock"><strong id="placeTitle">Local Weather View</strong><span id="model"></span></div>' +
+  button("book", "bookmark", "Saved views") +
+  button("gear", "gear", "Settings");
+back.innerHTML = icon("map");
+back.className = "orb";
+back.title = "Choose location";
+back.setAttribute("aria-label", back.title);
+intro.prepend(back);
+const bottom = document.createElement("div");
+bottom.id = "bottom";
+bottom.innerHTML =
+  '<div id="strip"><div id="when"><span id="day"></span></div><div id="readings">' +
+  ["temp", "wind", "rain", "snow"]
+    .map(
+      (k) =>
+        '<span title="' +
+        {
+          temp: "Temperature",
+          wind: "Wind from",
+          rain: "Rain rate",
+          snow: "Snow rate in water equivalent",
+        }[k] +
+        '">' +
+        icon(k) +
+        '<b id="wx' +
+        k +
+        '">—</b></span>',
+    )
+    .join("") +
+  '</div><div id="direction"><span id="elevation"></span></div>' +
+  button("graph", "chart", "Meteogram") +
+  '</div><div id="transport"></div>';
+$("met").open = false;
+bottom.querySelector("#direction").prepend($("angle"));
+bottom.querySelector("#transport").append(nav, $("seek"));
+bottom.append($("met"));
+const panel = document.createElement("dialog");
+panel.id = "panel";
+panel.innerHTML =
+  '<div id="cap"><strong id="panelTitle">Settings</strong>' +
+  button("dismiss", "close", "Close") +
+  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers up or down to fly, or hold Shift and drag. Slide two fingers sideways to change time.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
+const toast = document.createElement("output");
+toast.id = "notice";
+toast.hidden = true;
+let hideToast;
+document.body.append(intro, bottom, panel, toast);
+const options = $("options"),
+  quick = $("quick");
+$("when").prepend($("clock"));
+quick.prepend($("share"), $("reset"));
+$("camera").append(direction, $("trial"));
+$("camera").prepend(quality.firstElementChild);
+$("camera").append($("camera").firstElementChild);
+$("weather").append($("clouds"), $("village").lastElementChild, $("playback"));
+$("more").append(
+  header,
+  $("village"),
+  $("line"),
+  quality,
+  $("stats"),
+  extra,
+  document.querySelector("footer"),
+);
+$("line").open = false;
+options.append(about);
+$("weather").prepend($("hours"));
+$("weather").append($("label"), $("rate"));
+document.body.append($("movieDialog"));
+$("quick").append($("record"));
+function openPanel(book) {
+  panel.querySelector(".saved").hidden = !book;
+  options.hidden = book;
+  $("panelTitle").textContent = book ? "Saved views" : "Settings";
+  panel.showModal();
+  panel.scrollTop = 0;
+}
+$("gear").onclick = () => openPanel(false);
+$("book").onclick = () => openPanel(true);
+$("dismiss").onclick = () => panel.close();
+panel.onclick = (e) => {
+  if (e.target === panel && e.clientX < panel.getBoundingClientRect().left)
+    panel.close();
+};
+$("record").addEventListener("click", () => panel.close());
+const met = $("met");
+function showGraph(on) {
+  met.hidden = !on;
+  met.open = on;
+  $("graph").setAttribute("aria-pressed", on);
+  $("chartSwitch").checked = on;
+  pref("graph", on ? "1" : "0");
+}
+showGraph(pref("graph") === "1");
+$("graph").onclick = () => showGraph(!met.open);
+$("chartSwitch").onchange = () => showGraph($("chartSwitch").checked);
+met.addEventListener("toggle", () => {
+  if (!met.open && !met.hidden) showGraph(false);
+});
+$("full").hidden = !document.fullscreenEnabled;
+$("full").onclick = async () => {
+  panel.close();
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {}
+};
+document.addEventListener(
+  "fullscreenchange",
+  () =>
+    ($("full").textContent = document.fullscreenElement
+      ? "Exit full screen"
+      : "Full screen"),
+);
+for (const [k, title] of Object.entries({
+  temperature: "Temperature",
+  wind: "Wind",
+  rain: "Rain & snow",
+})) {
+  const label = document.createElement("label"),
+    select = document.createElement("select");
+  label.textContent = title;
+  const choices = Units.CHOICES[k];
+  select.add(
+    new Option(
+      "Auto · " + choices.find(([v]) => v === Units.DEVICE[k])[1],
+      "auto",
+    ),
+  );
+  for (const [v, name] of choices) select.add(new Option(name, v));
+  select.value = Units.choice(k);
+  select.onchange = () => {
+    Units.setChoice(k, select.value);
+    dispatchEvent(new Event("unitschange"));
+  };
+  label.append(select);
+  $("units").append(label);
+}
+for (const key of ["speed", "quality", "smooth", "spectral", "drift"]) {
+  const el = $(key),
+    field = el.type === "checkbox" ? "checked" : "value",
+    val = pref(key);
+  if (val != null) el[field] = field === "checked" ? val === "true" : val;
+  el.addEventListener("change", () => pref(key, el[field]));
+}
+$("book").disabled = true;
+globalThis.viewerUI = {
+  init(scene, snapshot, rotate) {
+    $("book").disabled = false;
+    saved(panel.querySelector(".saved"), snapshot);
+    motion(rotate);
+    const fmt = new Intl.DateTimeFormat("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: scene.zone,
+    });
+    this.time = (ms, alt) => {
+      const date = fmt.format(ms);
+      if ($("day").textContent !== date) $("day").textContent = date;
+      $("elevation").textContent = alt + " m AGL";
+    };
+  },
+  feedback(msg) {
+    toast.textContent = msg;
+    toast.hidden = false;
+    clearTimeout(hideToast);
+    hideToast = setTimeout(() => (toast.hidden = true), 1100);
+  },
+  time() {},
+};
+function motion(rotate) {
+  const btn = $("motion"),
+    note = $("motionNote"),
+    sensor = window.DeviceOrientationEvent;
+  let prev,
+    timeout,
+    active = false;
+  function stop(msg = "") {
+    active = false;
+    prev = null;
+    clearTimeout(timeout);
+    window.removeEventListener("deviceorientation", orient);
+    btn.textContent = "Enable motion";
+    note.textContent = msg;
+  }
+  function orient({ alpha, beta, gamma }) {
+    if (!active || ![alpha, beta, gamma].every(Number.isFinite)) return;
+    const r = Math.PI / 180,
+      a = alpha * r,
+      b = beta * r,
+      g = gamma * r;
+    // Rear camera looks along the negative screen normal, independent of screen rotation.
+    const x =
+        -Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g),
+      y = -Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g);
+    const yaw = Math.atan2(x, y) / r,
+      tilt =
+        Math.asin(Math.max(-1, Math.min(1, -Math.cos(b) * Math.cos(g)))) / r;
+    if (Math.abs(tilt) > 83) {
+      prev = null;
+      return;
+    }
+    if (!prev) {
+      clearTimeout(timeout);
+      prev = [yaw, tilt];
+      note.textContent = "Motion on. Turn or tilt to look around.";
+      panel.close();
+      return;
+    }
+    if (document.querySelector("dialog[open]") || document.hidden) {
+      prev = [yaw, tilt];
+      return;
+    }
+    const dx = ((yaw - prev[0] + 540) % 360) - 180,
+      dy = tilt - prev[1];
+    if (Math.hypot(dx, dy) < 0.25) return;
+    prev = [yaw, tilt];
+    if (Math.abs(dx) < 45) rotate(dx, dy);
+  }
+  btn.onclick = async () => {
+    if (active) return stop();
+    if (!sensor) return stop("Motion sensors unavailable on this device.");
+    try {
+      if (
+        sensor.requestPermission &&
+        (await sensor.requestPermission()) !== "granted"
+      )
+        return stop(
+          "Motion permission declined. Tap the image to hide or restore the controls. Drag to look around.",
+        );
+      active = true;
+      btn.textContent = "Disable motion";
+      note.textContent = "Hold the device upright…";
+      timeout = setTimeout(
+        () => stop("No orientation readings. Try holding the device upright."),
+        5000,
+      );
+      window.addEventListener("deviceorientation", orient);
+    } catch {
+      stop(
+        "Motion unavailable. Tap the image to hide or restore the controls. Drag to look around.",
+      );
+    }
+  };
+}

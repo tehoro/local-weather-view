@@ -1,0 +1,25 @@
+.saved form,
+.saved .entries > div {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.saved form input,
+.saved .entries button:first-child {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.saved button {
+  width: auto;
+  font-size: 14px;
+  margin: 0;
+}
+.saved p,
+.saved small {
+  font-size: 14px;
+  color: #b2c8d7;
+}

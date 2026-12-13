@@ -14,6 +14,14 @@ for (const path of [
   "web/favicon.svg",
   "web/favicon.ico",
   "web/apple-touch-icon.png",
+  ...[
+    "nz.js",
+    "shell.js",
+    "shell.css",
+    "display.js",
+    "saved.js",
+    "saved.css",
+  ].map((f) => "pages/" + f),
   "web/app.js",
   "web/meteogram.js",
   "web/movie.js",
@@ -61,6 +69,10 @@ const credit = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
 put(
   "index.html",
   text("selector/index.html")
+    .replace(
+      "</head>",
+      '<link rel="stylesheet" href="./saved.css"><script type="module" src="./saved.js"></script></head>',
+    )
     .replace("<body>", "<body data-hosted>")
     .replaceAll('="/', '="./')
     .replace("Terrain ©swisstopo and Copernicus GLO-30", "Terrain " + credit)
@@ -72,9 +84,14 @@ put(
 put(
   "view.html",
   text("web/index.html")
+    .replace("initial-scale=1", "initial-scale=1,viewport-fit=cover")
+    .replace(
+      "</head>",
+      '<link rel="stylesheet" href="./saved.css"><link rel="stylesheet" href="./shell.css"></head>',
+    )
     .replace(
       "<header>",
-      '<a href="./" id="back">← Choose location and hour</a> · <a href="./about.html">About &amp; credits</a><header>',
+      '<a href="./" id="back">← Choose location and hour</a><a href="./about.html">About &amp; credits</a><header>',
     )
     .replace(
       "https://localweatherview.neilgordon.me/about.html",
@@ -109,14 +126,23 @@ put(
 // immutable weather, terrain and imagery files at their original URLs.
 const entryPoints = ["index.html", "view.html", "about.html"];
 for (const file of entryPoints) {
-  put(file, text(root + file).replace(
-    /<link rel="icon" href="data:,"\s*\/?>/,
-    '<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">' +
-    '<link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">' +
-    '<link rel="apple-touch-icon" href="./apple-touch-icon.png">',
-  ));
+  put(
+    file,
+    text(root + file).replace(
+      /<link rel="icon" href="data:,"\s*\/?>/,
+      '<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">' +
+        '<link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">' +
+        '<link rel="apple-touch-icon" href="./apple-touch-icon.png">',
+    ),
+  );
 }
 const code = [
+  "nz.js",
+  "shell.js",
+  "shell.css",
+  "display.js",
+  "saved.js",
+  "saved.css",
   "selector.js",
   "style.css",
   "view.js",

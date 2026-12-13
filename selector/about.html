@@ -88,11 +88,22 @@
         viewer. These simulated views cannot establish actual visibility, snow
         conditions or route safety.
       </aside>
+      <h2>Using the viewer</h2>
+      <p>Tap the scene to hide or restore the controls. Drag to turn, and pinch
+        or scroll to zoom. Slide two fingers together vertically to change height,
+        or hold Shift while dragging. Slide two fingers sideways to change time.
+        The chart button opens the meteogram. Settings include units, imagery,
+        playback and optional device motion. Start with the phone upright.
+        Motion is relative to the starting direction and can drift.</p>
+      <p>Use the bookmark button to save a camera view in this browser. Saved
+        views reopen at the same forecast lead on the latest available run.
+        The viewer checks coverage of the 1 km NZ grid first. Browser storage
+        is local, so clearing site data removes bookmarks. Unit defaults use
+        the browser time zone, then language if the time zone is unavailable.</p>
       <h2>New Zealand trial</h2>
-      <p>Explore <a href="./?nz=1">Cook Strait at 1 km every ten minutes</a>
+      <p>Explore <a href="./?nz=1">Cook Strait at 1 km every 20 minutes</a>
         or <a href="./?nz=5">New Zealand at 5 km hourly</a>.
-        Neil Gordon’s 49-level WRF simulation runs from 07:00 NZDT on 13 December
-        to 19:00 NZDT on 14 December 2026. It contains modified
+        Neil Gordon’s 49-level WRF forecast covers the first 42 hours of each published run. The viewer uses the latest published run when you open the map. It contains modified
         <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF data</a>
         © ECMWF 2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
         ECMWF does not endorse this experiment.</p>
@@ -132,22 +143,22 @@
       </p>
       <p>
         Play blends the 3D cloud, rain and snow fields, ground snow shading
-        and sunlight between adjacent forecast hours. This estimates how the view
+        and sunlight between adjacent forecast steps. This estimates how the view
         might change. A cloud can fade in one place and appear in another.
         Gentle cloud motion uses winds at three heights to move fine detail
         at a deliberately reduced speed. Cloud banks can stay over the hills.
         Both effects can be switched off in Playback settings.
         The intermediate minutes are illustrative. The chart and readings show
-        the hourly model values at the closest grid cell.
+        the most recent model step at the closest grid cell.
       </p>
       <p>
-        The meteogram shows 2 m air temperature, 10 m wind and hourly mean
+        The meteogram shows 2 m air temperature, 10 m wind and interval mean
         precipitation rates. We subtract consecutive model accumulations
         of rain and snow separately. Snow is expressed as water equivalent.
         The renderer estimates how cloud water, ice, rain and falling snow dim the view
         along each ray. The <strong>Rain haze</strong> checkbox isolates the effect of rain.
         The viewer uses the three-dimensional rainwater field at the forecast time.
-        This can differ from the preceding hour’s rate on the chart. It does not draw individual drops.
+        This can differ from the preceding interval’s rate on the chart. It does not draw individual drops.
         Older offline and cached views may lack this field.
       </p>
       <p>

@@ -19,7 +19,9 @@ const assert = require("node:assert/strict");
       process.argv[2] ||
         "http://127.0.0.1:18749/view.html?lat=46.624&lon=8.041&axis=208&step=16&name=Grindelwald&fine=1",
     );
-    await p.waitForSelector("#record:enabled", { timeout: 60000 });
+    await p.waitForSelector("#play:enabled", { timeout: 60000 });
+    await p.click("#gear");
+    await p.click("#weather>summary");
     await p.click("#playback summary");
     await p.selectOption("#speed", "1");
     const clock = await p.innerText("#clock");

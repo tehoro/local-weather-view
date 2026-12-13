@@ -29,14 +29,26 @@ const assert = require("node:assert/strict");
       null,
       { timeout: 60000 },
     );
+    const hosted = !!(await p.locator("#gear").count());
+    if (hosted) {
+      await p.click("#gear");
+      await p.click("#camera summary");
+    }
     assert.ok(await p.isChecked("#rain"));
     assert.ok(await p.isVisible("#rain"));
     await p.addStyleTag({ content: ".hud{visibility:hidden}" });
     async function shot(name) {
+      if (hosted) await p.click("#dismiss");
       await p.waitForTimeout(650);
-      return p
+      const frame = await p
         .locator("#view")
-        .screenshot({ path: "dist/rain-" + name + ".jpg", quality: 94 });
+        .screenshot({
+          path: "dist/rain-" + name + ".jpg",
+          quality: 94,
+          style: "#top,#bottom{visibility:hidden!important}",
+        });
+      if (hosted) await p.click("#gear");
+      return frame;
     }
     const rain = await shot("on");
     await p.uncheck("#rain");

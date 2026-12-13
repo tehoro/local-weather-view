@@ -1,0 +1,142 @@
+import { dataset } from "./nz.js";
+const key = "lwv.views.1";
+function views() {
+  try {
+    const a = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(a) ? a : [];
+  } catch {
+    return [];
+  }
+}
+function polygonContains(lat, lon, points) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [a, b] = points[i],
+      [c, d] = points[j];
+    if (a > lat != c > lat && lon < ((d - b) * (lat - a)) / (c - a) + b)
+      inside = !inside;
+  }
+  return inside;
+}
+async function resolve(view) {
+  const url = new URL("view.html", location.href);
+  url.search = new URLSearchParams(view.params);
+  const q = url.searchParams;
+  const lat = +q.get("lat"),
+    lon = +q.get("lon");
+  const source = q.has("nz") ? await dataset() : null;
+  for (const km of q.has("nz") ? [1, 5] : [0]) {
+    try {
+      const dir = km ? source.base + km + "/" : "weather/";
+      const m = await (
+        await fetch(dir + "manifest.json", { cache: "no-cache" })
+      ).json();
+      if (km === 1) {
+        const { nx, ny } = m;
+        const r = await fetch(dir + "grid.bin");
+        const g = new Float32Array(
+          await new Response(
+            r.body.pipeThrough(new DecompressionStream("gzip")),
+          ).arrayBuffer(),
+        );
+        if (g.length !== nx * ny * 3) continue;
+        const edge = [],
+          add = (x, y) => {
+            const i = x + y * nx;
+            edge.push([g[i], (360 + g[i + nx * ny]) % 360]);
+          };
+        for (let i = 0; i < nx; i++) add(i, 0);
+        for (let i = 1; i < ny; i++) add(nx - 1, i);
+        for (let i = nx - 2; i >= 0; i--) add(i, ny - 1);
+        for (let i = ny - 2; i > 0; i--) add(0, i);
+        if (!polygonContains(lat, lon, edge)) continue;
+      }
+      if (km) {
+        q.set("nz", km);
+        q.set("cycle", m.run);
+      }
+      const mins = m.minutes || 60;
+      const offset = Math.max(0, Math.min(view.offset, m.steps.at(-1) * mins));
+      const step =
+        m.steps.filter((k) => k * mins <= offset).at(-1) ?? m.steps[0];
+      q.set("step", step);
+      q.set("minute", Math.min(mins - 1, Math.max(0, offset - step * mins)));
+      return url.href;
+    } catch {}
+  }
+  throw Error("Forecast unavailable. Please try again.");
+}
+export function saved(root, snapshot) {
+  root.innerHTML =
+    '<p>Saved in this browser. Reopen at the same time into the forecast using the highest resolution available.</p><div class="entries"></div><small role="status"></small>';
+  const note = root.querySelector("small"),
+    list = root.querySelector(".entries");
+  function store(items) {
+    try {
+      localStorage.setItem(key, JSON.stringify(items));
+      draw();
+      return true;
+    } catch {
+      note.textContent = "Browser storage unavailable.";
+      return false;
+    }
+  }
+  if (snapshot) {
+    const form = document.createElement("form");
+    form.innerHTML =
+      '<input aria-label="Bookmark name" required maxlength="80"><button>Save view</button>';
+    const field = form.querySelector("input");
+    field.value = new URLSearchParams(location.search).get("name") || "My view";
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const name = field.value.trim();
+      if (name && store([{ name, ...snapshot() }, ...views()]))
+        note.textContent = "Saved " + name;
+    };
+    root.prepend(form);
+  }
+  function draw() {
+    list.replaceChildren();
+    for (const [i, v] of views().entries()) {
+      const row = document.createElement("div"),
+        open = document.createElement("button"),
+        remove = document.createElement("button");
+      open.textContent = v.name;
+      open.onclick = async () => {
+        open.disabled = true;
+        note.textContent = "Checking coverage…";
+        try {
+          location.assign(await resolve(v));
+        } catch (e) {
+          note.textContent = e.message;
+          open.disabled = false;
+        }
+      };
+      remove.textContent = "Remove";
+      remove.onclick = () => {
+        const items = views();
+        items.splice(i, 1);
+        if (store(items)) {
+          note.textContent = "Removed. ";
+          const undo = document.createElement("button");
+          undo.textContent = "Undo";
+          undo.onclick = () => {
+            store([v, ...views()]);
+            note.textContent = "";
+          };
+          note.append(undo);
+        }
+      };
+      row.append(open, remove);
+      list.append(row);
+    }
+  }
+  draw();
+}
+if (document.querySelector("#lookup")) {
+  const d = document.createElement("details");
+  d.innerHTML =
+    '<summary style="cursor:pointer;color:#9fe2ff;padding:8px 0">Saved views</summary><div class="saved"></div>';
+  document.querySelector("#lookup").before(d);
+  saved(d.lastChild);
+}

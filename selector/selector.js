@@ -2,13 +2,9 @@ const hosted = document.body.hasAttribute("data-hosted");
 const $ = (id) => document.getElementById(id);
 const requested = +new URL(location.href).searchParams.get("nz");
 const nz = hosted && [1, 5].includes(requested) ? requested : 0;
-const base =
-  (location.hostname === "localweatherview.neilgordon.me"
-    ? "https://tehoro.github.io"
-    : "") +
-  "/local-weather-view-nz/2026121218/" +
-  nz +
-  "/";
+const nzRoot = nz
+  ? import("./nz.js").then((m) => m.dataset()).then((d) => d.base + nz + "/")
+  : null;
 const inside = (lat, lon) =>
   nz
     ? lat >= -49 && lat <= -33 && lon >= 165 && lon <= 180
@@ -129,8 +125,8 @@ if (nz) {
   document.querySelector('label[for="step"]').textContent =
     "Forecast · New Zealand time";
   document.querySelector("section small").textContent =
-    "Archived 13–14 December 2026 · " +
-    (nz === 1 ? "10-minute" : "Hourly") +
+    "WRF · 42 hours · " +
+    (nz === 1 ? "20-minute" : "Hourly") +
     " steps · WebGPU required. Terrain and forecast load on demand.";
   document.querySelector("footer").innerHTML =
     "WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames";
@@ -288,6 +284,7 @@ $("extent").onclick = () =>
   );
 async function outline() {
   if (!nz) return api("area.json");
+  const base = await nzRoot;
   const { nx, ny } = await api(base + "manifest.json");
   const response = await fetch(base + "grid.bin");
   const data = new Float32Array(
@@ -425,7 +422,7 @@ function time(run, k = 0) {
     +run.slice(4, 6) - 1,
     +run.slice(6, 8),
     +run.slice(8),
-    k * (nz === 1 ? 10 : 60),
+    k * (nz === 1 ? 20 : 60),
   );
 }
 const formatter = new Intl.DateTimeFormat("en-GB", {
@@ -445,7 +442,9 @@ function hours() {
   const day = new Date(time(r.run));
   day.setUTCHours(10);
   const target = hosted
-    ? time(r.run, nz === 1 ? 30 : nz ? 5 : 8)
+    ? nz
+      ? Math.min(Date.now(), time(r.run, r.steps.at(-1)))
+      : time(r.run, 8)
     : Math.max(Date.now(), day.getTime());
   $("step").value = r.steps.find((k) => time(r.run, k) >= target) ?? r.steps[0];
   if (saved?.run === r.run && r.steps.includes(saved.step))
@@ -455,7 +454,11 @@ $("run").onchange = hours;
 async function refresh() {
   try {
     runs = hosted
-      ? [await api(nz ? base + "manifest.json" : "weather/manifest.json")]
+      ? [
+          await api(
+            nz ? (await nzRoot) + "manifest.json" : "weather/manifest.json",
+          ),
+        ]
       : await api("/runs");
     if (!runs.length) throw Error("No complete run found. Reload to retry.");
     $("run").replaceChildren();
@@ -464,7 +467,7 @@ async function refresh() {
         new Option(
           new Date(time(run)).toISOString().slice(0, 13).replace("T", " ") +
             ":00" +
-            (hosted ? " · archived" : i ? "" : " · latest"),
+            (hosted && !nz ? " · archived" : i ? "" : " · latest"),
           run,
         ),
       ),
@@ -492,7 +495,7 @@ $("go").onclick = async () => {
   if (hosted) {
     const url = new URL("view.html", location.href);
     url.search = new URLSearchParams({
-      ...(nz ? { nz } : {}),
+      ...(nz ? { nz, cycle: p.run } : {}),
       lat: p.lat,
       lon: p.lon,
       axis: p.bearing,

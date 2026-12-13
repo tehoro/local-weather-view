@@ -237,8 +237,15 @@ function sync() {
     formatTime(scene.times[h]) +
     " " +
     zoneAt(scene.times[h]);
-  $("temp").textContent = temp.toFixed(1) + " °C";
-  $("depth").textContent = depth.toFixed(1) + " cm";
+  $("temp").textContent = globalThis.Units
+    ? Units.convert(temp, "°C").toFixed(1) + " " + Units.unit("°C")
+    : temp.toFixed(1) + " °C";
+  if (globalThis.Units?.unit("mm") === "in")
+    $("amount").textContent = Units.convert(amount, "mm").toFixed(3) + " in";
+  $("depth").textContent =
+    globalThis.Units?.unit("mm") === "in"
+      ? (depth / 2.54).toFixed(1) + " in"
+      : depth.toFixed(1) + " cm";
   $("fall").textContent = air ? "Hide falling snow" : "Show falling snow";
   $("fall").disabled = !show;
   $("pause").textContent = paused ? "Animate flakes" : "Pause flakes";
@@ -353,7 +360,17 @@ async function draw() {
     const motion = drag || (playing && !!fraction()),
       q = $("quality").value,
       preview = q === "auto" && motion;
-    const width = q === "auto" ? (preview ? 720 : 1440) : Number(q),
+    // Keep horizontal FOV fixed on rotation. Bound the portrait pixel budget.
+    const width =
+        q === "auto"
+          ? Math.round(
+              (preview ? 720 : 1440) *
+                Math.min(
+                  1,
+                  Math.sqrt(cv.clientWidth / Math.max(1, cv.clientHeight)),
+                ),
+            )
+          : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
     const ms = await render(width, height, preview);
     animate();
@@ -500,6 +517,8 @@ function positionBar(value) {
   bar.value = value;
   bar.setAttribute("aria-valuetext", label + " " + zoneAt(t));
   $("seekTime").textContent = label;
+  if (seeking !== null && hosted)
+    $("clock").textContent = label + " " + zoneAt(t);
 }
 const localWarning =
   live && !hosted
@@ -522,6 +541,7 @@ function showTime() {
         " s per hour · " +
         ($("smooth").checked ? "Smooth transitions" : "Forecast steps")) +
     localWarning;
+  globalThis.viewerUI?.time(t, altitude);
   chart.mark((live ? steps.indexOf(current()) : h) + f, true);
   bar.disabled = !ready || busy || loadingHour || failed;
   bar.step = $("smooth").checked ? 1 : intervalMinutes;
@@ -540,6 +560,12 @@ function playbackUI() {
       : current() === lastHour
         ? "↻ Replay"
         : "▶ Play";
+  $("play").dataset.state = playing
+    ? "pause"
+    : !elapsed && current() === lastHour
+      ? "replay"
+      : "play";
+  $("play").title = $("play").textContent;
   showTime();
 }
 function stopPlay(reset = false) {
@@ -807,7 +833,13 @@ $("zoom").oninput = (e) => {
   }
 };
 addEventListener("keydown", (e) => {
-  if (busy || ["SELECT", "INPUT"].includes(e.target.tagName)) return;
+  if (e.key === "Escape") document.body.classList.remove("clearView");
+  if (
+    document.querySelector("dialog[open]") ||
+    busy ||
+    ["SELECT", "INPUT"].includes(e.target.tagName)
+  )
+    return;
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
     hour(h + (e.key === "ArrowLeft" ? -1 : 1));
@@ -815,33 +847,125 @@ addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "r") $("reset").click();
 });
 const ptr = new Map();
+let gesture;
+function pair() {
+  const [[x, y], [u, v]] = [...ptr.values()];
+  return { x: (x + u) / 2, y: (y + v) / 2, d: Math.hypot(x - u, y - v) };
+}
+function lift(start, dy) {
+  altitude = clamp(Math.round(start - (dy * 500) / cv.clientHeight), 2, 500);
+  showAltitude();
+  globalThis.viewerUI?.feedback(altitude + " m above ground");
+  update(true);
+}
 cv.onpointerdown = (e) => {
-  if (!busy) {
-    cv.setPointerCapture(e.pointerId);
-    ptr.set(e.pointerId, [e.clientX, e.clientY]);
-  }
+  if (busy || ptr.size >= 2) return;
+  cv.setPointerCapture(e.pointerId);
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  gesture =
+    ptr.size === 2
+      ? { ...pair(), altitude, fov, value: bar.valueAsNumber }
+      : {
+          mode: camera && e.shiftKey ? "height" : "pan",
+          altitude,
+          x: e.clientX,
+          y: e.clientY,
+        };
 };
 cv.onpointermove = (e) => {
   if (busy || !ptr.has(e.pointerId)) return;
   const [x, y] = ptr.get(e.pointerId),
-    a = e.clientX,
-    b = e.clientY;
+    g = gesture;
+  if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 5) g.moved = true;
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (ptr.size === 1) {
-    az -= ((a - x) * fov) / cv.clientWidth;
-    pitch += ((b - y) * fov) / cv.clientWidth;
+    if (g.mode === "height") return lift(g.altitude, e.clientY - g.y);
+    if (g.mode !== "pan") return;
+    az -= ((e.clientX - x) * fov) / cv.clientWidth;
+    pitch += ((e.clientY - y) * fov) / cv.clientWidth;
   } else {
-    const [u, v] = [...ptr].find(([id]) => id !== e.pointerId)[1];
-    fov *= Math.hypot(u - x, v - y) / Math.max(1, Math.hypot(u - a, v - b));
+    const now = pair(),
+      dx = now.x - g.x,
+      dy = now.y - g.y,
+      dist = Math.abs(now.d - g.d);
+    if (!g.mode) {
+      if (Math.max(Math.abs(dx), Math.abs(dy), dist / 2) < 7) return;
+      g.mode =
+        !hosted || dist > 1.5 * Math.max(Math.abs(dx), Math.abs(dy))
+          ? "zoom"
+          : Math.abs(dx) > Math.abs(dy)
+            ? "time"
+            : "height";
+    }
+    if (g.mode === "height") return lift(g.altitude, dy);
+    if (g.mode === "time") {
+      const unit = $("smooth").checked ? 1 : intervalMinutes;
+      const value = clamp(
+        Math.round((g.value + (dx * endMinute) / cv.clientWidth) / unit) * unit,
+        0,
+        endMinute,
+      );
+      if (value !== g.target) {
+        g.target = value;
+        seekTime(value);
+      }
+      return;
+    }
+    fov = (g.fov * g.d) / Math.max(1, now.d);
   }
-  ptr.set(e.pointerId, [a, b]);
   update(true);
 };
 cv.onlostpointercapture =
   cv.onpointercancel =
   cv.onpointerup =
     (e) => {
-      if (ptr.delete(e.pointerId)) update();
+      if (!ptr.delete(e.pointerId)) return;
+      if (gesture.mode === "time" && gesture.target != null)
+        seekTime(gesture.target, true);
+      if (
+        hosted &&
+        gesture.mode === "pan" &&
+        !gesture.moved &&
+        e.type === "pointerup" &&
+        ready
+      ) {
+        document.body.classList.toggle("clearView");
+      }
+      gesture = { mode: "wait" };
+      update();
     };
+globalThis.viewerUI?.init(
+  scene,
+  () => ({
+    params: new URLSearchParams(
+      [...new URL(viewLink(current())).searchParams].filter(([key]) =>
+        [
+          "name",
+          "lat",
+          "lon",
+          "nz",
+          "axis",
+          "bearing",
+          "pitch",
+          "height",
+          "fov",
+          "photo",
+          "buildings",
+        ].includes(key),
+      ),
+    ).toString(),
+    offset:
+      current() * intervalMinutes +
+      Math.floor(fraction() * intervalMinutes + 1e-8),
+  }),
+  (dx, dy) => {
+    if (!busy && !ptr.size && !captureFrame) {
+      az += dx;
+      pitch += dy;
+      update(true);
+    }
+  },
+);
 cv.onwheel = (e) => {
   e.preventDefault();
   if (!busy) {
@@ -849,6 +973,7 @@ cv.onwheel = (e) => {
     update(true);
   }
 };
+addEventListener("unitschange", () => update());
 addEventListener("resize", () => update(true));
 async function raw(name) {
   if (hosted && globalThis.localData[name]) return globalThis.localData[name];
@@ -903,6 +1028,10 @@ async function start() {
     try {
       await navigator.clipboard.writeText(url);
       $("stats").textContent = "View link copied.";
+      if (hosted) {
+        $("panel").close();
+        globalThis.viewerUI.feedback("View link copied");
+      }
     } catch {
       window.prompt("Copy this link", url);
     }
@@ -913,7 +1042,7 @@ async function start() {
     throw Error(
       "WebGPU is unavailable here. Open the saved HTML file in a current Chrome browser with hardware acceleration enabled.",
     );
-  const a = globalThis.viewerAdapter ?? await navigator.gpu.requestAdapter();
+  const a = globalThis.viewerAdapter ?? (await navigator.gpu.requestAdapter());
   delete globalThis.viewerAdapter;
   if (!a)
     throw Error(
@@ -923,14 +1052,15 @@ async function start() {
     q = dev.queue,
     ctx = cv.getContext("webgpu"),
     fmt = navigator.gpu.getPreferredCanvasFormat();
-  deviceName = [
-    a.info?.vendor,
-    a.info?.architecture,
-    a.info?.description,
-    a.info?.isFallbackAdapter ? "software fallback" : "",
-  ]
-    .filter(Boolean)
-    .join(" · ") || "GPU";
+  deviceName =
+    [
+      a.info?.vendor,
+      a.info?.architecture,
+      a.info?.description,
+      a.info?.isFallbackAdapter ? "software fallback" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "GPU";
   $("device").textContent = "WebGPU · " + deviceName + " · Forecast details";
   dev.onuncapturederror = (e) => fail(e.error.message);
   dev.lost.then((i) =>
@@ -1019,9 +1149,10 @@ async function start() {
     }
     return texture(bits, w, height);
   }
-  const distant = hosted && globalThis.localData?.far
-    ? await land("far", 1024, 1024)
-    : texture(new Uint16Array(1), 1, 1);
+  const distant =
+    hosted && globalThis.localData?.far
+      ? await land("far", 1024, 1024)
+      : texture(new Uint16Array(1), 1, 1);
   const alps = await land("alps", 2048, 2048),
     peak = await land(
       "peak",
@@ -1261,6 +1392,7 @@ async function start() {
   await render(960, 540, true);
   if (failed) return;
   $("msg").textContent = "";
+  document.body.classList.add("rendered");
   animate = makeFlakes(dev, fmt);
   ready = true;
   update();
@@ -1271,8 +1403,11 @@ async function start() {
     Number.isInteger(initialMinute) &&
     initialMinute > 0 &&
     initialMinute < intervalMinutes
-  )
+  ) {
+    // An explicitly shared intermediate minute takes priority for this visit.
+    $("smooth").checked = true;
     seekTime((current() - first) * intervalMinutes + initialMinute, true);
+  }
   if (imagery) {
     const note = $("photoNote");
     const baseCredit =

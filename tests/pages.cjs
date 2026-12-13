@@ -41,6 +41,8 @@ const assert = require("node:assert/strict");
     await ready();
     assert.equal(await p.locator("#clock").innerText(), "17:00 CET");
     assert.ok(await p.locator("#flakes").isVisible());
+    await p.click("#gear");
+    await p.click("#camera summary");
     await p.fill("#az", "215");
     await p.fill("#zoom", "41");
     await p.click("#share");

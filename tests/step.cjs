@@ -43,21 +43,35 @@ const assert = require("node:assert/strict");
         document.querySelector("#msg").textContent === "" &&
         !document.querySelector("#prev").disabled,
     );
-    if (await page.locator("#trial").isVisible())
+    if (!local || (await page.locator("#trial").isVisible()))
       await page.waitForFunction(() =>
         document
           .querySelector("#photoNote")
           .textContent.includes("Buildings and trees"),
       );
     const canvas = await page.locator("#view").elementHandle();
-    assert.equal(await page.evaluate(() => window.largeTextures), local ? 2 : 3);
+    assert.equal(
+      await page.evaluate(() => window.largeTextures),
+      local ? 2 : 3,
+    );
     const initial = await page.locator("#clock").innerText();
+    if (!local) {
+      await page.click("#gear");
+      await page.click("#camera summary");
+    }
     await page.fill("#az", "239");
     await page.fill("#zoom", "47");
+    if (!local) await page.click("#weather>summary");
     await page.click("#fall");
+    if (!local) await page.click("#dismiss");
     await page.waitForTimeout(350);
     await page.addStyleTag({ content: ".hud{visibility:hidden}" });
-    const image = () => page.locator("#view").screenshot();
+    const image = () =>
+      page
+        .locator("#view")
+        .screenshot({
+          style: "#top,#bottom,#notice{visibility:hidden!important}",
+        });
     const before = await image();
     async function change(id, expected) {
       requests.length = 0;
@@ -72,7 +86,10 @@ const assert = require("node:assert/strict");
       assert.ok(
         await canvas.evaluate((c) => c === document.querySelector("#view")),
       );
-      assert.equal(await page.evaluate(() => window.largeTextures), local ? 2 : 3);
+      assert.equal(
+        await page.evaluate(() => window.largeTextures),
+        local ? 2 : 3,
+      );
       assert.equal(await page.locator("#zoom").inputValue(), "47");
       assert.equal(await page.locator("#az").inputValue(), "239");
       assert.equal(

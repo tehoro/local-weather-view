@@ -51,7 +51,11 @@ const { pathToFileURL } = require("node:url");
     await page.addStyleTag({ content: ".hud{visibility:hidden}" });
     const shot = async () => {
       await page.waitForTimeout(450);
-      return page.locator("#view").screenshot();
+      return page
+        .locator("#view")
+        .screenshot({
+          style: "#top,#bottom,#notice{visibility:hidden!important}",
+        });
     };
     const before = await shot();
     requests.length = 0;
@@ -76,18 +80,29 @@ const { pathToFileURL } = require("node:url");
     assert.ok(!end.equals(middle));
     assert.match(await page.innerText("#play"), /Replay/);
     if (offline) await page.click("#prev");
-    else await page.selectOption('select[aria-label="Forecast hour"]', "16");
+    else {
+      await page.click("#gear");
+      await page.click("#weather>summary");
+      await page.selectOption('select[aria-label="Forecast hour"]', "16");
+      await page.click("#dismiss");
+    }
     await wait("17:00 CET");
     assert.ok(before.equals(await shot()));
     if (offline) await page.click("#next");
-    else await page.selectOption('select[aria-label="Forecast hour"]', "19");
+    else {
+      await page.click("#gear");
+      await page.selectOption('select[aria-label="Forecast hour"]', "19");
+      await page.click("#dismiss");
+    }
     await wait(last);
     assert.ok(end.equals(await shot()));
     assert.ok(
       !requests.some((url) => /swissimage|terrain|alps|peak/.test(url)),
     );
+    if (!offline) await page.click("#gear");
     await page.click("#playback summary");
     await page.selectOption("#speed", "1");
+    if (!offline) await page.click("#dismiss");
     await page.click("#play");
     await wait(time(first));
     const start = Date.now();
@@ -98,7 +113,9 @@ const { pathToFileURL } = require("node:url");
       "ms",
       await page.innerText("#rate"),
     );
+    if (!offline) await page.click("#gear");
     await page.uncheck("#smooth");
+    if (!offline) await page.click("#dismiss");
     await page.click("#play");
     await wait(time(first));
     await page.waitForTimeout(420);

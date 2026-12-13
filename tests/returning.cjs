@@ -65,6 +65,7 @@ const assert = require("node:assert/strict");
     await p.waitForFunction(
       () => document.querySelectorAll(".metCols em").length === 15,
     );
+    await p.click("#graph");
     await p.locator("#met").screenshot({ path: "dist/return-chart.png" });
     await play.click();
     await p.waitForFunction(

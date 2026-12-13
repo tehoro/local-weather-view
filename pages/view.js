@@ -1,3 +1,5 @@
+import { dataset } from "./nz.js";
+import "./shell.js";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
 function forecastLoader(p, manifest, run) {
   const worker = new Worker("./forecast-worker.js", { type: "module" });
@@ -77,7 +79,10 @@ async function cloudWind({ tile }, p, steps) {
 async function start() {
   if (!isSecureContext) {
     status("WebGPU requires a secure connection. Open this view over HTTPS.");
-    if (location.protocol === "http:" && location.hostname === "localweatherview.neilgordon.me") {
+    if (
+      location.protocol === "http:" &&
+      location.hostname === "localweatherview.neilgordon.me"
+    ) {
       const link = document.createElement("a");
       link.href = location.href.replace(/^http:/, "https:");
       link.textContent = "Open this view securely";
@@ -87,37 +92,53 @@ async function start() {
   }
   const safari = navigator.userAgent.match(/Version\/([\d.]+).*Safari\//);
   if (!navigator.gpu?.requestAdapter) {
-    status(safari
-      ? "Safari " + safari[1] + " does not offer WebGPU on this page. Check for Safari and macOS updates, or open this same link in Chrome."
-      : "This browser does not offer WebGPU on this page. Try an updated browser with hardware acceleration enabled.");
+    status(
+      safari
+        ? "Safari " +
+            safari[1] +
+            " does not offer WebGPU on this page. Check for Safari and macOS updates, or open this same link in Chrome."
+        : "This browser does not offer WebGPU on this page. Try an updated browser with hardware acceleration enabled.",
+    );
     return;
   }
   let adapter;
   try {
     adapter = await navigator.gpu.requestAdapter();
   } catch (error) {
-    status("WebGPU failed to start (" + error.name + "). Restart the browser or open this link in another browser.");
+    status(
+      "WebGPU failed to start (" +
+        error.name +
+        "). Restart the browser or open this link in another browser.",
+    );
     return;
   }
   if (!adapter) {
-    status((safari ? "Safari " + safari[1] : "This browser") +
-      " supports WebGPU but could not find a compatible GPU. Restart the browser or try this link in another browser.");
+    status(
+      (safari ? "Safari " + safari[1] : "This browser") +
+        " supports WebGPU but could not find a compatible GPU. Restart the browser or try this link in another browser.",
+    );
     return;
   }
   const url = new URL(location.href),
     q = url.searchParams;
   const nz = ["1", "5"].includes(q.get("nz")) ? Number(q.get("nz")) : 0;
-  const base =
-    (location.hostname === "localweatherview.neilgordon.me"
-      ? "https://tehoro.github.io"
-      : "") +
-    "/local-weather-view-nz/2026121218/" +
-    nz +
-    "/";
+  const requested = q.get("cycle");
+  const source = nz ? await dataset(requested) : null;
+  const base = nz ? source.base + nz + "/" : "";
   const manifest = await (
     await fetch(nz ? base + "manifest.json" : "weather/manifest.json")
   ).json();
   if (nz) {
+    if (manifest.run !== source.cycle)
+      throw Error("Forecast cycle mismatch. Reload to retry.");
+    // Unversioned Cook Strait links originally used ten-minute indices.
+    if (nz === 1 && !requested) {
+      const offset = Number(q.get("step")) * 10 + Number(q.get("minute") || 0);
+      q.set("step", Math.floor(offset / manifest.minutes));
+      q.set("minute", offset % manifest.minutes);
+    }
+    q.set("cycle", manifest.run);
+    history.replaceState(null, "", url);
     manifest.base = base;
     document.querySelector("#back").href = "./?nz=" + nz;
     document.querySelector("footer").innerHTML =
@@ -128,8 +149,8 @@ async function start() {
       " min mean rates ending at the labelled time · Snow includes graupel, in water equivalent";
     document.querySelector("#met summary b").textContent = "WRF meteogram";
     if (nz === 1) {
-      document.querySelector("#prev").textContent = "−10 min";
-      document.querySelector("#next").textContent = "+10 min";
+      document.querySelector("#prev").textContent = "−20 min";
+      document.querySelector("#next").textContent = "+20 min";
     }
   }
   const p = {
@@ -160,6 +181,21 @@ async function start() {
   );
   const time = new Date(+run + p.step * (manifest.minutes || 60) * 60000);
   const stamp = (d) => d.toISOString().replace(".000Z", "Z");
+  document.getElementById("placeTitle").textContent = p.name;
+  document.getElementById("model").textContent = nz
+    ? "WRF " +
+      nz +
+      " km · " +
+      manifest.run.slice(6, 8) +
+      " " +
+      new Date(+run).toLocaleDateString("en-GB", {
+        month: "short",
+        timeZone: "UTC",
+      }) +
+      " " +
+      manifest.run.slice(8) +
+      " UTC run"
+    : "Archived forecast · ICON-CH1";
   document.title = "Local Weather View · " + p.name;
   document.querySelector("h1").textContent = document.title;
   status(
@@ -211,7 +247,7 @@ async function start() {
   };
   document.querySelector("header .muted").textContent =
     (nz
-      ? "Archived WRF · " + nz + " km · " + manifest.minutes + " min · "
+      ? "WRF · " + nz + " km · " + manifest.minutes + " min · "
       : "Archived ICON-CH1 · ") +
     stamp(run).slice(0, 13).replace("T", " ") +
     " UTC run · " +
@@ -228,7 +264,12 @@ async function start() {
     swath: air.swath,
     weather: air.weather,
     snow: air.snow,
-    localData: { far: land.far, peak: land.peak, alps: land.alps, h0: air.raw.buffer },
+    localData: {
+      far: land.far,
+      peak: land.peak,
+      alps: land.alps,
+      h0: air.raw.buffer,
+    },
   });
   status("Drawing the view…");
   globalThis.viewerAdapter = adapter;

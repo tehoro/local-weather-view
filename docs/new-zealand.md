@@ -1,14 +1,14 @@
-# New Zealand WRF viewer feasibility
+# New Zealand WRF forecasts
 
-## Public trial
+[Cook Strait at 1 km](https://localweatherview.neilgordon.me/?nz=1) has 127 times at 20-minute intervals. [National coverage at 5 km](https://localweatherview.neilgordon.me/?nz=5) has 43 hourly times. Both include T+0 and T+42. The viewer uses Pacific/Auckland time and plays at three seconds per forecast hour by default. The first 42-hour package measured 383 MB across both domains. The browser fetches nearby 24 × 24 cell tiles with three forecast times per volume file.
 
-The [Cook Strait](https://localweatherview.neilgordon.me/?nz=1) and [national](https://localweatherview.neilgordon.me/?nz=5) views use a single [archived snapshot](https://github.com/tehoro/local-weather-view-nz). Run `python tools/export_wrf.py PATH_TO_COMPLETED_CYCLE OUTPUT_DIRECTORY` locally with netCDF4, NumPy and SciPy to reproduce the derived data. The cycle directory name must be YYYYMMDDHH in UTC. The published 2026121218 export totals 290 MB at 1 km and 147 MB at 5 km. This includes per-cell surface and layer winds and snowline estimates. Each grid is independent. The viewer fetches 24 × 24 cell tiles covering the camera, with six ten-minute or three hourly frames per volume file. It keeps two chunks in its worker and up to eleven GPU frames.
+## Publication
 
-## Future rolling publication
+Run `python tools/export_wrf.py CYCLE OUTPUT_DIRECTORY` with netCDF4, NumPy and SciPy for a local export. The cycle directory name is YYYYMMDDHH UTC. To publish from a logged-in Mac, run `python tools/install_publisher.py CYCLES_DIRECTORY` once with Python 3.11+ and an authenticated GitHub CLI with release and workflow access to the [data repository](https://github.com/tehoro/local-weather-view-nz). This installs a LaunchAgent independent of the solver. It checks every three minutes while the session is active. See `~/Library/Logs/CookStraitWRF/local-weather-view.log` and `.cache/publisher/published`.
 
-Keep the browser viewer on GitHub Pages. A local job triggered by a completed WRF segment could convert a 36-hour window to versioned, publicly readable tiles in Cloudflare R2. Publish the manifest last after verifying both grids and all required times. A browser session should pin one run to avoid mixing forecasts. Retain the prior manifest and its tiles for rollback. Keep raw WRF files, station data, logs and credentials private. There is no scheduled publisher.
+Both grids must have every ten-minute source file through T+42 and either the next output or the cycle completion marker. The publisher checks timestamps, dimensions and tile sizes, then uploads only the derived files as a checksummed GitHub prerelease. The forecast workflow deploys the new and previous cycle together with latest.json. The publisher checks both public manifests before advancing its local record. Older release archives remain on GitHub. Monitor their storage separately. To restore a retained pair, stop the publisher and rerun forecast.yml with the two cycle IDs before reconciling local state and restarting.
 
-## Measured transfer per run
+## Earlier 36-hour sizing experiments
 
 A local compression trial used a single forecast from 12 December 2026 18 UTC. Each domain had 217 ten-minute snapshots including lead zero and hour 36. Values are decimal MB for the entire grid, including its static coordinates and terrain.
 
