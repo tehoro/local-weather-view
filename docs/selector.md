@@ -4,9 +4,9 @@
 
 [Open the map](https://tehoro.github.io/local-weather-view/). Type two or more letters for place suggestions, then click or tap a result or use the arrow keys and Enter. Escape closes the list. Decimal latitude and longitude are also accepted. Click **Aim on map**, then a second point to set the direction. A wedge shows the initial horizontal field of view. Use **ICON-CH1 coverage** to see the approximate model boundary. The native grid determines whether a camera is accepted.
 
-The 00 UTC control run of 13 December 2026 is a fixed example with eleven valid hours from 08:00 to 18:00 CET. Choose an hour, drag to turn and use **Copy view link** to share what you see. The link includes the original terrain orientation and current camera settings. It also includes the selected coordinates and label. Anyone with the link can read them.
+The 00 UTC control run of 13 December 2026 is a fixed example with fifteen valid hours from 06:00 to 20:00 CET. Choose an hour, drag to turn and use **Copy view link** to share what you see. The link includes the original terrain orientation and current camera settings. It also includes the selected coordinates and label. Anyone with the link can read them.
 
-GitHub Pages serves the gh-pages branch, including the website, two terrain presets and about 590 MiB of derived model data. This is the total archive size. The browser requests only intersecting one-degree tiles around the camera for the selected hour. Neither a local server nor an account is needed to use the archive. No R2 bucket, scheduled download or server-side compute is attached to the public site.
+GitHub Pages serves the gh-pages branch, including the website, two terrain presets and about 775 MiB of derived model data. This is the total archive size. The browser requests only intersecting one-degree tiles around the camera for the selected hour. Neither a local server nor an account is needed to use the archive. No R2 bucket, scheduled download or server-side compute is attached to the public site.
 
 Each tile retains ICON cell positions, terrain and heights for 80 levels, with compressed cloud, snow and surface values. The browser interpolates in height and blends up to three nearby columns by inverse squared distance onto the ray tracer's 64 × 64 × 121 grid. Near the edge, missing cells have no rendered weather. A warning flags partial coverage. Clear-looking areas beyond the domain are unknown. Surface readings are from the closest available model cell. The public rendering approximates snow transitions from neighbouring cells. The Python renderer uses triangular interpolation and an additional regional snow estimate, so the two can differ.
 
@@ -42,7 +42,7 @@ python3 -m http.server 18749 --bind 127.0.0.1 --directory dist/site
 
 With Chrome and playwright-core installed, run `node tests/pages.cjs http://127.0.0.1:18749/`. The test opens a shared view, steps the hour, checks both presets, searches for Chamonix, clicks the map and aims across the valley.
 
-To recreate the forecast archive from the original inputs, use `python tools/export_area.py .cache/2026121300 dist/site/weather 7 17` followed by `python tools/export_meteogram.py .cache/2026121300 dist/site/weather` before building. Include RAIN_GSP and SNOW_GSP from steps 6 through 17. Also run `python tools/export_rain.py .cache/2026121300 dist/site/weather` with QR and TQR for steps 7 through 17. The archive inputs follow the local server's naming conventions and can expire upstream. The static labels and links assume that specific cycle. Keep published snapshots stable. Recurring updates would need versioned storage and retention planning.
+To recreate the forecast archive from the original inputs, use `python tools/export_area.py .cache/2026121300 dist/site/weather 5 19` followed by `python tools/export_meteogram.py .cache/2026121300 dist/site/weather` before building. Include RAIN_GSP and SNOW_GSP from steps 4 through 19. Also run `python tools/export_rain.py .cache/2026121300 dist/site/weather` with QR and TQR for steps 5 through 19. The archive inputs follow the local server's naming conventions and can expire upstream. The static labels and links assume that specific cycle. Keep published snapshots stable. Recurring updates would need versioned storage and retention planning.
 
 ## Playback and the hourly meteogram
 
@@ -60,7 +60,7 @@ The archived and newly generated selector views estimate rainwater concentration
 
 ## Stepping through hours
 
-Both map viewers keep the camera, terrain textures and WebGPU pipeline alive while switching hours. The public viewer retains the native model grid and requests only the new weather tiles. The local viewer requests a processed volume and the corresponding readings from the loopback server. The previous picture stays visible until the new weather is ready. Each frame still uses the selected hour's sunlight, shadows, snow cover and atmospheric volume. Up to eleven visited weather frames are kept in memory until the viewer is closed or the location changes.
+Both map viewers keep the camera, terrain textures and WebGPU pipeline alive while switching hours. The public viewer retains the native model grid and requests only the new weather tiles. The local viewer requests a processed volume and the corresponding readings from the loopback server. The previous picture stays visible until the new weather is ready. Each frame still uses the selected hour's sunlight, shadows, snow cover and atmospheric volume. The public viewer retains all fifteen visited hours and the local viewer keeps up to eleven until the viewer is closed or the location changes.
 
 Run `node tests/step.cjs https://tehoro.github.io/local-weather-view/` with the browser test dependencies to check a forward and backward change. The test checks canvas identity, terrain texture allocation, network requests, camera state and a repeat render. A local /v/ URL with a cached preceding hour can be supplied instead.
 
@@ -78,4 +78,4 @@ With playwright-core and Chrome, run `node tests/swiss.cjs https://tehoro.github
 
 ## Browser cache regression check
 
-The Pages build uses one content hash across the viewer modules, forecast worker, shader and map assets. Large weather and imagery files keep their original URLs. Build with `node tools/pages.mjs` and serve the resulting site. Run `node tests/returning.cjs http://127.0.0.1:18749/` with the gh-pages history available in dist/site (including d6aab58). The test supplies the pre-playback scripts for unversioned requests and checks all eleven chart columns and the first hour of playback.
+The Pages build uses one content hash across the viewer modules, forecast worker, shader, map assets and forecast manifest. Meteogram tile URLs include the forecast steps. Large weather and imagery files keep their original URLs. Build with `node tools/pages.mjs` and serve the resulting site. Run `node tests/returning.cjs http://127.0.0.1:18749/` with the gh-pages history available in dist/site (including d6aab58). The test supplies the pre-playback scripts for unversioned requests and checks all fifteen chart columns and the first hour of playback.

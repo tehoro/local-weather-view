@@ -83,7 +83,7 @@
       </p>
       <aside>
         The public demo uses the
-        <strong>13 December 2026 forecast issued at 00 UTC</strong>. The local
+        <strong>13 December 2026 forecast issued at 00 UTC</strong>, covering 06:00–20:00 CET. The local
         version can fetch newer runs. Check the run and forecast hour in the
         viewer. These simulated views cannot establish actual visibility, snow
         conditions or route safety.
@@ -92,7 +92,9 @@
       <p>
         Your browser uses WebGPU to trace rays through a three-dimensional
         forecast of cloud, rain and falling snow until they reach terrain or sky. It
-        estimates lighting, shadow and haze. The shapes of the smaller clouds
+        samples towards the sun to estimate cloud shadows. The sun moves with
+        location and time. Sky colours and haze use simplified lighting
+        formulas. The shapes of the smaller clouds
         and the motion of individual flakes are illustrative.
       </p>
       <p>

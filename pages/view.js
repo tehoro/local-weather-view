@@ -28,7 +28,9 @@ function forecastLoader(p, manifest, run) {
 import { terrain } from "./terrain.js";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 async function pointSeries({ tile, index, count }, steps) {
-  const r = await fetch("weather/series/" + tile + ".bin");
+  const r = await fetch(
+    "weather/series/" + tile + ".bin?hours=" + steps.join("-"),
+  );
   if (!r.ok) throw Error("Meteogram unavailable");
   const bytes = await new Response(
     r.body.pipeThrough(new DecompressionStream("gzip")),

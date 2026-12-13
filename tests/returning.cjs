@@ -63,7 +63,7 @@ const assert = require("node:assert/strict");
     });
     assert.equal(await play.isEnabled(), true);
     await p.waitForFunction(
-      () => document.querySelectorAll(".metCols em").length === 11,
+      () => document.querySelectorAll(".metCols em").length === 15,
     );
     await p.locator("#met").screenshot({ path: "dist/return-chart.png" });
     await play.click();

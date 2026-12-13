@@ -63,7 +63,7 @@ put(
     )
     .replace(
       /<small>Only the selected[\s\S]*?<\/small>/,
-      "<small>Archived forecast for 13 December 2026. The browser loads nearby tiles for the selected hour. Requires WebGPU. Switch off detailed terrain for a faster first view.</small>",
+      "<small>Archived forecast for 13 December 2026, 06:00–20:00 CET. The browser loads nearby tiles for the selected hour. Requires WebGPU. Switch off detailed terrain for a faster first view.</small>",
     ),
 );
 put(
@@ -121,7 +121,7 @@ const code = [
 ];
 const files = [...entryPoints, ...code];
 const hash = createHash("sha256");
-for (const name of files)
+for (const name of [...files, "weather/manifest.json"])
   hash
     .update(name)
     .update("\0")
@@ -130,13 +130,18 @@ for (const name of files)
 const release = hash.digest("hex").slice(0, 12);
 for (const name of files) {
   const source = text(root + name);
-  const updated = source.replace(
-    /(["'])(\.\/)?([\w-]+\.(?:js|mjs|wgsl|css))\1/g,
-    (match, quote, prefix, file) =>
-      code.includes(file)
-        ? quote + (prefix || "") + file + "?v=" + release + quote
-        : match,
-  );
+  const updated = source
+    .replaceAll(
+      '"weather/manifest.json"',
+      '"weather/manifest.json?v=' + release + '"',
+    )
+    .replace(
+      /(["'])(\.\/)?([\w-]+\.(?:js|mjs|wgsl|css))\1/g,
+      (match, quote, prefix, file) =>
+        code.includes(file)
+          ? quote + (prefix || "") + file + "?v=" + release + quote
+          : match,
+    );
   if (source !== updated) put(name, updated);
 }
 console.log("Viewer version", release);

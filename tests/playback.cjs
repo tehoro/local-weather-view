@@ -9,6 +9,9 @@ const { pathToFileURL } = require("node:url");
   try {
     const site = process.argv[2] || "http://127.0.0.1:18749/";
     const offline = site === "offline";
+    const first = offline ? 8 : 6;
+    const time = (h) => String(h).padStart(2, "0") + ":00 CET";
+    const last = time(offline ? 18 : 20);
     const page = await b.newPage({
       reducedMotion: "reduce",
       offline,
@@ -68,15 +71,17 @@ const { pathToFileURL } = require("node:url");
     await page.screenshot({ path: "dist/playback.jpg" });
     console.log("Paused", paused, await page.innerText("#playNote"));
     await page.click("#play");
-    await wait("18:00 CET");
+    await wait(last);
     const end = await shot();
     assert.ok(!end.equals(middle));
     assert.match(await page.innerText("#play"), /Replay/);
-    await page.click("#prev");
+    if (offline) await page.click("#prev");
+    else await page.selectOption('select[aria-label="Forecast hour"]', "16");
     await wait("17:00 CET");
     assert.ok(before.equals(await shot()));
-    await page.click("#next");
-    await wait("18:00 CET");
+    if (offline) await page.click("#next");
+    else await page.selectOption('select[aria-label="Forecast hour"]', "19");
+    await wait(last);
     assert.ok(end.equals(await shot()));
     assert.ok(
       !requests.some((url) => /swissimage|terrain|alps|peak/.test(url)),
@@ -84,9 +89,9 @@ const { pathToFileURL } = require("node:url");
     await page.click("#playback summary");
     await page.selectOption("#speed", "1");
     await page.click("#play");
-    await wait("08:00 CET");
+    await wait(time(first));
     const start = Date.now();
-    await wait("18:00 CET");
+    await wait(last);
     console.log(
       "Full playback in",
       Date.now() - start,
@@ -95,15 +100,15 @@ const { pathToFileURL } = require("node:url");
     );
     await page.uncheck("#smooth");
     await page.click("#play");
-    await wait("08:00 CET");
+    await wait(time(first));
     await page.waitForTimeout(420);
-    assert.equal(await clock(), "08:00 CET");
-    await wait("09:00 CET");
+    assert.equal(await clock(), time(first));
+    await wait(time(first + 1));
     await page.click("#next");
-    await wait("10:00 CET");
+    await wait(time(first + 2));
     assert.match(await page.innerText("#play"), /Play/);
     await page.waitForTimeout(1100);
-    assert.equal(await clock(), "10:00 CET");
+    assert.equal(await clock(), time(first + 2));
     await page.setViewportSize({ width: 390, height: 850 });
     await page.waitForTimeout(300);
     await page.screenshot({ path: "dist/playback-phone.jpg" });

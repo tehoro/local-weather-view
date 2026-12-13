@@ -387,7 +387,7 @@ async function localForecast(request) {
   };
 }
 function remember(step, data, group, path) {
-  // Keep at most eleven sets of GPU weather textures. Terrain lives in
+  // Cache the public day or up to eleven local hours. Terrain lives in
   // the shared bindings. Never retain the decompressed source volume here.
   const frame = {
     sun: data.sun[0],
@@ -400,7 +400,7 @@ function remember(step, data, group, path) {
   frames.set(step, frame);
   if (!hosted || !globalThis.hasSeries)
     chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
-  if (frames.size > 11) {
+  if (frames.size > (hosted ? steps.length : 11)) {
     const stale = [...frames.keys()].find(
       (k) => k !== live.step && k !== live.step + 1 && k !== step,
     );
