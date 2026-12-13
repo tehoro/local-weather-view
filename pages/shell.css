@@ -709,3 +709,24 @@ body.clearView #linzCredit {
   width: auto;
   max-width: 70%;
 }
+#wrfTrack {
+  display: flex;
+  flex: 1;
+  position: relative;
+  min-width: 0;
+}
+#buffered {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: calc(50% + 11px);
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.78;
+}
+#buffered i {
+  position: absolute;
+  height: 100%;
+  background: #93d8ff;
+}

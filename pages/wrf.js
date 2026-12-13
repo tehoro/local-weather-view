@@ -1,12 +1,64 @@
 // One worker per camera. Keep the time series and only two chunks of volumes.
 let grid, series, geometry;
 const chunks = new Map();
-async function read(base, name) {
+// Share in-flight requests between scrubbing, playback and background work.
+// Keep compressed bytes separately from the two decoded worker chunks.
+const packed = new Map();
+let bytes = 0;
+async function download(base, name) {
   const r = await fetch(base + name + ".bin");
   if (!r.ok) throw Error("NZ forecast tile unavailable. Try reloading.");
+  return r.blob();
+}
+async function inflate(blob) {
   return new Response(
-    r.body.pipeThrough(new DecompressionStream("gzip")),
+    blob.stream().pipeThrough(new DecompressionStream("gzip")),
   ).arrayBuffer();
+}
+async function read(base, name) {
+  return inflate(await download(base, name));
+}
+function reportPacked() {
+  self.postMessage({
+    packed: [...packed].filter(([, v]) => v.bytes).map(([k]) => k),
+  });
+}
+export function pack(m, chunk) {
+  if (packed.has(chunk)) {
+    const hit = packed.get(chunk);
+    packed.delete(chunk);
+    packed.set(chunk, hit);
+    return hit;
+  }
+  const dir =
+    m.rolling && (chunk + 1) * m.interval <= m.steps.length
+      ? new URL("../../chunks/" + m.km + "/", m.base).href
+      : m.base;
+  const task = Promise.all(
+    [...geometry.keys()].map(async (key) => [
+      key,
+      await download(dir, chunk + "-" + key),
+    ]),
+  )
+    .then((parts) => {
+      const size = parts.reduce((sum, [, blob]) => sum + blob.size, 0);
+      task.bytes = size;
+      bytes += size;
+      for (const [key, item] of packed) {
+        if (bytes <= 112 * 1024 * 1024) break;
+        if (!item.bytes || key === chunk) continue;
+        packed.delete(key);
+        bytes -= item.bytes;
+      }
+      reportPacked();
+      return parts;
+    })
+    .catch((e) => {
+      packed.delete(chunk);
+      throw e;
+    });
+  packed.set(chunk, task);
+  return task;
 }
 export async function wrf(p, m, a, b, bins, halves) {
   const { nx, ny, size, interval, base, km } = m;
@@ -39,33 +91,44 @@ export async function wrf(p, m, a, b, bins, halves) {
     }
   }
   const chunk = Math.floor(p.step / interval);
-  async function load(prefix) {
-    const result = new Map();
-    // Completed three-frame chunks have immutable URLs across extensions.
-    // The partial tail and surface readings belong to this exact horizon.
-    const dir =
-      m.rolling &&
-      typeof prefix === "number" &&
-      (prefix + 1) * interval <= m.steps.length
-        ? new URL("../../chunks/" + km + "/", base).href
-        : base;
+  series ??= new Map(
     await Promise.all(
-      [...geometry.keys()].map(async (key) =>
-        result.set(key, await read(dir, prefix + "-" + key)),
-      ),
-    );
-    return result;
-  }
-  series ??= await load("s");
+      [...geometry.keys()].map(async (key) => [
+        key,
+        await read(base, "s-" + key),
+      ]),
+    ),
+  );
   if (!chunks.has(chunk)) {
-    chunks.set(chunk, await load(chunk));
+    const source = pack(m, chunk);
+    const task = source
+      .then(
+        async (parts) =>
+          new Map(
+            await Promise.all(
+              parts.map(async ([key, blob]) => [key, await inflate(blob)]),
+            ),
+          ),
+      )
+      .catch((e) => {
+        if (chunks.get(chunk) === task) chunks.delete(chunk);
+        // Do not keep corrupt compressed bytes after a decode error.
+        if (packed.get(chunk) === source) {
+          bytes -= source.bytes;
+          packed.delete(chunk);
+          reportPacked();
+        }
+        throw e;
+      });
+    chunks.set(chunk, task);
     if (chunks.size > 2) chunks.delete(chunks.keys().next().value);
   }
+  const decoded = await chunks.get(chunk);
   for (const [key, points] of geometry) {
     const n = points[0].n;
     const surface = new Uint16Array(series.get(key));
     const volume = new Uint8Array(
-      chunks.get(chunk).get(key),
+      decoded.get(key),
       (p.step % interval) * 245 * n,
       245 * n,
     );

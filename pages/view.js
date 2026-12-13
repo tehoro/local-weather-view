@@ -5,7 +5,28 @@ function forecastLoader(p, manifest, run) {
   const worker = new Worker("./forecast-worker.js", { type: "module" });
   const pending = new Map();
   let failure;
-  worker.onmessage = ({ data: { step, result, error } }) => {
+  if (manifest.km)
+    globalThis.wrfBuffer = {
+      interval: manifest.interval,
+      loaded: new Set(),
+      fetch(chunk) {
+        const key = "warm" + chunk;
+        if (failure) return Promise.reject(failure);
+        if (pending.has(key)) return pending.get(key).promise;
+        const promise = new Promise((resolve, reject) => {
+          pending.set(key, { resolve, reject });
+          worker.postMessage({ manifest, warm: chunk });
+        });
+        pending.get(key).promise = promise;
+        return promise;
+      },
+    };
+  worker.onmessage = ({ data: { step, result, error, packed } }) => {
+    if (packed) {
+      globalThis.wrfBuffer.loaded = new Set(packed);
+      globalThis.wrfBuffer.changed?.();
+      return;
+    }
     const task = pending.get(step);
     pending.delete(step);
     if (error) task.reject(Error(error));

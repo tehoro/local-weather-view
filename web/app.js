@@ -427,7 +427,7 @@ async function localForecast(request) {
   };
 }
 function remember(step, data, group, path) {
-  // Cache the public day or up to eleven local hours. Terrain lives in
+  // Keep a bounded rolling window for WRF. Terrain lives in
   // the shared bindings. Never retain the decompressed source volume here.
   const frame = {
     sun: data.sun[0],
@@ -440,11 +440,14 @@ function remember(step, data, group, path) {
   frames.set(step, frame);
   if (!hosted || !globalThis.hasSeries)
     chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
-  if (frames.size > (hosted && !scene.km ? steps.length : 11)) {
+  const lead = wrfBuffer ? aheadSteps() : 1;
+  while (
+    frames.size > (hosted && !scene.km ? steps.length : Math.max(11, lead + 4))
+  ) {
     const stale = [...frames.keys()].find(
-      (k) =>
-        k !== step && (k < live.step || k > live.step + (scene.km ? 7 : 1)),
+      (k) => k !== step && (k < live.step || k > live.step + lead),
     );
+    if (stale === undefined) break;
     frames.delete(stale);
   }
   return frame;
@@ -556,7 +559,109 @@ function showTime() {
   bar.step = $("smooth").checked ? 1 : intervalMinutes;
   positionBar(seeking ?? (current() - first) * intervalMinutes + minutes);
 }
+const wrfBuffer = hosted && scene.km && globalThis.wrfBuffer;
+let plan = "",
+  revision = 0,
+  fullLoad;
+const aheadSteps = () =>
+  Math.ceil(60 / intervalMinutes) *
+  Math.min(10, Math.max(6, Math.ceil(18 / playbackSpeed())));
+if (wrfBuffer) {
+  const label = document.createElement("label");
+  fullLoad = document.createElement("input");
+  fullLoad.type = "checkbox";
+  fullLoad.id = "preloadWRF";
+  label.append(fullLoad, " Preload entire forecast (uses more data)");
+  $("speed").closest(".group").append(label);
+  fullLoad.onchange = scheduleForecast;
+  document.addEventListener("visibilitychange", scheduleForecast);
+  const strip = document.createElement("span");
+  strip.id = "buffered";
+  strip.setAttribute("aria-hidden", "true");
+  const track = document.createElement("div");
+  track.id = "wrfTrack";
+  bar.before(track);
+  track.append(bar, strip);
+  $("seekHelp").append(" The thin blue line shows downloaded weather.");
+  wrfBuffer.changed = () => {
+    const width = wrfBuffer.interval;
+    strip.replaceChildren(
+      ...[...wrfBuffer.loaded].map((k) => {
+        const part = document.createElement("i");
+        part.style.left = (100 * (k * width - first)) / steps.length + "%";
+        part.style.width = (100 * width) / steps.length + "%";
+        return part;
+      }),
+    );
+  };
+  wrfBuffer.changed();
+}
+async function downloadRange(start, end, active, progress) {
+  const chunk = (k) => Math.floor(k / wrfBuffer.interval);
+  let next = chunk(start),
+    done = 0;
+  const total = chunk(end) - next + 1;
+  async function lane() {
+    while (next <= chunk(end) && active()) {
+      const k = next++;
+      if (!wrfBuffer.loaded.has(k)) {
+        try {
+          await wrfBuffer.fetch(k);
+        } catch (error) {
+          if (!active()) return;
+          // Retry once. A gap in background data must not block later times.
+          try {
+            await wrfBuffer.fetch(k);
+          } catch (retryError) {
+            if (progress) throw retryError;
+          }
+        }
+      }
+      if (active()) progress?.(++done, total);
+    }
+  }
+  progress?.(0, total);
+  await Promise.all([lane(), lane()]);
+}
+function scheduleForecast() {
+  if (!wrfBuffer) return;
+  const start = current() === lastHour ? first : current();
+  const end = Math.min(start + aheadSteps(), lastHour);
+  const pause =
+    !ready ||
+    busy ||
+    failed ||
+    document.hidden ||
+    seeking !== null ||
+    loadingHour;
+  const key = pause
+    ? "paused"
+    : [start, end, playing, fullLoad.checked].join("/");
+  if (key === plan) return;
+  plan = key;
+  const token = ++revision;
+  if (pause) return;
+  const active = () => token === revision;
+  // Two batches at a time, independently of GPU preparation. On a seek
+  // abandon the old queue but reuse any downloads already in flight.
+  (async () => {
+    await downloadRange(
+      start,
+      playing || fullLoad.checked ? lastHour : end,
+      active,
+    );
+    if (fullLoad.checked && start > first)
+      await downloadRange(first, start - 1, active);
+  })().catch(() => {}); // Foreground requests retry failed tiles.
+  (async () => {
+    for (let k = start; k <= end && active(); k++) {
+      if (!frames.has(k)) await getFrame(k);
+    }
+  })().catch(() => {});
+}
+
 function playbackUI() {
+  scheduleForecast();
   $("play").hidden = $("playback").hidden = !canPlay;
   $("play").disabled =
     !ready || busy || loadingHour || failed || seeking !== null;
@@ -705,8 +810,7 @@ bar.onpointerup = bar.onpointercancel = () => {
   // Releasing over the original minute sometimes fires no change event.
   if (seeking !== null) seekTime(bar.valueAsNumber, true);
 };
-// Decode sequentially in the worker. A ten-minute forecast needs six
-// frames of lead time to cover the next hour's tile download.
+// Keep recording and non-WRF playback supplied with the next forecast hour.
 async function bufferAhead(step, id, limit = lastHour) {
   const count = Math.ceil(60 / intervalMinutes);
   for (let i = 1; i <= count && id === generation && step + i <= limit; i++) {
@@ -736,7 +840,7 @@ async function play() {
       hourMessage("");
       if (!restart) {
         following = frame;
-        if (hosted) bufferAhead(step, id).catch(() => {}); // Retry on demand.
+        if (hosted && !wrfBuffer) bufferAhead(step, id).catch(() => {}); // Retry on demand.
         // Exclude real stalls. Synchronous UI updates and frame rounding
         // are part of playback time and must not add a delay each step.
         if (!started || buffering) clock.start(performance.now());
@@ -1756,6 +1860,7 @@ $("record").onclick = async () => {
   if (!hosted || busy || !ready || loadingHour || seeking !== null) return;
   stopPlay();
   busy = true;
+  scheduleForecast();
   const dialog = $("movieDialog"),
     status = $("movieStatus"),
     save = $("saveMovie"),
@@ -1824,9 +1929,23 @@ $("record").onclick = async () => {
     $("movieNote").textContent = "Keep this tab visible during recording.";
     while (running) await raf();
     [canvas.width, canvas.height] = movieSize(...viewport);
+    if (wrfBuffer) {
+      await downloadRange(
+        steps[startIndex],
+        steps[endIndex],
+        () => !cancelled && busy && recordingId === generation,
+        (i, n) => {
+          status.textContent = "Downloading weather " + i + " / " + n;
+        },
+      );
+      check();
+    }
     const preload = steps.slice(
       startIndex,
-      Math.min(endIndex + 1, scene.km ? startIndex + 5 : steps.length),
+      Math.min(
+        endIndex + 1,
+        scene.km ? startIndex + aheadSteps() + 1 : steps.length,
+      ),
     );
     for (const [i, k] of preload.entries()) {
       check();

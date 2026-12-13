@@ -112,8 +112,13 @@
         forest shading as in Switzerland. Coarse grids can miss peaks.
         Historical EOX imagery can show old snow or clouds. Snowfall includes
         graupel. Near the edge of either grid, distant weather can be missing.
-        Use the national view for wider coverage. Playback loads a few frames
-        at a time. Video recording is currently available only in Europe.</p>
+        Use the national view for wider coverage.</p>
+      <p>Once the first view appears, WRF prepares six forecast hours ahead,
+        or up to ten at faster playback speeds. The thin blue line under the
+        timeline shows downloaded weather. Play continues downloading ahead.
+        Under Weather &amp; playback → Playback settings, choose Preload entire forecast
+        to download the full timeline for this view even when paused. This can use
+        tens of megabytes on the 1 km grid. Recording downloads your selected range first.</p>
       <p>For optional nationwide aerial photography, enable <a href="https://basemaps.linz.govt.nz/">LINZ Basemaps</a> in the NZ location picker.
       Your standard key is stored in browser storage for the current site. To remove it choose Forget key.
       The browser requests up to 48 imagery tiles per load directly from LINZ, which receives the tile locations and your IP address.
@@ -280,7 +285,11 @@
           <a href="https://open-meteo.com/en/docs/geocoding-api">Open-Meteo</a>
           using
           <a href="https://www.geonames.org/about.html">GeoNames</a> location
-          data under Creative Commons Attribution.
+          data under Creative Commons Attribution. Summit labels and search use
+          filtered, prioritised <a href="https://www.geonames.org/export/">GeoNames</a>
+          data (CC BY), with local name adjustments and the Taranaki Maunga position
+          from <a href="https://climbnz.org.nz/nz/ni/taranaki/taranaki-maunga">ClimbNZ</a>.
+          Locations are approximate. Zoom in to see more names.
           <a href="https://leafletjs.com/">Leaflet</a> powers the map under its
           <a href="https://github.com/Leaflet/Leaflet/blob/v1.9.4/LICENSE"
             >BSD 2-Clause licence</a

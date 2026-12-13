@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
+import { readFileSync } from "node:fs";
+import { pack, wrf } from "../pages/wrf.js";
+
+test("WRF preloading shares downloads, retries failures and reuses compressed data", async (t) => {
+  const m = {
+    nx: 1,
+    ny: 1,
+    km: 1,
+    size: 24,
+    interval: 3,
+    steps: Array.from({ length: 10 }, (_, i) => i),
+    base: "https://example.org/run/h54/1/",
+    rolling: true,
+  };
+  const loaded = [];
+  globalThis.self = { postMessage: ({ packed }) => loaded.push(packed) };
+  t.after(() => delete globalThis.self);
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    requests.push(url);
+    if (
+      url.endsWith("/1-0_0.bin") &&
+      requests.filter((r) => r === url).length === 1
+    )
+      return new Response("", { status: 503 });
+    const bytes = url.endsWith("/grid.bin")
+      ? 12
+      : url.endsWith("s-0_0.bin")
+        ? 400
+        : 735;
+    return new Response(gzipSync(Buffer.alloc(bytes)));
+  });
+  const read = (step) =>
+    wrf({ lat: 0, lon: 0, step }, m, 1, 0, new Map(), new Float32Array(65536));
+  await read(0);
+  await assert.rejects(pack(m, 1));
+  assert.deepEqual(loaded.at(-1), [0]);
+  await Promise.all([pack(m, 1), read(3), read(4)]);
+  await read(6);
+  await read(0);
+  await pack(m, 3);
+  assert.equal(requests.length, 7);
+  assert.equal(requests[2], "https://example.org/run/chunks/1/0-0_0.bin");
+  assert.equal(requests.at(-1), m.base + "3-0_0.bin");
+});
+
+test("regional peak catalogues include landmark summits", () => {
+  for (const [region, name, y, x] of [
+    ["nz", "Taranaki Maunga", -39.296, 174.064],
+    ["nz", "Aoraki / Mount Cook", -43.595, 170.142],
+    ["eu", "Matterhorn", 45.976, 7.659],
+  ]) {
+    const peaks = JSON.parse(
+      readFileSync(
+        new URL("../selector/peaks-" + region + ".json", import.meta.url),
+      ),
+    );
+    assert(
+      peaks.some(
+        ([title, lat, lon]) =>
+          name === title &&
+          Math.abs(y - lat) < 0.002 &&
+          Math.abs(x - lon) < 0.002,
+      ),
+    );
+  }
+});

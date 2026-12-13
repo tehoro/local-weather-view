@@ -19,7 +19,7 @@ const sites =
       ]
     : nz === 5
       ? [
-          ["Aoraki", -43.735, 170.096, 12],
+          ["Aoraki · valley view", -43.735, 170.096, 12],
           ["Auckland", -36.85, 174.764, 8],
           ["Queenstown", -45.033, 168.66, 100],
           ["Christchurch", -43.53, 172.63, 158],
@@ -327,6 +327,82 @@ function highlight(index) {
   option.scrollIntoView({ block: "nearest" });
 }
 const fold = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+// The base map omits many summits. The catalogues are sorted by landmark
+// priority then elevation, so less prominent names yield space as we zoom out.
+let peaks = [];
+const peakKey = (s) =>
+  fold(s)
+    .replace(/\bmt\.?\s+/g, "mount ")
+    .replace(/\s*\/\s*/g, " ");
+if (hosted) {
+  const labels = L.layerGroup();
+  const pane = map.createPane("summits");
+  pane.style.zIndex = 390;
+  pane.style.pointerEvents = "none";
+  const pen = document.createElement("canvas").getContext("2d");
+  pen.font = "bold 12px system-ui";
+  function drawPeaks() {
+    labels.clearLayers();
+    if (!map.hasLayer(labels)) return;
+    const z = map.getZoom(),
+      bounds = map.getBounds(),
+      size = map.getSize();
+    const boxes = [];
+    const gap = z < 9 ? 65 : z < 12 ? 36 : 16;
+    for (const [name, lat, lon] of peaks) {
+      if (!bounds.contains([lat, lon])) continue;
+      const { x, y } = map.latLngToContainerPoint([lat, lon]);
+      const half = pen.measureText(name).width / 2 + 5;
+      if (x < half || x > size.x - half || y < 10 || y > size.y - 30) continue;
+      if (
+        boxes.some(
+          (b) =>
+            Math.abs(x - b.x) < half + b.half + gap / 2 &&
+            Math.abs(y - b.y) < 30 + gap,
+        )
+      )
+        continue;
+      boxes.push({ x, y, half });
+      const title = document.createElement("span");
+      title.textContent = name;
+      L.marker([lat, lon], {
+        pane: "summits",
+        interactive: false,
+        keyboard: false,
+        icon: L.divIcon({
+          className: "summit",
+          html: title,
+          iconSize: [2 * half, 30],
+          iconAnchor: [half, 6],
+        }),
+      }).addTo(labels);
+    }
+  }
+  api(nz ? "peaks-nz.json" : "peaks-eu.json")
+    .then((rows) => {
+      peaks = rows.map(([name, y, x]) => [
+        name,
+        y,
+        x,
+        peakKey(name) +
+          (name === "Taranaki Maunga"
+            ? " mount taranaki mount egmont"
+            : name === "Matterhorn"
+              ? " cervino cervin"
+              : ""),
+      ]);
+      labels.addTo(map);
+      map.attributionControl.addAttribution(
+        'Peaks © <a href="https://www.geonames.org/">GeoNames</a>',
+      );
+      map.on("moveend resize", drawPeaks);
+      drawPeaks();
+      if (queryBox.value.trim() && document.activeElement === queryBox)
+        searchPlaces();
+    })
+    .catch(() => {}); // Catalogue failure leaves the base map and online search available.
+}
+
 function offer(row) {
   const option = document.createElement("button");
   option.type = "button";
@@ -336,7 +412,7 @@ function offer(row) {
   option.setAttribute("aria-selected", "false");
   option.textContent = row[0].replace(/,(?=\S)/g, ", ");
   option.onmousedown = (e) => e.preventDefault();
-  option.onclick = () => choose(...row);
+  option.onclick = () => choose(row[0].replace(/^▲ /, ""), ...row.slice(1));
   list.append(option);
   note.hidden = true;
   list.hidden = false;
@@ -356,7 +432,23 @@ function searchPlaces(submit = false) {
     return;
   }
   const prefix = fold(q);
-  for (const row of sites) if (fold(row[0]).startsWith(prefix)) offer(row);
+  const presets = sites.filter((row) => fold(row[0]).startsWith(prefix));
+  const summitFirst = nz === 5 && presets.includes(sites[0]);
+  if (!summitFirst) for (const row of presets) offer(row);
+  const key = peakKey(q);
+  if (key.length >= 3) {
+    let n = 0;
+    for (const [name, y, x, search] of peaks) {
+      if (
+        !search.includes(key) ||
+        (nz === 1 && area && !area.getBounds().contains([y, x]))
+      )
+        continue;
+      offer(["▲ " + name, y, x]);
+      if (++n === 3) break;
+    }
+  }
+  if (summitFirst) for (const row of presets) offer(row);
   const controller = (pending = new AbortController());
   const { signal } = controller;
   delay = setTimeout(

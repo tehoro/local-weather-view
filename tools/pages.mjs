@@ -38,6 +38,8 @@ for (const path of [
   "pages/terrain.js",
   "pages/paris.js",
   "selector/area.json",
+  "selector/peaks-nz.json",
+  "selector/peaks-eu.json",
   "selector/selector.js",
   "selector/style.css",
   "node_modules/mp4-muxer/build/mp4-muxer.mjs",
