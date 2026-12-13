@@ -74,10 +74,14 @@ def publish(source, previous):
     run = source.name
     tag = "lwv-" + run
     print("Preparing", run, "after", previous, flush=True)
-    tags = gh(
-        "release", "list", "--limit", "20", "--json", "tagName", "--jq", ".[].tagName"
-    ).splitlines()
-    if tag not in tags:
+    title = "WRF " + run + " UTC · 42 hours"
+    releases = json.loads(
+        gh("release", "list", "--limit", "20", "--json", "tagName,isDraft,name")
+    )
+    existing = next((r for r in releases if r["tagName"] == tag), None)
+    if existing is None or existing["isDraft"]:
+        if existing and existing["name"] != title:
+            raise RuntimeError("Unexpected draft for " + tag)
         with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
             root = Path(tmp)
             subprocess.run(
@@ -95,19 +99,46 @@ def publish(source, previous):
             sums = root / "SHA256SUMS"
             sums.write_text(sha + "  forecast.zip\n")
             print("Validated bytes", archive.stat().st_size, sha, flush=True)
-            gh(
-                "release",
-                "create",
-                tag,
-                str(archive),
-                str(sums),
-                "--prerelease",
-                "--latest=false",
-                "--title",
-                "WRF " + run + " UTC · 42 hours",
-                "--notes",
-                "Local Weather View derived forecast. 1 km every 20 minutes and 5 km hourly. See README for credits.",
-            )
+            if existing:
+                # A network interruption during release create can leave a
+                # partial draft. Only repair this publisher's unpublished pair.
+                draft = json.loads(
+                    gh("release", "view", tag, "--json", "assets,isDraft,body")
+                )
+                if (
+                    not draft["isDraft"]
+                    or not draft["body"].startswith(
+                        "Local Weather View derived forecast."
+                    )
+                    or any(
+                        a["name"] not in {"forecast.zip", "SHA256SUMS"}
+                        for a in draft["assets"]
+                    )
+                ):
+                    raise RuntimeError("Unexpected draft contents for " + tag)
+                gh("release", "upload", tag, str(archive), str(sums), "--clobber")
+                gh(
+                    "release",
+                    "edit",
+                    tag,
+                    "--draft=false",
+                    "--prerelease",
+                    "--latest=false",
+                )
+            else:
+                gh(
+                    "release",
+                    "create",
+                    tag,
+                    str(archive),
+                    str(sums),
+                    "--prerelease",
+                    "--latest=false",
+                    "--title",
+                    title,
+                    "--notes",
+                    "Local Weather View derived forecast. 1 km every 20 minutes and 5 km hourly. See README for credits.",
+                )
     # Retry an interrupted upload or deployment without creating a second release.
     current = gh("release", "view", tag, "--json", "isDraft,assets")
     info = json.loads(current)
@@ -162,7 +193,13 @@ def main(cycles):
     with (CACHE / "lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         state = CACHE / "published"
-        previous = state.read_text().strip() if state.exists() else "2026121218"
+        if state.exists():
+            previous = state.read_text().strip()
+        else:
+            previous = remote("latest.json")["run"]
+            if not re.fullmatch(r"\d{10}", previous):
+                raise ValueError("Invalid public cycle")
+            state.write_text(previous)
         for source in sorted(cycles.iterdir()):
             if (
                 not re.fullmatch(r"\d{10}", source.name)
