@@ -6,7 +6,7 @@
 
 The 00 UTC control run of 13 December 2026 is a fixed example with fifteen valid hours from 06:00 to 20:00 CET. Choose an hour, drag to turn and use **Copy view link** to share what you see. The link includes the original terrain orientation and current camera settings. It also includes the selected coordinates and label. Anyone with the link can read them.
 
-GitHub Pages serves the gh-pages branch, including the website, two terrain presets and about 775 MiB of derived model data. This is the total archive size. The browser requests only intersecting one-degree tiles around the camera for the selected hour. Neither a local server nor an account is needed to use the archive. No R2 bucket, scheduled download or server-side compute is attached to the public site.
+GitHub Pages serves the gh-pages branch, including the website, two terrain presets and about 780 MiB of derived model data. This is the total archive size. The browser requests only intersecting one-degree tiles around the camera for the selected hour. Neither a local server nor an account is needed to use the archive. No R2 bucket, scheduled download or server-side compute is attached to the public site.
 
 Each tile retains ICON cell positions, terrain and heights for 80 levels, with compressed cloud, snow and surface values. The browser interpolates in height and blends up to three nearby columns by inverse squared distance onto the ray tracer's 64 × 64 × 121 grid. Near the edge, missing cells have no rendered weather. A warning flags partial coverage. Clear-looking areas beyond the domain are unknown. Surface readings are from the closest available model cell. The public rendering approximates snow transitions from neighbouring cells. The Python renderer uses triangular interpolation and an additional regional snow estimate, so the two can differ.
 
@@ -79,3 +79,11 @@ With playwright-core and Chrome, run `node tests/swiss.cjs https://tehoro.github
 ## Browser cache regression check
 
 The Pages build uses one content hash across the viewer modules, forecast worker, shader, map assets and forecast manifest. Meteogram tile URLs include the forecast steps. Large weather and imagery files keep their original URLs. Build with `node tools/pages.mjs` and serve the resulting site. Run `node tests/returning.cjs http://127.0.0.1:18749/` with the gh-pages history available in dist/site (including d6aab58). The test supplies the pre-playback scripts for unversioned requests and checks all fifteen chart columns and the first hour of playback.
+
+### Cloud motion and twilight on the public map
+
+Run `python tools/export_wind.py .cache/2026121300 dist/site/weather` after exporting the archive. It reads full U and V files or fetches three GRIB messages per component and hour while that run remains available. The byte ranges are specific to this cycle. The exporter checks the HTTP ranges, forecast time, variable and model levels. It averages the winds and heights at levels 65, 40 and 20 within 0.1° squares. Each one-degree tile holds up to 100 profiles for all 15 hours (37,600 bytes). Without a wind file the view keeps the original stationary texture.
+
+During playback the renderer integrates these winds at a reduced speed, limiting texture motion to 392 metres per forecast hour. Only the fine cloud pattern moves. The forecast determines the larger structures, including clouds that stay over a mountain. Turn off **Gentle cloud motion** in Playback settings to compare.
+
+**Dawn and dusk lighting** estimates the direct solar beam at 450, 550 and 650 nm for 33 altitudes from sea level to 16 km. Rays follow straight paths through exponential molecular and fixed aerosol profiles over a spherical Earth. The renderer interpolates the resulting colours by height and samples nearby cloud and terrain towards the sun. This approximates illumination under a cloud after local sunset. It omits refraction, distant weather beyond the local volume, varying aerosol loads and full multiple scattering. The background sky and diffuse haze remain illustrative.

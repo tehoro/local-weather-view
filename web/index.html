@@ -323,7 +323,7 @@
       #playback .group {margin:8px 0}
       #playNote {color:#bdd2df;flex:1;min-width:210px}
       #progress {height:4px;width:100%;accent-color:#97ddff;display:block;margin-top:6px}
-      #progress[hidden],#playback[hidden] {display:none}
+      #driftOption[hidden],#progress[hidden],#playback[hidden] {display:none}
       @media(max-width:580px){nav {gap:6px} nav select {max-width:none!important;flex-basis:100%!important;order:2} #play{min-width:78px}}
       #met {background:#112330;border:1px solid #2b4556;border-radius:12px;padding:8px 12px; margin:8px 0; font-variant-numeric:tabular-nums}
       #met summary {display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;font-size:14px}
@@ -395,6 +395,8 @@
             <option>10</option><option>15</option><option>30</option>
           </select>
           <label><input type="checkbox" id="smooth" checked> Smooth transitions</label>
+          <label id="driftOption" hidden><input type="checkbox" id="drift" checked> Gentle cloud motion</label>
+          <label><input type="checkbox" id="spectral" checked> Dawn and dusk lighting</label>
         </div>
         <small>Play starts at the selected hour and stops at the last. Replay starts at the first. Select an hour to exit playback. Shared links open at the selected whole hour.</small>
       </details>

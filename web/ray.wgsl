@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33> }
 @group(0) @binding(0) var<uniform> s:Settings;
 @group(0) @binding(1) var lin:sampler;
 @group(0) @binding(2) var rep:sampler;
@@ -49,6 +49,25 @@ fn snow(p:vec3f)->f32 {
  return mix(a,coverage(p,nextGround),s.geo.w);
 }
 fn noise(p:vec3f)->f32{return textureSampleLevel(tex,rep,p,0.).x-.5;}
+// Texture follows representative layer winds. Keep the model volume fixed.
+fn drift(z:f32)->vec3f{
+ let a=s.drift[0];let b=s.drift[1];let c=s.drift[2];
+ return vec3f(mix(mix(a.xy,b.xy,smoothstep(a.z,b.z,z)),c.xy,smoothstep(b.z,c.z,z)),0.);
+}
+// Coarse local ridge shadows for low-angle cloud illumination.
+fn ridgeClearance(p:vec3f)->f32{
+ let edge=max(abs(p.x),abs(p.y));
+ if(edge>=18.){return 1.;}
+ let terrain=textureSampleLevel(alps,lin,(p.xy/.018+1024.5)/2048.,0.).x;
+ return mix(smoothstep(-.075,.075,p.z-terrain),1.,smoothstep(17.,18.,edge));
+}
+fn cloudLight(z:f32,original:vec3f)->vec3f{
+ if(s.options.y==0.){return original;}
+ let h=clamp(z*2.,0.,32.);
+ let i=min(31u,u32(h));
+ let beam=mix(s.beam[i].xyz,s.beam[i+1u].xyz,h-f32(i));
+ return mix(beam*1.35,original,smoothstep(.08,.32,s.sun.z));
+}
 fn coordinates(p:vec3f)->vec3f{
  let z=min(p.z,8.)*10.+max(0.,p.z-8.)*5.;
  return vec3f((p.xy+32.5)/64.,(z+.5)/121.);
@@ -183,19 +202,25 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
   var ext=0.;var scatter=vec3f(0.);
   if(q>.00001){
    let warp=vec3f(noise(p*.21),noise(p*.21+.341),noise(p*.21+.587));
-   let w=p+warp*.185;
+   let shift=drift(p.z);
+   let w=p-shift+warp*.185;
    let qq=mix(q,volume(p+warp*vec3f(.98,.98,.79)).x,.78);
    let f=noise(w*.48)+.5*noise(w*1.41)+.21*noise(w*4.2);
    let c=max(0.,qq*(.72+f*1.65)-.055+f*.27)*smoothstep(.0004,.026,qq);
-   let st=p*vec3f(.009,.084,.38);
+   let st=(p-shift)*vec3f(.009,.084,.38);
    let ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);
    ext=mix(c,ice,smoothstep(6.4,8.6,p.z))*27.;
    if(ext>.0002){
     var depth=0.;var above=0.;var ds=.075;
+    let grazing=s.options.y*(1.-smoothstep(.02,.12,sun.z));
+    var clearance=1.;
     for(var k=0;k<7;k++){
      let pt=p+sun*ds;
      let oc=cloud(pt);
-     let detail=noise(pt*.48+warp*.115);
+     if(grazing>0. && pt.z<4.9 && k>=3){
+      clearance=min(clearance,ridgeClearance(pt));
+     }
+     let detail=noise((pt-shift)*.48+warp*.115);
      depth+=mix(max(0.,oc*(.78+detail*1.3)-.033+.21*detail),oc*.51,smoothstep(6.4,8.6,pt.z))*ds*9.;
      above+=cloud(p+vec3f(0,0,ds))*ds*5.;
      ds*=1.91;
@@ -204,12 +229,22 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
      for(var k=max(6.,(7.5-p.z)/sun.z);k<29.;k+=1.75){
       let a=p+sun*k;
       if(a.z>16. || max(abs(a.x),abs(a.y))>31.){break;}
-      depth+=cloud(a)*12.*smoothstep(7.5,8.5,a.z);
+      depth+=cloud(a)*12.*(1.-grazing)*smoothstep(7.5,8.5,a.z);
+     }
+    }
+    // At twilight, check for intervening cloud even along descending rays.
+    let direct=cloudLight(p.z,light);
+    if(grazing>0. && depth<6. && direct.x>.001){
+     for(var k=6.;k<29.;k+=3.5){
+      let a=p+sun*k;
+      if(a.z>16. || max(abs(a.x),abs(a.y))>31.){break;}
+      if(a.z<4.9){clearance=min(clearance,ridgeClearance(a));}
+      depth+=cloud(a)*3.5*grazing;
      }
     }
     let rim=exp(-depth*1.5);
     scatter=day*(vec3f(.057,.076,.11)+vec3f(.195,.225,.27)*exp(-above*.68))
-      +light*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
+      +direct*mix(1.,clearance,grazing)*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
    }
   }
   let fog=(.014+.019*warm)*exp(-p.z*.57);

@@ -93,14 +93,21 @@
         Your browser uses WebGPU to trace rays through a three-dimensional
         forecast of cloud, rain and falling snow until they reach terrain or sky. It
         samples towards the sun to estimate cloud shadows. The sun moves with
-        location and time. Sky colours and haze use simplified lighting
-        formulas. The shapes of the smaller clouds
+        location and time. Near sunrise and sunset, the viewer estimates how
+        much red, green and blue sunlight reaches clouds at different heights
+        above a curved Earth. High clouds can stay sunlit after sunset below.
+        Haze and aerosol amounts are illustrative and use fixed profiles.
+        Distant cloud and terrain beyond the local model view can block light
+        in ways the rendering misses. The shapes of the smaller clouds
         and the motion of individual flakes are illustrative.
       </p>
       <p>
         Play blends the 3D cloud, rain and snow fields, ground snow shading
         and sunlight between adjacent forecast hours. This estimates how the view
         might change. A cloud can fade in one place and appear in another.
+        Gentle cloud motion uses winds at three heights to move fine detail
+        at a deliberately reduced speed. Cloud banks can stay over the hills.
+        Both effects can be switched off in Playback settings.
         The intermediate minutes are illustrative. The chart and readings show
         the hourly model values at the closest grid cell.
       </p>

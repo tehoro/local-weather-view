@@ -1,5 +1,5 @@
 import { meteogram } from "./meteogram.js";
-import { scene, readView, shareURL } from "./view.mjs";
+import { scene, readView, shareURL, sunlight, textureDrift } from "./view.mjs";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -683,6 +683,8 @@ $("clouds").onclick = () => {
   }
 };
 $("quality").onchange = () => update();
+$("driftOption").hidden = !scene.windProfile;
+$("drift").onchange = $("spectral").onchange = () => update();
 $("rain").onchange = () => update();
 $("az").oninput = (e) => {
   if (!busy) {
@@ -957,7 +959,7 @@ async function start() {
       addressModeW: "repeat",
     });
   const buf = dev.createBuffer({
-    size: 128,
+    size: (8 + 3 + 33) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -1030,6 +1032,17 @@ async function start() {
     const f = fraction();
     const light = mixed(sun[h], following?.sun);
     const norm = f ? Math.hypot(...light) : 1;
+    const mu = light[2] / norm;
+    const spectral = $("spectral").checked && mu < 0.32 && mu > -0.07;
+    const beam = new Float32Array(33 * 4);
+    if (spectral)
+      for (let j = 0; j <= 32; j++) beam.set(sunlight(j * 0.5, mu), 4 * j);
+    const drift = textureDrift(
+      $("drift").checked ? scene.windProfile : null,
+      home,
+      steps.indexOf(current()),
+      f,
+    );
     q.writeBuffer(
       buf,
       0,
@@ -1050,9 +1063,11 @@ async function start() {
         f,
         ...(maps ?? Array(12).fill(0)),
         +($("rain").checked && show),
+        +spectral,
         0,
         0,
-        0,
+        ...drift,
+        ...beam,
       ]),
     );
     const cmd = dev.createCommandEncoder(),

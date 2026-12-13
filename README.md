@@ -4,7 +4,7 @@
 
 [Look across Grindelwald from 260 m above the village](https://tehoro.github.io/local-weather-view/view.html?lat=46.624&lon=8.041&axis=208&step=8&name=Grindelwald&fine=1&height=260&photo=1&bearing=278&pitch=-4&fov=68) with SWISSIMAGE aerial photography ©swisstopo. Aerial imagery loads on demand across Switzerland. Switch it off to compare.
 
-Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Press Play for smooth transitions at five seconds per hour or choose an hour on the meteogram. Playback settings control speed and hourly stepping. Copy a link to share the camera position and selected whole hour. The public map uses the archived forecast for 13 December 2026 from 06:00 to 20:00 CET.
+Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Press Play for smooth transitions at five seconds per hour or choose an hour on the meteogram. Playback settings control speed, hourly stepping, gentle wind-driven cloud texture and dawn and dusk lighting. Copy a link to share the camera position and selected whole hour. The public map uses the archived forecast for 13 December 2026 from 06:00 to 20:00 CET.
 
 Look towards the Eiger from Grindelwald or the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.
 

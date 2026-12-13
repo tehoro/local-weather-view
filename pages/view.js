@@ -48,6 +48,32 @@ async function pointSeries({ tile, index, count }, steps) {
     Array.from({ length: 5 }, (_, j) => value((5 * i + j) * count + index)),
   );
 }
+async function cloudWind({ tile }, p, steps) {
+  const response = await fetch(
+    "weather/wind/" + tile + ".bin?hours=" + steps.join("-"),
+  );
+  if (!response.ok) throw Error("Cloud winds unavailable");
+  const data = new Float32Array(await response.arrayBuffer());
+  const stride = 4 + steps.length * 6;
+  if (!data.length || data.length % stride)
+    throw Error("Incomplete cloud winds");
+  const [lon, lat] = tile.split("_").map(Number);
+  let best = Infinity,
+    profile;
+  for (let i = 0; i < data.length; i += stride) {
+    const cell = data[i];
+    const distance = Math.hypot(
+      (lon + ((cell % 10) + 0.5) / 10 - p.lon) *
+        Math.cos((p.lat * Math.PI) / 180),
+      lat + (Math.floor(cell / 10) + 0.5) / 10 - p.lat,
+    );
+    if (distance < best) {
+      profile = data.slice(i + 1, i + stride);
+      best = distance;
+    }
+  }
+  return profile;
+}
 async function start() {
   if (!navigator.gpu || !(await navigator.gpu.requestAdapter()))
     throw Error(
@@ -97,9 +123,13 @@ async function start() {
     })
     .catch(() => null);
   status("Building the terrain…");
-  const land = await terrain(p, status);
+  const [land, windProfile] = await Promise.all([
+    terrain(p, status),
+    cloudWind(air.point, p, manifest.steps).catch(() => null),
+  ]);
   globalThis.localPack = {
     id: "pages",
+    windProfile,
     request: p,
     place: p.name,
     target: "Initial view",

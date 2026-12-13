@@ -68,3 +68,72 @@ export function shareURL(url, { az, pitch, fov, h }, pack = scene) {
   });
   return link.href;
 }
+
+// Direct beam at cloud height. Integrate along a straight ray through spherical
+// exponential layers, once per height per frame. All distances are km.
+export function sunlight(z, mu) {
+  const radius = 6371,
+    r = radius + z;
+  const limb = Math.sqrt(z * (2 * radius + z)) / r;
+  const visible = Math.max(0, Math.min(1, 0.5 + (mu + limb) / 0.0093));
+  if (!visible) return [0, 0, 0];
+  const projection = r * mu;
+  const ds =
+    (Math.sqrt(projection ** 2 + (70 - z) * (2 * radius + 70 + z)) -
+      projection) /
+    48;
+  let airColumn = 0,
+    aerosolColumn = 0;
+  for (let i = 0; i < 48; i++) {
+    const t = (i + 0.5) * ds;
+    const height = Math.max(
+      0,
+      Math.sqrt(r * r + t * (2 * projection + t)) - radius,
+    );
+    airColumn += Math.exp(-height / 8) * ds;
+    aerosolColumn += Math.exp(-height / 1.3) * ds;
+  }
+  // Approximate Rayleigh and a fixed, clear aerosol profile. Preserve
+  // overhead white balance by referencing a vertical sea-level path.
+  return [650, 550, 450].map((nm, i) => {
+    const ratio = 550 / nm;
+    return (
+      visible *
+      [1, 0.976, 0.92][i] *
+      Math.exp(
+        -0.012 * ratio ** 4 * (airColumn - 8) -
+          0.018 * ratio ** 1.3 * (aerosolColumn - 1.3),
+      )
+    );
+  });
+}
+
+// Integrate the two hourly wind components continuously in forecast time.
+// Use only a small fraction of the true displacement and limit fast winds.
+export function textureDrift(profile, bearing, index, f) {
+  const offsets = [];
+  const a = Math.sin((bearing * Math.PI) / 180),
+    b = Math.cos((bearing * Math.PI) / 180);
+  for (let layer = 0; layer < 3; layer++) {
+    let x = 0,
+      y = 0;
+    if (profile) {
+      let previous;
+      for (let j = 0; j <= index + (f > 0 ? 1 : 0); j++) {
+        const n = 3 + 6 * j + 2 * layer,
+          u = profile[n],
+          v = profile[n + 1];
+        const factor = 0.028 / Math.hypot(1, u / 14, v / 14);
+        const velocity = [(u * a + v * b) * factor, (-u * b + v * a) * factor];
+        if (j) {
+          const dt = j <= index ? 1 : f;
+          x += dt * (previous[0] + 0.5 * dt * (velocity[0] - previous[0]));
+          y += dt * (previous[1] + 0.5 * dt * (velocity[1] - previous[1]));
+        }
+        previous = velocity;
+      }
+    }
+    offsets.push(x, y, profile?.[layer] ?? [2, 5, 9][layer], 0);
+  }
+  return offsets;
+}
