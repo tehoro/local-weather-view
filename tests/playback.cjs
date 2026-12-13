@@ -47,7 +47,7 @@ const { pathToFileURL } = require("node:url");
         document.querySelector("#photoNote").textContent.includes("Buildings"),
       );
     assert.equal(await clock(), "17:00 CET");
-    assert.equal(await page.inputValue("#speed"), "5");
+    assert.equal(await page.inputValue("#speed"), "3");
     await page.addStyleTag({ content: ".hud{visibility:hidden}" });
     const shot = async () => {
       await page.waitForTimeout(450);
