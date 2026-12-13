@@ -595,7 +595,10 @@ function makeFlakes(dev, fmt) {
    return f32(x)/4294967296.;
  }
  @vertex fn vs(@builtin(vertex_index) j:u32,@builtin(instance_index) i:u32)->Vertex{
-   let r=i*7u;
+   // A second, compact volume keeps some particles within arm's reach.
+   let nearLens=i>=u32(u.size.z);
+   let span=select(16.,3.,nearLens);
+   let r=select(i,i-u32(u.size.z)+150000u,nearLens)*31u;
    let seed=vec3f(rand(r),rand(r+1u),rand(r+2u));
    // Slow the foreground display while keeping the model wind bearing.
    let t=u.wind.z;
@@ -608,17 +611,42 @@ function makeFlakes(dev, fmt) {
    let drift=vec2f(sin(freq*t+phase),cos(.87*freq*t+spin))*(.065+.075*rand(r+26u));
    let swirl=vec2f(cos(1.93*freq*t+spin),sin(1.57*freq*t+phase))*.025;
    let lift=.044*sin(t*freq+spin)+.016*cos(t*1.72*freq+phase);
-   let p=(fract(seed+vec3f(t*wind+sweep+drift+swirl,lift-t*fall)/16.)-.5)*16.;
+   let p=(fract(seed+vec3f(t*wind+sweep+drift+swirl,lift-t*fall)/span)-.5)*span;
    let dir=vec2f(cos(u.cam.x),sin(u.cam.x));
    let forward=dot(dir,p.xy);
    let depth=forward*cos(u.cam.y)+p.z*sin(u.cam.y);
    let pos=vec2f(dot(p.xy,vec2f(dir.y,-dir.x)),p.z*cos(u.cam.y)-forward*sin(u.cam.y));
    let corner=array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3))[j];
    let scale=2./(max(.15,depth)*u.cam.z);
-   let radius=clamp((.0013+.003*rand(r+6u))*scale*u.size.x*.5,1.15,5.);
+   // Work in units of frame width, independent of the terrain render target.
+   let focus=1.-smoothstep(.32,1.7,depth);
+   let size=rand(r+6u);
+   let physical=.0012+.0053*size*size;
+   let projected=physical*scale*.5;
+   let blur=.0048*focus/max(.32,depth);
+   let radius=min(.022,sqrt(projected*projected+blur*blur+.00000175));
+   let angle=spin+t*freq;
+   let axis=vec2f(cos(angle),sin(angle));
+   let shape=vec2f(1.,mix(.63+.32*rand(r+8u),1.,focus));
+   var offset=mat2x2f(axis,vec2f(-axis.y,axis.x))*(corner*shape);
+   // A short virtual exposure stretches near flakes along their projected motion.
+   if(depth>.16 && depth<2. && abs(pos.x)<depth*u.cam.z && abs(pos.y)<depth*u.cam.z){
+     let driftSpeed=freq*(.065+.075*rand(r+26u))*vec2f(cos(freq*t+phase),-.87*sin(.87*freq*t+spin));
+     let velocity=wind+driftSpeed+.084*vec2f(.42*cos(t*.42+seed.y*4.),-.53*sin(t*.53+seed.x*3.))
+       +.025*freq*vec2f(-1.93*sin(1.93*freq*t+spin),1.57*cos(1.57*freq*t+phase));
+     let vz=-fall+freq*(.044*cos(t*freq+spin)-.02752*sin(t*1.72*freq+phase));
+     let vf=dot(velocity,dir);
+     let vdepth=vf*cos(u.cam.y)+vz*sin(u.cam.y);
+     let vpos=vec2f(dot(velocity,vec2f(dir.y,-dir.x)),vz*cos(u.cam.y)-vf*sin(u.cam.y));
+     let travel=(vpos-pos*(vdepth/depth))*scale*.005;
+     let along=travel/max(length(travel),.000001);
+     let stretch=min(.65,length(travel)/radius)*(1.-smoothstep(1.,2.,depth));
+     offset+=along*dot(offset,along)*stretch;
+   }
    let aspect=u.size.x/u.size.y;
-   let clip=pos*scale*vec2f(1.,aspect)+corner*vec2f(1.,1.08)*radius*2./u.size.xy;
-   let alpha=(1.-smoothstep(2.,8.,length(p)))*smoothstep(.55,1.35,depth)*(.55+.4*rand(r+3u));
+   let clip=(pos*scale+offset*radius*2.)*vec2f(1.,aspect);
+   let fade=1.-smoothstep(.25*span,.49*span,length(p));
+   let alpha=fade*smoothstep(.16,.45,depth)*(.56+.41*rand(r+9u))*(1.-.56*focus);
    return Vertex(vec4f(clip,0.,1.),corner,alpha);
  }
  @fragment fn fs(in:Vertex)->@location(0) vec4f {
@@ -659,13 +687,25 @@ function makeFlakes(dev, fmt) {
       return;
     }
     layer.hidden = false;
-    if (layer.width !== cv.width || layer.height !== cv.height) {
-      layer.width = cv.width;
-      layer.height = cv.height;
+    // Adaptive ray tracing switches between 720 and 1440 px. Flakes stay at
+    // display resolution throughout a gesture, including the final refinement.
+    const w = Math.min(
+      2048,
+      Math.max(1, Math.round(cv.clientWidth * devicePixelRatio)),
+    );
+    const height = Math.max(
+      1,
+      Math.round((w * cv.clientHeight) / Math.max(1, cv.clientWidth)),
+    );
+    if (layer.width !== w || layer.height !== height) {
+      layer.width = w;
+      layer.height = height;
     }
     if (!paused) time += Math.min(0.08, (now - last) / 1000);
     last = now;
     const [amount, , east, north] = weather[h];
+    const distant = Math.min(120000, Math.round(390000 * amount));
+    const nearby = Math.round(3200 * Math.sqrt(distant / 120000));
     dev.queue.writeBuffer(
       buffer,
       0,
@@ -680,7 +720,7 @@ function makeFlakes(dev, fmt) {
         0,
         layer.width,
         layer.height,
-        0,
+        distant,
         0,
       ]),
     );
@@ -697,7 +737,7 @@ function makeFlakes(dev, fmt) {
       });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
-    pass.draw(3, Math.min(120000, Math.round(390000 * amount)));
+    pass.draw(3, distant + nearby);
     pass.end();
     dev.queue.submit([cmd.finish()]);
     if (!paused) token = requestAnimationFrame(tick);

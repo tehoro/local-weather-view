@@ -2,7 +2,7 @@
 
 Look towards the Eiger from Grindelwald or the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.
 
-[Download Grindelwald · Eiger](https://github.com/tehoro/local-weather-view/releases/download/v0.2.0/local-weather-view-grindelwald.html) · [Download Zermatt · Matterhorn](https://github.com/tehoro/local-weather-view/releases/download/v0.2.0/local-weather-view-zermatt.html) · [Architecture and experiments](docs/architecture.md)
+[Download Grindelwald · Eiger](https://github.com/tehoro/local-weather-view/releases/download/v0.2.1/local-weather-view-grindelwald.html) · [Download Zermatt · Matterhorn](https://github.com/tehoro/local-weather-view/releases/download/v0.2.1/local-weather-view-zermatt.html) · [Architecture and experiments](docs/architecture.md)
 
 ![Cloud drifting across the Eiger at 09:00 CET](docs/grindelwald.jpg)
 
