@@ -31,18 +31,22 @@ function mask(z, west, north, size) {
   ctx.fill("evenodd");
   return canvas;
 }
-async function packed(z) {
+async function packed(z, paris) {
   const url = new URL(
-    "./grindelwald/swissimage-" + z + ".bin",
+    (paris ? "./paris/ign-" : "./grindelwald/swissimage-") + z + ".bin",
     import.meta.url,
   );
   const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
-  if (!response.ok) throw Error("Missing SWISSIMAGE pack");
+  if (!response.ok) throw Error("Missing aerial image pack");
   const data = await response.arrayBuffer();
-  const [zoom, west, north, ...sizes] = new Uint32Array(data, 0, 67);
-  if (zoom !== z || sizes.reduce((s, n) => s + n, 268) !== data.byteLength)
+  const length = paris ? 39 : 67;
+  const [zoom, west, north, ...sizes] = new Uint32Array(data, 0, length);
+  if (
+    zoom !== z ||
+    sizes.reduce((s, n) => s + n, length * 4) !== data.byteLength
+  )
     throw Error("Invalid imagery");
-  let offset = 268;
+  let offset = length * 4;
   const tiles = sizes.map((size) => {
     const bytes = new Uint8Array(data, offset, size);
     offset += size;
@@ -74,6 +78,8 @@ export async function loadAerial(
   progress,
   signal,
 ) {
+  const swiss = scene.imagery === "Swiss",
+    french = scene.imagery === "IGN";
   const side = usePack ? 8 : 6,
     width = side * 256;
   const maps = Array(12).fill(0);
@@ -89,27 +95,36 @@ export async function loadAerial(
     );
     signal.throwIfAborted();
     const r = await fetch(
-      "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/" +
-        z +
-        "/" +
-        x +
-        "/" +
-        y +
-        ".jpeg",
+      french
+        ? `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`
+        : !swiss
+          ? `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/${z}/${y}/${x}.jpg`
+          : "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/" +
+            z +
+            "/" +
+            x +
+            "/" +
+            y +
+            ".jpeg",
       { signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]) },
     );
-    if (!r.ok) throw Error("SWISSIMAGE " + r.status);
+    if (!r.ok) throw Error("Imagery " + r.status);
     return r.blob();
   }
-  for (const [layer, z] of [13, 15, 16].entries()) {
+  for (const [layer, z] of (swiss || french ? [13, 15, 16] : [13]).entries()) {
     signal.throwIfAborted();
     const n = 2 ** z,
       x = (0.5 + scene.lon / 360) * n,
       y = mercator(scene.lat) * n;
-    const pack = usePack ? await packed(z).catch(() => null) : null;
+    const paris = french && scene.lat === 48.86255 && scene.lon === 2.288;
+    const pack =
+      usePack || paris ? await packed(z, paris).catch(() => null) : null;
     const west = pack?.west ?? Math.round(x) - side / 2,
       north = pack?.north ?? Math.round(y) - side / 2;
-    const coverage = mask(z, west, north, width);
+    const coverage = swiss
+      ? mask(z, west, north, width)
+      : new OffscreenCanvas(width, width);
+    if (!swiss) coverage.getContext("2d").fillRect(0, 0, width, width);
     const small = new OffscreenCanvas(16, 16);
     const probe = small.getContext("2d", { willReadFrequently: true });
     // Test each tile against the national boundary before requesting it.

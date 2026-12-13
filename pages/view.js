@@ -148,6 +148,7 @@ async function start() {
     eye: land.base + 4,
     modelHeights: air.modelHeights,
     patch: land.patch,
+    preparedTerrain: !!land.preset,
   };
   document.querySelector("header .muted").textContent =
     "Archived ICON-CH1 · " +

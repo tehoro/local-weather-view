@@ -234,6 +234,8 @@ export function meteogram(times, zone, seek, preview) {
   plot();
   return {
     mark,
+    readings: () => label.map((_, i) => data.get(i)),
+    labels: label,
     add(rows) {
       for (const [i, values] of rows)
         if (i >= 0 && i < times.length) {

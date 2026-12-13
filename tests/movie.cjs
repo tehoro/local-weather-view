@@ -1,0 +1,47 @@
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+(async () => {
+  const b = await chromium.launch({
+    channel: "chrome",
+    args: ["--enable-gpu"],
+  });
+  try {
+    const p = await b.newPage({ viewport: { width: 1280, height: 940 } });
+    const errors = [];
+    p.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.log(e.message);
+    });
+    p.on("console", (m) => {
+      if (m.type() === "error") console.log(m.text().slice(0, 200));
+    });
+    await p.goto(
+      process.argv[2] ||
+        "http://127.0.0.1:18749/view.html?lat=46.624&lon=8.041&axis=208&step=16&name=Grindelwald&fine=1",
+    );
+    await p.waitForSelector("#record:enabled", { timeout: 60000 });
+    await p.click("#playback summary");
+    await p.selectOption("#speed", "1");
+    const clock = await p.innerText("#clock");
+    await p.click("#record");
+    await p.waitForFunction(
+      () =>
+        !document.querySelector("#saveMovie").hidden ||
+        document.querySelector("#cancelMovie").textContent === "Close",
+      null,
+      { timeout: 150000 },
+    );
+    console.log(await p.innerText("#movieDialog"));
+    assert(await p.isVisible("#saveMovie"));
+    const job = p.waitForEvent("download");
+    await p.click("#saveMovie");
+    const download = await job;
+    await download.saveAs("dist/" + download.suggestedFilename());
+    console.log(download.suggestedFilename());
+    await p.click("#cancelMovie");
+    assert.equal(await p.innerText("#clock"), clock);
+    assert.deepEqual(errors, []);
+  } finally {
+    await b.close();
+  }
+})();

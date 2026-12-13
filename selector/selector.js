@@ -5,6 +5,10 @@ const sites = [
   ["Zermatt", 46.0195, 7.7484, 235],
   ["Chamonix", 45.92375, 6.86933, 180],
 ];
+if (hosted) {
+  sites.push(["Paris · Trocadéro", 48.86255, 2.288, 135]);
+  document.querySelector('[data-site="3"]').hidden = false;
+}
 const map = L.map("map", {
   minZoom: 5,
   maxZoom: 17,
@@ -334,6 +338,11 @@ $("go").onclick = async () => {
       name: p.name,
       fine: +p.fine,
     });
+    if (pin.lat === 48.86255 && pin.lng === 2.288) {
+      url.searchParams.set("pitch", "8");
+      url.searchParams.set("height", "32");
+      url.searchParams.set("fov", "72");
+    }
     // A new map release should also open a fresh viewer document.
     const build = new URL(
       document.querySelector('script[src*="selector.js"]').src,

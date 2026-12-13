@@ -58,7 +58,7 @@ const assert = require("node:assert/strict");
         null,
         { timeout: 90000 },
       );
-      assert.equal(await page.isVisible("#photo"), swiss);
+      assert.equal(await page.isVisible("#photo"), true);
       if (swiss) {
         await page.waitForFunction(
           () =>
@@ -91,7 +91,12 @@ const assert = require("node:assert/strict");
         assert.equal(requests, count);
       } else {
         assert.equal(requests, 0);
-        console.log(name, "no imagery requests");
+        await page.waitForFunction(() =>
+          document
+            .querySelector("#photoNote")
+            .textContent.includes("EOxCloudless"),
+        );
+        console.log(name, "Sentinel imagery without Swiss tile requests");
       }
     }
     await page.route("https://wmts.geo.admin.ch/**", (route) => route.abort());

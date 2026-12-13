@@ -347,6 +347,12 @@
       #met small {display:block;font-size:13px}
       nav {margin-top:9px}
       @media(max-width:600px){#metAxis {width:93px} #metGrid {font-size:12px} #met {padding:8px}}
+      #movieDialog {background:#0b1924;color:#eef8ff;border:1px solid #416074;border-radius:14px;width:min(94vw,1000px);box-sizing:border-box}
+      #movieDialog::backdrop{background:#000b}
+      #movieDialog canvas{width:100%;height:auto;max-height:70vh;object-fit:contain;cursor:default}
+      #movieDialog canvas[hidden],#record[hidden]{display:none}
+      #movieDialog .group{justify-content:space-between;margin:8px 0}
+      #record {font-size:15px;padding:7px 13px}
     </style>
   </head>
   <body>
@@ -400,6 +406,12 @@
         <small id="seekHelp">Click or drag the timeline to pause at a time. With smooth transitions on, use the arrow keys to move a minute at a time. Replay starts at the first hour.</small>
       </details>
       <span id="playNote"></span>
+      <button id="record" hidden disabled>● Record video</button>
+      <dialog id="movieDialog" aria-label="Record full forecast">
+        <div class="group"><strong id="movieStatus" role="status"></strong><button id="cancelMovie">Cancel</button></div>
+        <canvas id="movie" hidden></canvas>
+        <div class="group"><small id="movieNote">Keep this tab visible during recording.</small><a id="saveMovie" hidden>Save video</a></div>
+      </dialog>
     </div>
     <details id="met" open>
       <summary><b>Hourly meteogram</b><span id="metReadout"></span></summary>
@@ -416,10 +428,11 @@
     </details>
     <div id="trial" hidden>
       <label hidden><input type="checkbox" id="photo">Aerial imagery</label>
+      <label hidden id="cityOption"><input type="checkbox" id="buildings" checked> Paris buildings · IGN BD TOPO®</label>
       <label id="rainOption" hidden><input type="checkbox" id="rain" checked> Rain haze</label>
       <label class="alt">Height above ground<input type="range" id="height" min="2" max="500" step="1"><output id="heightReadout" for="height"></output></label>
       <div class="group"><button id="villageView">Across the valley</button><button id="summitView">Eiger</button></div>
-      <span id="photoNote" role="status"></span>
+      <a id="eox" href="https://maps.eox.at/" hidden>EOX Maps</a><span id="photoNote" role="status"></span>
     </div>
     <div id="village">
       <div><strong>Zermatt village</strong><small id="period"></small></div>

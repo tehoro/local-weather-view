@@ -4,6 +4,10 @@
 
 [Look across Grindelwald from 260 m above the village](https://tehoro.github.io/local-weather-view/view.html?lat=46.624&lon=8.041&axis=208&step=8&name=Grindelwald&fine=1&height=260&photo=1&bearing=278&pitch=-4&fov=68) with SWISSIMAGE aerial photography ©swisstopo. Aerial imagery loads on demand across Switzerland. Switch it off to compare.
 
+[Paris from the Trocadéro](https://tehoro.github.io/local-weather-view/view.html?lat=48.86255&lon=2.288&axis=135&pitch=8&height=32&fov=72&step=11&name=Paris&fine=0) uses simplified building volumes and a model of the Eiffel Tower. Choose **Record video** on any public forecast view to capture the complete timeline with its meteogram. Keep the tab visible, then select **Save video**.
+
+Read the [New Zealand WRF feasibility study](docs/new-zealand.md).
+
 Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Press Play for smooth transitions at three seconds per hour or choose an hour on the meteogram. Drag the timeline to pause, then use the arrow keys to find an exact minute. Playback settings control speed, hourly stepping, gentle wind-driven cloud texture and dawn and dusk lighting. Copy a link to share the camera position and selected minute. The public map uses the archived forecast for 13 December 2026 from 06:00 to 20:00 CET.
 
 Look towards the Eiger from Grindelwald or the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.
@@ -47,6 +51,8 @@ The [local map selector](docs/selector.md#current-forecasts-on-your-own-machine)
 
 [MIT](LICENSE) covers the code, including snow shading adapted from Neil Gordon’s Weather Explorer. The data retain their own terms. Keep the following credits with derived views.
 
+* [EOxCloudless](https://cloudless.eox.at/) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0 via [EOX Maps](https://maps.eox.at/).
+* © IGN France, December 2026. [BD ORTHO®](https://www.data.gouv.fr/datasets/bd-ortho-r) and [BD TOPO®](https://www.data.gouv.fr/datasets/bd-topo-r), Licence Ouverte 2.0. Photographs are reprojected and shaded. Buildings are simplified.
 * Source: [MeteoSwiss](https://opendatadocs.meteoswiss.ch/general/terms-of-use) — ICON-CH1-EPS under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), processed and rendered by Local Weather View
 * [©swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) — SWISSIMAGE background (CNES, Spot Image, swisstopo, NPOC), swissBOUNDARIES3D and swissALTI3D
 * Regional terrain [COP-DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.

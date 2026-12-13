@@ -4,6 +4,10 @@ const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
   home = scene.bearing;
+let city = null;
+let captureFrame = null,
+  movieCredit = "",
+  movieURL;
 let animate = () => {},
   air = true,
   paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -58,7 +62,13 @@ let photo = camera && params.get("photo") !== "0",
   controller,
   loadPhoto;
 function cameraSettings() {
-  return camera ? { height: altitude, photo: +photo } : {};
+  return camera
+    ? {
+        height: altitude,
+        photo: +photo,
+        ...(city ? { buildings: +$("buildings").checked } : {}),
+      }
+    : {};
 }
 function showAltitude() {
   $("height").value = altitude;
@@ -507,6 +517,8 @@ function playbackUI() {
   $("play").hidden = $("playback").hidden = !canPlay;
   $("play").disabled =
     !ready || busy || loadingHour || failed || seeking !== null;
+  $("record").hidden = !hosted || !canPlay;
+  $("record").disabled = $("play").disabled;
   $("play").textContent = playing
     ? "Ⅱ Pause"
     : elapsed
@@ -986,16 +998,16 @@ async function start() {
     ),
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   let imagery;
-  if (
-    camera &&
-    scene.lat >= 45.81 &&
-    scene.lat <= 47.78 &&
-    scene.lon >= 5.96 &&
-    scene.lon <= 10.56
-  ) {
+  if (camera) {
     try {
       const module = await import("./aerial.js");
-      if (module.inSwitzerland(scene)) imagery = module;
+      if (module.inSwitzerland(scene)) scene.imagery = "Swiss";
+      else if (hosted)
+        scene.imagery =
+          Math.abs(scene.lat - 48.86) < 0.25 && Math.abs(scene.lon - 2.33) < 0.4
+            ? "IGN"
+            : "EOX";
+      if (scene.imagery) imagery = module;
     } catch {
       $("photoNote").textContent = "Imagery service unavailable";
     }
@@ -1055,6 +1067,32 @@ async function start() {
         : noRain;
     return { vol, snowtex, rain };
   };
+  const noCity = dev
+    .createTexture({
+      size: [1, 1],
+      format: "rgba16float",
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    })
+    .createView();
+  let cityView = noCity;
+  if (
+    hosted &&
+    scene.lat >= 48.838 &&
+    scene.lat <= 48.88 &&
+    scene.lon >= 2.263 &&
+    scene.lon <= 2.326
+  ) {
+    $("cityOption").hidden = false;
+    try {
+      const { paris } = await import("./paris.js");
+      city = await paris(dev, buf, scene.eye / 1000);
+      $("buildings").checked = params.get("buildings") !== "0";
+      $("buildings").onchange = () => update();
+    } catch (e) {
+      $("cityOption").textContent = "Paris buildings unavailable";
+      console.warn(e);
+    }
+  }
   let bound, left, right;
   function bind(a, b) {
     if (left === a && right === b) return bound;
@@ -1076,6 +1114,7 @@ async function start() {
         b.snowtex,
         a.rain,
         b.rain,
+        cityView,
       ].map((resource, binding) => ({ binding, resource })),
     }));
   }
@@ -1132,23 +1171,29 @@ async function start() {
         ...(maps ?? Array(12).fill(0)),
         +($("rain").checked && show),
         +spectral,
-        0,
-        0,
+        (scene.lon - 2.2945) * 73.24,
+        (scene.lat - 48.85826) * 111.16,
         ...drift,
         ...beam,
       ]),
     );
-    const cmd = dev.createCommandEncoder(),
-      pass = cmd.beginRenderPass({
-        colorAttachments: [
-          {
-            view: ctx.getCurrentTexture().createView(),
-            loadOp: "clear",
-            storeOp: "store",
-            clearValue: [0, 0, 0, 1],
-          },
-        ],
-      });
+    const cmd = dev.createCommandEncoder();
+    const surface =
+      city && $("buildings").checked ? city(cmd, w, height) : noCity;
+    if (surface !== cityView) {
+      left = null;
+      cityView = surface;
+    }
+    const pass = cmd.beginRenderPass({
+      colorAttachments: [
+        {
+          view: ctx.getCurrentTexture().createView(),
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: [0, 0, 0, 1],
+        },
+      ],
+    });
     pass.setPipeline(pipe);
     const a = live ? frames.get(live.step).group : groups[h];
     const b = f ? (live ? following.group : groups[h + 1]) : a;
@@ -1157,7 +1202,10 @@ async function start() {
     pass.draw(3);
     pass.end();
     q.submit([cmd.finish()]);
-
+    if (captureFrame) {
+      animate(true);
+      captureFrame();
+    }
     await q.onSubmittedWorkDone();
     return performance.now() - start;
   };
@@ -1178,13 +1226,19 @@ async function start() {
     seekTime((current() - first) * 60 + initialMinute, true);
   if (imagery) {
     const note = $("photoNote");
-    const credit = "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC";
+    const credit =
+      scene.imagery === "Swiss"
+        ? "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC"
+        : scene.imagery === "IGN"
+          ? "Aerial photography © IGN France · Géoplateforme"
+          : "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016) · CC BY 4.0";
+    if (scene.imagery === "EOX") $("eox").hidden = false;
     let complete = false;
     loadPhoto = async () => {
       if (complete || controller) return;
       controller = new AbortController();
       const { signal } = controller;
-      note.textContent = "Loading SWISSIMAGE…";
+      note.textContent = "Loading aerial imagery…";
       try {
         const missing = await imagery.loadAerial(
           dev,
@@ -1192,8 +1246,13 @@ async function start() {
           scene,
           grindelwald,
           (layers, i) => {
+            movieCredit = credit;
             maps = layers;
-            note.textContent = credit + " · Loading detail " + (i + 1) + "/3…";
+            note.textContent =
+              credit +
+              " · Loading detail " +
+              (i + 1) +
+              (scene.imagery === "EOX" ? "/1…" : "/3…");
             update();
           },
           signal,
@@ -1203,7 +1262,10 @@ async function start() {
           credit +
           (missing
             ? " · Partial coverage. Toggle imagery to retry."
-            : " · Simulated lighting and snow. Buildings and trees are flat.");
+            : " · Simulated lighting and snow. " +
+              (city
+                ? "Buildings from IGN BD TOPO® · Dec 2026 · Modelled Eiffel Tower."
+                : "Buildings and trees are flat."));
       } catch (error) {
         if (signal.aborted) note.textContent = maps ? credit : "";
         else {
@@ -1381,7 +1443,14 @@ function makeFlakes(dev, fmt) {
   function tick(now) {
     token = 0;
     const [amount, , east, north] = mixed(weather[h], following?.weather);
-    if (!ready || !show || !air || amount < 0.001 || busy || failed) {
+    if (
+      !ready ||
+      !show ||
+      !air ||
+      amount < 0.001 ||
+      (busy && !captureFrame) ||
+      failed
+    ) {
       layer.hidden = true;
       last = 0;
       return;
@@ -1389,14 +1458,18 @@ function makeFlakes(dev, fmt) {
     layer.hidden = false;
     // Adaptive ray tracing switches between 720 and 1440 px. Flakes stay at
     // display resolution throughout a gesture, including the final refinement.
-    const w = Math.min(
-      2048,
-      Math.max(1, Math.round(cv.clientWidth * devicePixelRatio)),
-    );
-    const height = Math.max(
-      1,
-      Math.round((w * cv.clientHeight) / Math.max(1, cv.clientWidth)),
-    );
+    const w = captureFrame
+      ? 1440
+      : Math.min(
+          2048,
+          Math.max(1, Math.round(cv.clientWidth * devicePixelRatio)),
+        );
+    const height = captureFrame
+      ? 560
+      : Math.max(
+          1,
+          Math.round((w * cv.clientHeight) / Math.max(1, cv.clientWidth)),
+        );
     if (layer.width !== w || layer.height !== height) {
       layer.width = w;
       layer.height = height;
@@ -1424,25 +1497,191 @@ function makeFlakes(dev, fmt) {
         0,
       ]),
     );
-    const cmd = dev.createCommandEncoder(),
-      pass = cmd.beginRenderPass({
-        colorAttachments: [
-          {
-            view: context.getCurrentTexture().createView(),
-            loadOp: "clear",
-            clearValue: [0, 0, 0, 0],
-            storeOp: "store",
-          },
-        ],
-      });
+    const cmd = dev.createCommandEncoder();
+    const pass = cmd.beginRenderPass({
+      colorAttachments: [
+        {
+          view: context.getCurrentTexture().createView(),
+          loadOp: "clear",
+          clearValue: [0, 0, 0, 0],
+          storeOp: "store",
+        },
+      ],
+    });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
     pass.draw(3, distant + nearby);
     pass.end();
     dev.queue.submit([cmd.finish()]);
-    if (!paused) token = requestAnimationFrame(tick);
+    if (!paused && !captureFrame) token = requestAnimationFrame(tick);
   }
-  return () => {
-    if (!token) token = requestAnimationFrame(tick);
+  return (immediate = false) => {
+    if (immediate === true) {
+      if (token) cancelAnimationFrame(token);
+      tick(performance.now());
+    } else if (!token) token = requestAnimationFrame(tick);
   };
 }
+
+// Record the public archive locally. Fill the frame cache first so playback
+// never waits on tiles. Render and copy WebGPU canvases before presentation.
+$("record").onclick = async () => {
+  if (!hosted || busy || !ready || loadingHour || seeking !== null) return;
+  stopPlay();
+  busy = true;
+  const dialog = $("movieDialog"),
+    status = $("movieStatus"),
+    save = $("saveMovie"),
+    cancel = $("cancelMovie"),
+    canvas = $("movie");
+  const originalLink = location.href;
+  const old = [current(), elapsed, following],
+    seconds = +$("speed").value;
+  let cancelled = false,
+    finish;
+  cancel.onclick = () => {
+    cancelled = true;
+    dialog.close();
+  };
+  dialog.oncancel = () => {
+    cancelled = true;
+  };
+  cancel.textContent = "Cancel";
+  save.hidden = true;
+  canvas.hidden = true;
+  $("movieNote").textContent = "Keep this tab visible during recording.";
+  if (movieURL) URL.revokeObjectURL(movieURL);
+  dialog.showModal();
+  function check() {
+    if (cancelled) throw Error("Cancelled");
+    if (failed || document.hidden)
+      throw Error("Recording interrupted. Keep this tab visible and retry.");
+  }
+  try {
+    if (!window.MediaRecorder || !canvas.captureStream)
+      throw Error("Recording unavailable. Try desktop Chrome.");
+    const { movie, encoder } = await import("./movie.js");
+    while (running) await raf();
+    for (const [i, k] of steps.entries()) {
+      check();
+      status.textContent =
+        "Preparing forecast " + (i + 1) + " / " + steps.length;
+      await getFrame(k);
+    }
+    status.textContent = "Preparing landscape…";
+    while (controller) {
+      check();
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    check();
+    const rows = chart.readings();
+    if (!rows.every(Boolean))
+      throw Error("Meteogram unavailable. Please reload.");
+    const caption =
+      (show ? "Forecast simulation" : "Terrain only") +
+      "   ·   " +
+      $("angle").textContent +
+      "   ·   " +
+      altitude +
+      " m above ground   ·   " +
+      scene.lat.toFixed(4) +
+      "°, " +
+      scene.lon.toFixed(4) +
+      "°   ·   " +
+      ($("smooth").checked ? "Interpolated" : "Hourly") +
+      "   ·   Snow as water equivalent";
+    const compose = movie(
+      canvas,
+      scene,
+      rows,
+      chart.labels,
+      caption,
+      "Local Weather View  ·  MeteoSwiss CC BY 4.0  ·  " +
+        (scene.preparedTerrain
+          ? "©swisstopo / COP-DEM"
+          : "Terrain © Mapterhorn") +
+        (photo && movieCredit ? "  ·  " + movieCredit : "") +
+        (city && $("buildings").checked ? " · IGN BD TOPO® Dec 2026" : ""),
+    );
+    canvas.hidden = false;
+    const date = new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: scene.zone,
+    }).format(new Date(origin));
+    let position = 0,
+      clock = "";
+    captureFrame = () =>
+      compose(cv, $("flakes"), position, date + "   " + clock);
+    const duration = (lastHour - first) * seconds;
+    let start;
+    do {
+      check();
+      const t =
+        start === undefined
+          ? 0
+          : Math.min(duration, (performance.now() - start) / 1000);
+      const i = Math.min(steps.length - 1, Math.floor(t / seconds));
+      if (current() !== steps[i]) selectFrame(steps[i], frames.get(steps[i]));
+      following = frames.get(steps[i + 1]) ?? null;
+      elapsed = following ? t / seconds - i : 0;
+      position = i + fraction();
+      const when = origin + Math.floor(position * 60) * 60000;
+      clock = formatTime(when) + " " + zoneAt(when);
+      status.textContent =
+        "Recording " + clock + " · " + Math.round((t / duration) * 100) + "%";
+      await render(1440, 560, false);
+      if (!finish) {
+        finish = encoder(canvas);
+        // captureStream starts on the first subsequent canvas update.
+        await render(1440, 560, false);
+        await new Promise((resolve) => setTimeout(resolve, 180));
+        start = performance.now();
+      }
+      if (t >= duration) break;
+      await new Promise((resolve) =>
+        setTimeout(
+          resolve,
+          Math.max(0, 1000 / 24 - (performance.now() - start - t * 1000)),
+        ),
+      );
+    } while (!cancelled);
+    check();
+    // Submit a second copy so the last valid time remains visible in the file.
+    await new Promise((r) => setTimeout(r, 350));
+    await render(1440, 560, false);
+    await new Promise((r) => setTimeout(r, 80));
+    const done = finish;
+    finish = null;
+    const blob = await done();
+    check();
+    movieURL = URL.createObjectURL(blob);
+    save.href = movieURL;
+    save.download =
+      scene.place.replace(/[^a-z0-9-]+/gi, "-") +
+      "-" +
+      scene.run.slice(0, 10) +
+      (blob.type.includes("mp4") ? ".mp4" : ".webm");
+    save.hidden = false;
+    status.textContent = "Video ready";
+    $("movieNote").textContent =
+      "1440 × 900 · " +
+      (blob.size / 1e6).toFixed(1) +
+      " MB · " +
+      blob.type.split("/")[1].toUpperCase();
+  } catch (e) {
+    status.textContent = e.message;
+    $("movieNote").textContent = "Close to return to the viewer.";
+  } finally {
+    captureFrame = null;
+    if (finish) await finish().catch(() => {});
+    cancel.textContent = "Close";
+    selectFrame(old[0], frames.get(old[0]));
+    elapsed = old[1];
+    following = old[2];
+    history.replaceState(null, "", originalLink);
+    busy = false;
+    update();
+  }
+};

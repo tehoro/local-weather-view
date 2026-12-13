@@ -1,4 +1,5 @@
 struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33> }
+@group(0) @binding(13) var buildings:texture_2d<f32>;
 @group(0) @binding(0) var<uniform> s:Settings;
 @group(0) @binding(1) var lin:sampler;
 @group(0) @binding(2) var rep:sampler;
@@ -189,6 +190,12 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
   }
   last=t;
   t+=clamp(gap*.35,select(.003,.007,low)+.0036*t,.29);
+ }
+ // Draw only a city surface that is closer than the terrain. The volume
+ // march then integrates the same haze, clouds and precipitation up to it.
+ if(textureDimensions(buildings).x>1u){
+  let city=textureLoad(buildings,vec2i(pix.xy),0);
+  if(city.w>0. && city.w<stop){bg=city.xyz;stop=city.w;}
  }
  let haze=sky(d,day,warm,true);
  var col=vec3f(0.);var tr=1.;var dist=.03;
