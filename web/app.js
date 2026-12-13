@@ -551,7 +551,7 @@ function playbackUI() {
   $("play").hidden = $("playback").hidden = !canPlay;
   $("play").disabled =
     !ready || busy || loadingHour || failed || seeking !== null;
-  $("record").hidden = !!scene.km || !hosted || !canPlay;
+  $("record").hidden = !hosted || !canPlay;
   $("record").disabled = $("play").disabled;
   $("play").textContent = playing
     ? "Ⅱ Pause"
@@ -608,7 +608,7 @@ function selectFrame(step, frame) {
     : frame.path +
       "?" +
       new URLSearchParams({ bearing: az, pitch, fov, ...cameraSettings() });
-  history.replaceState(null, "", url);
+  if (!captureFrame) history.replaceState(null, "", url);
   live.step = step;
   timeline.value = step;
   scene.times[0] = new Date(Date.parse(scene.run) + stepMs * step)
@@ -619,6 +619,7 @@ function selectFrame(step, frame) {
   snow[0] = frame.snow;
   Object.assign(swath, frame.swath);
   buttons[0].textContent = formatTime(scene.times[0]);
+  if (captureFrame) return;
   updateDate();
   try {
     sessionStorage.setItem(
@@ -697,13 +698,9 @@ bar.onpointerup = bar.onpointercancel = () => {
 };
 // Decode sequentially in the worker. A ten-minute forecast needs six
 // frames of lead time to cover the next hour's tile download.
-async function bufferAhead(step, id) {
+async function bufferAhead(step, id, limit = lastHour) {
   const count = Math.ceil(60 / intervalMinutes);
-  for (
-    let i = 1;
-    i <= count && id === generation && step + i <= lastHour;
-    i++
-  ) {
+  for (let i = 1; i <= count && id === generation && step + i <= limit; i++) {
     await getFrame(step + i);
   }
 }
@@ -1680,13 +1677,13 @@ function makeFlakes(dev, fmt) {
     // Adaptive ray tracing switches between 720 and 1440 px. Flakes stay at
     // display resolution throughout a gesture, including the final refinement.
     const w = captureFrame
-      ? 1440
+      ? cv.width
       : Math.min(
           2048,
           Math.max(1, Math.round(cv.clientWidth * devicePixelRatio)),
         );
     const height = captureFrame
-      ? 560
+      ? cv.height
       : Math.max(
           1,
           Math.round((w * cv.clientHeight) / Math.max(1, cv.clientWidth)),
@@ -1744,8 +1741,8 @@ function makeFlakes(dev, fmt) {
   };
 }
 
-// Record the public archive locally. Fill the frame cache first so playback
-// never waits on tiles. Render and copy WebGPU canvases before presentation.
+// Copy WebGPU canvases before presentation. WRF uses a rolling cache to
+// avoid keeping up to 163 weather volumes on the GPU at once.
 $("record").onclick = async () => {
   if (!hosted || busy || !ready || loadingHour || seeking !== null) return;
   stopPlay();
@@ -1756,6 +1753,9 @@ $("record").onclick = async () => {
     cancel = $("cancelMovie"),
     canvas = $("movie");
   const originalLink = location.href;
+
+  const originalFrame = frames.get(current());
+  const recordingId = generation;
   const old = [current(), elapsed, following],
     seconds = (+$("speed").value * intervalMinutes) / 60;
   let cancelled = false,
@@ -1772,7 +1772,6 @@ $("record").onclick = async () => {
   canvas.hidden = true;
   $("movieNote").textContent = "Keep this tab visible during recording.";
   if (movieURL) URL.revokeObjectURL(movieURL);
-  dialog.showModal();
   function check() {
     if (cancelled) throw Error("Cancelled");
     if (failed || document.hidden)
@@ -1781,12 +1780,34 @@ $("record").onclick = async () => {
   try {
     if (!window.MediaRecorder || !canvas.captureStream)
       throw Error("Recording unavailable. Try desktop Chrome.");
-    const { movie, encoder } = await import("./movie.js");
+    const { movie, movieSize, encoder, chooseRange } =
+      await import("./movie.js");
+    const clip = await chooseRange(
+      dialog,
+      origin,
+      intervalMinutes,
+      endMinute,
+      bar.valueAsNumber,
+      $("smooth").checked,
+      +$("speed").value,
+      { zone: scene.zone, time: formatTime, zoneAt },
+    );
+    if (!clip) return;
+    const [from, to] = clip;
+    const viewport = [cv.clientWidth, cv.clientHeight];
+    const startIndex = Math.floor(from / intervalMinutes),
+      endIndex = Math.ceil(to / intervalMinutes);
+    $("movieNote").textContent = "Keep this tab visible during recording.";
     while (running) await raf();
-    for (const [i, k] of steps.entries()) {
+    [canvas.width, canvas.height] = movieSize(...viewport);
+    const preload = steps.slice(
+      startIndex,
+      Math.min(endIndex + 1, scene.km ? startIndex + 5 : steps.length),
+    );
+    for (const [i, k] of preload.entries()) {
       check();
       status.textContent =
-        "Preparing forecast " + (i + 1) + " / " + steps.length;
+        "Preparing forecast " + (i + 1) + " / " + preload.length;
       await getFrame(k);
     }
     status.textContent = "Preparing landscape…";
@@ -1796,46 +1817,31 @@ $("record").onclick = async () => {
     }
     check();
     const rows = chart.readings();
-    if (!rows.every(Boolean))
-      throw Error("Meteogram unavailable. Please reload.");
     const caption =
-      (show ? "Forecast simulation" : "Terrain only") +
-      "   ·   " +
+      (show ? "" : "Terrain only  ·  ") +
       $("angle").textContent +
-      "   ·   " +
+      "  ·  " +
       altitude +
-      " m above ground   ·   " +
-      scene.lat.toFixed(4) +
-      "°, " +
-      scene.lon.toFixed(4) +
-      "°   ·   " +
-      ($("smooth").checked ? "Interpolated" : "Hourly") +
-      "   ·   Snow as water equivalent";
-    const compose = movie(
-      canvas,
-      scene,
-      rows,
-      chart.labels,
-      caption,
-      "Local Weather View  ·  MeteoSwiss CC BY 4.0  ·  " +
-        (scene.preparedTerrain
-          ? "©swisstopo / COP-DEM"
-          : "Terrain © Mapterhorn") +
-        (photo && movieCredit ? "  ·  " + movieCredit : "") +
-        (city && $("buildings").checked ? " · IGN BD TOPO® Dec 2026" : ""),
-    );
+      " m AGL";
+    const credits =
+      "Local Weather View  ·  " +
+      (scene.km
+        ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
+        : "MeteoSwiss CC BY 4.0") +
+      (scene.preparedTerrain
+        ? " · ©swisstopo / COP-DEM"
+        : " · Terrain © Mapterhorn") +
+      (photo && movieCredit ? "  ·  " + movieCredit : "") +
+      (city && $("buildings").checked ? " · IGN BD TOPO® Dec 2026" : "");
+    const compose = movie(canvas, scene, rows, caption, credits);
     canvas.hidden = false;
-    const date = new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: scene.zone,
-    }).format(new Date(origin));
-    let position = 0,
-      clock = "";
-    captureFrame = () =>
-      compose(cv, $("flakes"), position, date + "   " + clock);
-    const duration = (lastHour - first) * seconds;
+    let index = 0,
+      when = origin,
+      clock = "",
+      loaded = -1;
+    captureFrame = () => compose(cv, $("flakes"), index, when, clock);
+    const drawMovie = () => render(canvas.width, canvas.height, false);
+    const duration = ((to - from) * seconds) / intervalMinutes;
     let start;
     do {
       check();
@@ -1843,20 +1849,42 @@ $("record").onclick = async () => {
         start === undefined
           ? 0
           : Math.min(duration, (performance.now() - start) / 1000);
-      const i = Math.min(steps.length - 1, Math.floor(t / seconds));
-      if (current() !== steps[i]) selectFrame(steps[i], frames.get(steps[i]));
-      following = frames.get(steps[i + 1]) ?? null;
-      elapsed = following ? t / seconds - i : 0;
-      position = i + fraction();
-      const when = origin + Math.floor(position * intervalMinutes) * 60000;
+      const minute =
+        t >= duration ? to : from + (t * intervalMinutes) / seconds;
+      const i = Math.floor(minute / intervalMinutes);
+      if (i !== loaded) {
+        const next = i < endIndex ? steps[i + 1] : null;
+        const buffering =
+          !frames.has(steps[i]) || (next != null && !frames.has(next));
+        const before = performance.now();
+        if (buffering && finish) finish.pause();
+        const frame = await getFrame(steps[i]);
+        check();
+        if (current() !== steps[i]) selectFrame(steps[i], frame);
+        following = next == null ? null : await getFrame(next);
+        check();
+        if (buffering && finish) {
+          start += performance.now() - before;
+          finish.resume();
+        }
+        if (scene.km && next != null)
+          bufferAhead(next, recordingId, steps[endIndex]).catch(() => {});
+        loaded = i;
+      }
+      index = i;
+      elapsed = following ? minute / intervalMinutes - i : 0;
+      when =
+        origin +
+        ($("smooth").checked ? Math.floor(minute) : i * intervalMinutes) *
+          60000;
       clock = formatTime(when) + " " + zoneAt(when);
       status.textContent =
         "Recording " + clock + " · " + Math.round((t / duration) * 100) + "%";
-      await render(1440, 560, false);
+      await drawMovie();
       if (!finish) {
         finish = encoder(canvas);
         // captureStream starts on the first subsequent canvas update.
-        await render(1440, 560, false);
+        await drawMovie();
         await new Promise((resolve) => setTimeout(resolve, 180));
         start = performance.now();
       }
@@ -1871,7 +1899,7 @@ $("record").onclick = async () => {
     check();
     // Submit a second copy so the last valid time remains visible in the file.
     await new Promise((r) => setTimeout(r, 350));
-    await render(1440, 560, false);
+    await drawMovie();
     await new Promise((r) => setTimeout(r, 80));
     const done = finish;
     finish = null;
@@ -1887,18 +1915,24 @@ $("record").onclick = async () => {
     save.hidden = false;
     status.textContent = "Video ready";
     $("movieNote").textContent =
-      "1440 × 900 · " +
+      canvas.width +
+      " × " +
+      canvas.height +
+      " · " +
       (blob.size / 1e6).toFixed(1) +
       " MB · " +
       blob.type.split("/")[1].toUpperCase();
   } catch (e) {
+    if (!cancelled && !dialog.open) dialog.showModal();
     status.textContent = e.message;
     $("movieNote").textContent = "Close to return to the viewer.";
   } finally {
     captureFrame = null;
     if (finish) await finish().catch(() => {});
     cancel.textContent = "Close";
-    selectFrame(old[0], frames.get(old[0]));
+    generation++;
+    frames.set(old[0], originalFrame);
+    selectFrame(old[0], originalFrame);
     elapsed = old[1];
     following = old[2];
     history.replaceState(null, "", originalLink);

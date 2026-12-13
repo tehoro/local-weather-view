@@ -44,6 +44,17 @@ export function rate(n) {
     : "—";
 }
 
+export function weatherText(current) {
+  const [t, u, v, rain, snow] = current;
+  const wind = windFrom(u, v);
+  return {
+    temp: tempText(t) + unit("°C"),
+    wind: wind.direction + " " + speedText(wind.speed) + " " + unit("m/s"),
+    rain: rate(rain) + " " + unit("mm/h"),
+    snow: rate(snow) + " " + unit("mm/h"),
+  };
+}
+
 export function meteogram(times, zone, seek, preview) {
   const viewport = document.querySelector("#metScroll"),
     surface = document.querySelector("#metPlot"),
@@ -97,14 +108,7 @@ export function meteogram(times, zone, seek, preview) {
         .forEach((el) => (el.textContent = "—"));
     }
     if (current && globalThis.viewerUI) {
-      const [t, u, v, rain, snow] = current;
-      const wind = windFrom(u, v);
-      const readings = {
-        temp: tempText(t) + unit("°C"),
-        wind: wind.direction + " " + speedText(wind.speed) + " " + unit("m/s"),
-        rain: rate(rain) + " " + unit("mm/h"),
-        snow: rate(snow) + " " + unit("mm/h"),
-      };
+      const readings = weatherText(current);
       for (const [key, val] of Object.entries(readings)) {
         const el = document.getElementById("wx" + key);
         if (el.textContent !== val) el.textContent = val;

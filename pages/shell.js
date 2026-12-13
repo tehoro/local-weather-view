@@ -110,6 +110,25 @@ options.append(about);
 $("weather").prepend($("hours"));
 $("weather").append($("label"), $("rate"));
 document.body.append($("movieDialog"));
+$("movie").insertAdjacentHTML(
+  "beforebegin",
+  `<form id="clip" hidden>
+${[
+  ["start", "Start"],
+  ["stop", "End"],
+]
+  .map(
+    ([name, label]) => `<div class="bound">
+<label for="clip${name}">${label}</label>
+<button type="button" name="${name}Current">Use current time</button>
+<select id="clip${name}" name="${name}"></select>
+<input type="range" name="${name}Minute" aria-label="Adjust ${label.toLowerCase()} time" min="0">
+</div>`,
+  )
+  .join("")}
+<div class="actions"><button type="button" id="allMovie">Full timeline</button><button type="submit" id="startMovie">Start recording</button></div></form>`,
+);
+$("movieDialog").setAttribute("aria-label", "Record video");
 $("quick").append($("record"));
 function openPanel(book) {
   panel.querySelector(".saved").hidden = !book;

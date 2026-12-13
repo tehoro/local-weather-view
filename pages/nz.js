@@ -9,7 +9,9 @@ export async function dataset(requested) {
   if (!r.ok) throw Error("NZ forecast index unavailable. Reload to retry.");
   const { run, previous, hours, previousHours } = await r.json();
   const cycle =
-    requested === previous && previous !== "2026121218" ? previous : run;
+    requested && requested === previous && previous !== "2026121218"
+      ? previous
+      : run;
   if (!/^\d{10}$/.test(cycle)) throw Error("Invalid forecast cycle");
   const end = cycle === run ? hours : previousHours;
   if (end != null && !(Number.isInteger(end) && end >= 30 && end <= 54))

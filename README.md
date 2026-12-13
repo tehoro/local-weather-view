@@ -4,7 +4,7 @@
 
 [Look across Grindelwald from 260 m above the village](https://localweatherview.neilgordon.me/view.html?lat=46.624&lon=8.041&axis=208&step=8&name=Grindelwald&fine=1&height=260&photo=1&bearing=278&pitch=-4&fov=68) with SWISSIMAGE aerial photography ©swisstopo. Aerial imagery loads on demand across Switzerland. Switch it off to compare.
 
-[Paris from the Trocadéro](https://localweatherview.neilgordon.me/view.html?lat=48.86255&lon=2.288&axis=135&pitch=8&height=32&fov=72&step=11&name=Paris) uses simplified building volumes and a model of the Eiffel Tower. Choose **Record video** on any public forecast view to capture the complete timeline with its meteogram. Keep the tab visible, then select **Save video**.
+[Paris from the Trocadéro](https://localweatherview.neilgordon.me/view.html?lat=48.86255&lon=2.288&axis=135&pitch=8&height=32&fov=72&step=11&name=Paris) uses simplified building volumes and a model of the Eiffel Tower. Choose **Record video** in Settings and set the start and end times. The video fills the frame with the current view and overlays the forecast readings. Keep the tab visible, then select **Save video**.
 
 [New Zealand WRF forecasts and automatic publication](docs/new-zealand.md) start at 30 hours and extend to 54 hours at 20-minute intervals for Cook Strait and hourly nationwide.
 

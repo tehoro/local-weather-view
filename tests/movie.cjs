@@ -26,6 +26,18 @@ const assert = require("node:assert/strict");
     await p.selectOption("#speed", "1");
     const clock = await p.innerText("#clock");
     await p.click("#record");
+    await p.waitForSelector("#clipstart");
+    assert.equal(await p.inputValue("#clipstart"), "0");
+    assert.equal(
+      await p.inputValue("#clipstop"),
+      await p.getAttribute("#progress", "max"),
+    );
+    await p.click("[name=startCurrent]");
+    await p.click("[name=stopCurrent]");
+    assert(await p.isDisabled("#startMovie"));
+    await p.click("#allMovie");
+    assert(!(await p.isDisabled("#startMovie")));
+    await p.click("#startMovie");
     await p.waitForFunction(
       () =>
         !document.querySelector("#saveMovie").hidden ||
@@ -35,6 +47,10 @@ const assert = require("node:assert/strict");
     );
     console.log(await p.innerText("#movieDialog"));
     assert(await p.isVisible("#saveMovie"));
+    const [width, height] = await p
+      .locator("#movie")
+      .evaluate((c) => [c.width, c.height]);
+    assert(Math.abs(width / height - 1280 / 940) < 0.003);
     const job = p.waitForEvent("download");
     await p.click("#saveMovie");
     const download = await job;

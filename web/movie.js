@@ -1,104 +1,143 @@
-import { rate, windFrom, tempText, speedText, unit } from "./meteogram.js";
+import { weatherText } from "./meteogram.js";
 
-// Compose from the same model readings as the interactive chart. Canvas text
-// stays legible regardless of browser zoom or the width of the phone screen.
-export function movie(canvas, scene, rows, labels, caption, credits) {
-  const W = 1440,
-    H = 900;
-  canvas.width = W;
-  canvas.height = H;
+// Freeze the viewport ratio before opening the recording dialog. Codecs
+// generally need even dimensions. Keep the GPU budget similar on rotation.
+export function movieSize(width, height) {
+  const scale = Math.min(
+    1920 / Math.max(width, height),
+    1440 / Math.sqrt(width * height),
+  );
+  const even = (n) => Math.max(2, 2 * Math.round((n * scale) / 2));
+  return [even(width), even(height)];
+}
+
+export function movie(canvas, scene, rows, camera, credits) {
+  const W = canvas.width,
+    H = canvas.height;
   const ctx = canvas.getContext("2d", { alpha: false });
-  const text = (
+  const portrait = H > W * 1.1;
+  const u = Math.min(W / (portrait ? 405 : 720), H / 380);
+  const pad = 18 * u,
+    right = W - pad;
+  const model = scene.km ? "WRF " + scene.km + " km" : "ICON-CH1";
+  const run = scene.run.slice(0, 13).replace("T", " ") + " UTC";
+  const date = new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: scene.zone,
+  });
+  const readings = rows.map((row) => row && weatherText(row));
+  function font(size, weight) {
+    ctx.font = weight + " " + size * u + "px system-ui, sans-serif";
+  }
+  function text(
     value,
     x,
     y,
-    size = 18,
-    color = "#e9f7ff",
-    align = "center",
+    size,
     weight = 500,
-    width = W,
-  ) => {
-    ctx.font = weight + " " + size + "px system-ui";
+    color = "#fff",
+    align = "left",
+    width = W - 2 * pad,
+  ) {
+    font(size, weight);
     ctx.fillStyle = color;
     ctx.textAlign = align;
     ctx.fillText(value, x, y, width);
-  };
-  const rect = (x, y, w, h, c) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(x, y, w, h);
-  };
-  const left = 150,
-    dx = (W - left - 12) / rows.length,
-    x = (i) => left + dx * (i + 0.5);
-  const temps = rows.map((r) => r[0]),
-    min = Math.min(...temps),
-    span = Math.max(1, Math.max(...temps) - min);
-  const ty = (i) => 731 - ((temps[i] - min) / span) * 24;
-  const max = Math.max(
-    0.5,
-    ...rows.flatMap((r) => r.slice(3).map((n) => n || 0)),
-  );
-  const png = document.createElement("canvas");
-  png.width = W;
-  png.height = H;
-  rect(0, 0, W, H, "#0b1924");
-  text(scene.place, 24, 35, 27, "#fff", "left", 700, 530);
-  text(
-    "ICON-CH1   ·   " + scene.run.slice(0, 13).replace("T", " ") + " UTC run",
-    575,
-    34,
-    19,
-    "#b0c9d9",
-    "left",
-  );
-  text(caption, 24, 65, 17, "#b8d7ea", "left", 500, 1160);
-  text("Local time", 20, 674, 17, "#bbd6e4", "left");
-  text("Temp " + unit("°C"), 20, 706, 17, "#ffcf93", "left");
-  text("Wind " + unit("m/s"), 20, 756, 17, "#bde9fa", "left");
-  text("From", 20, 780, 16, "#a7c9df", "left");
-  text("Rain " + unit("mm/h"), 20, 830, 17, "#67e4d5", "left");
-  text("Snow " + unit("mm/h"), 20, 854, 17, "#c6e6ff", "left");
-  ctx.strokeStyle = "#ffc47d";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  rows.forEach((_, i) => ctx.lineTo(x(i), ty(i)));
-  ctx.stroke();
-  rows.forEach(([t, u, v, r, s], i) => {
-    const cx = x(i),
-      wind = windFrom(u, v);
-    text(labels[i], cx, 674, 18, "#fff", "center", 650);
-    text(tempText(t), cx, ty(i) - 7, 17, "#ffcf93");
-    text(speedText(wind.speed), cx - 9, 756, 18);
-    if (wind.speed >= 0.5) {
-      ctx.save();
-      ctx.translate(cx + 16, 750);
-      ctx.rotate(((wind.degrees + 180) * Math.PI) / 180);
-      text("↑", 0, 7, 22, "#8de6fe");
-      ctx.restore();
+  }
+  // Wrap credits on narrow screens instead of shrinking them to a single line.
+  font(9, 450);
+  const lines = [""];
+  for (const word of credits.split(/\s+/)) {
+    const s = (lines.at(-1) + " " + word).trim();
+    if (ctx.measureText(s).width > W - 2 * pad) lines.push(word);
+    else lines[lines.length - 1] = s;
+  }
+  function shade(y, h) {
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, "#051422df");
+    g.addColorStop(1, "#05142200");
+    return g;
+  }
+  const baseline = H - (12 + lines.length * 12) * u;
+  const top = shade(0, (portrait ? 118 : 88) * u);
+  const bottom = shade(H, baseline - H - (portrait ? 116 : 76) * u);
+  return (view, flakes, index, when, clock) => {
+    ctx.drawImage(view, 0, 0, W, H);
+    if (!flakes.hidden) ctx.drawImage(flakes, 0, 0, W, H);
+    ctx.fillStyle = top;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = bottom;
+    ctx.fillRect(0, 0, W, H);
+    ctx.shadowColor = "#000a";
+    ctx.shadowBlur = 2 * u;
+    text(
+      scene.place,
+      pad,
+      32 * u,
+      21,
+      720,
+      "#fff",
+      "left",
+      portrait ? W - 2 * pad : W * 0.57,
+    );
+    text(
+      model + " forecast  ·  " + run + " run",
+      pad,
+      51 * u,
+      11,
+      520,
+      "#e2eff9",
+    );
+    text(
+      camera,
+      portrait ? pad : right,
+      portrait ? 70 * u : 31 * u,
+      11,
+      540,
+      "#e2eff9",
+      portrait ? "left" : "right",
+    );
+    const data = readings[index];
+    const y = baseline - (portrait ? 46 : 24) * u;
+    text(clock, pad, y, 21, 720);
+    text(date.format(when), pad, y + 17 * u, 12, 520, "#d8e9f5");
+    if (data) {
+      const parts = [
+        data.temp,
+        data.wind,
+        "Rain " + data.rain,
+        "Snow " + data.snow,
+      ];
+      const colors = ["#ffd29a", "#adf1ff", "#8df1da", "#d3eaff"];
+      const widths = portrait
+        ? [0.16, 0.25, 0.29, 0.3]
+        : [0.17, 0.24, 0.29, 0.3];
+      let x = portrait ? pad : W * 0.32;
+      const space = right - x;
+      parts.forEach((s, i) => {
+        const width = space * widths[i];
+        text(
+          s,
+          x,
+          portrait ? baseline - 5 * u : y + 9 * u,
+          portrait ? 12 : 14,
+          630,
+          colors[i],
+          "left",
+          width - 4 * u,
+        );
+        x += width;
+      });
     }
-    text(wind.direction, cx, 780, 16, "#b4d3e6");
-    for (const [j, n, color] of [
-      [0, r, "#67e4d5"],
-      [1, s, "#c6e6ff"],
-    ]) {
-      if (n > 0) rect(cx - 15 + 16 * j, 810, 14, (-24 * n) / max, color);
-      text(rate(n), cx, 830 + j * 24, 17, color);
-    }
-  });
-  text(credits, 20, 886, 15, "#a4bfce", "left", 450, W - 40);
-  png.getContext("2d").drawImage(canvas, 0, 0);
-  return (view, flakes, index, clock) => {
-    ctx.drawImage(png, 0, 0);
-    ctx.drawImage(view, 0, 80, W, 560);
-    if (!flakes.hidden) ctx.drawImage(flakes, 0, 80, W, 560);
-    text(clock, W - 22, 43, 29, "#fff", "right", 700);
-    rect(left, 640, dx * (index + 0.5), 4, "#90dcff");
-    rect(x(index) - dx / 2, 645, dx, 218, "#98ddff22");
-    rect(x(index) - dx / 2, 645, 2, 218, "#98ddff");
-    rect(x(index) + dx / 2 - 2, 645, 2, 218, "#98ddff");
+    lines.forEach((s, i) =>
+      text(s, pad, baseline + (i + 1) * 12 * u, 9, 450, "#d0dfeb"),
+    );
+    ctx.shadowBlur = 0;
   };
 }
-
 export function encoder(canvas) {
   const type = [
     "video/mp4;codecs=avc1.420033",
@@ -126,11 +165,105 @@ export function encoder(canvas) {
         resolve(new Blob(chunks, { type: type.split(";")[0] }))),
   );
   rec.start(1000);
-  return async () => {
+  const finish = async () => {
     if (rec.state !== "inactive") rec.stop();
     stream.getTracks().forEach((t) => t.stop());
     const blob = await result;
     if (error || !blob.size) throw error || Error("Video was empty");
     return blob;
   };
+  finish.pause = () => rec.pause();
+  finish.resume = () => rec.resume();
+  return finish;
+}
+
+// All controls store elapsed minutes, so a clock change cannot reorder times.
+export function chooseRange(
+  dialog,
+  origin,
+  interval,
+  end,
+  current,
+  smooth,
+  seconds,
+  label,
+) {
+  const form = dialog.querySelector("#clip");
+  const start = form.elements.start,
+    stop = form.elements.stop;
+  const submit = form.querySelector("#startMovie"),
+    info = dialog.querySelector("#movieNote");
+  const stride = smooth ? 1 : interval;
+  const date = new Intl.DateTimeFormat("en-GB", {
+    timeZone: label.zone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+  function describe(n) {
+    const t = origin + n * 60000;
+    return date.format(t) + " · " + label.time(t) + " " + label.zoneAt(t);
+  }
+  function update() {
+    const diff = +stop.value - +start.value;
+    submit.disabled = diff <= 0;
+    const duration = Math.max(1, Math.round((diff * seconds) / 60));
+    info.textContent =
+      diff <= 0
+        ? "Choose an end time after the start."
+        : "About " +
+          (duration >= 60 ? Math.floor(duration / 60) + " min " : "") +
+          (duration % 60 ? (duration % 60) + " sec" : "") +
+          " · " +
+          seconds +
+          " s per forecast hour";
+  }
+  for (const select of [start, stop]) {
+    const slider = form.elements[select.name + "Minute"];
+    slider.max = end;
+    slider.step = stride;
+    select.replaceChildren();
+    for (let n = 0; n <= end; n += interval)
+      select.add(new Option(describe(n), n));
+    function set(n) {
+      select.querySelector("[data-extra]")?.remove();
+      if (n % interval) {
+        const option = new Option(describe(n), n);
+        option.dataset.extra = "";
+        select.add(option, Math.ceil(n / interval));
+      }
+      select.value = slider.value = n;
+      slider.setAttribute("aria-valuetext", select.selectedOptions[0].text);
+      update();
+    }
+    slider.oninput = () => set(slider.valueAsNumber);
+    select.onchange = () => set(+select.value);
+    form.elements[select.name + "Current"].onclick = () =>
+      set(Math.round(current / stride) * stride);
+    set(select === start ? 0 : end);
+  }
+  form.querySelector("#allMovie").onclick = () => {
+    start.value = 0;
+    stop.value = end;
+    start.onchange();
+    stop.onchange();
+  };
+  form.hidden = false;
+  dialog.querySelector("#movieStatus").textContent = "Record video";
+  dialog.showModal();
+  return new Promise((resolve) => {
+    function done(value) {
+      form.hidden = true;
+      dialog.removeEventListener("close", cancel);
+      resolve(value);
+    }
+    function cancel() {
+      done(null);
+    }
+    dialog.addEventListener("close", cancel);
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      if (!submit.disabled) done([+start.value, +stop.value]);
+    };
+  });
 }
