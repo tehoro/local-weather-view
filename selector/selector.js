@@ -21,6 +21,7 @@ const sites =
           ["Auckland", -36.85, 174.764, 8],
           ["Queenstown", -45.033, 168.66, 100],
           ["Christchurch", -43.53, 172.63, 158],
+          ["Dunedin", -45.87416, 170.50362, 107],
         ]
       : [
           ["Grindelwald", 46.624, 8.041, 208],
@@ -46,9 +47,15 @@ if (hosted) {
   }
   document.querySelector("h1").before(nav);
 }
+if (nz === 5) {
+  const button = document.createElement("button");
+  button.dataset.site = "4";
+  $("shortcuts").append(button);
+}
 if (nz) {
   document.querySelector("h1+p").textContent =
-    "WRF trial · Click inside the outline or search for a place. Satellite imagery from EOX.";
+    "WRF trial · Click inside the outline or search for a place. Satellite imagery from EOX." +
+    (nz === 5 ? " Central Dunedin includes aerial photography via LINZ." : "");
   $("extent").textContent = "WRF coverage ↗";
   $("query").placeholder = nz === 1 ? "Ōtaki or −40.756, 175.15" : "Queenstown";
   document.querySelector('label[for="step"]').textContent =
@@ -424,6 +431,10 @@ $("go").onclick = async () => {
       step: p.step,
       name: p.name,
     });
+    if (nz === 5 && pin.lat === -45.87416 && pin.lng === 170.50362) {
+      url.searchParams.set("pitch", "-10");
+      url.searchParams.set("height", "120");
+    }
     if (pin.lat === 48.86255 && pin.lng === 2.288) {
       url.searchParams.set("pitch", "8");
       url.searchParams.set("height", "32");

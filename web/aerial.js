@@ -70,6 +70,97 @@ function upload(dev, texture, layer, canvas) {
     );
   }
 }
+// Dunedin's 512 px files each cover a 2 x 2 square of standard XYZ tiles.
+// Composite the regional mosaic under the outer layer to fill survey gaps.
+export function inDunedin({ lat, lon }) {
+  return Math.abs(lat + 45.87416) < 0.04 && Math.abs(lon - 170.50362) < 0.057;
+}
+async function dunedin(dev, texture, scene, progress, signal, tile) {
+  const base = "/local-weather-view-nz/dunedin-v1/";
+  const maps = Array(12).fill(0);
+  let failures = 0,
+    total = 0,
+    detailed = 0;
+  async function get(file) {
+    const response = await fetch(base + file, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
+    });
+    if (!response.ok) throw Error("Dunedin imagery unavailable");
+    return response;
+  }
+  let index;
+  try {
+    index = await (await get("tiles.json")).json();
+  } catch {
+    signal.throwIfAborted();
+    failures++;
+  }
+  for (const [layer, z] of [14, 16, 18].entries()) {
+    const n = 2 ** z,
+      x = (0.5 + scene.lon / 360) * n,
+      y = mercator(scene.lat) * n;
+    const west = 2 * Math.round(x / 2) - 4,
+      north = 2 * Math.round(y / 2) - 4;
+    const canvas = new OffscreenCanvas(2048, 2048),
+      ctx = canvas.getContext("2d");
+    const jobs = [];
+    let count = 0;
+    for (let i = 0; i < 16; i++) {
+      const col = i % 4,
+        row = i >> 2,
+        tx = west + 2 * col,
+        ty = north + 2 * row;
+      const name = tx + "-" + ty;
+      const available = index?.[z]?.includes(name);
+      if (layer && !available) continue;
+      jobs.push(async () => {
+        async function paint(source, isSurvey) {
+          try {
+            const img = await createImageBitmap(await source());
+            ctx.drawImage(img, 512 * col, 512 * row, 512, 512);
+            img.close();
+            count++;
+            if (isSurvey) detailed++;
+          } catch {
+            signal.throwIfAborted();
+            failures++;
+          }
+        }
+        if (!layer) await paint(() => tile(13, tx / 2, ty / 2), false);
+        if (available)
+          await paint(
+            async () => (await get(z + "/" + name + ".webp")).blob(),
+            true,
+          );
+      });
+    }
+    await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        while (jobs.length) {
+          signal.throwIfAborted();
+          await jobs.pop()();
+        }
+      }),
+    );
+    signal.throwIfAborted();
+    if (!count) continue;
+    total += count;
+    upload(dev, texture, layer, canvas);
+    const scale = n / (8 * 360 * Math.cos(scene.lat * rad));
+    maps.splice(
+      4 * layer,
+      4,
+      (x - west) / 8,
+      (y - north) / 8,
+      scale / 111.32,
+      scale / 111.16,
+    );
+    progress([...maps], layer, !!detailed);
+  }
+  if (!total) throw Error("No aerial tiles available");
+  return failures;
+}
+
 export async function loadAerial(
   dev,
   texture,
@@ -111,6 +202,8 @@ export async function loadAerial(
     if (!r.ok) throw Error("Imagery " + r.status);
     return r.blob();
   }
+  if (scene.imagery === "LINZ")
+    return dunedin(dev, texture, scene, progress, signal, tile);
   for (const [layer, z] of (swiss || french ? [13, 15, 16] : [13]).entries()) {
     signal.throwIfAborted();
     const n = 2 ** z,

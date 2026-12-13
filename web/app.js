@@ -1030,6 +1030,7 @@ async function start() {
     try {
       const module = await import("./aerial.js");
       if (module.inSwitzerland(scene)) scene.imagery = "Swiss";
+      else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
       else if (hosted)
         scene.imagery =
           Math.abs(scene.lat - 48.86) < 0.25 && Math.abs(scene.lon - 2.33) < 0.4
@@ -1042,7 +1043,7 @@ async function start() {
   }
   if (!imagery) photo = false;
   $("photo").parentElement.hidden = !imagery;
-  const size = grindelwald ? 2048 : 1536;
+  const size = grindelwald || scene.imagery === "LINZ" ? 2048 : 1536;
   const aerial = dev.createTexture({
     label: "Aerial imagery",
     size: imagery ? [size, size, 3] : [1, 1, 1],
@@ -1255,13 +1256,15 @@ async function start() {
     seekTime((current() - first) * intervalMinutes + initialMinute, true);
   if (imagery) {
     const note = $("photoNote");
-    const credit =
+    const baseCredit =
       scene.imagery === "Swiss"
         ? "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC"
         : scene.imagery === "IGN"
           ? "Aerial photography © IGN France · Géoplateforme"
           : "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016) · CC BY 4.0";
-    if (scene.imagery === "EOX") $("eox").hidden = false;
+    let credit = baseCredit;
+    if (scene.imagery === "EOX" || scene.imagery === "LINZ")
+      $("eox").hidden = false;
     let complete = false;
     loadPhoto = async () => {
       if (complete || controller) return;
@@ -1274,7 +1277,11 @@ async function start() {
           aerial,
           scene,
           grindelwald,
-          (layers, i) => {
+          (layers, i, survey) => {
+            credit = survey
+              ? "Otago 2023–24 aerial imagery © Otago Regional Council via LINZ · CC BY 4.0 · " +
+                baseCredit
+              : baseCredit;
             movieCredit = credit;
             maps = layers;
             note.textContent =
