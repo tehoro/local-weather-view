@@ -29,6 +29,13 @@ export function windFrom(u, v) {
           ][Math.round(degrees / 22.5) % 16],
   };
 }
+// Only round the readouts. Bar heights and rendering retain model precision.
+export function rate(n) {
+  return Number.isFinite(n)
+    ? (Math.round(Math.max(0, n) * 10) / 10).toFixed(1)
+    : "—";
+}
+
 export function meteogram(times, zone, seek, preview) {
   const viewport = document.querySelector("#metScroll"),
     surface = document.querySelector("#metPlot"),
@@ -44,8 +51,6 @@ export function meteogram(times, zone, seek, preview) {
   let position = 0,
     drag = null,
     hover = null;
-  const rate = (n) =>
-    n == null ? "—" : n <= 0 ? "0" : n < 0.01 ? "‹0.01" : n.toFixed(2);
   const x = (i) => ((i + 0.5) * 100) / times.length + "%";
   surface.style.minWidth = times.length * 59 + "px";
   surface.setAttribute("aria-valuemax", times.length - 1);

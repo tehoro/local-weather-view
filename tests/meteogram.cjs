@@ -26,7 +26,13 @@ const assert = require("node:assert/strict");
     );
     const col = page.locator(".metCols div").nth(local ? 15 : 9);
     console.log("17:00", await col.innerText());
-    assert.match(await col.innerText(), /1.73\s+0.38/);
+    assert.match(await col.innerText(), /1\.7\s+0\.4$/);
+    if (!local) {
+      assert.match(
+        await page.innerText("#metReadout"),
+        /Rain 1\.7 · Snow 0\.4 mm\/h/,
+      );
+    }
     await page.locator("#met").screenshot({ path: "dist/meteogram.png" });
     const plot = page.locator("#metPlot");
     if (!local) {
