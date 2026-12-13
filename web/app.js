@@ -44,34 +44,39 @@ const zoneAt = (t) =>
     .find((p) => p.type === "timeZoneName").value;
 const live = scene.request;
 const hosted = scene.id === "pages";
-// The mosaics are fixed to the Grindelwald valley. Also allow nearby map clicks.
-const trial =
+const camera = !!live && typeof bundle === "undefined";
+const grindelwald =
   !!live &&
   Math.hypot((scene.lat - 46.624) * 111.16, (scene.lon - 8.041) * 76.5) < 2;
 const params = new URL(location.href).searchParams;
 const requestedHeight = Number(params.get("height"));
 let altitude =
-  trial && requestedHeight >= 2 && requestedHeight <= 500
+  camera && requestedHeight >= 2 && requestedHeight <= 500
     ? Math.round(requestedHeight)
     : 4;
-let photo = trial && params.get("photo") !== "0",
+let photo = camera && params.get("photo") !== "0",
   maps = null,
-  loadingPhoto = false,
+  controller,
   loadPhoto;
 function cameraSettings() {
-  return trial ? { height: altitude, photo: +photo } : {};
+  return camera ? { height: altitude, photo: +photo } : {};
 }
 function showAltitude() {
   $("height").value = altitude;
   $("heightReadout").textContent = altitude + " m";
   if ($("eye")) $("eye").textContent = scene.eye + altitude - 4 + " m";
 }
-if (trial) {
+if (camera) {
   $("trial").hidden = false;
   $("photo").checked = photo;
+  if (!grindelwald) {
+    $("villageView").textContent = "Elevated view";
+    $("summitView").textContent = "Ground view";
+  }
   $("photo").onchange = () => {
     photo = $("photo").checked;
     if (photo) loadPhoto?.();
+    else controller?.abort();
     update();
   };
   $("height").oninput = () => {
@@ -81,7 +86,7 @@ if (trial) {
   };
   $("villageView").onclick = () => {
     if (busy) return;
-    az = 278;
+    if (grindelwald) az = 278;
     pitch = -4;
     fov = 68;
     altitude = 260;
@@ -90,9 +95,9 @@ if (trial) {
   };
   $("summitView").onclick = () => {
     if (busy) return;
-    az = 208;
-    pitch = 22;
-    fov = 49;
+    if (grindelwald) az = 208;
+    pitch = grindelwald ? 22 : scene.pitch;
+    fov = grindelwald ? 49 : scene.fov;
     altitude = 4;
     showAltitude();
     update();
@@ -228,7 +233,7 @@ function sync() {
     $("label").textContent = $("label").textContent.replace("village", "local");
   animate();
   az = ((az % 360) + 360) % 360;
-  pitch = clamp(pitch, trial ? -89 : -24, 77);
+  pitch = clamp(pitch, camera ? -89 : -24, 77);
   fov = clamp(fov, 16, 95);
   $("clock").textContent =
     buttons[h].textContent + " " + zoneAt(scene.times[h]);
@@ -460,7 +465,7 @@ $("reset").onclick = () => {
     az = home;
     pitch = scene.pitch;
     fov = scene.fov;
-    if (trial) {
+    if (camera) {
       altitude = 4;
       showAltitude();
     }
@@ -705,11 +710,29 @@ async function start() {
       scene.patch?.height ?? 4096,
     ),
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
+  let imagery;
+  if (
+    camera &&
+    scene.lat >= 45.81 &&
+    scene.lat <= 47.78 &&
+    scene.lon >= 5.96 &&
+    scene.lon <= 10.56
+  ) {
+    try {
+      const module = await import("./aerial.js");
+      if (module.inSwitzerland(scene)) imagery = module;
+    } catch {
+      $("photoNote").textContent = "Imagery service unavailable";
+    }
+  }
+  if (!imagery) photo = false;
+  $("photo").parentElement.hidden = !imagery;
+  const size = grindelwald ? 2048 : 1536;
   const aerial = dev.createTexture({
     label: "Aerial imagery",
-    size: trial ? [2048, 2048, 3] : [1, 1, 1],
+    size: imagery ? [size, size, 3] : [1, 1, 1],
     format: "rgba8unorm",
-    mipLevelCount: trial ? 5 : 1,
+    mipLevelCount: imagery ? 5 : 1,
     usage:
       GPUTextureUsage.TEXTURE_BINDING |
       GPUTextureUsage.COPY_DST |
@@ -825,26 +848,47 @@ async function start() {
   animate = makeFlakes(dev, fmt);
   ready = true;
   update();
-  if (trial) {
+  if (imagery) {
     const note = $("photoNote");
+    const credit = "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC";
+    let complete = false;
     loadPhoto = async () => {
-      if (maps || loadingPhoto) return;
-      loadingPhoto = true;
+      if (complete || controller) return;
+      controller = new AbortController();
+      const { signal } = controller;
       note.textContent = "Loading SWISSIMAGE…";
       try {
-        const { loadAerial } = await import("./aerial.js");
-        maps = await loadAerial(dev, aerial, scene);
+        const missing = await imagery.loadAerial(
+          dev,
+          aerial,
+          scene,
+          grindelwald,
+          (layers, i) => {
+            maps = layers;
+            note.textContent = credit + " · Loading detail " + (i + 1) + "/3…";
+            update();
+          },
+          signal,
+        );
+        complete = !missing;
         note.textContent =
-          "SWISSIMAGE ©swisstopo · Aerial photography with simulated lighting and model snow. Buildings and trees are flat.";
-        update();
+          credit +
+          (missing
+            ? " · Partial coverage. Toggle imagery to retry."
+            : " · Simulated lighting and snow. Buildings and trees are flat.");
       } catch (error) {
-        console.error(error);
-        photo = false;
-        $("photo").checked = false;
-        note.textContent =
-          "Imagery unavailable. Showing model terrain. Select aerial imagery to retry.";
+        if (signal.aborted) note.textContent = maps ? credit : "";
+        else {
+          console.warn(error);
+          photo = false;
+          $("photo").checked = false;
+          note.textContent =
+            "Imagery unavailable. Showing model terrain. Select aerial imagery to retry.";
+          update();
+        }
       } finally {
-        loadingPhoto = false;
+        controller = null;
+        if (signal.aborted && photo) loadPhoto();
       }
     };
     if (photo) loadPhoto();

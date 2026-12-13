@@ -57,6 +57,9 @@ fn sky(d:vec3f,day:f32,warm:f32)->vec3f {
 }
 // Project the terrain intersection back into the north-up SWISSIMAGE mosaics.
 // Correct Mercator scale with latitude and feather the boundaries of each layer.
+fn retention(normal:vec3f)->f32 {
+ return .23+.77*smoothstep(.22,.78,normal.z);
+}
 fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let east=dot(p,vec2f(s.geo.x,-s.geo.y));
  let north=dot(p,vec2f(s.geo.y,s.geo.x));
@@ -69,10 +72,12 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
    let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
    if(edge<=0.){continue;}
    let blend=smoothstep(0.,.07,edge);
-   let footprint=dist*s.cam.z/s.screen.x*2048.*m.z;
-   let sample=textureSampleLevel(aerial,lin,uv,i,clamp(log2(max(1.,footprint)),0.,4.)).rgb;
-   rgb=mix(rgb,sample,select(blend,1.,weight==0.));
-   weight=max(weight,blend);
+   let footprint=dist*s.cam.z/s.screen.x*f32(textureDimensions(aerial,0).x)*m.z;
+   let sample=textureSampleLevel(aerial,lin,uv,i,clamp(log2(max(1.,footprint)),0.,4.));
+   let opacity=blend*sample.a;
+   let sum=opacity+weight*(1.-opacity);
+   rgb=mix(rgb,sample.rgb,opacity/max(.00001,sum));
+   weight=sum;
  }
  // Treat the photograph as surface colour. Reduce baked-in contrast and
  // preserve the darker tones of wooded areas when the model reports snow.
@@ -81,10 +86,9 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let forest=(1.-smoothstep(.16,.39,luma))*(.5+.5*green);
  let bare=mix(rgb,vec3f(luma),.36);
  let base=vec3f(.022)+.61*pow(bare,vec3f(1.65));
- let slope=smoothstep(.22,.78,normal.z);
  let snowLight=(.31+.69*smoothstep(.08,.64,luma))*(1.-.63*forest);
  let whitened=vec3f(.89,.94,.98)*snowLight;
- let snowMix=clamp(cover,0.,1.)*(.23+.77*slope)*(.96-.38*forest);
+ let snowMix=clamp(cover,0.,1.)*retention(normal)*(.96-.38*forest);
  return mix(original,mix(base,whitened,snowMix),weight);
 }
 @fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{
@@ -102,7 +106,8 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  var stop=30.;
  var t=.003;
  var last=0.;
- for(var i=0;i<480;i++){
+ // Grazing rays over valleys and lakes must be able to reach the far shore.
+ for(var i=0;i<900;i++){
   let p=eye+t*d;
   if(t>17.8 || p.z>4.85){break;}
   let gap=p.z-height(p.xy)+t*t/12742.;
@@ -130,13 +135,13 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
    }
    let rough=noise(hit*1.8)+.46*noise(hit*7.)+.17*noise(hit*24.);
    let rock=mix(vec3f(.066,.078,.062),vec3f(.22,.20,.18),smoothstep(2.,2.6,hit.z+rough*.25));
-   var albedo=mix(rock*(.88+.63*rough),vec3f(.86,.91,.94)*(.93+.12*rough),.92*snow(hit));
+   var albedo=mix(rock*(.88+.63*rough),vec3f(.86,.91,.94)*(.93+.12*rough),.92*snow(hit)*retention(n));
    if(s.geo.z>0.){albedo=photograph(x,stop,n,snow(hit),albedo);}
    bg=albedo*(day*vec3f(.18,.26,.41)*(.38+.72*n.z)+light*bright*exp(-shade*10.)*1.42);
    break;
   }
   last=t;
-  t+=clamp(gap*.35,select(.003,.007,low)+.00065*t,.29);
+  t+=clamp(gap*.35,select(.003,.007,low)+.0036*t,.29);
  }
  let haze=sky(normalize(vec3f(d.xy,.055)),day,warm);
  var col=vec3f(0.);var tr=1.;var dist=.03;

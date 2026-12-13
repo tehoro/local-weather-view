@@ -50,12 +50,14 @@ Both map viewers keep the camera, terrain textures and WebGPU pipeline alive whi
 
 Run `node tests/step.cjs https://tehoro.github.io/local-weather-view/` with the browser test dependencies to check a forward and backward change. The test checks canvas identity, terrain texture allocation, network requests, camera state and a repeat render. A local /v/ URL with a cached preceding hour can be supplied instead.
 
-## Grindelwald aerial imagery trial
+## Swiss aerial imagery
 
-The web viewer offers aerial photography for camera positions within 2 km of Grindelwald (46.624° N, 8.041° E). Use **Across the valley** for a westward view from 260 m above ground, or **Eiger** for the mountain view. Share links preserve camera height and the imagery switch.
+The public and local web viewers check the viewpoint against a simplified swissBOUNDARIES3D national boundary ©swisstopo. The included web/border.js can be regenerated with `python tools/swiss_boundary.py` in a Python environment with requests and shapely. The outline is approximate near borders.
 
-Run `.venv/bin/python tools/grindelwald_imagery.py` from the repository root to package three 8 × 8 sets of JPEG tiles at zoom levels 13, 15 and 16 under dist/site/grindelwald. Run `node tools/pages.mjs` for the Pages viewer. The local selector also reads the packs from there. Test with Chrome and playwright-core using `node tests/aerial.cjs https://tehoro.github.io/local-weather-view/`.
+Within Switzerland the browser requests [SWISSIMAGE](https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10) background tiles via geo.admin.ch at zoom 13, 15 and 16. It builds three six-by-six mosaics, clips them at the border and adds each layer as it arrives. Requests are spaced by 70 ms with up to six in flight per viewer. The browser retains photographs across hour changes. Turn imagery off to cancel outstanding tile downloads or use `photo=0` in the URL to start without photographs. Missing areas use lower detail or shaded terrain. See [FSDI service limits](https://www.geo.admin.ch/en/change-limits-fair-use) before scaling up usage.
 
-The browser reuses the same imagery for every forecast hour. Terrain shading and forecast snow are applied over the photographs. Dark areas provide an approximate indication of forest cover. Buildings and trees remain flat and shadows or snow in the original photography can remain visible.
+The original Grindelwald example keeps its three prepacked eight-by-eight mosaics. Regenerate these optionally with `.venv/bin/python tools/grindelwald_imagery.py`. Without a pack the viewer requests tiles directly. Build the Pages viewer with `node tools/pages.mjs` after preparing the forecast archive.
 
-[SWISSIMAGE ©swisstopo](https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10) is historical aerial photography distributed under [swisstopo’s terms](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices). Retain the credit when reusing the imagery.
+Use **Elevated view** and **Ground view** or adjust height between 2 and 500 metres. Grindelwald retains **Across the valley** and **Eiger**. Share links preserve height and imagery settings. The viewer reduces snow shading on steep slopes and estimates woodland from image colour. Trees and buildings are flat. Old shadows and snow may be visible. See [About & credits](https://tehoro.github.io/local-weather-view/about.html) for data sources, limitations and reuse terms.
+
+With playwright-core and Chrome, run `node tests/swiss.cjs https://tehoro.github.io/local-weather-view/` to check Swiss and foreign locations, a simulated outage and the About page. Run `node tests/aerial.cjs https://tehoro.github.io/local-weather-view/` for the Grindelwald presets and shared views.

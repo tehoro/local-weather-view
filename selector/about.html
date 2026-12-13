@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>About &amp; credits · Local Weather View</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #0c171f;
+        color: #e5eef4;
+        font: 17px/1.6 system-ui;
+      }
+      body {
+        max-width: 760px;
+        margin: auto;
+        padding: 24px clamp(18px, 4vw, 44px) 60px;
+      }
+      nav,
+      footer {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        font-size: 0.94rem;
+      }
+      a {
+        color: #97e1f1;
+        text-underline-offset: 4px;
+      }
+      a:hover {
+        color: white;
+      }
+      h1,
+      h2,
+      dt {
+        line-height: 1.18;
+        color: #f7fbff;
+      }
+      h1 {
+        font-size: clamp(2rem, 7vw, 3.3rem);
+        letter-spacing: -0.045em;
+        margin: 36px 0 16px;
+      }
+      h2,
+      footer {
+        margin-top: 34px;
+        border-top: 1px solid #354956;
+        padding-top: 22px;
+      }
+      h2 {
+        font-size: 1.4rem;
+      }
+      dt {
+        font-weight: 650;
+        margin: 24px 0 6px;
+      }
+      dd {
+        margin: 0;
+        color: #c5d7e3;
+      }
+      aside {
+        background: #182c39;
+        border-left: 3px solid #ffc078;
+        padding: 14px 19px;
+        margin-top: 22px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="./">← Choose a location</a
+      ><a href="#sources">Sources &amp; reuse ↓</a>
+    </nav>
+    <main>
+      <h1>Local Weather View</h1>
+      <p>
+        What might the weather look like from a particular hillside, village or
+        valley? Neil Gordon built this open-source experiment to explore that
+        question. Choose a viewpoint and hour, then turn the camera to see how
+        the forecast varies along the line of sight.
+      </p>
+      <aside>
+        The public demo uses the
+        <strong>13 December 2026 forecast issued at 00 UTC</strong>. The local
+        version can fetch newer runs. Check the run and forecast hour in the
+        viewer. These simulated views cannot establish actual visibility, snow
+        conditions or route safety.
+      </aside>
+      <h2>How the view is made</h2>
+      <p>
+        Your browser uses WebGPU to trace rays through a three-dimensional
+        forecast of cloud and falling snow until they reach terrain or sky. It
+        estimates lighting, shadow and haze. The shapes of the smaller clouds
+        and the motion of individual flakes are illustrative.
+      </p>
+      <p>
+        In Switzerland, the viewer drapes aerial photographs over the terrain.
+        The photographs were taken on different dates and can contain old snow
+        and shadows. Trees and buildings appear as flat surface detail. Turn off
+        <strong>Aerial imagery</strong> to compare the underlying terrain.
+      </p>
+      <p>
+        Hourly model snow cover and nearby elevations guide the snowline. Steep
+        slopes receive less white shading, and darker, greener areas help
+        estimate where woodland may show through. The model grid is roughly 1 km
+        across. The fine pattern on a cliff is an interpretation of the terrain.
+        The viewer does not predict snow movement or avalanches.
+      </p>
+      <h2 id="sources">Sources &amp; reuse</h2>
+      <p>
+        Keep source credits with shared images and derived data. The software
+        and each dataset have separate terms. When sharing a view, include its
+        run, valid time and a link to this page.
+      </p>
+      <dl>
+        <dt>Forecast · Source: MeteoSwiss</dt>
+        <dd>
+          <a
+            href="https://opendatadocs.meteoswiss.ch/e-forecast-data/e2-e3-numerical-weather-forecasting-model"
+            >ICON-CH1-EPS</a
+          >
+          control forecast, 80 model levels. We subset, interpolate and render
+          the fields.
+          <a href="https://opendatadocs.meteoswiss.ch/general/terms-of-use"
+            >MeteoSwiss terms</a
+          >
+          ·
+          <a href="https://creativecommons.org/licenses/by/4.0/"
+            >Creative Commons Attribution 4.0 (CC BY 4.0)</a
+          >.
+        </dd>
+        <dt>Swiss imagery, boundaries and elevation · ©swisstopo</dt>
+        <dd>
+          <a href="https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10"
+            >SWISSIMAGE</a
+          >
+          background via
+          <a href="https://docs.geo.admin.ch/visualize-data/wmts.html"
+            >geo.admin.ch</a
+          >
+          (CNES, Spot Image, swisstopo, NPOC), a simplified swissBOUNDARIES3D
+          national outline and swissALTI3D elevation. We project and shade
+          imagery and resample heights.
+          <a
+            href="https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices"
+            >swisstopo open government data terms</a
+          >
+          require source attribution.
+        </dd>
+        <dt>Regional terrain</dt>
+        <dd>
+          <a href="https://mapterhorn.com/attribution/"
+            >© Mapterhorn and contributing elevation providers</a
+          >. The public viewer samples elevation tiles outside the two prepared
+          terrain views. Resolution and
+          <a href="https://download.mapterhorn.com/attribution.json"
+            >source licences</a
+          >
+          vary by region.
+        </dd>
+        <dd>
+          Regional terrain for prepared and local views produced using
+          <a
+            href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM"
+            >Copernicus WorldDEM-30</a
+          >
+          © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
+          provided under COPERNICUS by the European Union and ESA; all rights
+          reserved.
+        </dd>
+        <dt>Map and place search</dt>
+        <dd>
+          Map ©
+          <a href="https://www.openstreetmap.org/copyright"
+            >OpenStreetMap contributors</a
+          >
+          (database under ODbL). Swiss search via
+          <a href="https://www.geo.admin.ch/">geo.admin.ch</a> ©swisstopo.
+          International search via
+          <a href="https://open-meteo.com/en/docs/geocoding-api">Open-Meteo</a>
+          using
+          <a href="https://www.geonames.org/about.html">GeoNames</a> location
+          data under Creative Commons Attribution.
+          <a href="https://leafletjs.com/">Leaflet</a> powers the map under its
+          <a href="https://github.com/Leaflet/Leaflet/blob/v1.9.4/LICENSE"
+            >BSD 2-Clause licence</a
+          >.
+        </dd>
+        <dt>Software · © 2026 Neil Gordon</dt>
+        <dd>
+          <a href="https://github.com/tehoro/local-weather-view"
+            >Local Weather View</a
+          >
+          is published under the
+          <a
+            href="https://github.com/tehoro/local-weather-view/blob/main/LICENSE"
+            >MIT licence</a
+          >. Snow shading builds on
+          <a href="https://weatherexplorer.neilgordon.me/">Weather Explorer</a>.
+        </dd>
+      </dl>
+      <h2>What gets sent to other services?</h2>
+      <p>
+        Place suggestions send partial searches to geocoding services. Map,
+        weather, elevation and imagery requests reveal the area in view to the
+        providers. A shared link includes your selected coordinates, place label
+        and view settings.
+      </p>
+    </main>
+    <footer>
+      <a href="./">← Back to the map</a
+      ><a href="https://github.com/tehoro/local-weather-view/issues"
+        >Report a problem ↗</a
+      >
+    </footer>
+  </body>
+</html>

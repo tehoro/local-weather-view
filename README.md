@@ -1,8 +1,8 @@
 # Local Weather View
 
-**[Explore the public map](https://tehoro.github.io/local-weather-view/)** · [How it works and how to run the current forecast selector](docs/selector.md)
+**[Explore the public map](https://tehoro.github.io/local-weather-view/)** · [About & credits](https://tehoro.github.io/local-weather-view/about.html) · [How it works and how to run the current forecast selector](docs/selector.md)
 
-[Look across Grindelwald from 260 m above the village](https://tehoro.github.io/local-weather-view/view.html?lat=46.624&lon=8.041&axis=208&step=8&name=Grindelwald&fine=1&height=260&photo=1&bearing=278&pitch=-4&fov=68) with SWISSIMAGE aerial photography ©swisstopo. Switch off Aerial imagery to compare.
+[Look across Grindelwald from 260 m above the village](https://tehoro.github.io/local-weather-view/view.html?lat=46.624&lon=8.041&axis=208&step=8&name=Grindelwald&fine=1&height=260&photo=1&bearing=278&pitch=-4&fov=68) with SWISSIMAGE aerial photography ©swisstopo. Aerial imagery loads on demand across Switzerland. Switch it off to compare.
 
 Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Open a view, change the hour and copy a link to share the camera position. The public map uses the archived forecast for 13 December 2026.
 
@@ -47,6 +47,6 @@ The [local map selector](docs/selector.md#current-forecasts-on-your-own-machine)
 
 [MIT](LICENSE) covers the code, including snow shading adapted from Neil Gordon’s Weather Explorer. The data retain their own terms. Keep the following credits with derived views.
 
-* Source: [MeteoSwiss](https://opendatadocs.meteoswiss.ch/general/terms-of-use) — ICON-CH1-EPS
-* [©swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) — swissALTI3D
+* Source: [MeteoSwiss](https://opendatadocs.meteoswiss.ch/general/terms-of-use) — ICON-CH1-EPS under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), processed and rendered by Local Weather View
+* [©swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) — SWISSIMAGE background (CNES, Spot Image, swisstopo, NPOC), swissBOUNDARIES3D and swissALTI3D
 * Regional terrain [COP-DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.

@@ -28,7 +28,7 @@ const assert = require("node:assert/strict");
         () =>
           document
             .querySelector("#photoNote")
-            ?.textContent.includes("©swisstopo"),
+            ?.textContent.includes("Buildings and trees"),
         null,
         { timeout: 45000 },
       );

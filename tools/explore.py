@@ -284,7 +284,11 @@ def page(site):
     ).replace("nearest village", "nearest model")
     return (
         text.replace(
-            "<header>", '<a href="/" id="back">← Choose location and hour</a><header>'
+            "<header>",
+            '<a href="/" id="back">← Choose location and hour</a> · <a href="/about.html">About &amp; credits</a><header>',
+        )
+        .replace(
+            "https://tehoro.github.io/local-weather-view/about.html", "/about.html"
         )
         .replace('src="app.js"', 'src="/app.js"')
         .encode()
@@ -353,6 +357,8 @@ class Handler(BaseHTTPRequestHandler):
                 "/leaflet.css",
                 "/app.js",
                 "/aerial.js",
+                "/border.js",
+                "/about.html",
                 "/view.mjs",
                 "/noise.gz",
             ]:
@@ -360,12 +366,13 @@ class Handler(BaseHTTPRequestHandler):
                     "node_modules/leaflet/dist"
                     if path.startswith("/leaflet")
                     else "web"
-                    if path in ("/app.js", "/view.mjs", "/aerial.js")
+                    if path in ("/app.js", "/view.mjs", "/aerial.js", "/border.js")
                     else "web/examples/zermatt"
                     if path == "/noise.gz"
                     else "selector"
                 )
                 mime = {
+                    ".html": "text/html; charset=utf-8",
                     ".css": "text/css",
                     ".js": "text/javascript",
                     ".mjs": "text/javascript",

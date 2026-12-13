@@ -236,3 +236,11 @@ a {
     width: 29px;
   }
 }
+header {
+  flex-wrap: wrap;
+}
+header a {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 500;
+}

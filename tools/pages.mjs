@@ -12,6 +12,8 @@ const text = (f) => readFileSync(f, "utf8"),
 for (const path of [
   "web/app.js",
   "web/aerial.js",
+  "web/border.js",
+  "selector/about.html",
   "web/view.mjs",
   "web/ray.wgsl",
   "web/examples/zermatt/noise.gz",
@@ -66,7 +68,11 @@ put(
   text("web/index.html")
     .replace(
       "<header>",
-      '<a href="./" id="back">← Choose location and hour</a><header>',
+      '<a href="./" id="back">← Choose location and hour</a> · <a href="./about.html">About &amp; credits</a><header>',
+    )
+    .replace(
+      "https://tehoro.github.io/local-weather-view/about.html",
+      "./about.html",
     )
     .replace("Zermatt village", "Camera")
     .replaceAll("Zermatt", "Selected location")
@@ -75,8 +81,8 @@ put(
     .replace("nearest village", "nearest model")
     .replace("eleven forecast hours", "forecast")
     .replace(
-      /using the Weather Explorer method.[\s\S]*?Initial view\./,
-      "estimated from neighbouring model cells. Terrain detail varies by region.",
+      /Snow shading uses hourly snow cover.[\s\S]*?Initial view\./,
+      "Snow shading uses model snow cover, elevation and slope. Terrain detail varies by region.",
     )
     .replace(
       /<a href="https:\/\/www.swisstopo[\s\S]*?all rights reserved\. ·/,

@@ -41,7 +41,9 @@ const assert = require("node:assert/strict");
     );
     if (await page.locator("#trial").isVisible())
       await page.waitForFunction(() =>
-        document.querySelector("#photoNote").textContent.includes("©swisstopo"),
+        document
+          .querySelector("#photoNote")
+          .textContent.includes("Buildings and trees"),
       );
     const canvas = await page.locator("#view").elementHandle();
     assert.equal(await page.evaluate(() => window.largeTextures), 2);
