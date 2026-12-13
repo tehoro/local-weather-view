@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3> }
 @group(0) @binding(0) var<uniform> s:Settings;
 @group(0) @binding(1) var lin:sampler;
 @group(0) @binding(2) var rep:sampler;
@@ -7,6 +7,7 @@ struct Settings { sun:vec4f, cam:vec4f, screen:vec4f }
 @group(0) @binding(5) var tex:texture_3d<f32>;
 @group(0) @binding(6) var atm:texture_3d<f32>;
 @group(0) @binding(7) var ground:texture_3d<f32>;
+@group(0) @binding(8) var aerial:texture_2d_array<f32>;
 @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
  let p=array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));return vec4f(p[i],0,1);
 }
@@ -54,11 +55,43 @@ fn sky(d:vec3f,day:f32,warm:f32)->vec3f {
  let glow=mix(vec3f(1.,.97,.86),vec3f(1.,.42,.125),warm);
  return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)+1.1*pow(mu,600.)+5.*pow(mu,7800.)))+glow*30.*smoothstep(.999979,.999993,mu)*smoothstep(-.012,.004,s.sun.z);
 }
+// Project the terrain intersection back into the north-up SWISSIMAGE mosaics.
+// Correct Mercator scale with latitude and feather the boundaries of each layer.
+fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
+ let east=dot(p,vec2f(s.geo.x,-s.geo.y));
+ let north=dot(p,vec2f(s.geo.y,s.geo.x));
+ let en=vec2f(east,-north*(1.+north*.000083));
+ var rgb=vec3f(0.);
+ var weight=0.;
+ for(var i=0;i<3;i++){
+   let m=s.maps[i];
+   let uv=m.xy+en*m.zw;
+   let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
+   if(edge<=0.){continue;}
+   let blend=smoothstep(0.,.07,edge);
+   let footprint=dist*s.cam.z/s.screen.x*2048.*m.z;
+   let sample=textureSampleLevel(aerial,lin,uv,i,clamp(log2(max(1.,footprint)),0.,4.)).rgb;
+   rgb=mix(rgb,sample,select(blend,1.,weight==0.));
+   weight=max(weight,blend);
+ }
+ // Treat the photograph as surface colour. Reduce baked-in contrast and
+ // preserve the darker tones of wooded areas when the model reports snow.
+ let luma=dot(rgb,vec3f(.25,.65,.10));
+ let green=smoothstep(.005,.075,rgb.g-.5*(rgb.r+rgb.b));
+ let forest=(1.-smoothstep(.16,.39,luma))*(.5+.5*green);
+ let bare=mix(rgb,vec3f(luma),.36);
+ let base=vec3f(.022)+.61*pow(bare,vec3f(1.65));
+ let slope=smoothstep(.22,.78,normal.z);
+ let snowLight=(.31+.69*smoothstep(.08,.64,luma))*(1.-.63*forest);
+ let whitened=vec3f(.89,.94,.98)*snowLight;
+ let snowMix=clamp(cover,0.,1.)*(.23+.77*slope)*(.96-.38*forest);
+ return mix(original,mix(base,whitened,snowMix),weight);
+}
 @fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
  let d=normalize(vec3f(dir*(cos(s.cam.y)+uv.y*sin(s.cam.y))+vec2f(dir.y,-dir.x)*uv.x,sin(s.cam.y)-uv.y*cos(s.cam.y)));
- let eye=vec3f(0,0,eyeHeight);
+ let eye=vec3f(0,0,eyeHeight+s.screen.w);
  let sun=s.sun.xyz;
  let day=.065+.935*smoothstep(-.105,.135,sun.z);
  let warm=exp(-max(0.,sun.z)*6.);
@@ -97,7 +130,8 @@ fn sky(d:vec3f,day:f32,warm:f32)->vec3f {
    }
    let rough=noise(hit*1.8)+.46*noise(hit*7.)+.17*noise(hit*24.);
    let rock=mix(vec3f(.066,.078,.062),vec3f(.22,.20,.18),smoothstep(2.,2.6,hit.z+rough*.25));
-   let albedo=mix(rock*(.88+.63*rough),vec3f(.86,.91,.94)*(.93+.12*rough),.92*snow(hit));
+   var albedo=mix(rock*(.88+.63*rough),vec3f(.86,.91,.94)*(.93+.12*rough),.92*snow(hit));
+   if(s.geo.z>0.){albedo=photograph(x,stop,n,snow(hit),albedo);}
    bg=albedo*(day*vec3f(.18,.26,.41)*(.38+.72*n.z)+light*bright*exp(-shade*10.)*1.42);
    break;
   }

@@ -22,7 +22,7 @@ const assert = require("node:assert/strict");
       const create = GPUDevice.prototype.createTexture;
       window.largeTextures = 0;
       GPUDevice.prototype.createTexture = function (opts) {
-        if (opts.size[0] >= 1024) window.largeTextures++;
+        if (opts.size[0] >= 1024 && opts.size[2] === 1) window.largeTextures++;
         return create.call(this, opts);
       };
     });
@@ -39,6 +39,10 @@ const assert = require("node:assert/strict");
         document.querySelector("#msg").textContent === "" &&
         !document.querySelector("#prev").disabled,
     );
+    if (await page.locator("#trial").isVisible())
+      await page.waitForFunction(() =>
+        document.querySelector("#photoNote").textContent.includes("©swisstopo"),
+      );
     const canvas = await page.locator("#view").elementHandle();
     assert.equal(await page.evaluate(() => window.largeTextures), 2);
     const initial = await page.locator("#clock").innerText();

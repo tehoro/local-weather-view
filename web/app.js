@@ -44,6 +44,62 @@ const zoneAt = (t) =>
     .find((p) => p.type === "timeZoneName").value;
 const live = scene.request;
 const hosted = scene.id === "pages";
+// The mosaics are fixed to the Grindelwald valley. Also allow nearby map clicks.
+const trial =
+  !!live &&
+  Math.hypot((scene.lat - 46.624) * 111.16, (scene.lon - 8.041) * 76.5) < 2;
+const params = new URL(location.href).searchParams;
+const requestedHeight = Number(params.get("height"));
+let altitude =
+  trial && requestedHeight >= 2 && requestedHeight <= 500
+    ? Math.round(requestedHeight)
+    : 4;
+let photo = trial && params.get("photo") !== "0",
+  maps = null,
+  loadingPhoto = false,
+  loadPhoto;
+function cameraSettings() {
+  return trial ? { height: altitude, photo: +photo } : {};
+}
+function showAltitude() {
+  $("height").value = altitude;
+  $("heightReadout").textContent = altitude + " m";
+  if ($("eye")) $("eye").textContent = scene.eye + altitude - 4 + " m";
+}
+if (trial) {
+  $("trial").hidden = false;
+  $("photo").checked = photo;
+  $("photo").onchange = () => {
+    photo = $("photo").checked;
+    if (photo) loadPhoto?.();
+    update();
+  };
+  $("height").oninput = () => {
+    altitude = +$("height").value;
+    showAltitude();
+    update(true);
+  };
+  $("villageView").onclick = () => {
+    if (busy) return;
+    az = 278;
+    pitch = -4;
+    fov = 68;
+    altitude = 260;
+    showAltitude();
+    update();
+  };
+  $("summitView").onclick = () => {
+    if (busy) return;
+    az = 208;
+    pitch = 22;
+    fov = 49;
+    altitude = 4;
+    showAltitude();
+    update();
+  };
+  showAltitude();
+}
+
 const steps = scene.steps ?? Array.from({ length: 33 }, (_, i) => i + 1);
 const timeline = document.createElement("select");
 const header = document.querySelector("header .muted");
@@ -75,6 +131,7 @@ function viewLink(step) {
   const url = new URL(location.href);
   for (const [key, value] of Object.entries({
     step,
+    ...cameraSettings(),
     bearing: az.toFixed(4),
     pitch: pitch.toFixed(3),
     fov: fov.toFixed(2),
@@ -171,7 +228,7 @@ function sync() {
     $("label").textContent = $("label").textContent.replace("village", "local");
   animate();
   az = ((az % 360) + 360) % 360;
-  pitch = clamp(pitch, -24, 77);
+  pitch = clamp(pitch, trial ? -89 : -24, 77);
   fov = clamp(fov, 16, 95);
   $("clock").textContent =
     buttons[h].textContent + " " + zoneAt(scene.times[h]);
@@ -362,7 +419,9 @@ async function stepView(n) {
     }
     const url = hosted
       ? viewLink(step)
-      : frame.path + "?" + new URLSearchParams({ bearing: az, pitch, fov });
+      : frame.path +
+        "?" +
+        new URLSearchParams({ bearing: az, pitch, fov, ...cameraSettings() });
     history.replaceState(null, "", url);
     live.step = step;
     scene.times[0] = new Date(Date.parse(scene.run) + 3600000 * step)
@@ -401,6 +460,10 @@ $("reset").onclick = () => {
     az = home;
     pitch = scene.pitch;
     fov = scene.fov;
+    if (trial) {
+      altitude = 4;
+      showAltitude();
+    }
     update();
   }
 };
@@ -509,9 +572,14 @@ async function start() {
   }
   $("share").hidden = location.protocol === "file:";
   $("share").onclick = async () => {
-    const url = hosted
-      ? viewLink(live.step)
-      : shareURL(location.href, { az, pitch, fov, h });
+    const link = new URL(
+      hosted
+        ? viewLink(live.step)
+        : shareURL(location.href, { az, pitch, fov, h }),
+    );
+    for (const [key, value] of Object.entries(cameraSettings()))
+      link.searchParams.set(key, value);
+    const url = link.href;
     try {
       await navigator.clipboard.writeText(url);
       $("stats").textContent = "View link copied.";
@@ -637,7 +705,22 @@ async function start() {
       scene.patch?.height ?? 4096,
     ),
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
-  const lin = dev.createSampler({ magFilter: "linear", minFilter: "linear" }),
+  const aerial = dev.createTexture({
+    label: "Aerial imagery",
+    size: trial ? [2048, 2048, 3] : [1, 1, 1],
+    format: "rgba8unorm",
+    mipLevelCount: trial ? 5 : 1,
+    usage:
+      GPUTextureUsage.TEXTURE_BINDING |
+      GPUTextureUsage.COPY_DST |
+      GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const photoView = aerial.createView({ dimension: "2d-array" });
+  const lin = dev.createSampler({
+      magFilter: "linear",
+      minFilter: "linear",
+      mipmapFilter: "linear",
+    }),
     rep = dev.createSampler({
       magFilter: "linear",
       minFilter: "linear",
@@ -646,7 +729,7 @@ async function start() {
       addressModeW: "repeat",
     });
   const buf = dev.createBuffer({
-    size: 48,
+    size: 112,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -664,9 +747,17 @@ async function start() {
       snowtex = texture(new Uint16Array(r, size), 64, 64, 6);
     return dev.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
-      entries: [{ buffer: buf }, lin, rep, alps, peak, noise, vol, snowtex].map(
-        (resource, binding) => ({ binding, resource }),
-      ),
+      entries: [
+        { buffer: buf },
+        lin,
+        rep,
+        alps,
+        peak,
+        noise,
+        vol,
+        snowtex,
+        photoView,
+      ].map((resource, binding) => ({ binding, resource })),
     });
   };
   const groups = await Promise.all(
@@ -700,7 +791,12 @@ async function start() {
         w,
         height,
         +air,
+        (altitude - 4) / 1000,
+        Math.sin(home * deg),
+        Math.cos(home * deg),
+        +(photo && !!maps),
         0,
+        ...(maps ?? Array(12).fill(0)),
       ]),
     );
     const cmd = dev.createCommandEncoder(),
@@ -729,6 +825,30 @@ async function start() {
   animate = makeFlakes(dev, fmt);
   ready = true;
   update();
+  if (trial) {
+    const note = $("photoNote");
+    loadPhoto = async () => {
+      if (maps || loadingPhoto) return;
+      loadingPhoto = true;
+      note.textContent = "Loading SWISSIMAGE…";
+      try {
+        const { loadAerial } = await import("./aerial.js");
+        maps = await loadAerial(dev, aerial, scene);
+        note.textContent =
+          "SWISSIMAGE ©swisstopo · Aerial photography with simulated lighting and model snow. Buildings and trees are flat.";
+        update();
+      } catch (error) {
+        console.error(error);
+        photo = false;
+        $("photo").checked = false;
+        note.textContent =
+          "Imagery unavailable. Showing model terrain. Select aerial imagery to retry.";
+      } finally {
+        loadingPhoto = false;
+      }
+    };
+    if (photo) loadPhoto();
+  }
 }
 async function benchmark() {
   if (!ready || busy || loadingHour) return;

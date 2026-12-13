@@ -49,3 +49,13 @@ To recreate the forecast archive from the original inputs, use `python tools/exp
 Both map viewers keep the camera, terrain textures and WebGPU pipeline alive while switching hours. The public viewer retains the native model grid and requests only the new weather tiles. The local viewer requests a processed volume and the corresponding readings from the loopback server. The previous picture stays visible until the new weather is ready. Each frame still uses the selected hour's sunlight, shadows, snow cover and atmospheric volume. Up to eleven visited weather frames are kept in memory until the viewer is closed or the location changes.
 
 Run `node tests/step.cjs https://tehoro.github.io/local-weather-view/` with the browser test dependencies to check a forward and backward change. The test checks canvas identity, terrain texture allocation, network requests, camera state and a repeat render. A local /v/ URL with a cached preceding hour can be supplied instead.
+
+## Grindelwald aerial imagery trial
+
+The web viewer offers aerial photography for camera positions within 2 km of Grindelwald (46.624° N, 8.041° E). Use **Across the valley** for a westward view from 260 m above ground, or **Eiger** for the mountain view. Share links preserve camera height and the imagery switch.
+
+Run `.venv/bin/python tools/grindelwald_imagery.py` from the repository root to package three 8 × 8 sets of JPEG tiles at zoom levels 13, 15 and 16 under dist/site/grindelwald. Run `node tools/pages.mjs` for the Pages viewer. The local selector also reads the packs from there. Test with Chrome and playwright-core using `node tests/aerial.cjs https://tehoro.github.io/local-weather-view/`.
+
+The browser reuses the same imagery for every forecast hour. Terrain shading and forecast snow are applied over the photographs. Dark areas provide an approximate indication of forest cover. Buildings and trees remain flat and shadows or snow in the original photography can remain visible.
+
+[SWISSIMAGE ©swisstopo](https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10) is historical aerial photography distributed under [swisstopo’s terms](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices). Retain the credit when reusing the imagery.

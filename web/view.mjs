@@ -49,7 +49,7 @@ export function readView(url, pack = scene) {
   return {
     h: i,
     az: num("bearing", pack.bearing, 0, 360) % 360,
-    pitch: num("pitch", pack.pitch, -24, 77),
+    pitch: num("pitch", pack.pitch, -89, 77),
     fov: num("fov", pack.fov, 16, 95),
   };
 }

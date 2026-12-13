@@ -2,6 +2,8 @@
 
 **[Explore the public map](https://tehoro.github.io/local-weather-view/)** · [How it works and how to run the current forecast selector](docs/selector.md)
 
+[Look across Grindelwald from 260 m above the village](https://tehoro.github.io/local-weather-view/view.html?lat=46.624&lon=8.041&axis=208&step=8&name=Grindelwald&fine=1&height=260&photo=1&bearing=278&pitch=-4&fov=68) with SWISSIMAGE aerial photography ©swisstopo. Switch off Aerial imagery to compare.
+
 Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Open a view, change the hour and copy a link to share the camera position. The public map uses the archived forecast for 13 December 2026.
 
 Look towards the Eiger from Grindelwald or the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.

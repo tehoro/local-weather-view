@@ -267,7 +267,7 @@ def page(site):
         text.replace("Zermatt village", "Camera")
         .replace("Zermatt", name)
         .replace("Matterhorn", "Initial view")
-        .replace("1,609 m", str(scene["eye"]) + " m")
+        .replace("1,609 m", f'<span id="eye">{scene["eye"]} m</span>')
     )
     text = (
         text.replace(
@@ -335,6 +335,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/search":
                 q = parse_qs(url.query).get("q", [""])[0].strip()
                 return self.send(search(q) if 2 <= len(q) <= 80 else [])
+            if re.fullmatch(r"/grindelwald/swissimage-(13|15|16)\.bin", path):
+                return self.send(
+                    (Path("dist/site") / path[1:]).read_bytes(),
+                    "application/octet-stream",
+                    cache=True,
+                )
             if path == "/":
                 return self.send(
                     Path("selector/index.html").read_bytes(), "text/html; charset=utf-8"
@@ -346,6 +352,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/leaflet.js",
                 "/leaflet.css",
                 "/app.js",
+                "/aerial.js",
                 "/view.mjs",
                 "/noise.gz",
             ]:
@@ -353,7 +360,7 @@ class Handler(BaseHTTPRequestHandler):
                     "node_modules/leaflet/dist"
                     if path.startswith("/leaflet")
                     else "web"
-                    if path in ("/app.js", "/view.mjs")
+                    if path in ("/app.js", "/view.mjs", "/aerial.js")
                     else "web/examples/zermatt"
                     if path == "/noise.gz"
                     else "selector"
@@ -377,7 +384,8 @@ class Handler(BaseHTTPRequestHandler):
                     cache=True,
                 )
             m = re.fullmatch(
-                r"/(status|v)/(\d{10}-[a-f0-9]{20})(/|/data.js|/frame.json|/ray.wgsl|/h0.gz)?", path
+                r"/(status|v)/(\d{10}-[a-f0-9]{20})(/|/data.js|/frame.json|/ray.wgsl|/h0.gz)?",
+                path,
             )
             if m:
                 action, key, suffix = m.groups()

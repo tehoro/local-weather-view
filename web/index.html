@@ -307,6 +307,14 @@
           font-size: 11px;
         }
       }
+      #trial[hidden]{display:none}
+      #trial{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:12px 0;background:#142634;border:1px solid #304759;border-radius:12px;padding:10px 14px}
+      #trial label{display:flex;align-items:center;gap:8px}
+      #trial input[type=checkbox]{width:18px;height:18px;margin:0}
+      #height {flex:1;min-width:110px}
+      #heightReadout{min-width:60px;color:#bdeaff;font-variant-numeric:tabular-nums}
+      #photoNote{font-size:13px;color:#b6ccda}
+      #trial .alt{flex:1;min-width:245px}
     </style>
   </head>
   <body>
@@ -331,6 +339,12 @@
       </div>
       <div id="msg">Preparing terrain and eleven forecast hours…</div>
     </figure>
+    <div id="trial" hidden>
+      <label><input type="checkbox" id="photo">Aerial imagery</label>
+      <label class="alt">Height above ground<input type="range" id="height" min="2" max="500" step="1"><output id="heightReadout" for="height"></output></label>
+      <div class="group"><button id="villageView">Across the valley</button><button id="summitView">Eiger</button></div>
+      <span id="photoNote" role="status"></span>
+    </div>
     <nav>
       <button id="prev">−1 h</button>
       <div id="hours"></div>
