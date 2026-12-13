@@ -75,3 +75,7 @@ The original Grindelwald example keeps its three prepacked eight-by-eight mosaic
 Use **Elevated view** and **Ground view** or adjust height between 2 and 500 metres. Grindelwald retains **Across the valley** and **Eiger**. Share links preserve height and imagery settings. The viewer reduces snow shading on steep slopes and estimates woodland from image colour. Trees and buildings are flat. Old shadows and snow may be visible. See [About & credits](https://tehoro.github.io/local-weather-view/about.html) for data sources, limitations and reuse terms.
 
 With playwright-core and Chrome, run `node tests/swiss.cjs https://tehoro.github.io/local-weather-view/` to check Swiss and foreign locations, a simulated outage and the About page. Run `node tests/aerial.cjs https://tehoro.github.io/local-weather-view/` for the Grindelwald presets and shared views.
+
+## Browser cache regression check
+
+The Pages build uses one content hash across the viewer modules, forecast worker, shader and map assets. Large weather and imagery files keep their original URLs. Build with `node tools/pages.mjs` and serve the resulting site. Run `node tests/returning.cjs http://127.0.0.1:18749/` with the gh-pages history available in dist/site (including d6aab58). The test supplies the pre-playback scripts for unversioned requests and checks all eleven chart columns and the first hour of playback.

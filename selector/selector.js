@@ -334,6 +334,11 @@ $("go").onclick = async () => {
       name: p.name,
       fine: +p.fine,
     });
+    // A new map release should also open a fresh viewer document.
+    const build = new URL(
+      document.querySelector('script[src*="selector.js"]').src,
+    ).searchParams.get("v");
+    if (build) url.searchParams.set("v", build);
     location.href = url;
     return;
   }

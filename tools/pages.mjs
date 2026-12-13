@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -99,3 +100,43 @@ put(
       '<script type="module" src="./view.js"></script></body>',
     ),
 );
+
+// GitHub Pages caches each URL independently. Change every code URL together
+// when the HTML, shader, worker or one of the modules changes. Keep the large
+// immutable weather, terrain and imagery files at their original URLs.
+const entryPoints = ["index.html", "view.html"];
+const code = [
+  "selector.js",
+  "style.css",
+  "view.js",
+  "app.js",
+  "view.mjs",
+  "forecast-worker.js",
+  "weather.js",
+  "terrain.js",
+  "ray.wgsl",
+  "meteogram.js",
+  "aerial.js",
+  "border.js",
+];
+const files = [...entryPoints, ...code];
+const hash = createHash("sha256");
+for (const name of files)
+  hash
+    .update(name)
+    .update("\0")
+    .update(text(root + name))
+    .update("\0");
+const release = hash.digest("hex").slice(0, 12);
+for (const name of files) {
+  const source = text(root + name);
+  const updated = source.replace(
+    /(["'])(\.\/)?([\w-]+\.(?:js|mjs|wgsl|css))\1/g,
+    (match, quote, prefix, file) =>
+      code.includes(file)
+        ? quote + (prefix || "") + file + "?v=" + release + quote
+        : match,
+  );
+  if (source !== updated) put(name, updated);
+}
+console.log("Viewer version", release);
