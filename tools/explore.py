@@ -377,7 +377,7 @@ class Handler(BaseHTTPRequestHandler):
                     cache=True,
                 )
             m = re.fullmatch(
-                r"/(status|v)/(\d{10}-[a-f0-9]{20})(/|/data.js|/ray.wgsl|/h0.gz)?", path
+                r"/(status|v)/(\d{10}-[a-f0-9]{20})(/|/data.js|/frame.json|/ray.wgsl|/h0.gz)?", path
             )
             if m:
                 action, key, suffix = m.groups()
@@ -393,6 +393,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_error(404)
                 if suffix == "/":
                     return self.send(page(site), "text/html; charset=utf-8")
+                if suffix == "/frame.json":
+                    # Existing cached packs store a JSON literal per declaration.
+                    frame = {}
+                    for line in (site / "data.js").read_text().splitlines():
+                        name, value = line.removeprefix("const ").split("=", 1)
+                        frame[name] = json.loads(value.removesuffix(";"))
+                    return self.send(frame, cache=True)
                 if suffix == "/data.js":
                     return self.send(
                         b"globalThis.localPack="

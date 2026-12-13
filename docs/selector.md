@@ -43,3 +43,9 @@ python3 -m http.server 18749 --bind 127.0.0.1 --directory dist/site
 With Chrome and playwright-core installed, run `node tests/pages.cjs http://127.0.0.1:18749/`. The test opens a shared view, steps the hour, checks both presets, searches for Chamonix, clicks the map and aims across the valley.
 
 To recreate the forecast archive from the original inputs, use `python tools/export_area.py .cache/2026121300 dist/site/weather 7 17` before building. The archive inputs follow the local server's naming conventions and can expire upstream. The static labels and links assume that specific cycle. Keep published snapshots stable. Recurring updates would need versioned storage and retention planning.
+
+## Stepping through hours
+
+Both map viewers keep the camera, terrain textures and WebGPU pipeline alive while switching hours. The public viewer retains the native model grid and requests only the new weather tiles. The local viewer requests a processed volume and the corresponding readings from the loopback server. The previous picture stays visible until the new weather is ready. Each frame still uses the selected hour's sunlight, shadows, snow cover and atmospheric volume. Up to eleven visited weather frames are kept in memory until the viewer is closed or the location changes.
+
+Run `node tests/step.cjs https://tehoro.github.io/local-weather-view/` with the browser test dependencies to check a forward and backward change. The test checks canvas identity, terrain texture allocation, network requests, camera state and a repeat render. A local /v/ URL with a cached preceding hour can be supplied instead.

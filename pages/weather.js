@@ -1,6 +1,12 @@
 // Native ICON columns are grouped in one-degree bins. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
+// One camera per page. Its native grid is shared across all forecast hours.
+const gridTiles = new Map();
+async function gridTile(name) {
+  if (!gridTiles.has(name)) gridTiles.set(name, await unpack("grid/" + name));
+  return gridTiles.get(name);
+}
 async function unpack(file) {
   const response = await fetch("weather/" + file + ".bin");
   if (!response.ok) throw Error("Forecast tile unavailable. Please reload.");
@@ -65,7 +71,7 @@ export async function atmosphere(p, manifest, time) {
   await Promise.all(
     tiles.map(async (name) => {
       const [g, f] = await Promise.all([
-        unpack("grid/" + name),
+        gridTile(name),
         unpack(step + "/" + name),
       ]);
       const n = g.byteLength / 171;
@@ -85,19 +91,17 @@ export async function atmosphere(p, manifest, time) {
         if (Math.abs(x) > 35 || Math.abs(y) > 35) continue;
         const key = Math.floor(x) * 100 + Math.floor(y);
         if (!bins.has(key)) bins.set(key, []);
-        bins
-          .get(key)
-          .push({
-            x,
-            y,
-            i,
-            n,
-            z: heights[i],
-            land: land[i],
-            levels,
-            cloud,
-            s: Array.from({ length: 8 }, (_, j) => halves[surface[j * n + i]]),
-          });
+        bins.get(key).push({
+          x,
+          y,
+          i,
+          n,
+          z: heights[i],
+          land: land[i],
+          levels,
+          cloud,
+          s: Array.from({ length: 8 }, (_, j) => halves[surface[j * n + i]]),
+        });
       }
     }),
   );

@@ -46,6 +46,31 @@ const live = scene.request;
 const hosted = scene.id === "pages";
 const steps = scene.steps ?? Array.from({ length: 33 }, (_, i) => i + 1);
 const timeline = document.createElement("select");
+const header = document.querySelector("header .muted");
+const runLabel = header.textContent;
+const hourStatus = document.createElement("div");
+hourStatus.setAttribute("role", "status");
+hourStatus.style.cssText =
+  "position:absolute;bottom:12px;right:12px;padding:6px 10px;border-radius:7px;background:#081922ed;color:#cef1ff;max-width:65%;pointer-events:none";
+hourStatus.hidden = true;
+const frames = new Map();
+let loadingHour = false,
+  makeWeatherGroup;
+function updateDate() {
+  header.textContent =
+    runLabel +
+    " · " +
+    new Date(scene.times[0]).toLocaleDateString("en-GB", {
+      dateStyle: "medium",
+      timeZone: scene.zone,
+    });
+}
+function controls() {
+  timeline.disabled = !ready || loadingHour || busy;
+  $("prev").disabled = timeline.disabled || !steps.includes(live.step - 1);
+  $("next").disabled = timeline.disabled || !steps.includes(live.step + 1);
+}
+
 function viewLink(step) {
   const url = new URL(location.href);
   for (const [key, value] of Object.entries({
@@ -85,12 +110,9 @@ if (live) {
 
   $("back").onclick = () =>
     sessionStorage.setItem("viewpoint", JSON.stringify(live));
-  document.querySelector("header .muted").textContent +=
-    " · " +
-    new Date(scene.times[0]).toLocaleDateString("en-GB", {
-      dateStyle: "medium",
-      timeZone: scene.zone,
-    });
+  cv.parentElement.append(hourStatus);
+  updateDate();
+  controls();
 }
 const buttons = sun.map((_, i) => {
   const b = document.createElement("button");
@@ -155,10 +177,11 @@ function sync() {
     buttons[h].textContent + " " + zoneAt(scene.times[h]);
   $("scrub").value = h;
   buttons.forEach((b, i) => b.setAttribute("aria-current", i === h));
-  $("prev").disabled = live ? !steps.includes(live.step - 1) : !h;
-  $("next").disabled = live
-    ? !steps.includes(live.step + 1)
-    : h === sun.length - 1;
+  if (live) controls();
+  else {
+    $("prev").disabled = !h;
+    $("next").disabled = h === sun.length - 1;
+  }
   const offset = (Math.round(az * 10) % 3600) * 5;
   const ids = swath.cells.slice(offset, offset + 5);
   const row = (key, items) =>
@@ -263,47 +286,103 @@ async function draw() {
   }
   running = false;
 }
+function hourMessage(text) {
+  hourStatus.hidden = !text;
+  hourStatus.textContent = text;
+}
+async function localForecast(request) {
+  const runs = await (await fetch("/runs")).json();
+  if (
+    !runs.some((r) => r.run === request.run && r.steps.includes(request.step))
+  )
+    throw Error("Hour unavailable for this run. Choose another run or time.");
+  let job = await (
+    await fetch("/build", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    })
+  ).json();
+  const key = job.key;
+  while (job.state === "loading") {
+    hourMessage(job.message + "…");
+    await new Promise((r) => setTimeout(r, 850));
+    job = await (await fetch("/status/" + key)).json();
+  }
+  if (job.state !== "ready") throw Error(job.error || job.message);
+  const path = "/v/" + key + "/";
+  const [data, volume] = await Promise.all([
+    fetch(path + "frame.json"),
+    fetch(path + "h0.gz"),
+  ]);
+  if (!data.ok || !volume.ok) throw Error("Cannot load weather for this hour.");
+  return {
+    ...(await data.json()),
+    path,
+    raw: new Uint8Array(await inflate(await volume.blob())),
+  };
+}
+function remember(step, data, group, path) {
+  // Keep at most eleven pairs of GPU weather textures. Terrain lives in
+  // the shared bindings. Never retain the decompressed source volume here.
+  const frame = {
+    sun: data.sun[0],
+    weather: data.weather[0],
+    snow: data.snow[0],
+    swath: { ...data.swath },
+    group,
+    path,
+  };
+  frames.set(step, frame);
+  if (frames.size > 11) frames.delete(frames.keys().next().value);
+  return frame;
+}
 async function stepView(n) {
   const step = live.step + n;
-  if (!steps.includes(step)) return;
-  if (hosted) {
-    sessionStorage.setItem("viewpoint", JSON.stringify({ ...live, step }));
-    location.href = viewLink(step);
-    return;
-  }
-  busy = true;
+  if (!ready || loadingHour || busy || !steps.includes(step)) return;
+  loadingHour = true;
+  timeline.value = step;
+  controls();
   const request = { ...live, step };
-  const status = $("stats");
-  const showStatus = (s) => {
-    $("msg").textContent = s;
-  };
   try {
-    showStatus("Checking available forecasts…");
-    const runs = await (await fetch("/runs")).json();
-    if (!runs.some((r) => r.run === live.run && r.steps.includes(step)))
-      throw Error("Hour unavailable for this run. Choose another run or time.");
-    let job = await (
-      await fetch("/build", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      })
-    ).json();
-    const key = job.key;
-    while (job.state === "loading") {
-      showStatus(job.message + "…");
-      await new Promise((r) => setTimeout(r, 850));
-      job = await (await fetch("/status/" + key)).json();
+    let frame = frames.get(step);
+    if (!frame) {
+      hourMessage("Loading " + timeline.selectedOptions[0].textContent + "…");
+      const data = hosted
+        ? await globalThis.loadForecast(step)
+        : await localForecast(request);
+      if (data.raw.byteLength !== 64 * 64 * (121 * 2 + 12))
+        throw Error("Incomplete weather volume.");
+      frame = remember(
+        step,
+        data,
+        makeWeatherGroup(data.raw.buffer),
+        data.path,
+      );
     }
-    if (job.state !== "ready") throw Error(job.error || job.message);
-    sessionStorage.setItem("viewpoint", JSON.stringify(request));
-    location.href =
-      "/v/" + key + "/?" + new URLSearchParams({ bearing: az, pitch, fov });
+    const url = hosted
+      ? viewLink(step)
+      : frame.path + "?" + new URLSearchParams({ bearing: az, pitch, fov });
+    history.replaceState(null, "", url);
+    live.step = step;
+    scene.times[0] = new Date(Date.parse(scene.run) + 3600000 * step)
+      .toISOString()
+      .replace(".000Z", "Z");
+    sun[0] = frame.sun;
+    weather[0] = frame.weather;
+    snow[0] = frame.snow;
+    Object.assign(swath, frame.swath);
+    buttons[0].textContent = formatTime(scene.times[0]);
+    updateDate();
+    hourMessage("");
+    try {
+      sessionStorage.setItem("viewpoint", JSON.stringify(request));
+    } catch {}
   } catch (e) {
-    busy = false;
+    hourMessage(e.message);
+  } finally {
+    loadingHour = false;
     timeline.value = live.step;
-    showStatus("");
-    status.textContent = e.message;
     update();
   }
 }
@@ -408,6 +487,9 @@ async function raw(name) {
     bytes = new Blob([
       Uint8Array.from(atob(bundle[name]), (c) => c.charCodeAt(0)),
     ]);
+  return inflate(bytes);
+}
+async function inflate(bytes) {
   const header = new Uint8Array(await bytes.slice(0, 2).arrayBuffer());
   if (header[0] !== 31 || header[1] !== 139) return bytes.arrayBuffer();
   return new Response(
@@ -570,33 +652,35 @@ async function start() {
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
     half(Math.expm1(i / 20) / 1e4),
   );
+  makeWeatherGroup = (r) => {
+    const size = 2 * 64 * 64 * 121,
+      vol = texture(
+        Uint16Array.from(new Uint8Array(r, 0, size), (v) => lut[v]),
+        64,
+        64,
+        121,
+        "rg16float",
+      ),
+      snowtex = texture(new Uint16Array(r, size), 64, 64, 6);
+    return dev.createBindGroup({
+      layout: pipe.getBindGroupLayout(0),
+      entries: [{ buffer: buf }, lin, rep, alps, peak, noise, vol, snowtex].map(
+        (resource, binding) => ({ binding, resource }),
+      ),
+    });
+  };
   const groups = await Promise.all(
-    sun.map(async (_, i) => {
-      const r = await raw("h" + i),
-        size = 2 * 64 * 64 * 121,
-        vol = texture(
-          Uint16Array.from(new Uint8Array(r, 0, size), (v) => lut[v]),
-          64,
-          64,
-          121,
-          "rg16float",
-        ),
-        snowtex = texture(new Uint16Array(r, size), 64, 64, 6);
-      return dev.createBindGroup({
-        layout: pipe.getBindGroupLayout(0),
-        entries: [
-          { buffer: buf },
-          lin,
-          rep,
-          alps,
-          peak,
-          noise,
-          vol,
-          snowtex,
-        ].map((resource, binding) => ({ binding, resource })),
-      });
-    }),
+    sun.map(async (_, i) => makeWeatherGroup(await raw("h" + i))),
   );
+  if (live) {
+    remember(
+      live.step,
+      { sun, weather, snow, swath },
+      groups[0],
+      location.pathname,
+    );
+    if (hosted) delete globalThis.localData;
+  }
   render = async (w, height, low) => {
     const start = performance.now();
     if (cv.width !== w || cv.height !== height) {
@@ -631,7 +715,7 @@ async function start() {
         ],
       });
     pass.setPipeline(pipe);
-    pass.setBindGroup(0, groups[h]);
+    pass.setBindGroup(0, live ? frames.get(live.step).group : groups[h]);
     pass.draw(3);
     pass.end();
     q.submit([cmd.finish()]);
@@ -647,7 +731,7 @@ async function start() {
   update();
 }
 async function benchmark() {
-  if (!ready || busy) return;
+  if (!ready || busy || loadingHour) return;
   busy = true;
   clearTimeout(timer);
   while (running) await raf();

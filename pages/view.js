@@ -41,7 +41,9 @@ async function start() {
   document.title = "Local Weather View · " + p.name;
   document.querySelector("h1").textContent = document.title;
   status("Reading nearby ICON-CH1 columns…");
-  const air = await atmosphere(p, manifest, time);
+  globalThis.loadForecast = (step) =>
+    atmosphere({ ...p, step }, manifest, new Date(+run + step * 3600000));
+  const air = await globalThis.loadForecast(p.step);
   status("Building the terrain…");
   const land = await terrain(p, status);
   globalThis.localPack = {
