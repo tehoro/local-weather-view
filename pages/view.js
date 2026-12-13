@@ -82,7 +82,13 @@ async function start() {
   const url = new URL(location.href),
     q = url.searchParams;
   const nz = ["1", "5"].includes(q.get("nz")) ? Number(q.get("nz")) : 0;
-  const base = "/local-weather-view-nz/2026121218/" + nz + "/";
+  const base =
+    (location.hostname === "localweatherview.neilgordon.me"
+      ? "https://tehoro.github.io"
+      : "") +
+    "/local-weather-view-nz/2026121218/" +
+    nz +
+    "/";
   const manifest = await (
     await fetch(nz ? base + "manifest.json" : "weather/manifest.json")
   ).json();

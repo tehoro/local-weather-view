@@ -2,7 +2,13 @@ const hosted = document.body.hasAttribute("data-hosted");
 const $ = (id) => document.getElementById(id);
 const requested = +new URL(location.href).searchParams.get("nz");
 const nz = hosted && [1, 5].includes(requested) ? requested : 0;
-const base = "/local-weather-view-nz/2026121218/" + nz + "/";
+const base =
+  (location.hostname === "localweatherview.neilgordon.me"
+    ? "https://tehoro.github.io"
+    : "") +
+  "/local-weather-view-nz/2026121218/" +
+  nz +
+  "/";
 const inside = (lat, lon) =>
   nz
     ? lat >= -49 && lat <= -33 && lon >= 165 && lon <= 180
@@ -60,7 +66,7 @@ if (nz) {
     <form><label for="linzKey">XYZ link or key</label>
     <input id="linzKey" type="password" spellcheck="false" autocomplete="off" required maxlength="512">
     <div class="flex"><button>Enable LINZ</button><button type="button" id="forget">Forget key</button></div></form>
-    <small>Saved in this browser on tehoro.github.io. Tiles come directly from LINZ. The key stays out of shared links.</small>
+    <small>Saved in this browser for this site. Tiles come directly from LINZ. The key stays out of shared links.</small>
     <p role="status"></p>`;
   document.querySelector("h1+p").after(panel);
   const storage = "local-weather-view.linz";

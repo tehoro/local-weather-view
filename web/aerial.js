@@ -76,7 +76,10 @@ export function inDunedin({ lat, lon }) {
   return Math.abs(lat + 45.87416) < 0.04 && Math.abs(lon - 170.50362) < 0.057;
 }
 async function dunedin(dev, texture, scene, progress, signal, tile) {
-  const base = "/local-weather-view-nz/dunedin-v1/";
+  const base =
+    (location.hostname === "localweatherview.neilgordon.me"
+      ? "https://tehoro.github.io"
+      : "") + "/local-weather-view-nz/dunedin-v1/";
   const maps = Array(12).fill(0);
   let failures = 0,
     total = 0,
