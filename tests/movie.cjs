@@ -33,6 +33,9 @@ const assert = require("node:assert/strict");
     const clock = await p.innerText("#clock");
     await p.click("#record");
     await p.waitForSelector("#clipstart");
+    const high = !(await p.locator("#clipQuality option").first().isDisabled());
+    assert.equal(await p.inputValue("#clipQuality"), high ? "high" : "quick");
+    const expectedDuration = Number(await p.inputValue("#clipstop")) / 60;
     assert.equal(await p.inputValue("#clipSpeed"), "3");
     assert.match(await p.innerText("#movieNote"), /3 s per forecast hour/);
     await p.selectOption("#clipSpeed", "1");
@@ -63,6 +66,16 @@ const assert = require("node:assert/strict");
       .evaluate((c) => [c.width, c.height]);
     assert(Math.abs(width / height - 1280 / 940) < 0.003);
     const url = await p.getAttribute("#saveMovie", "href");
+    if (high) {
+      assert.match(await p.innerText("#movieNote"), /30 fps/);
+      const duration = await p.evaluate((src) => new Promise((resolve, reject) => {
+        const video = document.createElement("video");
+        video.onloadedmetadata = () => resolve(video.duration);
+        video.onerror = () => reject(Error("Cannot read MP4"));
+        video.src = src;
+      }), url);
+      assert(Math.abs(duration - expectedDuration) < 1 / 30);
+    }
     for (const viewport of [
       { width: 320, height: 568 },
       { width: 568, height: 280 },

@@ -12,7 +12,8 @@ const $ = (id) => document.getElementById(id),
   deg = Math.PI / 180,
   home = scene.bearing;
 let city = null;
-let captureFrame = null,
+let movieDelta = null,
+  captureFrame = null,
   movieCredit = "",
   movieURL;
 let animate = () => {},
@@ -1700,7 +1701,7 @@ function makeFlakes(dev, fmt) {
       layer.width = w;
       layer.height = height;
     }
-    if (!paused) time += Math.min(0.08, (now - last) / 1000);
+    if (!paused) time += movieDelta ?? Math.min(0.08, (now - last) / 1000);
     last = now;
 
     const distant = Math.min(120000, Math.round(390000 * amount));
@@ -1766,6 +1767,7 @@ $("record").onclick = async () => {
   const recordingId = generation;
   const old = [current(), elapsed, following];
   let cancelled = false,
+    fixed,
     finish;
   cancel.onclick = () => {
     cancelled = true;
@@ -1786,10 +1788,20 @@ $("record").onclick = async () => {
       throw Error("Recording interrupted. Keep this tab visible and retry.");
   }
   try {
-    if (!window.MediaRecorder || !canvas.captureStream)
+    const {
+      movie,
+      movieSize,
+      encoder,
+      chooseRange,
+      videoConfig,
+      fixedEncoder,
+      fps,
+    } = await import("./movie.js");
+    const supportsFixed = !!(await videoConfig(
+      ...movieSize(cv.clientWidth, cv.clientHeight),
+    ));
+    if (!supportsFixed && (!window.MediaRecorder || !canvas.captureStream))
       throw Error("Recording unavailable. Try desktop Chrome.");
-    const { movie, movieSize, encoder, chooseRange } =
-      await import("./movie.js");
     const clip = await chooseRange(
       dialog,
       origin,
@@ -1799,9 +1811,10 @@ $("record").onclick = async () => {
       $("smooth").checked,
       playbackSpeed(),
       { zone: scene.zone, time: formatTime, zoneAt },
+      supportsFixed,
     );
     if (!clip) return;
-    const [from, to, speed = playbackSpeed()] = clip;
+    const [from, to, speed = playbackSpeed(), high] = clip;
     if (!Number.isFinite(speed) || speed <= 0)
       throw Error("Choose a positive recording speed.");
     const seconds = (speed * intervalMinutes) / 60;
@@ -1853,11 +1866,18 @@ $("record").onclick = async () => {
     captureFrame = () => compose(cv, $("flakes"), index, when, clock);
     const drawMovie = () => render(canvas.width, canvas.height, false);
     const duration = ((to - from) * seconds) / intervalMinutes;
+    const count = Math.max(2, Math.round(duration * fps));
+    let frameIndex = 0;
+    if (high) fixed = await fixedEncoder(canvas, count);
+    const started = performance.now();
     let start;
     do {
       check();
-      const t =
-        start === undefined
+      const t = high
+        ? frameIndex === count - 1
+          ? duration
+          : (duration * frameIndex) / (count - 1)
+        : start === undefined
           ? 0
           : Math.min(duration, (performance.now() - start) / 1000);
       const minute =
@@ -1891,7 +1911,32 @@ $("record").onclick = async () => {
       clock = formatTime(when) + " " + zoneAt(when);
       status.textContent =
         "Recording " + clock + " · " + Math.round((t / duration) * 100) + "%";
+      if (high) {
+        movieDelta = frameIndex ? 1 / fps : 0;
+        status.textContent =
+          "Rendering " +
+          clock +
+          " · " +
+          Math.floor((100 * frameIndex) / count) +
+          "%";
+        if (frameIndex % fps === 0 && frameIndex > 0) {
+          const remain = Math.ceil(
+            (((performance.now() - started) / 1000) * (count - frameIndex)) /
+              frameIndex,
+          );
+          $("movieNote").textContent =
+            "30 fps · About " +
+            (remain >= 60 ? Math.ceil(remain / 60) + " min" : remain + " sec") +
+            " remaining. Keep this tab visible.";
+        }
+      }
       await drawMovie();
+      if (high) {
+        await fixed.add(frameIndex++, check);
+        if (frameIndex === count) break;
+        if (frameIndex % 6 === 0) await new Promise((r) => setTimeout(r, 0));
+        continue;
+      }
       if (!finish) {
         finish = encoder(canvas);
         // captureStream starts on the first subsequent canvas update.
@@ -1908,13 +1953,19 @@ $("record").onclick = async () => {
       );
     } while (!cancelled);
     check();
-    // Submit a second copy so the last valid time remains visible in the file.
-    await new Promise((r) => setTimeout(r, 350));
-    await drawMovie();
-    await new Promise((r) => setTimeout(r, 80));
-    const done = finish;
-    finish = null;
-    const blob = await done();
+    let blob;
+    if (high) {
+      status.textContent = "Finishing MP4…";
+      blob = await fixed.finish();
+    } else {
+      // Submit a second copy so the last valid time remains visible in the file.
+      await new Promise((r) => setTimeout(r, 350));
+      await drawMovie();
+      await new Promise((r) => setTimeout(r, 80));
+      const done = finish;
+      finish = null;
+      blob = await done();
+    }
     check();
     const previousURL = movieURL;
     movieURL = URL.createObjectURL(blob);
@@ -1932,7 +1983,8 @@ $("record").onclick = async () => {
       " · " +
       (blob.size / 1e6).toFixed(1) +
       " MB · " +
-      blob.type.split("/")[1].toUpperCase();
+      blob.type.split("/")[1].toUpperCase() +
+      (high ? " · 30 fps" : "");
     const share = $("shareMovie"),
       note = $("shareNote");
     // Test the actual encoded file. Some devices can share links but not videos.
@@ -1984,6 +2036,8 @@ $("record").onclick = async () => {
     $("movieNote").textContent = "Close to return to the viewer.";
   } finally {
     captureFrame = null;
+    movieDelta = null;
+    fixed?.close();
     if (finish) await finish().catch(() => {});
     cancel.textContent = "Close";
     generation++;

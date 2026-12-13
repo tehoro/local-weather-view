@@ -138,6 +138,104 @@ export function movie(canvas, scene, rows, camera, credits) {
     ctx.shadowBlur = 0;
   };
 }
+// Use a fixed forecast clock, independent of GPU speed and network stalls.
+export const fps = 30;
+export async function videoConfig(width, height) {
+  if (!globalThis.VideoEncoder || !globalThis.VideoFrame) return null;
+  for (const codec of ["avc1.42E02A", "avc1.42002A", "avc1.42E028"]) {
+    const config = {
+      codec,
+      width,
+      height,
+      bitrate: 12000000,
+      framerate: fps,
+      latencyMode: "quality",
+      avc: { format: "avc" },
+    };
+    try {
+      if ((await VideoEncoder.isConfigSupported(config)).supported)
+        return config;
+    } catch {}
+  }
+  return null;
+}
+
+export async function fixedEncoder(canvas, count) {
+  const { width, height } = canvas;
+  const config = await videoConfig(width, height);
+  if (!config)
+    throw Error("30 fps unavailable for this size. Try Quick recording.");
+  const { Muxer, StreamTarget } = await import("./mp4-muxer.mjs");
+  // Keep encoded media in Blob chunks. The muxer updates the MP4 header
+  // after the last sample, without a second full-size JS buffer.
+  let file = new Blob([], { type: "video/mp4" });
+  const target = new StreamTarget({
+    chunked: true,
+    chunkSize: 2 ** 21,
+    onData(data, pos) {
+      const gap =
+        pos > file.size ? new Uint8Array(pos - file.size) : new Uint8Array();
+      file = new Blob(
+        [file.slice(0, pos), gap, data, file.slice(pos + data.length)],
+        { type: "video/mp4" },
+      );
+    },
+  });
+  const muxer = new Muxer({
+    target,
+    video: { codec: "avc", width, height, frameRate: fps },
+    fastStart: false,
+  });
+  let error,
+    written = 0;
+  const stamp = (n) => Math.round((n * 1e6) / fps);
+  const codec = new VideoEncoder({
+    output(chunk, meta) {
+      try {
+        if (Math.abs(chunk.timestamp - stamp(written)) > 1)
+          throw Error("The encoder skipped a frame. Try Quick recording.");
+        muxer.addVideoChunk(chunk, meta);
+        written++;
+      } catch (e) {
+        error ??= e;
+      }
+    },
+    error(e) {
+      error = e;
+    },
+  });
+  codec.configure(config);
+  return {
+    async add(index, check) {
+      while (codec.encodeQueueSize > 5 && !error) {
+        check();
+        await new Promise((r) => setTimeout(r, 8));
+      }
+      if (error) throw error;
+      const frame = new VideoFrame(canvas, {
+        timestamp: stamp(index),
+        duration: stamp(index + 1) - stamp(index),
+      });
+      try {
+        codec.encode(frame, { keyFrame: index % (fps * 2) === 0 });
+      } finally {
+        frame.close();
+      }
+    },
+    async finish() {
+      await codec.flush();
+      if (error) throw error;
+      if (written !== count)
+        throw Error("Incomplete MP4. Try Quick recording.");
+      muxer.finalize();
+      return file;
+    },
+    close() {
+      if (codec.state !== "closed") codec.close();
+    },
+  };
+}
+
 export function encoder(canvas) {
   const type = [
     "video/mp4;codecs=avc1.420033",
@@ -187,6 +285,7 @@ export function chooseRange(
   smooth,
   seconds,
   label,
+  supportsFixed,
 ) {
   const form = dialog.querySelector("#clip");
   const start = form.elements.start,
@@ -204,6 +303,21 @@ export function chooseRange(
     row.append(speed);
     form.querySelector(".actions").before(row);
   }
+  let quality = form.querySelector("#clipQuality");
+  if (!quality) {
+    const row = document.createElement("label");
+    row.className = "clipSpeed";
+    row.textContent = "Quality";
+    quality = document.createElement("select");
+    quality.id = "clipQuality";
+    quality.add(new Option("High · 30 fps MP4", "high"));
+    quality.add(new Option("Quick · real time", "quick"));
+    row.append(quality);
+    form.querySelector(".actions").before(row);
+  }
+  quality.options[0].disabled = !supportsFixed;
+  if (!supportsFixed) quality.value = "quick";
+  quality.onchange = update;
   speed.value = String(seconds);
   function readSpeed() {
     const n = Number(speed.value);
@@ -237,6 +351,13 @@ export function chooseRange(
           " · " +
           seconds +
           " s per forecast hour";
+    if (diff > 0)
+      info.textContent +=
+        quality.value === "high"
+          ? " · Rendering may take longer than playback."
+          : supportsFixed
+            ? ""
+            : " · 30 fps encoding unavailable.";
   }
   for (const select of [start, stop]) {
     const slider = form.elements[select.name + "Minute"];
@@ -284,7 +405,13 @@ export function chooseRange(
     form.onsubmit = (e) => {
       e.preventDefault();
       update();
-      if (!submit.disabled) done([+start.value, +stop.value, readSpeed()]);
+      if (!submit.disabled)
+        done([
+          +start.value,
+          +stop.value,
+          readSpeed(),
+          quality.value === "high",
+        ]);
     };
   });
 }

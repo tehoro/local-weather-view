@@ -705,3 +705,7 @@ body.clearView #linzCredit {
     margin: 0;
   }
 }
+#clip #clipQuality {
+  width: auto;
+  max-width: 70%;
+}

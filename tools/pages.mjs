@@ -40,11 +40,13 @@ for (const path of [
   "selector/area.json",
   "selector/selector.js",
   "selector/style.css",
+  "node_modules/mp4-muxer/build/mp4-muxer.mjs",
   "node_modules/leaflet/dist/leaflet.css",
   "node_modules/leaflet/dist/leaflet.js",
   "LICENSE",
 ])
   copyFileSync(path, root + path.split("/").at(-1));
+put("mp4-muxer-license.txt", text("node_modules/mp4-muxer/LICENSE"));
 put("leaflet-license.txt", text("node_modules/leaflet/LICENSE"));
 put(".nojekyll", "");
 put("CNAME", "localweatherview.neilgordon.me");
@@ -156,6 +158,7 @@ const code = [
   "ray.wgsl",
   "meteogram.js",
   "movie.js",
+  "mp4-muxer.mjs",
   "aerial.js",
   "border.js",
 ];
