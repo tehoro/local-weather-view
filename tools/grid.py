@@ -1,4 +1,4 @@
-from geo import a, b, lat, lon
+from geo import a, b, lat, lon, scale
 import numpy as np
 import eccodes as e, glob
 
@@ -10,7 +10,7 @@ with open(glob.glob("../horizontal*")[0], "rb") as f:
         if k == "tlon":
             ln = e.codes_get_values(h)
         e.codes_release(h)
-x = (ln - lon) * 77.45
+x = (ln - lon) * scale
 y = (lt - lat) * 111.16
 X = x * a + y * b
 Y = -x * b + y * a

@@ -2,3 +2,5 @@ eccodes>=2.42
 numpy>=2
 scipy>=1.14
 requests>=2.32
+rasterio>=1.4
+pyproj>=3.6

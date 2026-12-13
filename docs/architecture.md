@@ -34,7 +34,27 @@ At 46.624° N, 8.041° E the step 07 test selected 5,025 grid cells per level. A
 | Snow | 80 | 4,381,920 |
 | Total | 214 | 11,721,636 |
 
-The full three files totalled 491,383,200 bytes. Three live level-60 range responses also matched. This measures a subset of the input, excluding metadata, constants, surface fields and terrain. The probe used local files to locate offsets. A complete cold request still needs a remote index strategy and a comparison of batched ranges against full downloads. This test did not render Grindelwald.
+The full three files totalled 491,383,200 bytes. Three live level-60 range responses also matched. This measures a subset of the input, excluding metadata, constants, surface fields and terrain. The probe used local files to locate offsets. A complete cold request still needs a remote index strategy and a comparison of batched ranges against full downloads. This range test did not render Grindelwald. The separate trial below uses whole files.
+
+## Local Grindelwald trial
+
+Use a Python virtual environment with `pip install -r tools/requirements.txt` and Node 24. Run from the repository root. Select an available ICON-CH1 control cycle in UTC and a forecast step in hours. This example uses the release cycle, which will expire from the rolling catalogue.
+
+```sh
+python tools/serve_scene.py 2026121300 10
+```
+
+Open http://127.0.0.1:18747/ to start the build. The local server accepts one configured window. Later requests reuse the HTML in memory. Stop it before generating another window in this checkout. To build directly without starting a server, use `python tools/grindelwald.py 2026121300 10`. Add `--through 17` to include successive hours through step 17. The maximum is eleven consecutive hours. A multi-hour build can use several GB. The output is `dist/local-weather-view-grindelwald.html`. Raw downloads persist in `.cache/` until manually removed. The released HTML works without access to the original GRIB files.
+
+### Measurements on one Mac
+
+For the 13 December 2026 00 UTC control run, step 10, the downloader fetched 14 forecast files totalling 514,344,773 bytes in 67.73 s. Existing horizontal and vertical constants were reused. Fresh QC, QI and QS matched the archived files byte for byte. The remaining ten hours of the release used local forecast inputs from the earlier Zermatt work. The compressed step 10 weather volume was about 365 KiB.
+
+The terrain download used 51 swissALTI3D tiles at 2 m and two regional Copernicus tiles, 142,817,017 bytes in 19.19 s excluding catalogue lookup. Reprojection and compression took about 3.6 s. The 4096 × 2048 fine patch extends from 1 km behind the camera to about 7.2 km ahead along the Eiger bearing. The camera is 4 m above the sampled terrain. Beyond this patch the renderer blends to regional terrain. Combined compressed terrain is about 5 MiB.
+
+With inputs and processed terrain cached, a single-hour HTTP request took 2.90 s and a repeat took 0.005 s on loopback. These timings exclude browser rendering. The eleven-hour file took about 8 s to build with local inputs. This prototype returns the entire HTML file. A public service should reuse terrain across runs and send only requested forecast volumes. The local generator is separate from the proposed Worker and does not accept arbitrary coordinates.
+
+For the release fixtures, run the browser test described in the README with `node tests/browser.cjs --grindelwald` after placing the eleven-hour Grindelwald download in dist alongside the Zermatt build.
 
 ## Research tools
 

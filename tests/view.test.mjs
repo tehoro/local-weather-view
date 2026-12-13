@@ -68,3 +68,22 @@ test("serve cached bytes and never store failed responses", async () => {
   delete env.PACKER;
   assert.equal(await (await worker.fetch(req, env)).text(), "abc");
 });
+
+test("a single-hour pack restores its own viewpoint and valid time", () => {
+  const pack = {
+    ...scene,
+    place: "Grindelwald",
+    lat: 46.624,
+    lon: 8.041,
+    bearing: 207.6363,
+    pitch: 22,
+    fov: 49,
+    defaultHour: 0,
+    times: [scene.times[3]],
+  };
+  const v = readView(base, pack);
+  assert.deepEqual(v, { h: 0, az: pack.bearing, pitch: 22, fov: 49 });
+  const link = shareURL(base, v, pack);
+  assert.deepEqual(readView(link, pack), v);
+  assert.throws(() => readView(link));
+});

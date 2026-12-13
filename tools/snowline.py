@@ -1,4 +1,4 @@
-from geo import a, b, lat, lon
+from geo import a, b, lat, lon, scale, steps
 import numpy as np
 import glob, eccodes as e
 from scipy.ndimage import uniform_filter
@@ -17,7 +17,7 @@ d = {
     for k, v in fields(glob.glob("../horizontal*")[0])
     if k in ("h", "lsm", "tlon", "tlat")
 }
-x = (d["tlon"] - lon) * 77.45
+x = (d["tlon"] - lon) * scale
 y = (d["tlat"] - lat) * 111.16
 Y, X = np.mgrid[-325:326, -325:326]
 ix = (
@@ -39,7 +39,7 @@ def moments(mask):
     return n, m, np.sqrt(np.maximum(0, avg(mask * z * z) / np.maximum(n, 1e-9) - m * m))
 
 
-for k in range(7, 18):
+for k in steps:
     sd = next(fields(f"../W_SNOW{k:02}"))[1][ix]
     ns, zs, ss = moments(valid & (sd >= 5))
     nb, zb, sb = moments(valid & (sd <= 0.5))

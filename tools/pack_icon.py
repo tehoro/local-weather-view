@@ -1,3 +1,4 @@
+from geo import steps, cycle
 import numpy as np
 import eccodes as e, gzip
 from scipy.spatial import Delaunay
@@ -14,7 +15,11 @@ def read(name):
             if not name.startswith("vertical"):
                 assert [
                     e.codes_get(h, a) for a in ["dataDate", "dataTime", "endStep"]
-                ] == [20261213, 0, int(name.split(".")[0][-2:])]
+                ] == [
+                    int(cycle[:8]),
+                    int(cycle[8:]) * 100,
+                    int(name.split(".")[0][-2:]),
+                ]
             if name.endswith(".grb"):
                 assert e.codes_get(h, "level") == len(data) + 1
             data.append(e.codes_get_values(h)[idx])
@@ -69,10 +74,10 @@ def field(k):
         .tobytes()
         + surf.tobytes()
     )
-    Path(f"site/h{k - 7}.gz").write_bytes(gzip.compress(raw, mtime=0))
+    Path(f"site/h{steps.index(k)}.gz").write_bytes(gzip.compress(raw, mtime=0))
     print("Packed forecast step", k)
 
 
 Path("site").mkdir(exist_ok=True)
-for k in range(7, 18):
+for k in steps:
     field(k)

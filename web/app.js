@@ -7,9 +7,9 @@ let animate = () => {},
   air = true,
   paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let az = home,
-  pitch = 14.324,
-  fov = 43,
-  h = 10,
+  pitch = scene.pitch,
+  fov = scene.fov,
+  h = scene.defaultHour,
   show = true,
   ready = false,
   busy = false,
@@ -27,6 +27,21 @@ function fail(e) {
 }
 addEventListener("unhandledrejection", (e) => fail(e.reason));
 addEventListener("error", (e) => fail(e.message));
+$("scrub").max = sun.length - 1;
+$("scrub").disabled = sun.length === 1;
+const formatTime = (t) =>
+  new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: scene.zone,
+  }).format(new Date(t));
+const zoneAt = (t) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: scene.zone,
+    timeZoneName: "short",
+  })
+    .formatToParts(new Date(t))
+    .find((p) => p.type === "timeZoneName").value;
 const buttons = sun.map((_, i) => {
   const b = document.createElement("button");
   b.textContent = new Intl.DateTimeFormat("en-GB", {
@@ -50,28 +65,41 @@ $("pause").onclick = () => {
   paused = !paused;
   update();
 };
+function snowText(n) {
+  return n > 0 && n < 0.001 ? "&lt;0.001" : Math.max(0, n).toFixed(3);
+}
 function sync() {
   const [amount, temp, , , depth] = weather[h];
-  $("amount").textContent = (amount > 0 ? amount.toFixed(3) : "0") + " mm";
-  $("period").textContent = h + 7 + ":00–" + (h + 8) + ":00 CET";
+  $("amount").textContent =
+    (amount > 0 ? (amount < 0.001 ? "<0.001" : amount.toFixed(3)) : "0") +
+    " mm";
+  $("period").textContent =
+    formatTime(Date.parse(scene.times[h]) - 3600000) +
+    "–" +
+    formatTime(scene.times[h]) +
+    " " +
+    zoneAt(scene.times[h]);
   $("temp").textContent = temp.toFixed(1) + " °C";
   $("depth").textContent = depth.toFixed(1) + " cm";
   $("fall").textContent = air ? "Hide falling snow" : "Show falling snow";
   $("fall").disabled = !show;
   $("pause").textContent = paused ? "Animate flakes" : "Pause flakes";
-  $("pause").disabled = !show || !air || amount === 0;
+  $("pause").disabled = !show || !air || amount < 0.001;
   $("label").textContent = !show
     ? "Terrain only"
     : !air
       ? "Falling snow hidden"
-      : amount > 0
+      : amount >= 0.001
         ? "Illustrative flakes · past hour"
-        : "No village snowfall this hour";
+        : amount > 0
+          ? "Trace of village snowfall"
+          : "No village snowfall this hour";
   animate();
   az = ((az % 360) + 360) % 360;
   pitch = clamp(pitch, -24, 77);
   fov = clamp(fov, 16, 95);
-  $("clock").textContent = buttons[h].textContent + " CET";
+  $("clock").textContent =
+    buttons[h].textContent + " " + zoneAt(scene.times[h]);
   $("scrub").value = h;
   buttons.forEach((b, i) => b.setAttribute("aria-current", i === h));
   $("prev").disabled = !h;
@@ -89,7 +117,8 @@ function sync() {
     az.toFixed(1) +
     "° · " +
     buttons[h].textContent +
-    " CET";
+    " " +
+    zoneAt(scene.times[h]);
   $("transect").innerHTML =
     row("Distance", ["Village", "2 km", "4 km", "6 km", "8.45 km"]) +
     row(
@@ -98,12 +127,10 @@ function sync() {
     ) +
     row(
       "Past hour",
-      ids.map((i) =>
-        Math.max(0, swath.amount[h + 1][i] - swath.amount[h][i]).toFixed(3),
-      ),
+      ids.map((i) => snowText(swath.amount[h + 1][i] - swath.amount[h][i])),
     ) +
     row(
-      "Since 01:00",
+      "Since " + formatTime(scene.run),
       ids.map((i) => swath.amount[h + 1][i].toFixed(2)),
     );
   $("angle").textContent =
@@ -120,9 +147,17 @@ function sync() {
   $("fov").textContent = Math.round(fov) + "°";
   $("clouds").textContent = show ? "Hide clouds" : "Show clouds";
   $("snow").textContent =
-    "Nearest ICON cells · Snow cover and depth · Zermatt (1,737 m) " +
+    "Nearest ICON cells · Snow cover and depth · " +
+    scene.place +
+    " (" +
+    scene.modelHeights[0] +
+    " m) " +
     snow[h][0] +
-    " / Matterhorn (3,670 m) " +
+    " / " +
+    scene.target +
+    " (" +
+    scene.modelHeights[1] +
+    " m) " +
     snow[h][1];
 }
 const raf = () => new Promise((r) => requestAnimationFrame(r));
@@ -175,8 +210,8 @@ $("scrub").oninput = (e) => hour(+e.target.value);
 $("reset").onclick = () => {
   if (!busy) {
     az = home;
-    pitch = 14.324;
-    fov = 43;
+    pitch = scene.pitch;
+    fov = scene.fov;
     update();
   }
 };
@@ -266,7 +301,7 @@ async function start() {
     $("msg").textContent = err.message + " ";
     const link = document.createElement("a");
     link.href = location.pathname;
-    link.textContent = "Open Zermatt instead";
+    link.textContent = "Open default view";
     $("msg").append(link);
     return;
   }
@@ -322,7 +357,20 @@ async function start() {
   const pipe = await dev.createRenderPipelineAsync({
     layout: "auto",
     vertex: { module, entryPoint: "vs" },
-    fragment: { module, entryPoint: "fs", targets: [{ format: fmt }] },
+    fragment: {
+      module,
+      entryPoint: "fs",
+      constants: scene.patch
+        ? {
+            spacing: scene.patch.dx,
+            originX: scene.patch.x,
+            originY: scene.patch.y,
+            baseHeight: scene.base / 1000,
+            eyeHeight: scene.eye / 1000,
+          }
+        : {},
+      targets: [{ format: fmt }],
+    },
   });
   function texture(data, w, h, d = 1, fmt = "r16float") {
     const size = [w, h, d],
@@ -366,7 +414,7 @@ async function start() {
         bits[i] = name === "peak" ? relative[z & 65535] : heights[z];
       }
     }
-    if (name === "peak") {
+    if (name === "peak" && !scene.patch) {
       for (let y = -240; y <= 240; y++)
         for (let x = -240; x <= 240; x++)
           if (x * x + y * y < 57600) {
@@ -379,7 +427,11 @@ async function start() {
     return texture(bits, w, height);
   }
   const alps = await land("alps", 2048, 2048),
-    peak = await land("peak", 6144, 4096),
+    peak = await land(
+      "peak",
+      scene.patch?.width ?? 6144,
+      scene.patch?.height ?? 4096,
+    ),
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const lin = dev.createSampler({ magFilter: "linear", minFilter: "linear" }),
     rep = dev.createSampler({
@@ -514,7 +566,9 @@ async function benchmark() {
     }
     $("stats").textContent =
       buttons[h].textContent +
-      " CET · " +
+      " " +
+      zoneAt(scene.times[h]) +
+      " · " +
       (show ? "Clouds on" : "Terrain only") +
       " — " +
       results.join("   /   ");
@@ -599,7 +653,7 @@ function makeFlakes(dev, fmt) {
     token = 0;
   function tick(now) {
     token = 0;
-    if (!ready || !show || !air || !weather[h][0] || busy || failed) {
+    if (!ready || !show || !air || weather[h][0] < 0.001 || busy || failed) {
       layer.hidden = true;
       last = 0;
       return;
@@ -643,7 +697,7 @@ function makeFlakes(dev, fmt) {
       });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
-    pass.draw(3, Math.round(390000 * amount));
+    pass.draw(3, Math.min(120000, Math.round(390000 * amount)));
     pass.end();
     dev.queue.submit([cmd.finish()]);
     if (!paused) token = requestAnimationFrame(tick);

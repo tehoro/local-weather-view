@@ -1,14 +1,16 @@
 # Local Weather View
 
-Look towards the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.
+Look towards the Eiger from Grindelwald or the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.
 
-[Download the single-file viewer](https://github.com/tehoro/local-weather-view/releases/download/v0.1.0/local-weather-view-zermatt.html) · [Architecture and experiments](docs/architecture.md)
+[Download Grindelwald · Eiger](https://github.com/tehoro/local-weather-view/releases/download/v0.2.0/local-weather-view-grindelwald.html) · [Download Zermatt · Matterhorn](https://github.com/tehoro/local-weather-view/releases/download/v0.2.0/local-weather-view-zermatt.html) · [Architecture and experiments](docs/architecture.md)
+
+![Cloud drifting across the Eiger at 09:00 CET](docs/grindelwald.jpg)
 
 ![Morning light on the Matterhorn as rendered from Zermatt at 09:00 CET](docs/preview.jpg)
 
-Open the saved HTML in a WebGPU-capable browser with hardware acceleration. The file works offline. Drag to turn, scroll or pinch to zoom, use the arrow keys to step by one hour and press **R** to face the summit again. Try **16:00 CET** for snow in the foreground.
+Open the saved HTML in a WebGPU-capable browser with hardware acceleration. The file works offline. Drag to turn, scroll or pinch to zoom, use the arrow keys to step by one hour and press **R** to face the summit again. Try **09:00 CET** then **13:00 CET** in Grindelwald, or **16:00 CET** in Zermatt.
 
-**Archived forecast** for Sunday 13 December 2026, 08:00–18:00 CET. The first release has one camera location and eleven hours from the 00 UTC ICON-CH1-EPS control run. The forecast does not update. Close flakes illustrate village snowfall over the preceding hour. Clouds and distant snow use instantaneous fields along each ray. Terrain detail is highest around the summit. The 1 km model cannot resolve snow on individual rock faces. This simulation omits buildings, trees, rain shafts and graupel.
+**Archived forecast** for Sunday 13 December 2026, 08:00–18:00 CET. Each file has a fixed camera location and eleven hours from the 00 UTC ICON-CH1-EPS control run. The forecast does not update. Close flakes illustrate village snowfall over the preceding hour. Clouds and distant snow use instantaneous fields along each ray. Terrain detail is highest around the summit. The 1 km model cannot resolve snow on individual rock faces. This simulation omits buildings, trees, rain shafts and graupel.
 
 ## Run locally
 
@@ -24,9 +26,13 @@ Visit [the local site](http://127.0.0.1:18746/) or open `dist/local-weather-view
 
 For the optional browser test, install playwright-core locally with `npm install --no-save --no-package-lock playwright-core`. With Chrome installed, the server running and the offline build ready, run `node tests/browser.cjs` in another terminal.
 
+## On-demand trial
+
+The static site defaults to Zermatt. The optional [Grindelwald generator](docs/architecture.md#local-grindelwald-trial) can retrieve a selected run and build a standalone view on the first local browser request. A fresh run can require hundreds of megabytes per hour on the server. No background downloader runs.
+
 ## Roadmap
 
-1. Test on-demand Swiss forecast extraction and terrain loading at a second viewpoint.
+1. Reduce cold-start transfers and generalise the two viewpoints to arbitrary Swiss locations.
 2. Open a Local View from a [Weather Explorer](https://weatherexplorer.neilgordon.me/) map selection. Keep the viewer usable independently.
 3. Add automatic hourly playback through a day, then optional movie export with forecast timestamps.
 4. Add regional providers as suitable open model and terrain data become available.

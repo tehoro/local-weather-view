@@ -10,11 +10,19 @@ struct Settings { sun:vec4f, cam:vec4f, screen:vec4f }
 @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
  let p=array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));return vec4f(p[i],0,1);
 }
+override spacing:f32=.0025;
+override originX:f32=2048.;
+override originY:f32=2048.;
+override baseHeight:f32=1.605;
+override eyeHeight:f32=1.609;
 fn height(p:vec2f)->f32 {
  let v=textureSampleLevel(alps,lin,(p/.018+1024.5)/2048.,0.).x;
- let a=min(min(p.x+5.12,10.23-p.x),5.11-abs(p.y));
+ let size=vec2f(textureDimensions(peak));
+ let pos=p/spacing+vec2f(originX,originY);
+ let edge=min(pos,size-1.-pos);
+ let a=min(edge.x,edge.y)*spacing;
  if(a<0.){return v;}
- let h=textureSampleLevel(peak,lin,(p/.0025+vec2f(2048.5))/vec2f(6144,4096),0.).x+1.605;
+ let h=textureSampleLevel(peak,lin,(pos+.5)/size,0.).x+baseHeight;
  return mix(v,h,smoothstep(0.,.15,a));
 }
 fn snow(p:vec3f)->f32 {
@@ -50,7 +58,7 @@ fn sky(d:vec3f,day:f32,warm:f32)->vec3f {
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
  let d=normalize(vec3f(dir*(cos(s.cam.y)+uv.y*sin(s.cam.y))+vec2f(dir.y,-dir.x)*uv.x,sin(s.cam.y)-uv.y*cos(s.cam.y)));
- let eye=vec3f(0,0,1.609);
+ let eye=vec3f(0,0,eyeHeight);
  let sun=s.sun.xyz;
  let day=.065+.935*smoothstep(-.105,.135,sun.z);
  let warm=exp(-max(0.,sun.z)*6.);

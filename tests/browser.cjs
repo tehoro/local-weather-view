@@ -12,7 +12,11 @@ const assert = require("node:assert/strict");
     for (const url of [
       "http://127.0.0.1:18746/",
       pathToFileURL("dist/local-weather-view-zermatt.html").href,
+      ...(process.argv.includes("--grindelwald")
+        ? [pathToFileURL("dist/local-weather-view-grindelwald.html").href]
+        : []),
     ]) {
+      const eiger = url.endsWith("grindelwald.html");
       const offline = url.startsWith("file:");
       const page = await browser.newPage({
         offline,
@@ -37,7 +41,20 @@ const assert = require("node:assert/strict");
       for (let i = 0; i < 11; i++) {
         await page.locator("#hours button").nth(i).click();
         await page.waitForTimeout(100);
-        assert.equal(await page.locator("#flakes").isVisible(), i >= 8);
+        assert.equal(
+          await page.locator("#flakes").isVisible(),
+          i >= (eiger ? 4 : 8),
+        );
+        assert.equal(
+          await page.locator("#clock").innerText(),
+          String(i + 8).padStart(2, "0") + ":00 CET",
+        );
+        if (eiger && i === 3)
+          assert.equal(
+            await page.locator("#label").innerText(),
+            "Trace of village snowfall",
+          );
+        assert.equal(await page.locator("#msg").innerText(), "");
       }
       if (!offline) {
         await page.locator("#share").click();
