@@ -193,6 +193,25 @@ export function chooseRange(
     stop = form.elements.stop;
   const submit = form.querySelector("#startMovie"),
     info = dialog.querySelector("#movieNote");
+  // Start with the viewer speed, but allow a different pace for just this clip.
+  let speed = form.querySelector("#clipSpeed");
+  if (!speed) {
+    const row = document.createElement("label");
+    row.className = "clipSpeed";
+    row.textContent = "Seconds per forecast hour";
+    speed = document.getElementById("speed").cloneNode(true);
+    speed.id = "clipSpeed";
+    row.append(speed);
+    form.querySelector(".actions").before(row);
+  }
+  speed.value = String(seconds);
+  function readSpeed() {
+    const n = Number(speed.value);
+    if (Number.isFinite(n) && n > 0) return n;
+    speed.value = "3";
+    return 3;
+  }
+  speed.onchange = update;
   const stride = smooth ? 1 : interval;
   const date = new Intl.DateTimeFormat("en-GB", {
     timeZone: label.zone,
@@ -206,6 +225,7 @@ export function chooseRange(
   }
   function update() {
     const diff = +stop.value - +start.value;
+    const seconds = readSpeed();
     submit.disabled = diff <= 0;
     const duration = Math.max(1, Math.round((diff * seconds) / 60));
     info.textContent =
@@ -263,7 +283,8 @@ export function chooseRange(
     dialog.addEventListener("close", cancel);
     form.onsubmit = (e) => {
       e.preventDefault();
-      if (!submit.disabled) done([+start.value, +stop.value]);
+      update();
+      if (!submit.disabled) done([+start.value, +stop.value, readSpeed()]);
     };
   });
 }

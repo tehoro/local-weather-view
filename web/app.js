@@ -528,6 +528,13 @@ function mixed(values, next) {
   const f = fraction();
   return f ? values.map((v, i) => v + (next[i] - v) * f) : values;
 }
+function playbackSpeed() {
+  const control = $("speed");
+  const value = Number(control.value);
+  if (Number.isFinite(value) && value > 0) return value;
+  control.value = "3";
+  return 3;
+}
 function showTime() {
   const f = fraction();
   const minutes = Math.floor(f * intervalMinutes + 1e-8);
@@ -537,7 +544,7 @@ function showTime() {
   $("playNote").textContent =
     (f
       ? "Interpolated view · Readings at " + buttons[h].textContent
-      : $("speed").value +
+      : playbackSpeed() +
         " s per hour · " +
         ($("smooth").checked ? "Smooth transitions" : "Forecast steps")) +
     localWarning;
@@ -736,7 +743,7 @@ async function play() {
         while (id === generation && !failed) {
           const now = await raf();
           if (id !== generation) return;
-          elapsed = clock.advance(now, Number($("speed").value));
+          elapsed = clock.advance(now, playbackSpeed());
           if (elapsed >= 1) break;
           if (Math.floor(elapsed * intervalMinutes) !== minute) {
             minute = Math.floor(elapsed * intervalMinutes);
@@ -1756,8 +1763,7 @@ $("record").onclick = async () => {
 
   const originalFrame = frames.get(current());
   const recordingId = generation;
-  const old = [current(), elapsed, following],
-    seconds = (+$("speed").value * intervalMinutes) / 60;
+  const old = [current(), elapsed, following];
   let cancelled = false,
     finish;
   cancel.onclick = () => {
@@ -1790,11 +1796,14 @@ $("record").onclick = async () => {
       endMinute,
       bar.valueAsNumber,
       $("smooth").checked,
-      +$("speed").value,
+      playbackSpeed(),
       { zone: scene.zone, time: formatTime, zoneAt },
     );
     if (!clip) return;
-    const [from, to] = clip;
+    const [from, to, speed = playbackSpeed()] = clip;
+    if (!Number.isFinite(speed) || speed <= 0)
+      throw Error("Choose a positive recording speed.");
+    const seconds = (speed * intervalMinutes) / 60;
     const viewport = [cv.clientWidth, cv.clientHeight];
     const startIndex = Math.floor(from / intervalMinutes),
       endIndex = Math.ceil(to / intervalMinutes);

@@ -15,6 +15,7 @@ const assert = require("node:assert/strict");
     p.on("console", (m) => {
       if (m.type() === "error") console.log(m.text().slice(0, 200));
     });
+    await p.addInitScript(() => localStorage.setItem("lwv.speed", "0"));
     await p.goto(
       process.argv[2] ||
         "http://127.0.0.1:18749/view.html?lat=46.624&lon=8.041&axis=208&step=16&name=Grindelwald&fine=1",
@@ -23,10 +24,20 @@ const assert = require("node:assert/strict");
     await p.click("#gear");
     await p.click("#weather>summary");
     await p.click("#playback summary");
-    await p.selectOption("#speed", "1");
+    assert.equal(await p.inputValue("#speed"), "3");
+    assert.equal(
+      await p.evaluate(() => localStorage.getItem("lwv.speed")),
+      "3",
+    );
+    await p.locator("#speed").evaluate((s) => (s.selectedIndex = -1));
     const clock = await p.innerText("#clock");
     await p.click("#record");
     await p.waitForSelector("#clipstart");
+    assert.equal(await p.inputValue("#clipSpeed"), "3");
+    assert.match(await p.innerText("#movieNote"), /3 s per forecast hour/);
+    await p.selectOption("#clipSpeed", "1");
+    assert.match(await p.innerText("#movieNote"), /1 s per forecast hour/);
+    assert.equal(await p.inputValue("#speed"), "3");
     assert.equal(await p.inputValue("#clipstart"), "0");
     assert.equal(
       await p.inputValue("#clipstop"),

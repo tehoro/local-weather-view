@@ -214,7 +214,12 @@ for (const key of [
   const el = $(key),
     field = el.type === "checkbox" ? "checked" : "value",
     val = pref(key);
-  if (val != null) el[field] = field === "checked" ? val === "true" : val;
+  if (val != null) {
+    // Assigning a stale option to a select clears its current selection.
+    if (el.options && !Array.from(el.options).some((o) => o.value === val))
+      pref(key, el.value);
+    else el[field] = field === "checked" ? val === "true" : val;
+  }
   el.addEventListener("change", () => pref(key, el[field]));
 }
 $("book").disabled = true;
