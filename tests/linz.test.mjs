@@ -36,3 +36,17 @@ test("LINZ returns only imagery and safe headers", async (t) => {
   );
   assert.equal(await (await request()).text(), "");
 });
+test("Explore uses its own origin and zoom levels", async (t) => {
+  const explore = "https://weatherexplorer.neilgordon.me";
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    assert.equal(init.headers.Origin, explore);
+    return new Response("tile", { headers: { "content-type": "image/webp" } });
+  });
+  const path = "10/1010/639.webp";
+  assert.equal((await request(path)).status, 404);
+  assert.equal(
+    (await request(path, explore)).headers.get("access-control-allow-origin"),
+    explore,
+  );
+  assert.equal((await request(path, explore)).status, 200);
+});

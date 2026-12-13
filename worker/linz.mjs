@@ -1,8 +1,11 @@
 // Only the public NZ viewer's imagery pyramid. Never accept an upstream URL.
-const site = "https://localweatherview.neilgordon.me";
+const sites = new Map([
+  ["https://localweatherview.neilgordon.me", [14, 16, 18]],
+  ["https://weatherexplorer.neilgordon.me", [10, 12, 14, 16]],
+]);
 export function tilePath(url) {
   const { pathname, search } = new URL(url);
-  const match = /^\/aerial\/(14|16|18)\/(\d{1,6})\/(\d{1,6})\.webp$/.exec(
+  const match = /^\/aerial\/(10|12|14|16|18)\/(\d{1,6})\/(\d{1,6})\.webp$/.exec(
     pathname,
   );
   if (!match || search) return null;
@@ -19,7 +22,8 @@ export function tilePath(url) {
 
 export default {
   async fetch(request, env) {
-    if (request.method !== "GET" || request.headers.get("Origin") !== site)
+    const site = request.headers.get("Origin");
+    if (request.method !== "GET" || !sites.has(site))
       return new Response(null, { status: 403 });
     const headers = {
       "Access-Control-Allow-Origin": site,
@@ -28,7 +32,8 @@ export default {
     };
     const fail = (status) => new Response(null, { status, headers });
     const path = tilePath(request.url);
-    if (!path) return fail(404);
+    if (!path || !sites.get(site).includes(Number(path.split("/")[5])))
+      return fail(404);
     if (!env.LINZ_API_KEY) return fail(503);
     const upstream = new URL(path, "https://basemaps.linz.govt.nz");
     upstream.searchParams.set("api", env.LINZ_API_KEY);
