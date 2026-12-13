@@ -82,7 +82,7 @@ panel.id = "panel";
 panel.innerHTML =
   '<div id="cap"><strong id="panelTitle">Settings</strong>' +
   button("dismiss", "close", "Close") +
-  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers up or down to fly, or hold Shift and drag. Slide two fingers sideways to change time.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
+  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
 const toast = document.createElement("output");
 toast.id = "notice";
 toast.hidden = true;
@@ -179,7 +179,14 @@ for (const [k, title] of Object.entries({
   label.append(select);
   $("units").append(label);
 }
-for (const key of ["speed", "quality", "smooth", "spectral", "drift"]) {
+for (const key of [
+  "invertAltitude",
+  "speed",
+  "quality",
+  "smooth",
+  "spectral",
+  "drift",
+]) {
   const el = $(key),
     field = el.type === "checkbox" ? "checked" : "value",
     val = pref(key);

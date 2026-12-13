@@ -853,7 +853,12 @@ function pair() {
   return { x: (x + u) / 2, y: (y + v) / 2, d: Math.hypot(x - u, y - v) };
 }
 function lift(start, dy) {
-  altitude = clamp(Math.round(start - (dy * 500) / cv.clientHeight), 2, 500);
+  const direction = $("invertAltitude")?.checked ? -1 : 1;
+  altitude = clamp(
+    Math.round(start + (direction * dy * 500) / cv.clientHeight),
+    2,
+    500,
+  );
   showAltitude();
   globalThis.viewerUI?.feedback(altitude + " m above ground");
   update(true);

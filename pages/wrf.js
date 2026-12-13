@@ -29,23 +29,29 @@ export async function wrf(p, m, a, b, bins, halves) {
       const key = left + "_" + top,
         width = Math.min(size, nx - left);
       if (!geometry.has(key)) geometry.set(key, []);
-      geometry
-        .get(key)
-        .push({
-          x,
-          y,
-          z: Math.round(grid[id + 2 * count]),
-          i: (row % size) * width + (col % size),
-          n: width * Math.min(size, ny - top),
-        });
+      geometry.get(key).push({
+        x,
+        y,
+        z: Math.round(grid[id + 2 * count]),
+        i: (row % size) * width + (col % size),
+        n: width * Math.min(size, ny - top),
+      });
     }
   }
   const chunk = Math.floor(p.step / interval);
   async function load(prefix) {
     const result = new Map();
+    // Completed three-frame chunks have immutable URLs across extensions.
+    // The partial tail and surface readings belong to this exact horizon.
+    const dir =
+      m.rolling &&
+      typeof prefix === "number" &&
+      (prefix + 1) * interval <= m.steps.length
+        ? new URL("../../chunks/" + km + "/", base).href
+        : base;
     await Promise.all(
       [...geometry.keys()].map(async (key) =>
-        result.set(key, await read(base, prefix + "-" + key)),
+        result.set(key, await read(dir, prefix + "-" + key)),
       ),
     );
     return result;
