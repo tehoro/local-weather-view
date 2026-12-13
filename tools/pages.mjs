@@ -11,6 +11,9 @@ mkdirSync(root, { recursive: true });
 const text = (f) => readFileSync(f, "utf8"),
   put = (f, t) => writeFileSync(root + f, t);
 for (const path of [
+  "web/favicon.svg",
+  "web/favicon.ico",
+  "web/apple-touch-icon.png",
   "web/app.js",
   "web/meteogram.js",
   "web/movie.js",
@@ -104,7 +107,15 @@ put(
 // GitHub Pages caches each URL independently. Change every code URL together
 // when the HTML, shader, worker or one of the modules changes. Keep the large
 // immutable weather, terrain and imagery files at their original URLs.
-const entryPoints = ["index.html", "view.html"];
+const entryPoints = ["index.html", "view.html", "about.html"];
+for (const file of entryPoints) {
+  put(file, text(root + file).replace(
+    /<link rel="icon" href="data:,"\s*\/?>/,
+    '<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">' +
+    '<link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">' +
+    '<link rel="apple-touch-icon" href="./apple-touch-icon.png">',
+  ));
+}
 const code = [
   "selector.js",
   "style.css",

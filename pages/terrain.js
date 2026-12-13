@@ -4,6 +4,8 @@ async function tile(z, x, y) {
   const r = await fetch(
     "https://tiles.mapterhorn.com/" + z + "/" + x + "/" + y + ".webp",
   );
+  // Offshore Mapterhorn tiles may be absent. Keep the rest of the horizon.
+  if (z === 9 && r.status === 404) return new Float32Array(512 * 512);
   if (!r.ok) throw Error("Elevation unavailable");
   const img = await createImageBitmap(await r.blob(), {
     colorSpaceConversion: "none",
@@ -28,17 +30,18 @@ async function raster(p, z, patch, progress) {
   const scale = m / (360 * 111.32 * Math.cos(p.lat * rad));
   const ox = m * (0.5 + p.lon / 360) - 0.5;
   // Interpolate Mercator northing at 100 m intervals.
+  const centre = Math.ceil(Math.hypot(Math.max(x, width-x), Math.max(y, height-y)) * dx * 10) + 2;
   const table = Float64Array.from(
-    { length: 641 },
+    { length: 2 * centre + 1 },
     (_, i) =>
       m *
         (0.5 -
-          Math.asinh(Math.tan((p.lat + (i - 320) / 1111.6) * rad)) /
+          Math.asinh(Math.tan((p.lat + (i - centre) / 1111.6) * rad)) /
             (2 * Math.PI)) -
       0.5,
   );
   const north = (h) => {
-    const v = 320 + h * 10,
+    const v = centre + h * 10,
       k = Math.floor(v);
     return table[k] + (table[k + 1] - table[k]) * (v - k);
   };
@@ -105,7 +108,21 @@ function deltas(data, width, base = 0) {
     data[i] -= i % width ? data[i - 1] : base;
   return data.buffer;
 }
+// Keep the near DEMs intact. A separate 120 m grid covers all bearings
+// to 60 km, including cameras using the precomputed Swiss terrain.
 export async function terrain(p, progress) {
+  const outer = { width: 1024, height: 1024, x: 512, y: 512, dx: 0.12 };
+  const [land, far] = await Promise.all([
+    nearby(p, progress),
+    raster(p, 9, outer, () => {}).catch((e) => {
+      console.warn("Distant terrain unavailable", e);
+      return null;
+    }),
+  ]);
+  if (far) land.far = deltas(far, outer.width);
+  return land;
+}
+async function nearby(p, progress) {
   if (p.fine) {
     const z = p.lat === 46.0195 && p.lon === 7.7484 && p.bearing === 235;
     const g = p.lat === 46.624 && p.lon === 8.041 && p.bearing === 208;

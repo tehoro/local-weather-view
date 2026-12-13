@@ -1,4 +1,5 @@
 struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33> }
+@group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
 @group(0) @binding(0) var<uniform> s:Settings;
 @group(0) @binding(1) var lin:sampler;
@@ -21,8 +22,21 @@ override originX:f32=2048.;
 override originY:f32=2048.;
 override baseHeight:f32=1.605;
 override eyeHeight:f32=1.609;
+fn horizonRange()->f32 {
+ return select(17.8,60.,textureDimensions(distant).x>1u);
+}
+fn regional(p:vec2f)->f32 {
+ let edge=max(abs(p.x),abs(p.y));
+ if(edge>16. && textureDimensions(distant).x>1u){
+  let h=textureSampleLevel(distant,lin,(p/.12+512.5)/1024.,0.).x;
+  if(edge>=18.){return h;}
+  let nearH=textureSampleLevel(alps,lin,(p/.018+1024.5)/2048.,0.).x;
+  return mix(nearH,h,smoothstep(16.,18.,edge));
+ }
+ return textureSampleLevel(alps,lin,(p/.018+1024.5)/2048.,0.).x;
+}
 fn height(p:vec2f)->f32 {
- let v=textureSampleLevel(alps,lin,(p/.018+1024.5)/2048.,0.).x;
+ let v=regional(p);
  let size=vec2f(textureDimensions(peak));
  let pos=p/spacing+vec2f(originX,originY);
  let edge=min(pos,size-1.-pos);
@@ -58,9 +72,9 @@ fn drift(z:f32)->vec3f{
 // Coarse local ridge shadows for low-angle cloud illumination.
 fn ridgeClearance(p:vec3f)->f32{
  let edge=max(abs(p.x),abs(p.y));
- if(edge>=18.){return 1.;}
- let terrain=textureSampleLevel(alps,lin,(p.xy/.018+1024.5)/2048.,0.).x;
- return mix(smoothstep(-.075,.075,p.z-terrain),1.,smoothstep(17.,18.,edge));
+ if(edge>=horizonRange()){return 1.;}
+ let terrain=regional(p.xy);
+ return mix(smoothstep(-.075,.075,p.z-terrain),1.,smoothstep(horizonRange()-1.,horizonRange(),edge));
 }
 fn cloudLight(z:f32,original:vec3f)->vec3f{
  if(s.options.y==0.){return original;}
@@ -154,9 +168,9 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  var t=.003;
  var last=0.;
  // Grazing rays over valleys and lakes must be able to reach the far shore.
- for(var i=0;i<900;i++){
+ for(var i=0;i<1250;i++){
   let p=eye+t*d;
-  if(t>17.8 || p.z>4.85){break;}
+  if(t>horizonRange() || p.z>4.85){break;}
   let gap=p.z-height(p.xy)+t*t/12742.;
   if(gap<0.){
    for(var j=0;j<7;j++){
@@ -167,7 +181,7 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
    stop=t;
    let hit=eye+d*t;
    let x=hit.xy;
-   let delta=select(.009,.0027,x.x> -5. && x.x<10. && abs(x.y)<5.);
+   let delta=select(.009,.0027,x.x> -5. && x.x<10. && abs(x.y)<5.)+.051*smoothstep(16.,18.,max(abs(x.x),abs(x.y)));
    let e=vec2f(delta,0.);
    let n=normalize(vec3f(height(x-e)-height(x+e),height(x-e.yx)-height(x+e.yx),2.*delta));
    var bright=max(0.,dot(n,sun));
@@ -175,7 +189,7 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
    if(bright>0. && sun.z>0.){
     for(var k=.025;k<14.;k+=select(.027,.06,low)+k*.028){
      let q=hit+sun*k;
-     if(q.z>4.8 || max(abs(q.x),abs(q.y))>18.){break;}
+     if(q.z>4.8 || max(abs(q.x),abs(q.y))>horizonRange()){break;}
      if(q.z<height(q.xy)-.007){bright*=.025;break;}
     }
     for(var k=.2;k<19.;k+=.48){shade+=cloud(hit+sun*k);}
@@ -198,6 +212,13 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
   if(city.w>0. && city.w<stop){bg=city.xyz;stop=city.w;}
  }
  let haze=sky(d,day,warm,true);
+ // Keep the forecast march within its original 30 km volume. Beyond it
+ // attenuate distant terrain with clear-air haze only.
+ if(stop>30.){
+  let meanZ=eye.z+d.z*(30.+stop)*.5;
+  bg=mix(haze,bg,exp(-(.014+.019*warm)*exp(-meanZ*.57)*(stop-30.)));
+  stop=30.;
+ }
  var col=vec3f(0.);var tr=1.;var dist=.03;
  let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))))*.35+.325;
  for(var i=0;i<380;i++){

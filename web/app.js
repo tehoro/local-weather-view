@@ -1019,6 +1019,9 @@ async function start() {
     }
     return texture(bits, w, height);
   }
+  const distant = hosted && globalThis.localData?.far
+    ? await land("far", 1024, 1024)
+    : texture(new Uint16Array(1), 1, 1);
   const alps = await land("alps", 2048, 2048),
     peak = await land(
       "peak",
@@ -1159,6 +1162,7 @@ async function start() {
         a.rain,
         b.rain,
         cityView,
+        distant,
       ].map((resource, binding) => ({ binding, resource })),
     }));
   }

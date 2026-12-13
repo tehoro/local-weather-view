@@ -17,7 +17,11 @@ const assert = require("node:assert/strict");
       console.log(e);
       errors.push(e.message);
     });
-    page.on("request", (r) => requests.push(new URL(r.url()).pathname));
+    page.on("request", (r) => {
+      // Chrome may revalidate the tab icon after a history change.
+      const path = new URL(r.url()).pathname;
+      if (!/\/favicon\.(svg|ico)$/.test(path)) requests.push(path);
+    });
     await page.addInitScript(() => {
       const create = GPUDevice.prototype.createTexture;
       window.largeTextures = 0;
@@ -46,7 +50,7 @@ const assert = require("node:assert/strict");
           .textContent.includes("Buildings and trees"),
       );
     const canvas = await page.locator("#view").elementHandle();
-    assert.equal(await page.evaluate(() => window.largeTextures), 2);
+    assert.equal(await page.evaluate(() => window.largeTextures), local ? 2 : 3);
     const initial = await page.locator("#clock").innerText();
     await page.fill("#az", "239");
     await page.fill("#zoom", "47");
@@ -68,7 +72,7 @@ const assert = require("node:assert/strict");
       assert.ok(
         await canvas.evaluate((c) => c === document.querySelector("#view")),
       );
-      assert.equal(await page.evaluate(() => window.largeTextures), 2);
+      assert.equal(await page.evaluate(() => window.largeTextures), local ? 2 : 3);
       assert.equal(await page.locator("#zoom").inputValue(), "47");
       assert.equal(await page.locator("#az").inputValue(), "239");
       assert.equal(

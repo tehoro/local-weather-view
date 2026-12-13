@@ -220,6 +220,7 @@ async function start() {
       : land.detail
         ? "Detailed terrain"
         : "Regional terrain (detail unavailable)") +
+    (land.far ? "" : " · Distant terrain unavailable") +
     (air.partial ? " · Partial model coverage" : "");
   document.getElementById("eye").textContent = land.base + 4 + " m";
   Object.assign(globalThis, {
@@ -227,7 +228,7 @@ async function start() {
     swath: air.swath,
     weather: air.weather,
     snow: air.snow,
-    localData: { peak: land.peak, alps: land.alps, h0: air.raw.buffer },
+    localData: { far: land.far, peak: land.peak, alps: land.alps, h0: air.raw.buffer },
   });
   status("Drawing the view…");
   globalThis.viewerAdapter = adapter;
