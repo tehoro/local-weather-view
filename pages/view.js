@@ -122,6 +122,7 @@ async function start() {
     );
     return;
   }
+  status("Starting WebGPU…");
   let adapter;
   try {
     adapter = await navigator.gpu.requestAdapter();
@@ -144,6 +145,7 @@ async function start() {
     q = url.searchParams;
   const nz = ["1", "5"].includes(q.get("nz")) ? Number(q.get("nz")) : 0;
   const requested = q.get("cycle");
+  status("Checking the forecast…");
   const source = nz ? await dataset(requested) : null;
   const base = nz ? source.base + nz + "/" : "";
   const manifest = await (

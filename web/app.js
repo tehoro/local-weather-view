@@ -1094,6 +1094,26 @@ addEventListener("unitschange", () => update());
 addEventListener("resize", () => update(true));
 async function raw(name) {
   if (hosted && globalThis.localData[name]) return globalThis.localData[name];
+  if (hosted && name === "noise") {
+    // A truncated or empty HTTP 200 must never reach GPUQueue.writeTexture.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await fetch(
+          attempt ? "./noise.gz?retry=" + Date.now() : "./noise.gz",
+          {
+            signal: AbortSignal.timeout(12000),
+          },
+        );
+        if (response.ok) {
+          const buffer = await inflate(await response.blob());
+          if (buffer.byteLength === 64 ** 3) return buffer;
+        }
+      } catch {
+        /* Retry with a fresh URL, including after gzip failures. */
+      }
+    }
+    throw Error("The cloud texture did not load. Reload the view to retry.");
+  }
   let bytes;
   if (typeof bundle === "undefined") {
     const prefix = hosted

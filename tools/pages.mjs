@@ -121,7 +121,8 @@ put(
     )
     .replace(
       /<script src="examples[\s\S]*?<\/body>/,
-      '<script type="module" src="./view.js"></script></body>',
+      () =>
+        '<script type="module">' + text("pages/boot.js") + "</script></body>",
     ),
 );
 
@@ -132,12 +133,23 @@ const entryPoints = ["index.html", "view.html", "about.html"];
 for (const file of entryPoints) {
   put(
     file,
-    text(root + file).replace(
-      /<link rel="icon" href="data:,"\s*\/?>/,
-      '<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">' +
-        '<link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">' +
-        '<link rel="apple-touch-icon" href="./apple-touch-icon.png">',
-    ),
+    text(root + file)
+      // Keep the layout with its HTML even when the CDN misses a stylesheet.
+      .replace(
+        /<link rel="stylesheet" href="\.\/([\w-]+\.css)">/g,
+        (_, name) =>
+          "<style>" +
+          text(root + name)
+            .replaceAll("\r\n", "\n")
+            .replace(/[ \t]+$/gm, "") +
+          "</style>",
+      )
+      .replace(
+        /<link rel="icon" href="data:,"\s*\/?>/,
+        '<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">' +
+          '<link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">' +
+          '<link rel="apple-touch-icon" href="./apple-touch-icon.png">',
+      ),
   );
 }
 const code = [
