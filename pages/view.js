@@ -106,7 +106,7 @@ async function start() {
     lat: Number(q.get("lat")),
     lon: Number(q.get("lon")),
     bearing: Number(q.get("axis")),
-    fine: q.get("fine") !== "0",
+    fine: true,
     step: Number(q.get("step")),
     run: manifest.run,
   };
@@ -188,9 +188,7 @@ async function start() {
       ? "Swiss terrain · 2 m source"
       : land.detail
         ? "Detailed terrain"
-        : p.fine
-          ? "Regional terrain (detail unavailable)"
-          : "Regional terrain") +
+        : "Regional terrain (detail unavailable)") +
     (air.partial ? " · Partial model coverage" : "");
   document.getElementById("eye").textContent = land.base + 4 + " m";
   Object.assign(globalThis, {

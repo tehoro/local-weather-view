@@ -61,7 +61,6 @@ if (nz) {
     "WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames";
   for (const b of document.querySelectorAll("[data-site]"))
     b.textContent = sites[b.dataset.site][0];
-  $("fine").checked = false;
 }
 const map = L.map("map", {
   minZoom: 5,
@@ -185,7 +184,6 @@ function choose(name, lat, lon, br, zoom = true) {
 }
 if (saved) {
   choose(saved.name, saved.lat, saved.lon, saved.bearing);
-  $("fine").checked = saved.fine;
 } else choose(...sites[0]);
 map.on("zoomend resize", draw);
 $("bearing").oninput = draw;
@@ -411,7 +409,7 @@ $("go").onclick = async () => {
     lon: pin.lng,
     bearing: +$("bearing").value,
     name: $("place").textContent,
-    fine: $("fine").checked,
+    fine: true,
     run: $("run").value,
     step: +$("step").value,
   };
@@ -425,7 +423,6 @@ $("go").onclick = async () => {
       axis: p.bearing,
       step: p.step,
       name: p.name,
-      fine: +p.fine,
     });
     if (pin.lat === 48.86255 && pin.lng === 2.288) {
       url.searchParams.set("pitch", "8");
