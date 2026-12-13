@@ -245,24 +245,6 @@ header a {
   font-weight: 500;
 }
 
-#linz {
-  margin: 0 0 16px;
-  font-size: 14px;
-  color: #c0ced8;
-}
-#linz summary {
-  cursor: pointer;
-  color: #9de4ff;
-  font-weight: 600;
-}
-#linz .flex {
-  margin: 8px 0;
-}
-#linz p {
-  margin: 8px 0;
-  font-size: 14px;
-}
-
 #map .summit {
   color: #502c22;
   text-align: center;

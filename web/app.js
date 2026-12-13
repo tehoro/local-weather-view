@@ -93,6 +93,8 @@ if (camera) {
   }
   $("photo").onchange = () => {
     photo = $("photo").checked;
+    if ($("linzCredit"))
+      $("linzCredit").hidden = !photo || !movieCredit.startsWith("© LINZ");
     if (photo) loadPhoto?.();
     else controller?.abort();
     update();
@@ -1280,14 +1282,15 @@ async function start() {
     try {
       const module = await import("./aerial.js");
       if (module.inSwitzerland(scene)) scene.imagery = "Swiss";
-      else if (hosted && scene.km && module.linzKey()) {
+      else if (hosted && scene.km) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
         credit.id = "linzCredit";
+        credit.hidden = true;
         credit.style.cssText =
           "position:absolute;bottom:4px;right:6px;background:#091923df;color:white;padding:3px 7px;font-size:12px;border-radius:5px;z-index:2";
         credit.innerHTML =
-          '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/copyright">© LINZ CC BY 4.0</a> · <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-linz-basemaps-data">Basemap contributors</a>';
+          '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/linz-copyright">© LINZ CC BY 4.0</a> © <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a>';
         cv.parentElement.append(credit);
       } else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
       else if (hosted)
@@ -1527,7 +1530,7 @@ async function start() {
     const note = $("photoNote");
     const baseCredit =
       scene.imagery === "Basemaps"
-        ? "LINZ Aerial Basemap · CC BY 4.0"
+        ? "© LINZ CC BY 4.0 © Imagery Basemap contributors"
         : scene.imagery === "Swiss"
           ? "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC"
           : scene.imagery === "IGN"
@@ -1553,7 +1556,10 @@ async function start() {
               ? "Otago 2023–24 aerial imagery © Otago Regional Council via LINZ · CC BY 4.0 · " +
                 baseCredit
               : baseCredit;
-            if (scene.imagery === "Basemaps") $("linzCredit").hidden = false;
+            if (scene.imagery === "Basemaps") {
+              $("linzCredit").hidden = !photo;
+              $("eox").hidden = true;
+            }
             movieCredit = credit;
             maps = layers;
             note.textContent =
@@ -1577,23 +1583,35 @@ async function start() {
       } catch (error) {
         if (signal.aborted) note.textContent = maps ? credit : "";
         else if (scene.imagery === "Basemaps") {
-          $("linzCredit").hidden = true;
-          $("eox").hidden = false;
-          const fallback = { ...scene, imagery: "EOX", smallFallback: true };
+          const dunedin = imagery.inDunedin(scene);
+          const fallback = {
+            ...scene,
+            imagery: dunedin ? "LINZ" : "EOX",
+            smallFallback: true,
+          };
           try {
             await imagery.loadAerial(
               dev,
               aerial,
               fallback,
               false,
-              (layers) => {
+              (layers, i, survey) => {
                 maps = layers;
+                $("linzCredit").hidden = true;
+                $("eox").hidden = false;
+                credit = movieCredit =
+                  (survey
+                    ? "Otago 2023–24 aerial imagery © Otago Regional Council via LINZ · CC BY 4.0 · "
+                    : "") +
+                  "EOxCloudless by EOX IT Services GmbH · modified Copernicus Sentinel data 2016 · CC BY 4.0";
                 update();
               },
               signal,
             );
             note.textContent =
-              "LINZ unavailable. Check your key or quota on the location page. Showing EOxCloudless by EOX IT Services GmbH · modified Copernicus Sentinel data 2016 · CC BY 4.0.";
+              "LINZ Basemaps unavailable. Showing " +
+              credit +
+              ". Toggle imagery to retry.";
           } catch {
             if (!signal.aborted)
               note.textContent =

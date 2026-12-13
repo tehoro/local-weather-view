@@ -148,7 +148,14 @@ async function dunedin(dev, texture, scene, progress, signal, tile) {
     signal.throwIfAborted();
     if (!count) continue;
     total += count;
-    upload(dev, texture, layer, canvas);
+    // The nationwide fallback uses a smaller texture than the original survey.
+    if (texture.width < canvas.width) {
+      const reduced = new OffscreenCanvas(texture.width, texture.width);
+      reduced
+        .getContext("2d")
+        .drawImage(canvas, 0, 0, texture.width, texture.width);
+      upload(dev, texture, layer, reduced);
+    } else upload(dev, texture, layer, canvas);
     const scale = n / (8 * 360 * Math.cos(scene.lat * rad));
     maps.splice(
       4 * layer,
@@ -164,13 +171,6 @@ async function dunedin(dev, texture, scene, progress, signal, tile) {
   return failures;
 }
 
-export function linzKey() {
-  try {
-    return localStorage.getItem("local-weather-view.linz");
-  } catch {
-    return null;
-  }
-}
 export async function loadAerial(
   dev,
   texture,
@@ -182,8 +182,6 @@ export async function loadAerial(
   const swiss = scene.imagery === "Swiss",
     french = scene.imagery === "IGN";
   const basemaps = scene.imagery === "Basemaps";
-  const key = basemaps ? linzKey() : null;
-  if (basemaps && !key) throw Error("Missing key");
   const side = basemaps || scene.smallFallback ? 4 : usePack ? 8 : 6,
     width = side * 256;
   const maps = Array(12).fill(0);
@@ -201,7 +199,7 @@ export async function loadAerial(
     if (basemaps && failures >= 10) throw Error("LINZ unavailable");
     const r = await fetch(
       basemaps
-        ? `https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/${z}/${x}/${y}.webp?api=${encodeURIComponent(key)}`
+        ? `https://lwv-linz.neilgordon.workers.dev/aerial/${z}/${x}/${y}.webp`
         : french
           ? `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`
           : !swiss

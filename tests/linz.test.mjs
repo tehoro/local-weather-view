@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../worker/linz.mjs";
+
+const base = "https://lwv-linz.neilgordon.workers.dev/aerial/";
+const tile = "14/16163/10226.webp";
+const site = "https://localweatherview.neilgordon.me";
+const env = { LINZ_API_KEY: "test-secret" };
+function request(path = tile, Origin = site) {
+  return worker.fetch(new Request(base + path, { headers: { Origin } }), env);
+}
+test("LINZ service limits origins, tile coordinates and formats", async () => {
+  assert.equal((await request(tile, "https://other.example")).status, 403);
+  for (const path of [
+    tile + "?url=test",
+    "14/1/2.webp",
+    "17/16163/10226.webp",
+    "14/16163/10226.jpg",
+  ])
+    assert.equal((await request(path)).status, 404);
+});
+test("LINZ returns only imagery and safe headers", async (t) => {
+  const mock = t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url.hostname, "basemaps.linz.govt.nz");
+    assert.equal(url.searchParams.get("api"), env.LINZ_API_KEY);
+    return new Response("tile", {
+      headers: { "content-type": "image/webp", "X-Internal": env.LINZ_API_KEY },
+    });
+  });
+  const result = await request();
+  assert.equal(result.headers.get("access-control-allow-origin"), site);
+  assert.equal(result.headers.get("X-Internal"), null);
+  assert.equal(await result.text(), "tile");
+  mock.mock.mockImplementation(
+    async () => new Response(env.LINZ_API_KEY, { status: 403 }),
+  );
+  assert.equal(await (await request()).text(), "");
+});

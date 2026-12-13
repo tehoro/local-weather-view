@@ -119,12 +119,14 @@
         Under Weather &amp; playback → Playback settings, choose Preload entire forecast
         to download the full timeline for this view even when paused. This can use
         tens of megabytes on the 1 km grid. Recording downloads your selected range first.</p>
-      <p>For optional nationwide aerial photography, enable <a href="https://basemaps.linz.govt.nz/">LINZ Basemaps</a> in the NZ location picker.
-      Your standard key is stored in browser storage for the current site. To remove it choose Forget key.
-      The browser requests up to 48 imagery tiles per load directly from LINZ, which receives the tile locations and your IP address.
-      The viewer applies simulated lighting and snow. <a href="https://www.linz.govt.nz/copyright">© LINZ CC BY 4.0</a> ·
-      <a href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-linz-basemaps-data">Basemap contributors</a>.</p>
-      <p>Central Dunedin uses <a href="https://data.linz.govt.nz/layer/119455-otago-01m-urban-aerial-photos-2023-2024/">Otago 0.1 m Urban Aerial Photos (2023–2024)</a>
+      <p>New Zealand views automatically request up to 48 aerial tiles from
+        <a href="https://basemaps.linz.govt.nz/">LINZ Basemaps</a> through a Cloudflare Worker.
+        The service receives the requested tile locations. No personal API key is needed.
+        The viewer applies simulated lighting and snow.
+        © <a href="https://www.linz.govt.nz/linz-copyright">LINZ CC BY 4.0</a>
+        © <a href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a>.</p>
+      <p>If the service is unavailable, the viewer tries EOX satellite imagery.
+        In central Dunedin the fallback includes <a href="https://data.linz.govt.nz/layer/119455-otago-01m-urban-aerial-photos-2023-2024/">Otago 0.1 m Urban Aerial Photos (2023–2024)</a>
         © Otago Regional Council, captured by Woolpert and distributed by Toitū Te Whenua Land Information New Zealand,
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
         We reprojected, reduced and compressed the photographs for the viewer.
