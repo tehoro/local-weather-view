@@ -1,0 +1,280 @@
+// Native ICON columns are grouped in one-degree bins. Download only those
+// touching a rotated 64 km square around this observer.
+const rad = Math.PI / 180;
+async function unpack(file) {
+  const response = await fetch("weather/" + file + ".bin");
+  if (!response.ok) throw Error("Forecast tile unavailable. Please reload.");
+  return new Response(
+    response.body.pipeThrough(new DecompressionStream("gzip")),
+  ).arrayBuffer();
+}
+const halves = Float32Array.from({ length: 65536 }, (_, i) => {
+  const e = (i >> 10) & 31;
+  return (
+    (i & 32768 ? -1 : 1) *
+    (e ? 1 + (i & 1023) / 1024 : (i & 1023) / 512) *
+    2 ** (e - 15)
+  );
+});
+function solar(t, lat, lon, a, b) {
+  const g =
+    ((2 * Math.PI) / 365) *
+    ((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 - 0.5);
+  const { sin, cos } = Math;
+  const eq =
+    229.18 *
+    (0.000075 +
+      0.001868 * cos(g) -
+      0.032077 * sin(g) -
+      0.014615 * cos(2 * g) -
+      0.040849 * sin(2 * g));
+  const d =
+    0.006918 -
+    0.399912 * cos(g) +
+    0.070257 * sin(g) -
+    0.006758 * cos(2 * g) +
+    0.000907 * sin(2 * g) -
+    0.002697 * cos(3 * g) +
+    0.00148 * sin(3 * g);
+  const h = ((t.getUTCHours() * 60 + eq) / 4 + lon - 180) * rad,
+    l = lat * rad;
+  const east = -cos(d) * sin(h),
+    north = sin(d) * cos(l) - cos(d) * cos(h) * sin(l);
+  return [
+    east * a + north * b,
+    -east * b + north * a,
+    sin(l) * sin(d) + cos(l) * cos(d) * cos(h),
+  ];
+}
+export async function atmosphere(p, manifest, time) {
+  const { lat, lon, step, bearing } = p;
+  const a = Math.sin(bearing * rad),
+    b = Math.cos(bearing * rad),
+    scale = 111.32 * Math.cos(lat * rad);
+  const reach = 35 * (Math.abs(a) + Math.abs(b));
+  const tiles = manifest.tiles.filter((name) => {
+    const [x, y] = name.split("_").map(Number);
+    return (
+      x <= lon + reach / scale &&
+      x + 1 >= lon - reach / scale &&
+      y <= lat + reach / 111 &&
+      y + 1 >= lat - reach / 111
+    );
+  });
+  const bins = new Map();
+  await Promise.all(
+    tiles.map(async (name) => {
+      const [g, f] = await Promise.all([
+        unpack("grid/" + name),
+        unpack(step + "/" + name),
+      ]);
+      const n = g.byteLength / 171;
+      if (!Number.isInteger(n) || f.byteLength !== n * 176)
+        throw Error("Unexpected weather tile size");
+      const coords = new Float32Array(g, 0, 2 * n),
+        heights = new Int16Array(g, 8 * n, n),
+        land = new Uint8Array(g, 10 * n, n),
+        levels = new Uint16Array(g.slice(11 * n)),
+        surface = new Uint16Array(f, 0, n * 8),
+        cloud = new Uint8Array(f, 16 * n);
+      for (let i = 0; i < n; i++) {
+        const e = (coords[i + n] - lon) * scale,
+          v = (coords[i] - lat) * 111.16,
+          x = e * a + v * b,
+          y = -e * b + v * a;
+        if (Math.abs(x) > 35 || Math.abs(y) > 35) continue;
+        const key = Math.floor(x) * 100 + Math.floor(y);
+        if (!bins.has(key)) bins.set(key, []);
+        bins
+          .get(key)
+          .push({
+            x,
+            y,
+            i,
+            n,
+            z: heights[i],
+            land: land[i],
+            levels,
+            cloud,
+            s: Array.from({ length: 8 }, (_, j) => halves[surface[j * n + i]]),
+          });
+      }
+    }),
+  );
+  function nearest(x, y, all = false) {
+    let best = null,
+      d = 1.5,
+      points = [];
+    for (let X = Math.floor(x) - 1; X <= Math.floor(x) + 1; X++)
+      for (let Y = Math.floor(y) - 1; Y <= Math.floor(y) + 1; Y++) {
+        const group = bins.get(X * 100 + Y);
+        if (!group) continue;
+        for (const c of group) {
+          const r = (x - c.x) ** 2 + (y - c.y) ** 2;
+          if (r < d) {
+            best = c;
+            d = r;
+          }
+          if (all && r < 2.25) points.push([c, r]);
+        }
+      }
+    return all ? points.sort((u, v) => u[1] - v[1]).slice(0, 3) : best;
+  }
+  const center = nearest(0, 0);
+  if (!center || Math.hypot(center.x, center.y) > 0.94)
+    throw Error("Choose a camera inside the ICON-CH1 coverage outline.");
+  const target = nearest(8.45, 0) || center;
+  const size = 4096,
+    raw = new Uint8Array(size * (242 + 12)),
+    ground = new DataView(raw.buffer, 242 * size);
+  function plane(j, i, value) {
+    const v = Math.fround(Math.max(0, value));
+    const bits =
+      v < 0.00006103515625
+        ? Math.round(v * 16777216)
+        : ((new Uint32Array(new Float32Array([v]).buffer)[0] + 4096) >>> 13) -
+          114688;
+    ground.setUint16((j * size + i) * 2, bits, true);
+  }
+  const decoded = Float32Array.from({ length: 256 }, (_, i) =>
+    Math.expm1(i / 20),
+  );
+  function column(c) {
+    if (c.profile) return c.profile;
+    const { n, i, levels, cloud } = c;
+    const q = new Float32Array(242);
+    let k = 79;
+    for (let l = 0; l < 121; l++) {
+      const z = l <= 80 ? l * 100 : 8000 + (l - 80) * 200;
+      if (z < c.z) continue;
+      while (k > 0 && levels[k * n + i] < z) k--;
+      const lo = Math.min(79, k + 1),
+        h = levels[lo * n + i],
+        w = Math.max(
+          0,
+          Math.min(1, (z - h) / Math.max(1, levels[k * n + i] - h)),
+        );
+      for (let j = 0; j < 2; j++)
+        q[2 * l + j] =
+          (1 - w) * decoded[cloud[(lo + 80 * j) * n + i]] +
+          w * decoded[cloud[(k + 80 * j) * n + i]];
+    }
+    return (c.profile = q);
+  }
+  const cells = [],
+    weights = [];
+  let partial = false;
+  for (let i = 0; i < size; i++) {
+    const x = (i % 64) - 32,
+      y = (i >> 6) - 32;
+    const near = nearest(x, y, true);
+    if (!near.length || near[0][1] > 1.45) {
+      partial = true;
+      continue;
+    }
+    const c = (cells[i] = near[0][0]);
+    const profile = new Float32Array(242);
+    let sum = 0,
+      cover = 0;
+    for (const [other, r] of near) {
+      const w = 1 / (r + 0.002);
+      sum += w;
+      cover += other.s[4] * w;
+      const q = column(other);
+      for (let j = 0; j < 242; j++) profile[j] += w * q[j];
+    }
+    for (let j = 0; j < 242; j++)
+      raw[(j >> 1) * 8192 + i * 2 + (j & 1)] = Math.min(
+        255,
+        Math.round(Math.log1p(profile[j] / sum) * 20),
+      );
+    plane(0, i, cover / sum / 100);
+    plane(5, i, c.z / 1000);
+  }
+  // Infer a snow transition only with separated snow-covered and clear terrain.
+  for (let i = 0; i < size; i++) {
+    if (!cells[i]?.land) continue;
+    let s = 0,
+      ns = 0,
+      d = 0,
+      nd = 0;
+    for (
+      let y = Math.max(0, (i >> 6) - 4);
+      y <= Math.min(63, (i >> 6) + 4);
+      y++
+    )
+      for (
+        let x = Math.max(0, (i % 64) - 4);
+        x <= Math.min(63, (i % 64) + 4);
+        x++
+      ) {
+        const c = cells[y * 64 + x];
+        if (!c?.land) continue;
+        if (c.s[5] >= 5) {
+          s += c.z;
+          ns++;
+        } else if (c.s[5] <= 0.5) {
+          d += c.z;
+          nd++;
+        }
+      }
+    if (ns >= 7 && nd >= 7 && s / ns - d / nd > 300)
+      weights[i] = (s / ns + d / nd) / 2000;
+  }
+  for (let i = 0; i < size; i++) {
+    if (!cells[i]?.land) continue;
+    let sum = 0,
+      n = 0;
+    for (
+      let y = Math.max(0, (i >> 6) - 4);
+      y <= Math.min(63, (i >> 6) + 4);
+      y++
+    )
+      for (
+        let x = Math.max(0, (i % 64) - 4);
+        x <= Math.min(63, (i % 64) + 4);
+        x++
+      ) {
+        const h = weights[y * 64 + x];
+        if (h) {
+          sum += h;
+          n++;
+        }
+      }
+    if (n) {
+      const w = Math.min(1, n / 40);
+      plane(1, i, (w * sum) / n);
+      plane(2, i, w);
+    }
+  }
+  const swath = { cells: [], z: [], amount: [[], []] },
+    indices = new Map();
+  for (let j = 0; j < 3600; j++)
+    for (const r of [0, 2, 4, 6, 8.45]) {
+      const angle = (bearing - j * 0.1) * rad,
+        c = nearest(r * Math.cos(angle), r * Math.sin(angle));
+      if (!indices.has(c)) {
+        indices.set(c, indices.size);
+        swath.z.push(c?.z ?? "—");
+        swath.amount[0].push(c?.s[6] ?? NaN);
+        swath.amount[1].push(c?.s[7] ?? NaN);
+      }
+      swath.cells.push(indices.get(c));
+    }
+  const [temp, u, v, depth, , , before, after] = center.s;
+  return {
+    raw,
+    partial,
+    modelHeights: [center.z, target.z],
+    sun: [solar(time, lat, lon, a, b)],
+    swath,
+    weather: [
+      [Math.max(0, after - before), temp, u * a + v * b, -u * b + v * a, depth],
+    ],
+    snow: [
+      [center, target].map(
+        (c) => c.s[4].toFixed(0) + "% · " + c.s[3].toFixed(1) + " cm",
+      ),
+    ],
+  };
+}

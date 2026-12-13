@@ -35,10 +35,16 @@ Y, X = np.indices((64, 64))
 tgt = np.c_[X.ravel() - 32, Y.ravel() - 32]
 tr = Delaunay(np.c_[g["X"], g["Y"]])
 ids = tr.find_simplex(tgt)
-assert ids.min() >= 0
+missing = ids < 0
+if missing.any():
+    if not __import__("os").environ.get("LWV_LOCATION"):
+        raise ValueError("Incomplete weather grid")
+    Path("partial").touch()
+    ids[missing] = 0
 t = tr.transform[ids]
 w = np.einsum("ijk,ik->ij", t[:, :2], tgt - t[:, 2])
 w = np.c_[w, 1 - w.sum(1)]
+w[missing] = 0
 
 
 def grid(c):
@@ -66,6 +72,7 @@ def field(k):
     snow = read(f"SNOWC{k:02}")[0] / 100
     base = np.einsum("ij,ij->i", snow[tr.simplices[ids]], w).reshape(64, 64)
     surf = np.concatenate([base[None], np.load(f"lines{k}.npy")]).astype("f2")
+    surf[:, missing.reshape(64, 64)] = 0
     assert np.isfinite(out).all() and np.isfinite(surf).all()
     raw = (
         np.round(np.log1p(np.maximum(0, out) * 1e4) * 20)

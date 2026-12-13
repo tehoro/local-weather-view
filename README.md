@@ -1,5 +1,9 @@
 # Local Weather View
 
+**[Explore the public map](https://tehoro.github.io/local-weather-view/)** · [How it works and how to run the current forecast selector](docs/selector.md)
+
+Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Open a view, change the hour and copy a link to share the camera position. The public map uses the archived forecast for 13 December 2026.
+
 Look towards the Eiger from Grindelwald or the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.
 
 [Download Grindelwald · Eiger](https://github.com/tehoro/local-weather-view/releases/download/v0.2.1/local-weather-view-grindelwald.html) · [Download Zermatt · Matterhorn](https://github.com/tehoro/local-weather-view/releases/download/v0.2.1/local-weather-view-zermatt.html) · [Architecture and experiments](docs/architecture.md)
@@ -12,7 +16,7 @@ Open the saved HTML in a WebGPU-capable browser with hardware acceleration. The 
 
 **Archived forecast** for Sunday 13 December 2026, 08:00–18:00 CET. Each file has a fixed camera location and eleven hours from the 00 UTC ICON-CH1-EPS control run. The forecast does not update. Close flakes illustrate village snowfall over the preceding hour. Clouds and distant snow use instantaneous fields along each ray. Terrain detail is highest around the summit. The 1 km model cannot resolve snow on individual rock faces. This simulation omits buildings, trees, rain shafts and graupel.
 
-## Run locally
+## Run the original Zermatt example locally
 
 Use Node 24 and Python 3. The viewer has no package dependencies.
 
@@ -26,13 +30,13 @@ Visit [the local site](http://127.0.0.1:18746/) or open `dist/local-weather-view
 
 For the optional browser test, install playwright-core locally with `npm install --no-save --no-package-lock playwright-core`. With Chrome installed, the server running and the offline build ready, run `node tests/browser.cjs` in another terminal.
 
-## On-demand trial
+## On-demand forecasts
 
-The static site defaults to Zermatt. The optional [Grindelwald generator](docs/architecture.md#local-grindelwald-trial) can retrieve a selected run and build a standalone view on the first local browser request. A fresh run can require hundreds of megabytes per hour on the server. No background downloader runs.
+The [local map selector](docs/selector.md#current-forecasts-on-your-own-machine) loads recent forecast hours on request. The optional [Grindelwald generator](docs/architecture.md#local-grindelwald-trial) can retrieve a selected run and build a standalone view on the first local browser request. A fresh run can require hundreds of megabytes per hour on the server. No background downloader runs.
 
 ## Roadmap
 
-1. Reduce cold-start transfers and generalise the two viewpoints to arbitrary Swiss locations.
+1. Reduce cold-start transfers and evaluate versioned public forecast updates.
 2. Open a Local View from a [Weather Explorer](https://weatherexplorer.neilgordon.me/) map selection. Keep the viewer usable independently.
 3. Add automatic hourly playback through a day, then optional movie export with forecast timestamps.
 4. Add regional providers as suitable open model and terrain data become available.

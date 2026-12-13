@@ -9,7 +9,7 @@ from scipy.spatial import cKDTree
 from probe import messages
 import eccodes as ec
 from geo import steps, cycle
-from scene_geo import lat, lon, a, b, distance
+from scene_geo import lat, lon, a, b, distance, point
 
 
 def solar(t):
@@ -95,7 +95,7 @@ def stamp(t):
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-base = int(Path("../../terrain/base.txt").read_text())
+base = point["base"] if point else int(Path("../../terrain/base.txt").read_text())
 config = dict(
     id="grindelwald",
     place="Grindelwald",
@@ -115,6 +115,17 @@ config = dict(
     patch=dict(width=4096, height=2048, dx=0.002, x=500, y=1024),
     defaultHour=min(1, len(steps) - 1),
 )
+if point:
+    config.update(point)
+    config.update(
+        id="selector",
+        place=f"{lat:.5f}°, {lon:.5f}°",
+        target="Initial view",
+        pitch=point["pitch"],
+        fov=66,
+        defaultHour=0,
+        partial=Path("partial").exists(),
+    )
 weather = []
 snow = []
 for j, k in enumerate(steps):

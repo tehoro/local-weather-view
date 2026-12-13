@@ -18,7 +18,7 @@ import os
 scale = 77.45
 steps = range(7, 18)
 cycle = "2026121300"
-if os.getenv("LWV_SCENE") == "grindelwald":
+if os.getenv("LWV_SCENE") in ("grindelwald", "selector"):
     from scene_geo import lat, lon, a, b, scale as scale
 
     steps = list(map(int, os.environ["LWV_STEPS"].split(",")))

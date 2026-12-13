@@ -1,0 +1,93 @@
+import { atmosphere } from "./weather.js";
+import { terrain } from "./terrain.js";
+const status = (text) => (document.querySelector("#msg").textContent = text);
+async function start() {
+  if (!navigator.gpu || !(await navigator.gpu.requestAdapter()))
+    throw Error(
+      "WebGPU is unavailable. Use a browser with hardware acceleration, such as Chrome.",
+    );
+  const url = new URL(location.href),
+    q = url.searchParams;
+  const manifest = await (await fetch("weather/manifest.json")).json();
+  const p = {
+    name: (q.get("name") || "Map point").slice(0, 76),
+    lat: Number(q.get("lat")),
+    lon: Number(q.get("lon")),
+    bearing: Number(q.get("axis")),
+    fine: q.get("fine") !== "0",
+    step: Number(q.get("step")),
+    run: manifest.run,
+  };
+  if (!(
+    p.lat >= 42 &&
+    p.lat <= 51 &&
+    p.lon >= -1 &&
+    p.lon <= 18 &&
+    p.bearing >= 0 &&
+    p.bearing <= 360 &&
+    manifest.steps.includes(p.step)
+  ))
+    throw Error("Choose a location and an available hour on the map.");
+  const run = new Date(
+    Date.UTC(
+      +p.run.slice(0, 4),
+      +p.run.slice(4, 6) - 1,
+      +p.run.slice(6, 8),
+      +p.run.slice(8),
+    ),
+  );
+  const time = new Date(+run + p.step * 3600000);
+  const stamp = (d) => d.toISOString().replace(".000Z", "Z");
+  document.title = "Local Weather View · " + p.name;
+  document.querySelector("h1").textContent = document.title;
+  status("Reading nearby ICON-CH1 columns…");
+  const air = await atmosphere(p, manifest, time);
+  status("Building the terrain…");
+  const land = await terrain(p, status);
+  globalThis.localPack = {
+    id: "pages",
+    request: p,
+    place: p.name,
+    target: "Initial view",
+    lat: p.lat,
+    lon: p.lon,
+    model: "icon-ch1",
+    zone: "Europe/Zurich",
+    run: stamp(run),
+    times: [stamp(time)],
+    defaultHour: 0,
+    steps: manifest.steps,
+    bearing: p.bearing,
+    pitch: land.pitch,
+    fov: land.preset ? (land.patch ? 49 : 43) : 66,
+    base: land.base,
+    eye: land.base + 4,
+    modelHeights: air.modelHeights,
+    patch: land.patch,
+  };
+  document.querySelector("header .muted").textContent =
+    "Archived ICON-CH1 · " +
+    stamp(run).slice(0, 13).replace("T", " ") +
+    " UTC run · " +
+    (land.preset
+      ? "Swiss terrain · 2 m source"
+      : land.detail
+        ? "Detailed terrain"
+        : p.fine
+          ? "Regional terrain (detail unavailable)"
+          : "Regional terrain") +
+    (air.partial ? " · Partial model coverage" : "");
+  document.getElementById("eye").textContent = land.base + 4 + " m";
+  Object.assign(globalThis, {
+    sun: air.sun,
+    swath: air.swath,
+    weather: air.weather,
+    snow: air.snow,
+    localData: { peak: land.peak, alps: land.alps, h0: air.raw.buffer },
+  });
+  status("Drawing the view…");
+  await import("./app.js");
+}
+start().catch((e) =>
+  status(e.message + " Return to the map to try another view."),
+);

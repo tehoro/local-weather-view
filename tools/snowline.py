@@ -20,13 +20,12 @@ d = {
 x = (d["tlon"] - lon) * scale
 y = (d["tlat"] - lat) * 111.16
 Y, X = np.mgrid[-325:326, -325:326]
-ix = (
-    cKDTree(np.c_[x * a + y * b, -x * b + y * a])
-    .query(np.c_[X.ravel(), Y.ravel()])[1]
-    .reshape(X.shape)
+dist, ix = cKDTree(np.c_[x * a + y * b, -x * b + y * a]).query(
+    np.c_[X.ravel(), Y.ravel()]
 )
+ix = ix.reshape(X.shape)
 z = d["h"][ix]
-valid = (d["lsm"][ix] > 0.5) & (z >= 0) & (z < 7000)
+valid = (dist.reshape(X.shape) < 1.5) & (d["lsm"][ix] > 0.5) & (z >= 0) & (z < 7000)
 
 
 def avg(a):

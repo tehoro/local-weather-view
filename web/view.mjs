@@ -1,5 +1,8 @@
 // The same URL contract works from a GitHub project path or an Explore tab.
-export const scene = typeof bundle === "undefined" ? archive() : bundle.scene;
+export const scene =
+  typeof bundle === "undefined"
+    ? (globalThis.localPack ?? archive())
+    : bundle.scene;
 function archive() {
   return {
     place: "Zermatt",

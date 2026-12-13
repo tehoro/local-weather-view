@@ -2,7 +2,7 @@
 
 ## What runs today
 
-The static site and single HTML build use the same shader, camera and archived fields. No backend, account or scheduled data transfer is required. The only GitHub workflow checks the code and builds the file.
+See [the map selector](selector.md) for the deployed GitHub Pages archive and the local server for current forecasts. Both share the WebGPU renderer with the standalone files. The original fixed-view experiments and proposed cloud service are described below.
 
 The browser combines regional terrain, a fine summit patch, texture noise and hourly weather. For each hour the packer resamples 80 native levels onto a 64 × 64 × 121 volume. Each voxel contains two logarithmically encoded bytes for weighted cloud liquid plus ice and for airborne snow. Six 64 × 64 half-precision surface planes follow. The surface data support snow shading with elevation, snow cover and snow water equivalent. Animated nearby flakes are a separate visual cue. The compressed arrays are rendering inputs and cannot reconstruct the original model fields.
 
@@ -12,7 +12,7 @@ A Local View tab could pass the selected coordinates and valid time to a separat
 
 [Zermatt at 16:00 CET](http://127.0.0.1:18746/?lat=46.0195&lon=7.7484&model=icon-ch1&run=2026-12-13T00:00:00Z&time=2026-12-13T15:00:00Z&bearing=235.3767&pitch=14.324&fov=43)
 
-Coordinates are decimal degrees. Bearing is clockwise from north. Pitch and field of view are degrees. Run and valid time are UTC. The archive rejects unsupported coordinates, runs and hours. A future provider should resolve an automatic selection to an explicit run before sharing or starting playback. Hold that run and camera fixed across the sequence. Mark missing hours and distinguish any interpolated frames from forecast samples.
+Coordinates are decimal degrees. Bearing is clockwise from north. Pitch and field of view are degrees. Run and valid time are UTC. The original Zermatt file rejects unsupported coordinates, runs and hours. A future provider should resolve an automatic selection to an explicit run before sharing or starting playback. Hold that run and camera fixed across the sequence. Mark missing hours and distinguish any interpolated frames from forecast samples.
 
 ## Proposed on-demand path
 

@@ -42,6 +42,56 @@ const zoneAt = (t) =>
   })
     .formatToParts(new Date(t))
     .find((p) => p.type === "timeZoneName").value;
+const live = scene.request;
+const hosted = scene.id === "pages";
+const steps = scene.steps ?? Array.from({ length: 33 }, (_, i) => i + 1);
+const timeline = document.createElement("select");
+function viewLink(step) {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries({
+    step,
+    bearing: az.toFixed(4),
+    pitch: pitch.toFixed(3),
+    fov: fov.toFixed(2),
+  }))
+    url.searchParams.set(key, value);
+  return url.href;
+}
+if (live) {
+  $("scrub").style.display = "none";
+  $("hours").style.display = "none";
+  timeline.setAttribute("aria-label", "Forecast hour");
+  timeline.style.cssText = "flex:1;min-width:0;max-width:320px";
+  for (const k of steps) {
+    const date = new Date(Date.parse(scene.run) + 3600000 * k);
+    timeline.add(
+      new Option(
+        new Intl.DateTimeFormat("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: scene.zone,
+          timeZoneName: "short",
+        }).format(date),
+        k,
+      ),
+    );
+  }
+  timeline.value = live.step;
+  timeline.onchange = () => hour(+timeline.value - live.step);
+  $("hours").after(timeline);
+
+  $("back").onclick = () =>
+    sessionStorage.setItem("viewpoint", JSON.stringify(live));
+  document.querySelector("header .muted").textContent +=
+    " · " +
+    new Date(scene.times[0]).toLocaleDateString("en-GB", {
+      dateStyle: "medium",
+      timeZone: scene.zone,
+    });
+}
 const buttons = sun.map((_, i) => {
   const b = document.createElement("button");
   b.textContent = new Intl.DateTimeFormat("en-GB", {
@@ -66,6 +116,7 @@ $("pause").onclick = () => {
   update();
 };
 function snowText(n) {
+  if (!Number.isFinite(n)) return "—";
   return n > 0 && n < 0.001 ? "&lt;0.001" : Math.max(0, n).toFixed(3);
 }
 function sync() {
@@ -94,6 +145,8 @@ function sync() {
         : amount > 0
           ? "Trace of village snowfall"
           : "No village snowfall this hour";
+  if (live)
+    $("label").textContent = $("label").textContent.replace("village", "local");
   animate();
   az = ((az % 360) + 360) % 360;
   pitch = clamp(pitch, -24, 77);
@@ -102,8 +155,10 @@ function sync() {
     buttons[h].textContent + " " + zoneAt(scene.times[h]);
   $("scrub").value = h;
   buttons.forEach((b, i) => b.setAttribute("aria-current", i === h));
-  $("prev").disabled = !h;
-  $("next").disabled = h === sun.length - 1;
+  $("prev").disabled = live ? !steps.includes(live.step - 1) : !h;
+  $("next").disabled = live
+    ? !steps.includes(live.step + 1)
+    : h === sun.length - 1;
   const offset = (Math.round(az * 10) % 3600) * 5;
   const ids = swath.cells.slice(offset, offset + 5);
   const row = (key, items) =>
@@ -120,7 +175,13 @@ function sync() {
     " " +
     zoneAt(scene.times[h]);
   $("transect").innerHTML =
-    row("Distance", ["Village", "2 km", "4 km", "6 km", "8.45 km"]) +
+    row("Distance", [
+      live ? "Camera" : "Village",
+      "2 km",
+      "4 km",
+      "6 km",
+      "8.45 km",
+    ]) +
     row(
       "Model height",
       ids.map((i) => swath.z[i] + " m"),
@@ -131,7 +192,11 @@ function sync() {
     ) +
     row(
       "Since " + formatTime(scene.run),
-      ids.map((i) => swath.amount[h + 1][i].toFixed(2)),
+      ids.map((i) =>
+        Number.isFinite(swath.amount[h + 1][i])
+          ? swath.amount[h + 1][i].toFixed(2)
+          : "—",
+      ),
     );
   $("angle").textContent =
     az.toFixed(1) +
@@ -154,7 +219,7 @@ function sync() {
     " m) " +
     snow[h][0] +
     " / " +
-    scene.target +
+    (live ? "8.45 km along initial bearing" : scene.target) +
     " (" +
     scene.modelHeights[1] +
     " m) " +
@@ -198,7 +263,52 @@ async function draw() {
   }
   running = false;
 }
+async function stepView(n) {
+  const step = live.step + n;
+  if (!steps.includes(step)) return;
+  if (hosted) {
+    sessionStorage.setItem("viewpoint", JSON.stringify({ ...live, step }));
+    location.href = viewLink(step);
+    return;
+  }
+  busy = true;
+  const request = { ...live, step };
+  const status = $("stats");
+  const showStatus = (s) => {
+    $("msg").textContent = s;
+  };
+  try {
+    showStatus("Checking available forecasts…");
+    const runs = await (await fetch("/runs")).json();
+    if (!runs.some((r) => r.run === live.run && r.steps.includes(step)))
+      throw Error("Hour unavailable for this run. Choose another run or time.");
+    let job = await (
+      await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+      })
+    ).json();
+    const key = job.key;
+    while (job.state === "loading") {
+      showStatus(job.message + "…");
+      await new Promise((r) => setTimeout(r, 850));
+      job = await (await fetch("/status/" + key)).json();
+    }
+    if (job.state !== "ready") throw Error(job.error || job.message);
+    sessionStorage.setItem("viewpoint", JSON.stringify(request));
+    location.href =
+      "/v/" + key + "/?" + new URLSearchParams({ bearing: az, pitch, fov });
+  } catch (e) {
+    busy = false;
+    timeline.value = live.step;
+    showStatus("");
+    status.textContent = e.message;
+    update();
+  }
+}
 function hour(n) {
+  if (live && !busy && n) return stepView(n);
   if (!busy) {
     h = clamp(n, 0, sun.length - 1);
     update();
@@ -279,9 +389,19 @@ cv.onwheel = (e) => {
 };
 addEventListener("resize", () => update(true));
 async function raw(name) {
+  if (hosted && globalThis.localData[name]) return globalThis.localData[name];
   let bytes;
   if (typeof bundle === "undefined") {
-    const response = await fetch("examples/zermatt/" + name + ".gz");
+    const prefix = hosted
+      ? "./"
+      : !live
+        ? "examples/zermatt/"
+        : name === "noise"
+          ? "/"
+          : name === "h0"
+            ? ""
+            : "/terrain/" + scene.mapId + "/";
+    const response = await fetch(prefix + name + ".gz");
     if (!response.ok) throw Error("Cannot load " + name);
     bytes = await response.blob();
   } else
@@ -307,7 +427,9 @@ async function start() {
   }
   $("share").hidden = location.protocol === "file:";
   $("share").onclick = async () => {
-    const url = shareURL(location.href, { az, pitch, fov, h });
+    const url = hosted
+      ? viewLink(live.step)
+      : shareURL(location.href, { az, pitch, fov, h });
     try {
       await navigator.clipboard.writeText(url);
       $("stats").textContent = "View link copied.";

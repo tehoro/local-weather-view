@@ -1,0 +1,173 @@
+// Mapterhorn Terrarium WebP. Sample only tiles intersecting the visible DEMs.
+const rad = Math.PI / 180;
+async function tile(z, x, y) {
+  const r = await fetch(
+    "https://tiles.mapterhorn.com/" + z + "/" + x + "/" + y + ".webp",
+  );
+  if (!r.ok) throw Error("Elevation unavailable");
+  const img = await createImageBitmap(await r.blob(), {
+    colorSpaceConversion: "none",
+  });
+  const canvas = new OffscreenCanvas(512, 512),
+    ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  img.close();
+  const pixels = ctx.getImageData(0, 0, 512, 512).data;
+  const values = new Float32Array(512 * 512);
+  for (let i = 0; i < values.length; i++)
+    values[i] =
+      pixels[i * 4] * 256 + pixels[i * 4 + 1] + pixels[i * 4 + 2] / 256 - 32768;
+  return values;
+}
+async function raster(p, z, patch, progress) {
+  const { width, height, dx, x, y } = patch;
+  const angle = p.bearing * rad,
+    a = Math.sin(angle),
+    b = Math.cos(angle),
+    m = 512 * 2 ** z;
+  const scale = m / (360 * 111.32 * Math.cos(p.lat * rad));
+  const ox = m * (0.5 + p.lon / 360) - 0.5;
+  // Interpolate Mercator northing at 100 m intervals.
+  const table = Float64Array.from(
+    { length: 641 },
+    (_, i) =>
+      m *
+        (0.5 -
+          Math.asinh(Math.tan((p.lat + (i - 320) / 1111.6) * rad)) /
+            (2 * Math.PI)) -
+      0.5,
+  );
+  const north = (h) => {
+    const v = 320 + h * 10,
+      k = Math.floor(v);
+    return table[k] + (table[k + 1] - table[k]) * (v - k);
+  };
+  const keys = new Set(),
+    data = new Map();
+  for (let i = 0; i <= height; i += 32)
+    for (let j = 0; j <= width; j += 32) {
+      const u = (j - x) * dx,
+        v = (i - y) * dx;
+      const px = ox + (u * a - v * b) * scale,
+        py = north(u * b + v * a);
+      for (const s of [-1, 1])
+        for (const t of [-1, 1])
+          keys.add(
+            (Math.floor(px + s * 36 * dx * scale) >> 9) * 65536 +
+              (Math.floor(py + t * 36 * dx * scale) >> 9),
+          );
+    }
+  const tasks = Array.from(keys);
+  let error;
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      while (tasks.length && !error) {
+        const key = tasks.pop();
+        try {
+          data.set(key, await tile(z, Math.floor(key / 65536), key % 65536));
+          progress(
+            (z > 11 ? "Detailed" : "Regional") +
+              " terrain · " +
+              data.size +
+              " of " +
+              keys.size,
+          );
+        } catch (e) {
+          error = e;
+        }
+      }
+    }),
+  );
+  if (error) throw error;
+  const sample = (xx, yy) =>
+    data.get((xx >> 9) * 65536 + (yy >> 9))[(yy & 511) * 512 + (xx & 511)];
+  const out = new Int16Array(width * height);
+  for (let i = 0; i < height; i++) {
+    const v = (i - y) * dx;
+    for (let j = 0; j < width; j++) {
+      const u = (j - x) * dx,
+        px = ox + (u * a - v * b) * scale,
+        py = north(u * b + v * a);
+      const ix = Math.floor(px),
+        iy = Math.floor(py),
+        fx = px - ix,
+        fy = py - iy;
+      const h =
+        (1 - fy) * ((1 - fx) * sample(ix, iy) + fx * sample(ix + 1, iy)) +
+        fy * ((1 - fx) * sample(ix, iy + 1) + fx * sample(ix + 1, iy + 1));
+      out[i * width + j] = Math.round(Math.min(5200, Math.max(0, h)));
+    }
+  }
+  return out;
+}
+function deltas(data, width, base = 0) {
+  for (let i = data.length - 1; i >= 0; i--)
+    data[i] -= i % width ? data[i - 1] : base;
+  return data.buffer;
+}
+export async function terrain(p, progress) {
+  if (p.fine) {
+    const z = p.lat === 46.0195 && p.lon === 7.7484 && p.bearing === 235;
+    const g = p.lat === 46.624 && p.lon === 8.041 && p.bearing === 208;
+    if (z || g) {
+      const load = async (name) => {
+        const r = await fetch(
+          (z ? "zermatt/" : "grindelwald/") + name + ".bin",
+        );
+        if (!r.ok) throw Error("Preset unavailable");
+        return new Response(
+          r.body.pipeThrough(new DecompressionStream("gzip")),
+        ).arrayBuffer();
+      };
+      try {
+        const [alps, peak] = await Promise.all([load("alps"), load("peak")]);
+        return {
+          alps,
+          peak,
+          base: z ? 1605 : 1048,
+          patch: z
+            ? null
+            : { width: 4096, height: 2048, x: 500, y: 1024, dx: 0.002 },
+          pitch: z ? 14.324 : 22,
+          detail: true,
+          preset: true,
+        };
+      } catch {
+        progress("Loading terrain tiles…");
+      }
+    }
+  }
+  const region = { width: 2048, height: 2048, x: 1024, y: 1024, dx: 0.018 };
+  const coarse = await raster(p, 11, region, progress);
+  let patch = { width: 4096, height: 2048, x: 500, y: 1024, dx: 0.002 };
+  let fine;
+  if (p.fine) {
+    progress("Loading detailed terrain…");
+    try {
+      fine = await raster(p, 15, patch, progress);
+    } catch {
+      progress("Using regional terrain…");
+    }
+  }
+  const detail = !!fine;
+  if (!fine) {
+    patch = region;
+    fine = coarse.slice();
+  }
+  const base = fine[patch.y * patch.width + patch.x];
+  let horizon = -90;
+  for (let i = 5; i < 970; i++)
+    horizon = Math.max(
+      horizon,
+      Math.atan2(coarse[1024 * 2048 + 1024 + i] - base - 4, i * 18) / rad,
+    );
+  const pitch = Math.max(3, Math.min(48, horizon - 5));
+  return {
+    alps: deltas(coarse, 2048),
+    peak: deltas(fine, patch.width, base),
+    patch,
+    base,
+    pitch,
+    detail,
+  };
+}

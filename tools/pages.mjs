@@ -1,0 +1,92 @@
+import {
+  existsSync,
+  mkdirSync,
+  copyFileSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+const root = "dist/site/";
+mkdirSync(root, { recursive: true });
+const text = (f) => readFileSync(f, "utf8"),
+  put = (f, t) => writeFileSync(root + f, t);
+for (const path of [
+  "web/app.js",
+  "web/view.mjs",
+  "web/ray.wgsl",
+  "web/examples/zermatt/noise.gz",
+  "pages/view.js",
+  "pages/weather.js",
+  "pages/terrain.js",
+  "selector/area.json",
+  "selector/selector.js",
+  "selector/style.css",
+  "node_modules/leaflet/dist/leaflet.css",
+  "node_modules/leaflet/dist/leaflet.js",
+  "LICENSE",
+])
+  copyFileSync(path, root + path.split("/").at(-1));
+put("leaflet-license.txt", text("node_modules/leaflet/LICENSE"));
+put(".nojekyll", "");
+put(
+  "weather/README.txt",
+  "Source: MeteoSwiss. Derived ICON-CH1-EPS control fields for 13 December 2026 00 UTC. https://opendatadocs.meteoswiss.ch/general/terms-of-use",
+);
+for (const [name, path] of [
+  ["zermatt", "web/examples/zermatt"],
+  ["grindelwald", ".cache/maps/46.62400_8.04100_208_1"],
+]) {
+  if (existsSync(path + "/peak.gz")) {
+    mkdirSync(root + name, { recursive: true });
+    for (const file of ["peak", "alps"])
+      copyFileSync(
+        path + "/" + file + ".gz",
+        root + name + "/" + file + ".bin",
+      );
+  }
+}
+const credit = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
+put(
+  "index.html",
+  text("selector/index.html")
+    .replace("<body>", "<body data-hosted>")
+    .replaceAll('="/', '="./')
+    .replace("Terrain ©swisstopo and Copernicus GLO-30", "Terrain " + credit)
+    .replace(
+      "Use 2 m Swiss terrain where available",
+      "Detailed terrain where available",
+    )
+    .replace(
+      /<small>Only the selected[\s\S]*?<\/small>/,
+      "<small>Archived forecast for 13 December 2026. The browser loads nearby tiles for the selected hour. Requires WebGPU. Switch off detailed terrain for a faster first view.</small>",
+    ),
+);
+put(
+  "view.html",
+  text("web/index.html")
+    .replace(
+      "<header>",
+      '<a href="./" id="back">← Choose location and hour</a><header>',
+    )
+    .replace("Zermatt village", "Camera")
+    .replaceAll("Zermatt", "Selected location")
+    .replaceAll("Matterhorn", "Initial view")
+    .replace("1,609 m", '<span id="eye"></span>')
+    .replace("nearest village", "nearest model")
+    .replace("eleven forecast hours", "forecast")
+    .replace(
+      /using the Weather Explorer method.[\s\S]*?Initial view\./,
+      "estimated from neighbouring model cells. Terrain detail varies by region.",
+    )
+    .replace(
+      /<a href="https:\/\/www.swisstopo[\s\S]*?all rights reserved\. ·/,
+      credit +
+        " · " +
+        text("web/index.html").match(
+          /<a href="https:\/\/www.swisstopo[\s\S]*?all rights reserved\. ·/,
+        )[0],
+    )
+    .replace(
+      /<script src="examples[\s\S]*?<\/body>/,
+      '<script type="module" src="./view.js"></script></body>',
+    ),
+);

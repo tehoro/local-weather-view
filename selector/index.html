@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Explore · Local Weather View</title>
+<link rel="stylesheet" href="/leaflet.css"><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><button id="extent">ICON-CH1 coverage ↗</button></header>
+<main>
+<section>
+<h1>Choose a viewpoint</h1>
+<p>Find a place or click the map to position the camera.</p>
+<form id="lookup"><label for="query">Place or coordinates</label><div class="flex"><input id="query" placeholder="Zermatt or 46.02, 7.75" autocomplete="off" required maxlength="80"><button>Search</button></div></form>
+<div id="results" aria-live="polite"></div>
+<div id="shortcuts"><button data-site="0">Grindelwald</button><button data-site="1">Zermatt</button><button data-site="2">Chamonix</button></div>
+<div class="position"><b id="place"></b><span id="coords"></span></div>
+<div class="flex"><label for="bearing">Direction</label><output id="angle"></output><button id="aim">Aim on map</button></div>
+<input type="range" id="bearing" min="0" max="359" step="1">
+<label for="run">Model run · UTC</label><select id="run"><option>Checking MeteoSwiss…</option></select>
+<label for="step">Forecast · Central European time</label><select id="step"></select>
+<label class="check"><input type="checkbox" id="fine" checked>Use 2 m Swiss terrain where available</label>
+<button id="go" disabled>Open weather view →</button>
+<p id="status" role="status"></p>
+<small>Only the selected hour is requested. A new hour can use about 500 MB on this Mac, plus terrain and grid data. Files are cached locally.</small>
+</section>
+<div id="map" aria-label="Interactive map"><div id="hint">Click to place the camera</div></div>
+</main>
+<footer>Source: <a href="https://www.meteoswiss.admin.ch/">MeteoSwiss</a> · Terrain ©swisstopo and Copernicus GLO-30 · Place search by <a href="https://www.geo.admin.ch/">geo.admin.ch</a> and <a href="https://open-meteo.com/">Open-Meteo</a> / GeoNames · <a href="https://github.com/tehoro/local-weather-view">GitHub</a></footer>
+<script src="/leaflet.js"></script><script src="/selector.js"></script></body></html>
