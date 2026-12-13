@@ -71,12 +71,15 @@ fn volume(p:vec3f)->vec2f{
 fn cloud(p:vec3f)->f32{
  let q=volume(p);return q.x+.11*q.y*s.screen.z;
 }
-fn sky(d:vec3f,day:f32,warm:f32)->vec3f {
+fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool)->vec3f {
  let mu=clamp(dot(d,s.sun.xyz),0.,1.);
- let h=max(0.,d.z);
+ let h=select(max(0.,d.z),.055,diffuseOnly);
  var b=mix(vec3f(.62,.81,1.1),vec3f(.009,.15,.46),1.-exp(-5.*h));
  b=mix(b,vec3f(.96,.485,.234)*(.47+.6*mu)+vec3f(.1,.06,.09),exp(-abs(s.sun.z)*6.-5.*h));
  let glow=mix(vec3f(1.,.97,.86),vec3f(1.,.42,.125),warm);
+ // Haze takes its colour from the horizon, but scattering follows the
+ // actual ray. Only directly visible sky contributes a disc and tight halo.
+ if(diffuseOnly){return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)));}
  return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)+1.1*pow(mu,600.)+5.*pow(mu,7800.)))+glow*30.*smoothstep(.999979,.999993,mu)*smoothstep(-.012,.004,s.sun.z);
 }
 // Project the terrain intersection back into the north-up SWISSIMAGE mosaics.
@@ -126,7 +129,7 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let light=mix(vec3f(1.,.976,.92),vec3f(1.35,.57,.23),warm)*smoothstep(-.035,.16,sun.z);
  let mu=max(0.,dot(sun,d));
  let low=s.cam.w>0.;
- var bg=sky(d,day,warm);
+ var bg=sky(d,day,warm,false);
  var stop=30.;
  var t=.003;
  var last=0.;
@@ -168,7 +171,7 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
   last=t;
   t+=clamp(gap*.35,select(.003,.007,low)+.0036*t,.29);
  }
- let haze=sky(normalize(vec3f(d.xy,.055)),day,warm);
+ let haze=sky(d,day,warm,true);
  var col=vec3f(0.);var tr=1.;var dist=.03;
  let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))))*.35+.325;
  for(var i=0;i<380;i++){
