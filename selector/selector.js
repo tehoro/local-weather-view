@@ -53,9 +53,71 @@ if (nz === 5) {
   $("shortcuts").append(button);
 }
 if (nz) {
-  document.querySelector("h1+p").textContent =
-    "WRF trial · Click inside the outline or search for a place. Satellite imagery from EOX." +
-    (nz === 5 ? " Central Dunedin includes aerial photography via LINZ." : "");
+  const panel = document.createElement("details");
+  panel.id = "linz";
+  panel.innerHTML = `<summary>LINZ aerial photography</summary>
+    <p>Open <a href="https://basemaps.linz.govt.nz/" target="_blank" rel="noopener">LINZ Basemaps</a> and copy the aerial XYZ link or standard API key from its menu. Standard keys last 90 days.</p>
+    <form><label for="linzKey">XYZ link or key</label>
+    <input id="linzKey" type="password" spellcheck="false" autocomplete="off" required maxlength="512">
+    <div class="flex"><button>Enable LINZ</button><button type="button" id="forget">Forget key</button></div></form>
+    <small>Saved in this browser on tehoro.github.io. Tiles come directly from LINZ. The key stays out of shared links.</small>
+    <p role="status"></p>`;
+  document.querySelector("h1+p").after(panel);
+  const storage = "local-weather-view.linz";
+  function settings(message = "") {
+    let active = false;
+    try {
+      active = !!localStorage.getItem(storage);
+    } catch {}
+    $("forget").hidden = !active;
+    panel.querySelector("summary").textContent =
+      "LINZ aerial photography · " + (active ? "Enabled" : "Set up");
+    panel.querySelector('[role="status"]').textContent = message;
+    document.querySelector("h1+p").textContent =
+      "WRF trial · Click inside the outline or search for a place. " +
+      (active
+        ? "LINZ imagery on demand."
+        : "Satellite imagery from EOX." +
+          (nz === 5
+            ? " Central Dunedin includes aerial photography via LINZ."
+            : ""));
+  }
+  panel.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    let key = $("linzKey").value.trim();
+    try {
+      if (key.startsWith("https://")) {
+        const url = new URL(key);
+        key =
+          url.hostname === "basemaps.linz.govt.nz"
+            ? url.searchParams.get("api")
+            : "";
+      }
+      if (!/^[a-zA-Z0-9_-]{16,128}$/.test(key || ""))
+        return settings("Paste a LINZ aerial XYZ link or API key.");
+      localStorage.setItem(storage, key);
+      $("linzKey").value = "";
+      settings("Saved. Open a weather view to load LINZ photography.");
+    } catch {
+      settings(
+        "Could not save this key. Check the link and browser storage settings.",
+      );
+    }
+  };
+  $("forget").onclick = () => {
+    try {
+      localStorage.removeItem(storage);
+      $("linzKey").value = "";
+      settings("Key removed.");
+    } catch {
+      settings("Browser storage unavailable.");
+    }
+  };
+  settings();
+  if (location.hash === "#linz") {
+    panel.open = true;
+    $("linzKey").focus();
+  }
   $("extent").textContent = "WRF coverage ↗";
   $("query").placeholder = nz === 1 ? "Ōtaki or −40.756, 175.15" : "Queenstown";
   document.querySelector('label[for="step"]').textContent =

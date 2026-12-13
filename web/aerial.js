@@ -161,6 +161,13 @@ async function dunedin(dev, texture, scene, progress, signal, tile) {
   return failures;
 }
 
+export function linzKey() {
+  try {
+    return localStorage.getItem("local-weather-view.linz");
+  } catch {
+    return null;
+  }
+}
 export async function loadAerial(
   dev,
   texture,
@@ -171,7 +178,10 @@ export async function loadAerial(
 ) {
   const swiss = scene.imagery === "Swiss",
     french = scene.imagery === "IGN";
-  const side = usePack ? 8 : 6,
+  const basemaps = scene.imagery === "Basemaps";
+  const key = basemaps ? linzKey() : null;
+  if (basemaps && !key) throw Error("Missing key");
+  const side = basemaps || scene.smallFallback ? 4 : usePack ? 8 : 6,
     width = side * 256;
   const maps = Array(12).fill(0);
   let next = 0,
@@ -185,26 +195,35 @@ export async function loadAerial(
       setTimeout(resolve, start - performance.now()),
     );
     signal.throwIfAborted();
+    if (basemaps && failures >= 10) throw Error("LINZ unavailable");
     const r = await fetch(
-      french
-        ? `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`
-        : !swiss
-          ? `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/${z}/${y}/${x}.jpg`
-          : "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/" +
-            z +
-            "/" +
-            x +
-            "/" +
-            y +
-            ".jpeg",
+      basemaps
+        ? `https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/${z}/${x}/${y}.webp?api=${encodeURIComponent(key)}`
+        : french
+          ? `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`
+          : !swiss
+            ? `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/${z}/${y}/${x}.jpg`
+            : "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/" +
+              z +
+              "/" +
+              x +
+              "/" +
+              y +
+              ".jpeg",
       { signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]) },
     );
+    if (basemaps && [400, 401, 403, 429].includes(r.status)) failures = 10;
     if (!r.ok) throw Error("Imagery " + r.status);
     return r.blob();
   }
   if (scene.imagery === "LINZ")
     return dunedin(dev, texture, scene, progress, signal, tile);
-  for (const [layer, z] of (swiss || french ? [13, 15, 16] : [13]).entries()) {
+  for (const [layer, z] of (basemaps
+    ? [14, 16, 18]
+    : swiss || french
+      ? [13, 15, 16]
+      : [13]
+  ).entries()) {
     signal.throwIfAborted();
     const n = 2 ** z,
       x = (0.5 + scene.lon / 360) * n,

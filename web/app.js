@@ -1030,7 +1030,16 @@ async function start() {
     try {
       const module = await import("./aerial.js");
       if (module.inSwitzerland(scene)) scene.imagery = "Swiss";
-      else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
+      else if (hosted && scene.km && module.linzKey()) {
+        scene.imagery = "Basemaps";
+        const credit = document.createElement("div");
+        credit.id = "linzCredit";
+        credit.style.cssText =
+          "position:absolute;bottom:4px;right:6px;background:#091923df;color:white;padding:3px 7px;font-size:12px;border-radius:5px;z-index:2";
+        credit.innerHTML =
+          '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/copyright">© LINZ CC BY 4.0</a> · <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-linz-basemaps-data">Basemap contributors</a>';
+        cv.parentElement.append(credit);
+      } else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
       else if (hosted)
         scene.imagery =
           Math.abs(scene.lat - 48.86) < 0.25 && Math.abs(scene.lon - 2.33) < 0.4
@@ -1043,7 +1052,12 @@ async function start() {
   }
   if (!imagery) photo = false;
   $("photo").parentElement.hidden = !imagery;
-  const size = grindelwald || scene.imagery === "LINZ" ? 2048 : 1536;
+  const size =
+    scene.imagery === "Basemaps"
+      ? 1024
+      : grindelwald || scene.imagery === "LINZ"
+        ? 2048
+        : 1536;
   const aerial = dev.createTexture({
     label: "Aerial imagery",
     size: imagery ? [size, size, 3] : [1, 1, 1],
@@ -1257,11 +1271,13 @@ async function start() {
   if (imagery) {
     const note = $("photoNote");
     const baseCredit =
-      scene.imagery === "Swiss"
-        ? "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC"
-        : scene.imagery === "IGN"
-          ? "Aerial photography © IGN France · Géoplateforme"
-          : "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016) · CC BY 4.0";
+      scene.imagery === "Basemaps"
+        ? "LINZ Aerial Basemap · CC BY 4.0"
+        : scene.imagery === "Swiss"
+          ? "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC"
+          : scene.imagery === "IGN"
+            ? "Aerial photography © IGN France · Géoplateforme"
+            : "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016) · CC BY 4.0";
     let credit = baseCredit;
     if (scene.imagery === "EOX" || scene.imagery === "LINZ")
       $("eox").hidden = false;
@@ -1282,6 +1298,7 @@ async function start() {
               ? "Otago 2023–24 aerial imagery © Otago Regional Council via LINZ · CC BY 4.0 · " +
                 baseCredit
               : baseCredit;
+            if (scene.imagery === "Basemaps") $("linzCredit").hidden = false;
             movieCredit = credit;
             maps = layers;
             note.textContent =
@@ -1304,7 +1321,30 @@ async function start() {
                 : "Buildings and trees are flat."));
       } catch (error) {
         if (signal.aborted) note.textContent = maps ? credit : "";
-        else {
+        else if (scene.imagery === "Basemaps") {
+          $("linzCredit").hidden = true;
+          $("eox").hidden = false;
+          const fallback = { ...scene, imagery: "EOX", smallFallback: true };
+          try {
+            await imagery.loadAerial(
+              dev,
+              aerial,
+              fallback,
+              false,
+              (layers) => {
+                maps = layers;
+                update();
+              },
+              signal,
+            );
+            note.textContent =
+              "LINZ unavailable. Check your key or quota on the location page. Showing EOxCloudless by EOX IT Services GmbH · modified Copernicus Sentinel data 2016 · CC BY 4.0.";
+          } catch {
+            if (!signal.aborted)
+              note.textContent =
+                "Imagery unavailable. Toggle imagery to retry.";
+          }
+        } else {
           console.warn(error);
           photo = false;
           $("photo").checked = false;
