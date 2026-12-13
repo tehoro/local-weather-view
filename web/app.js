@@ -60,8 +60,9 @@ const grindelwald =
   Math.hypot((scene.lat - 46.624) * 111.16, (scene.lon - 8.041) * 76.5) < 2;
 const params = new URL(location.href).searchParams;
 const requestedHeight = Number(params.get("height"));
+const maxAltitude = Number($("height").max);
 let altitude =
-  camera && requestedHeight >= 2 && requestedHeight <= 500
+  camera && requestedHeight >= 2 && requestedHeight <= maxAltitude
     ? Math.round(requestedHeight)
     : 4;
 let photo = camera && params.get("photo") !== "0",
@@ -861,7 +862,7 @@ function lift(start, dy) {
   altitude = clamp(
     Math.round(start + (direction * dy * 500) / cv.clientHeight),
     2,
-    500,
+    maxAltitude,
   );
   showAltitude();
   globalThis.viewerUI?.feedback(altitude + " m above ground");

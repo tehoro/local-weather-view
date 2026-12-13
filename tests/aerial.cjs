@@ -45,6 +45,9 @@ const assert = require("node:assert/strict");
       }
     }
     await openCamera();
+    await page.locator("#height").press("End");
+    assert.equal(await page.locator("#height").inputValue(), "1000");
+    assert.equal(await page.innerText("#heightReadout"), "1000 m");
     await page.click("#villageView");
     assert.equal(await page.locator("#height").inputValue(), "260");
     await page.addStyleTag({ content: ".hud{visibility:hidden}" });

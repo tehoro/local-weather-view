@@ -72,7 +72,7 @@ Within Switzerland the browser requests [SWISSIMAGE](https://www.swisstopo.admin
 
 The original Grindelwald example keeps its three prepacked eight-by-eight mosaics. Regenerate these optionally with `.venv/bin/python tools/grindelwald_imagery.py`. Without a pack the viewer requests tiles directly. Build the Pages viewer with `node tools/pages.mjs` after preparing the forecast archive.
 
-Use **Elevated view** and **Ground view** or adjust height between 2 and 500 metres. Grindelwald retains **Across the valley** and **Eiger**. Share links preserve height and imagery settings. The viewer reduces snow shading on steep slopes and estimates woodland from image colour. Trees and buildings are flat. Old shadows and snow may be visible. See [About & credits](https://localweatherview.neilgordon.me/about.html) for data sources, limitations and reuse terms.
+Use **Elevated view** and **Ground view** or adjust height between 2 and 1,000 metres. Grindelwald retains **Across the valley** and **Eiger**. Share links preserve height and imagery settings. The viewer reduces snow shading on steep slopes and estimates woodland from image colour. Trees and buildings are flat. Old shadows and snow may be visible. See [About & credits](https://localweatherview.neilgordon.me/about.html) for data sources, limitations and reuse terms.
 
 With playwright-core and Chrome, run `node tests/swiss.cjs https://localweatherview.neilgordon.me/` to check Swiss and foreign locations, a simulated outage and the About page. Run `node tests/aerial.cjs https://localweatherview.neilgordon.me/` for the Grindelwald presets and shared views.
 

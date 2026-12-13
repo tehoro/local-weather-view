@@ -170,7 +170,7 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  // Grazing rays over valleys and lakes must be able to reach the far shore.
  for(var i=0;i<1250;i++){
   let p=eye+t*d;
-  if(t>horizonRange() || p.z>4.85){break;}
+  if(t>horizonRange() || (p.z>4.85 && d.z>=0.)){break;}
   let gap=p.z-height(p.xy)+t*t/12742.;
   if(gap<0.){
    for(var j=0;j<7;j++){
@@ -232,7 +232,11 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
    let warp=vec3f(noise(p*.21),noise(p*.21+.341),noise(p*.21+.587));
    let shift=drift(p.z);
    let w=p-shift+warp*.185;
-   let qq=mix(q,volume(p+warp*vec3f(.98,.98,.79)).x,.78);
+   // A warped sample can be dense even when the local cell is clear.
+   // Fade its weight to zero at the empty-space cutoff to avoid a visible
+   // plane through the camera as the ray crosses a grid boundary.
+   let detailWeight=.78*smoothstep(.00001,.00025,q);
+   let qq=mix(q,volume(p+warp*vec3f(.98,.98,.79)).x,detailWeight);
    let f=noise(w*.48)+.5*noise(w*1.41)+.21*noise(w*4.2);
    let c=max(0.,qq*(.72+f*1.65)-.055+f*.27)*smoothstep(.0004,.026,qq);
    let st=(p-shift)*vec3f(.009,.084,.38);
