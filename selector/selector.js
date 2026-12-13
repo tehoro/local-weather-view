@@ -177,7 +177,7 @@ function offer(row) {
   option.tabIndex = -1;
   option.setAttribute("role", "option");
   option.setAttribute("aria-selected", "false");
-  option.textContent = row[0];
+  option.textContent = row[0].replace(/,(?=\S)/g, ", ");
   option.onmousedown = (e) => e.preventDefault();
   option.onclick = () => choose(...row);
   list.append(option);

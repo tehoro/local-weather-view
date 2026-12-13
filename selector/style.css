@@ -143,6 +143,7 @@ output {
   font-size: 14px;
 }
 #results button {
+  overflow-wrap: anywhere;
   display: block;
   text-align: left;
   width: 100%;
