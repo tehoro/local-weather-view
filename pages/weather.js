@@ -1,3 +1,4 @@
+import { wrf, readings } from "./wrf.js";
 // Native ICON columns are grouped in one-degree bins. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
@@ -42,7 +43,8 @@ function solar(t, lat, lon, a, b) {
     0.000907 * sin(2 * g) -
     0.002697 * cos(3 * g) +
     0.00148 * sin(3 * g);
-  const h = ((t.getUTCHours() * 60 + eq) / 4 + lon - 180) * rad,
+  const h =
+      ((t.getUTCHours() * 60 + t.getUTCMinutes() + eq) / 4 + lon - 180) * rad,
     l = lat * rad;
   const east = -cos(d) * sin(h),
     north = sin(d) * cos(l) - cos(d) * cos(h) * sin(l);
@@ -58,7 +60,9 @@ export async function atmosphere(p, manifest, time) {
     b = Math.cos(bearing * rad),
     scale = 111.32 * Math.cos(lat * rad);
   const reach = 35 * (Math.abs(a) + Math.abs(b));
-  const tiles = manifest.tiles.filter((name) => {
+  const km = manifest.km || 1,
+    nz = !!manifest.km;
+  const tiles = (manifest.tiles || []).filter((name) => {
     const [x, y] = name.split("_").map(Number);
     return (
       x <= lon + reach / scale &&
@@ -68,61 +72,63 @@ export async function atmosphere(p, manifest, time) {
     );
   });
   const bins = new Map();
-  await Promise.all(
-    tiles.map(async (name) => {
-      const [g, f, rainBytes] = await Promise.all([
-        gridTile(name),
-        unpack(step + "/" + name),
-        unpack(step + "/rain-" + name),
-      ]);
-      const n = g.byteLength / 171;
-      if (
-        !Number.isInteger(n) ||
-        f.byteLength !== n * 176 ||
-        rainBytes.byteLength !== n * 80
-      )
-        throw Error("Unexpected weather tile size");
-      const coords = new Float32Array(g, 0, 2 * n),
-        heights = new Int16Array(g, 8 * n, n),
-        land = new Uint8Array(g, 10 * n, n),
-        levels = new Uint16Array(g.slice(11 * n)),
-        surface = new Uint16Array(f, 0, n * 8),
-        rain = new Uint8Array(rainBytes),
-        cloud = new Uint8Array(f, 16 * n);
-      for (let i = 0; i < n; i++) {
-        const e = (coords[i + n] - lon) * scale,
-          v = (coords[i] - lat) * 111.16,
-          x = e * a + v * b,
-          y = -e * b + v * a;
-        if (Math.abs(x) > 35 || Math.abs(y) > 35) continue;
-        const key = Math.floor(x) * 100 + Math.floor(y);
-        if (!bins.has(key)) bins.set(key, []);
-        bins.get(key).push({
-          x,
-          y,
-          i,
-          n,
-          z: heights[i],
-          land: land[i],
-          name,
-          levels,
-          cloud,
-          rain,
-          s: Array.from({ length: 8 }, (_, j) => halves[surface[j * n + i]]),
-        });
-      }
-    }),
-  );
+  if (nz) await wrf(p, manifest, a, b, bins, halves);
+  else
+    await Promise.all(
+      tiles.map(async (name) => {
+        const [g, f, rainBytes] = await Promise.all([
+          gridTile(name),
+          unpack(step + "/" + name),
+          unpack(step + "/rain-" + name),
+        ]);
+        const n = g.byteLength / 171;
+        if (
+          !Number.isInteger(n) ||
+          f.byteLength !== n * 176 ||
+          rainBytes.byteLength !== n * 80
+        )
+          throw Error("Unexpected weather tile size");
+        const coords = new Float32Array(g, 0, 2 * n),
+          heights = new Int16Array(g, 8 * n, n),
+          land = new Uint8Array(g, 10 * n, n),
+          levels = new Uint16Array(g.slice(11 * n)),
+          surface = new Uint16Array(f, 0, n * 8),
+          rain = new Uint8Array(rainBytes),
+          cloud = new Uint8Array(f, 16 * n);
+        for (let i = 0; i < n; i++) {
+          const e = (coords[i + n] - lon) * scale,
+            v = (coords[i] - lat) * 111.16,
+            x = e * a + v * b,
+            y = -e * b + v * a;
+          if (Math.abs(x) > 35 || Math.abs(y) > 35) continue;
+          const key = Math.floor(x) * 100 + Math.floor(y);
+          if (!bins.has(key)) bins.set(key, []);
+          bins.get(key).push({
+            x,
+            y,
+            i,
+            n,
+            z: heights[i],
+            land: land[i],
+            name,
+            levels,
+            cloud,
+            rain,
+            s: Array.from({ length: 8 }, (_, j) => halves[surface[j * n + i]]),
+          });
+        }
+      }),
+    );
   function nearest(x, y, all = false) {
     let best = null,
       d = 1.5,
       points = [];
-    for (let X = Math.floor(x) - 1; X <= Math.floor(x) + 1; X++)
-      for (let Y = Math.floor(y) - 1; Y <= Math.floor(y) + 1; Y++) {
+    for (let X = Math.floor(x / km) - 1; X <= Math.floor(x / km) + 1; X++)
+      for (let Y = Math.floor(y / km) - 1; Y <= Math.floor(y / km) + 1; Y++) {
         const group = bins.get(X * 100 + Y);
         if (!group) continue;
         for (const c of group) {
-          const r = (x - c.x) ** 2 + (y - c.y) ** 2;
+          const r = ((x - c.x) ** 2 + (y - c.y) ** 2) / (km * km);
           if (r < d) {
             best = c;
             d = r;
@@ -133,8 +139,8 @@ export async function atmosphere(p, manifest, time) {
     return all ? points.sort((u, v) => u[1] - v[1]).slice(0, 3) : best;
   }
   const center = nearest(0, 0);
-  if (!center || Math.hypot(center.x, center.y) > 0.94)
-    throw Error("Choose a camera inside the ICON-CH1 coverage outline.");
+  if (!center || Math.hypot(center.x, center.y) > 0.94 * km)
+    throw Error("Choose a camera inside the model coverage outline.");
   const target = nearest(8.45, 0) || center;
   const size = 4096,
     raw = new Uint8Array(size * (242 + 12 + 121)),
@@ -155,12 +161,15 @@ export async function atmosphere(p, manifest, time) {
     if (c.profile) return c.profile;
     const { n, i, levels, cloud } = c;
     const q = new Float32Array(363);
-    let k = 79;
+    const count = nz ? 49 : 80;
+    let k = nz ? 1 : 79;
     for (let l = 0; l < 121; l++) {
       const z = l <= 80 ? l * 100 : 8000 + (l - 80) * 200;
       if (z < c.z) continue;
-      while (k > 0 && levels[k * n + i] < z) k--;
-      const lo = Math.min(79, k + 1),
+      if (nz) {
+        while (k < 48 && levels[k * n + i] < z) k++;
+      } else while (k > 0 && levels[k * n + i] < z) k--;
+      const lo = nz ? k - 1 : Math.min(79, k + 1),
         h = levels[lo * n + i],
         w = Math.max(
           0,
@@ -170,8 +179,8 @@ export async function atmosphere(p, manifest, time) {
         (1 - w) * decoded[c.rain[lo * n + i]] + w * decoded[c.rain[k * n + i]];
       for (let j = 0; j < 2; j++)
         q[2 * l + j] =
-          (1 - w) * decoded[cloud[(lo + 80 * j) * n + i]] +
-          w * decoded[cloud[(k + 80 * j) * n + i]];
+          (1 - w) * decoded[cloud[(lo + count * j) * n + i]] +
+          w * decoded[cloud[(k + count * j) * n + i]];
     }
     return (c.profile = q);
   }
@@ -189,10 +198,16 @@ export async function atmosphere(p, manifest, time) {
     const c = (cells[i] = near[0][0]);
     const profile = new Float32Array(363);
     let sum = 0,
+      line = 0,
+      confidence = 0,
       cover = 0;
     for (const [other, r] of near) {
       const w = 1 / (r + 0.002);
       sum += w;
+      if (nz) {
+        line += other.val(7) * w;
+        confidence += other.val(8) * w;
+      }
       cover += other.s[4] * w;
       const q = column(other);
       for (let j = 0; j < 363; j++) profile[j] += w * q[j];
@@ -208,6 +223,10 @@ export async function atmosphere(p, manifest, time) {
         Math.round(Math.log1p(profile[242 + l] / sum) * 20),
       );
     plane(0, i, cover / sum / 100);
+    if (nz) {
+      plane(1, i, line / sum);
+      plane(2, i, confidence / sum);
+    }
     plane(5, i, c.z / 1000);
   }
   // Infer a snow transition only with separated snow-covered and clear terrain.
@@ -283,13 +302,21 @@ export async function atmosphere(p, manifest, time) {
   const [temp, u, v, depth, , , before, after] = center.s;
   return {
     raw,
-    point: { tile: center.name, index: center.i, count: center.n },
+    point: nz
+      ? readings(center, manifest)
+      : { tile: center.name, index: center.i, count: center.n },
     partial,
     modelHeights: [center.z, target.z],
     sun: [solar(time, lat, lon, a, b)],
     swath,
     weather: [
-      [Math.max(0, after - before), temp, u * a + v * b, -u * b + v * a, depth],
+      [
+        nz ? center.val(4) : Math.max(0, after - before),
+        temp,
+        u * a + v * b,
+        -u * b + v * a,
+        depth,
+      ],
     ],
     snow: [
       [center, target].map(

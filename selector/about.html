@@ -82,12 +82,27 @@
         the forecast varies along the line of sight.
       </p>
       <aside>
-        The public demo uses the
+        The European demo uses the
         <strong>13 December 2026 forecast issued at 00 UTC</strong>, covering 06:00–20:00 CET. The local
         version can fetch newer runs. Check the run and forecast hour in the
         viewer. These simulated views cannot establish actual visibility, snow
         conditions or route safety.
       </aside>
+      <h2>New Zealand trial</h2>
+      <p>Explore <a href="./?nz=1">Cook Strait at 1 km every ten minutes</a>
+        or <a href="./?nz=5">New Zealand at 5 km hourly</a>.
+        Neil Gordon’s 49-level WRF simulation runs from 07:00 NZDT on 13 December
+        to 19:00 NZDT on 14 December 2026. It contains modified
+        <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF data</a>
+        © ECMWF 2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        ECMWF does not endorse this experiment.</p>
+      <p>Snow cover comes from WRF. The viewer estimates a local snowline where
+        there are enough bare and snowy model cells, using the same slope and
+        forest shading as in Switzerland. Coarse grids can miss peaks.
+        Historical EOX imagery can show old snow or clouds. Snowfall includes
+        graupel. Near the edge of either grid, distant weather can be missing.
+        Use the national view for wider coverage. Playback loads a few frames
+        at a time. Video recording is currently available only in Europe.</p>
       <h2>How the view is made</h2>
       <p>
         Your browser uses WebGPU to trace rays through a three-dimensional

@@ -1,4 +1,4 @@
-"""Local WRF snow input check for the future New Zealand adapter.
+"""Ground snow channels for the New Zealand WRF viewer.
 
 Read one wrfout file. Return the six ground channels used by ray.wgsl on
 the native grid, before projection into a particular camera's 64 km square.

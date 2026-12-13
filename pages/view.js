@@ -21,7 +21,7 @@ function forecastLoader(p, manifest, run) {
       worker.postMessage({
         request: { ...p, step },
         manifest,
-        time: new Date(+run + step * 3600000),
+        time: new Date(+run + step * (manifest.minutes || 60) * 60000),
       });
     });
 }
@@ -81,7 +81,26 @@ async function start() {
     );
   const url = new URL(location.href),
     q = url.searchParams;
-  const manifest = await (await fetch("weather/manifest.json")).json();
+  const nz = ["1", "5"].includes(q.get("nz")) ? Number(q.get("nz")) : 0;
+  const base = "/local-weather-view-nz/2026121218/" + nz + "/";
+  const manifest = await (
+    await fetch(nz ? base + "manifest.json" : "weather/manifest.json")
+  ).json();
+  if (nz) {
+    manifest.base = base;
+    document.querySelector("#back").href = "./?nz=" + nz;
+    document.querySelector("footer").innerHTML =
+      '<a href="./about.html">About &amp; credits</a> · WRF by Neil Gordon · Contains modified <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF data</a> © ECMWF 2026 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Terrain <a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
+    document.querySelector("#met small").textContent =
+      "Choose a time · Nearest WRF cell · Arrows point downwind · " +
+      manifest.minutes +
+      " min mean rates ending at the labelled time · Snow includes graupel, in water equivalent";
+    document.querySelector("#met summary b").textContent = "WRF meteogram";
+    if (nz === 1) {
+      document.querySelector("#prev").textContent = "−10 min";
+      document.querySelector("#next").textContent = "+10 min";
+    }
+  }
   const p = {
     name: (q.get("name") || "Map point").slice(0, 76),
     lat: Number(q.get("lat")),
@@ -92,10 +111,9 @@ async function start() {
     run: manifest.run,
   };
   if (!(
-    p.lat >= 42 &&
-    p.lat <= 51 &&
-    p.lon >= -1 &&
-    p.lon <= 18 &&
+    (nz
+      ? p.lat >= -49 && p.lat <= -33 && p.lon >= 165 && p.lon <= 180
+      : p.lat >= 42 && p.lat <= 51 && p.lon >= -1 && p.lon <= 18) &&
     p.bearing >= 0 &&
     p.bearing <= 360 &&
     manifest.steps.includes(p.step)
@@ -109,14 +127,20 @@ async function start() {
       +p.run.slice(8),
     ),
   );
-  const time = new Date(+run + p.step * 3600000);
+  const time = new Date(+run + p.step * (manifest.minutes || 60) * 60000);
   const stamp = (d) => d.toISOString().replace(".000Z", "Z");
   document.title = "Local Weather View · " + p.name;
   document.querySelector("h1").textContent = document.title;
-  status("Reading nearby ICON-CH1 columns…");
+  status(
+    nz ? "Loading nearby WRF columns…" : "Reading nearby ICON-CH1 columns…",
+  );
   globalThis.loadForecast = forecastLoader(p, manifest, run);
   const air = await globalThis.loadForecast(p.step);
-  globalThis.seriesReady = pointSeries(air.point, manifest.steps)
+  globalThis.seriesReady = (
+    nz
+      ? Promise.resolve(air.point.rows)
+      : pointSeries(air.point, manifest.steps)
+  )
     .then((rows) => {
       globalThis.hasSeries = true;
       return rows;
@@ -125,7 +149,9 @@ async function start() {
   status("Building the terrain…");
   const [land, windProfile] = await Promise.all([
     terrain(p, status),
-    cloudWind(air.point, p, manifest.steps).catch(() => null),
+    nz
+      ? air.point.windProfile
+      : cloudWind(air.point, p, manifest.steps).catch(() => null),
   ]);
   globalThis.localPack = {
     id: "pages",
@@ -135,8 +161,10 @@ async function start() {
     target: "Initial view",
     lat: p.lat,
     lon: p.lon,
-    model: "icon-ch1",
-    zone: "Europe/Zurich",
+    model: nz ? "wrf" : "icon-ch1",
+    minutes: manifest.minutes || 60,
+    km: nz,
+    zone: nz ? "Pacific/Auckland" : "Europe/Zurich",
     run: stamp(run),
     times: [stamp(time)],
     defaultHour: 0,
@@ -151,7 +179,9 @@ async function start() {
     preparedTerrain: !!land.preset,
   };
   document.querySelector("header .muted").textContent =
-    "Archived ICON-CH1 · " +
+    (nz
+      ? "Archived WRF · " + nz + " km · " + manifest.minutes + " min · "
+      : "Archived ICON-CH1 · ") +
     stamp(run).slice(0, 13).replace("T", " ") +
     " UTC run · " +
     (land.preset

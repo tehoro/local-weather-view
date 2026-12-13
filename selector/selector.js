@@ -1,21 +1,80 @@
 const hosted = document.body.hasAttribute("data-hosted");
 const $ = (id) => document.getElementById(id);
-const sites = [
-  ["Grindelwald", 46.624, 8.041, 208],
-  ["Zermatt", 46.0195, 7.7484, 235],
-  ["Chamonix", 45.92375, 6.86933, 180],
-];
+const requested = +new URL(location.href).searchParams.get("nz");
+const nz = hosted && [1, 5].includes(requested) ? requested : 0;
+const base = "/local-weather-view-nz/2026121218/" + nz + "/";
+const inside = (lat, lon) =>
+  nz
+    ? lat >= -49 && lat <= -33 && lon >= 165 && lon <= 180
+    : lat >= 42 && lat <= 51 && lon >= -1 && lon <= 18;
+const sites =
+  nz === 1
+    ? [
+        ["Ōtaki", -40.756, 175.15, 95],
+        ["Wellington", -41.29, 174.78, 48],
+        ["Paraparaumu", -40.917, 175.006, 305],
+        ["Masterton", -40.95, 175.66, 285],
+      ]
+    : nz === 5
+      ? [
+          ["Aoraki", -43.735, 170.096, 12],
+          ["Auckland", -36.85, 174.764, 8],
+          ["Queenstown", -45.033, 168.66, 100],
+          ["Christchurch", -43.53, 172.63, 158],
+        ]
+      : [
+          ["Grindelwald", 46.624, 8.041, 208],
+          ["Zermatt", 46.0195, 7.7484, 235],
+          ["Chamonix", 45.92375, 6.86933, 180],
+        ];
 if (hosted) {
-  sites.push(["Paris · Trocadéro", 48.86255, 2.288, 135]);
+  if (!nz) sites.push(["Paris · Trocadéro", 48.86255, 2.288, 135]);
   document.querySelector('[data-site="3"]').hidden = false;
+}
+if (hosted) {
+  const nav = document.createElement("p");
+  for (const [km, label] of [
+    [0, "Europe"],
+    [1, "Cook Strait 1 km"],
+    [5, "NZ 5 km"],
+  ]) {
+    const item = document.createElement(km === nz ? "strong" : "a");
+    if (km !== nz) item.href = km ? "?nz=" + km : "./";
+    item.textContent = label;
+    if (nav.childNodes.length) nav.append("  ·  ");
+    nav.append(item);
+  }
+  document.querySelector("h1").before(nav);
+}
+if (nz) {
+  document.querySelector("h1+p").textContent =
+    "WRF trial · Click inside the outline or search for a place. Satellite imagery from EOX.";
+  $("extent").textContent = "WRF coverage ↗";
+  $("query").placeholder = nz === 1 ? "Ōtaki or −40.756, 175.15" : "Queenstown";
+  document.querySelector('label[for="step"]').textContent =
+    "Forecast · New Zealand time";
+  document.querySelector("section small").textContent =
+    "Archived 13–14 December 2026 · " +
+    (nz === 1 ? "10-minute" : "Hourly") +
+    " steps · WebGPU required. Terrain and forecast load on demand.";
+  document.querySelector("footer").innerHTML =
+    "WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames";
+  for (const b of document.querySelectorAll("[data-site]"))
+    b.textContent = sites[b.dataset.site][0];
+  $("fine").checked = false;
 }
 const map = L.map("map", {
   minZoom: 5,
   maxZoom: 17,
-  maxBounds: [
-    [36, -10],
-    [57, 27],
-  ],
+  maxBounds: nz
+    ? [
+        [-51, 161],
+        [-30, 185],
+      ]
+    : [
+        [36, -10],
+        [57, 27],
+      ],
 });
 const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution:
@@ -43,7 +102,9 @@ let pin,
   area,
   runs = [],
   loading = false;
-const saved = JSON.parse(sessionStorage.getItem("viewpoint") || "null");
+const saved = JSON.parse(
+  sessionStorage.getItem("viewpoint" + (nz || "")) || "null",
+);
 async function api(path, init) {
   const r = await fetch(path, init);
   if (!r.headers.get("content-type")?.includes("application/json"))
@@ -109,8 +170,8 @@ function closeSuggestions() {
 }
 function choose(name, lat, lon, br, zoom = true) {
   closeSuggestions();
-  if (lat < 42 || lat > 51 || lon < -1 || lon > 18)
-    return message("Outside ICON-CH1. See the coverage outline.");
+  if (!inside(lat, lon))
+    return message("Outside model coverage. See the coverage outline.");
   pin = L.latLng(+lat.toFixed(5), +lon.toFixed(5));
   if (br !== undefined) $("bearing").value = br;
   $("place").textContent = name;
@@ -152,7 +213,29 @@ $("extent").onclick = () =>
       [51, 18],
     ],
   );
-api("area.json").then((a) => {
+async function outline() {
+  if (!nz) return api("area.json");
+  const { nx, ny } = await api(base + "manifest.json");
+  const response = await fetch(base + "grid.bin");
+  const data = new Float32Array(
+    await new Response(
+      response.body.pipeThrough(new DecompressionStream("gzip")),
+    ).arrayBuffer(),
+  );
+  const pt = (x, y) => [
+    data[x + y * nx],
+    (data[nx * ny + x + y * nx] + 360) % 360,
+  ];
+  const xs = Array.from({ length: nx }, (_, x) => x),
+    ys = Array.from({ length: ny }, (_, y) => y);
+  return [
+    ...xs.map((x) => pt(x, 0)),
+    ...ys.map((y) => pt(nx - 1, y)),
+    ...xs.reverse().map((x) => pt(x, ny - 1)),
+    ...ys.reverse().map((y) => pt(0, y)),
+  ];
+}
+outline().then((a) => {
   area = L.polygon(a, {
     interactive: false,
     fill: false,
@@ -268,7 +351,8 @@ function time(run, k = 0) {
     +run.slice(0, 4),
     +run.slice(4, 6) - 1,
     +run.slice(6, 8),
-    +run.slice(8) + k,
+    +run.slice(8),
+    k * (nz === 1 ? 10 : 60),
   );
 }
 const formatter = new Intl.DateTimeFormat("en-GB", {
@@ -277,7 +361,7 @@ const formatter = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "Europe/Zurich",
+  timeZone: nz ? "Pacific/Auckland" : "Europe/Zurich",
   timeZoneName: "short",
 });
 function hours() {
@@ -287,7 +371,9 @@ function hours() {
     $("step").add(new Option(formatter.format(time(r.run, k)), k));
   const day = new Date(time(r.run));
   day.setUTCHours(10);
-  const target = hosted ? time(r.run, 8) : Math.max(Date.now(), day.getTime());
+  const target = hosted
+    ? time(r.run, nz === 1 ? 30 : nz ? 5 : 8)
+    : Math.max(Date.now(), day.getTime());
   $("step").value = r.steps.find((k) => time(r.run, k) >= target) ?? r.steps[0];
   if (saved?.run === r.run && r.steps.includes(saved.step))
     $("step").value = saved.step;
@@ -295,7 +381,9 @@ function hours() {
 $("run").onchange = hours;
 async function refresh() {
   try {
-    runs = hosted ? [await api("weather/manifest.json")] : await api("/runs");
+    runs = hosted
+      ? [await api(nz ? base + "manifest.json" : "weather/manifest.json")]
+      : await api("/runs");
     if (!runs.length) throw Error("No complete run found. Reload to retry.");
     $("run").replaceChildren();
     runs.forEach(({ run }, i) =>
@@ -327,10 +415,11 @@ $("go").onclick = async () => {
     run: $("run").value,
     step: +$("step").value,
   };
-  sessionStorage.setItem("viewpoint", JSON.stringify(p));
+  sessionStorage.setItem("viewpoint" + (nz || ""), JSON.stringify(p));
   if (hosted) {
     const url = new URL("view.html", location.href);
     url.search = new URLSearchParams({
+      ...(nz ? { nz } : {}),
       lat: p.lat,
       lon: p.lon,
       axis: p.bearing,
@@ -394,23 +483,23 @@ async function publicSearch(q, signal) {
         c.longitude,
       ]),
     ),
-    api(
-      "https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=8&origins=zipcode,gazetteer,gg25&searchText=" +
-        query,
-      { signal },
-    ).then((x) =>
-      (x.results || []).map(({ attrs: c }) => [
-        c.label.replace(/<[^>]+>/g, ""),
-        c.lat,
-        c.lon,
-      ]),
-    ),
+    nz
+      ? Promise.resolve([])
+      : api(
+          "https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=8&origins=zipcode,gazetteer,gg25&searchText=" +
+            query,
+          { signal },
+        ).then((x) =>
+          (x.results || []).map(({ attrs: c }) => [
+            c.label.replace(/<[^>]+>/g, ""),
+            c.lat,
+            c.lon,
+          ]),
+        ),
   ]);
   if (results.every((r) => r.status === "rejected"))
     throw Error("Search unavailable. Enter coordinates or use the map.");
   return results.flatMap((r) =>
-    (r.value || [])
-      .filter(([, y, x]) => y >= 42 && y <= 51 && x >= -1 && x <= 18)
-      .slice(0, 6),
+    (r.value || []).filter(([, y, x]) => inside(y, x)).slice(0, 6),
   );
 }

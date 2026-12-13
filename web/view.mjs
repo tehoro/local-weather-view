@@ -110,7 +110,7 @@ export function sunlight(z, mu) {
 
 // Integrate the two hourly wind components continuously in forecast time.
 // Use only a small fraction of the true displacement and limit fast winds.
-export function textureDrift(profile, bearing, index, f) {
+export function textureDrift(profile, bearing, index, f, hours = 1) {
   const offsets = [];
   const a = Math.sin((bearing * Math.PI) / 180),
     b = Math.cos((bearing * Math.PI) / 180);
@@ -123,7 +123,7 @@ export function textureDrift(profile, bearing, index, f) {
         const n = 3 + 6 * j + 2 * layer,
           u = profile[n],
           v = profile[n + 1];
-        const factor = 0.028 / Math.hypot(1, u / 14, v / 14);
+        const factor = (0.028 * hours) / Math.hypot(1, u / 14, v / 14);
         const velocity = [(u * a + v * b) * factor, (-u * b + v * a) * factor];
         if (j) {
           const dt = j <= index ? 1 : f;

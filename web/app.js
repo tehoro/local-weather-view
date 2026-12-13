@@ -33,13 +33,13 @@ function fail(e) {
 addEventListener("unhandledrejection", (e) => fail(e.reason));
 addEventListener("error", (e) => fail(e.message));
 const formatTime = (t) =>
-  new Intl.DateTimeFormat("en-GB", {
+  new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: scene.zone,
   }).format(new Date(t));
 const zoneAt = (t) =>
-  new Intl.DateTimeFormat("en-GB", {
+  new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
     timeZone: scene.zone,
     timeZoneName: "short",
   })
@@ -114,6 +114,8 @@ if (camera) {
   showAltitude();
 }
 
+const intervalMinutes = scene.minutes || 60,
+  stepMs = intervalMinutes * 60000;
 const steps = scene.steps ?? Array.from({ length: 33 }, (_, i) => i + 1);
 const timeline = document.createElement("select");
 const header = document.querySelector("header .muted");
@@ -160,10 +162,10 @@ if (live) {
   timeline.setAttribute("aria-label", "Forecast hour");
   timeline.style.cssText = "flex:1;min-width:0;max-width:320px";
   for (const k of steps) {
-    const date = new Date(Date.parse(scene.run) + 3600000 * k);
+    const date = new Date(Date.parse(scene.run) + stepMs * k);
     timeline.add(
       new Option(
-        new Intl.DateTimeFormat("en-GB", {
+        new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
           weekday: "short",
           day: "numeric",
           month: "short",
@@ -181,14 +183,17 @@ if (live) {
   $("hours").after(timeline);
 
   $("back").onclick = () =>
-    sessionStorage.setItem("viewpoint", JSON.stringify(live));
+    sessionStorage.setItem(
+      "viewpoint" + (scene.km || ""),
+      JSON.stringify(live),
+    );
   cv.parentElement.append(hourStatus);
   updateDate();
   controls();
 }
 const buttons = sun.map((_, i) => {
   const b = document.createElement("button");
-  b.textContent = new Intl.DateTimeFormat("en-GB", {
+  b.textContent = new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: scene.zone,
@@ -214,12 +219,13 @@ function snowText(n) {
   return n > 0 && n < 0.001 ? "&lt;0.001" : Math.max(0, n).toFixed(3);
 }
 function sync() {
-  const [amount, temp, , , depth] = weather[h];
+  const [rate, temp, , , depth] = weather[h];
+  const amount = (rate * intervalMinutes) / 60;
   $("amount").textContent =
     (amount > 0 ? (amount < 0.001 ? "<0.001" : amount.toFixed(3)) : "0") +
     " mm";
   $("period").textContent =
-    formatTime(Date.parse(scene.times[h]) - 3600000) +
+    formatTime(Date.parse(scene.times[h]) - stepMs) +
     "–" +
     formatTime(scene.times[h]) +
     " " +
@@ -235,10 +241,10 @@ function sync() {
     : !air
       ? "Falling snow hidden"
       : amount >= 0.001
-        ? "Illustrative flakes · past hour"
+        ? "Illustrative flakes · past interval"
         : amount > 0
           ? "Trace of village snowfall"
-          : "No village snowfall this hour";
+          : "No local snowfall this interval";
   if (live)
     $("label").textContent = $("label").textContent.replace("village", "local");
   animate();
@@ -282,7 +288,7 @@ function sync() {
       ids.map((i) => swath.z[i] + " m"),
     ) +
     row(
-      "Past hour",
+      "Past interval",
       ids.map((i) => snowText(swath.amount[h + 1][i] - swath.amount[h][i])),
     ) +
     row(
@@ -307,7 +313,7 @@ function sync() {
   $("fov").textContent = Math.round(fov) + "°";
   $("clouds").textContent = show ? "Hide clouds" : "Show clouds";
   $("snow").textContent =
-    "Nearest ICON cells · Snow cover and depth · " +
+    "Nearest model cells · Snow cover and depth · " +
     scene.place +
     " (" +
     scene.modelHeights[0] +
@@ -408,7 +414,7 @@ function remember(step, data, group, path) {
   frames.set(step, frame);
   if (!hosted || !globalThis.hasSeries)
     chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
-  if (frames.size > (hosted ? steps.length : 11)) {
+  if (frames.size > (hosted && !scene.km ? steps.length : 11)) {
     const stale = [...frames.keys()].find(
       (k) => k !== live.step && k !== live.step + 1 && k !== step,
     );
@@ -420,7 +426,7 @@ function remember(step, data, group, path) {
 // the cache when the user pauses or picks a different time during buffering.
 const pendingFrames = new Map();
 const chartTimes = live
-  ? steps.map((step) => Date.parse(scene.run) + step * 3600000)
+  ? steps.map((step) => Date.parse(scene.run) + step * stepMs)
   : scene.times;
 function chooseChart(i, preview = false) {
   if (!ready || busy || loadingHour) return;
@@ -473,7 +479,7 @@ const fraction = () => (following && $("smooth").checked ? elapsed : 0);
 const canPlay = first !== lastHour;
 const bar = $("progress"),
   origin = new Date(chartTimes[0]).getTime();
-const endMinute = (lastHour - first) * 60;
+const endMinute = (lastHour - first) * intervalMinutes;
 let seeking = null,
   seekTimer;
 $("seek").hidden = !canPlay;
@@ -497,7 +503,7 @@ function mixed(values, next) {
 }
 function showTime() {
   const f = fraction();
-  const minutes = Math.floor(f * 60 + 1e-8);
+  const minutes = Math.floor(f * intervalMinutes + 1e-8);
   const t = Date.parse(scene.times[h]) + minutes * 60000;
   $("clock").textContent =
     (minutes ? formatTime(t) : buttons[h].textContent) + " " + zoneAt(t);
@@ -506,18 +512,18 @@ function showTime() {
       ? "Interpolated view · Readings at " + buttons[h].textContent
       : $("speed").value +
         " s per hour · " +
-        ($("smooth").checked ? "Smooth transitions" : "Hourly steps")) +
+        ($("smooth").checked ? "Smooth transitions" : "Forecast steps")) +
     localWarning;
   chart.mark((live ? steps.indexOf(current()) : h) + f, true);
   bar.disabled = !ready || busy || loadingHour || failed;
-  bar.step = $("smooth").checked ? 1 : 60;
-  positionBar(seeking ?? (current() - first) * 60 + minutes);
+  bar.step = $("smooth").checked ? 1 : intervalMinutes;
+  positionBar(seeking ?? (current() - first) * intervalMinutes + minutes);
 }
 function playbackUI() {
   $("play").hidden = $("playback").hidden = !canPlay;
   $("play").disabled =
     !ready || busy || loadingHour || failed || seeking !== null;
-  $("record").hidden = !hosted || !canPlay;
+  $("record").hidden = !!scene.km || !hosted || !canPlay;
   $("record").disabled = $("play").disabled;
   $("play").textContent = playing
     ? "Ⅱ Pause"
@@ -571,7 +577,7 @@ function selectFrame(step, frame) {
   history.replaceState(null, "", url);
   live.step = step;
   timeline.value = step;
-  scene.times[0] = new Date(Date.parse(scene.run) + 3600000 * step)
+  scene.times[0] = new Date(Date.parse(scene.run) + stepMs * step)
     .toISOString()
     .replace(".000Z", "Z");
   sun[0] = frame.sun;
@@ -581,7 +587,10 @@ function selectFrame(step, frame) {
   buttons[0].textContent = formatTime(scene.times[0]);
   updateDate();
   try {
-    sessionStorage.setItem("viewpoint", JSON.stringify(live));
+    sessionStorage.setItem(
+      "viewpoint" + (scene.km || ""),
+      JSON.stringify(live),
+    );
   } catch {}
 }
 async function stepView(n) {
@@ -608,8 +617,8 @@ async function stepView(n) {
 // dragging, especially in the local viewer where a new hour can start a job.
 function seekTime(value, commit = false) {
   if (!ready || busy || loadingHour || failed) return;
-  const step = first + Math.floor(value / 60),
-    minute = value % 60;
+  const step = first + Math.floor(value / intervalMinutes),
+    minute = value % intervalMinutes;
   const need = minute ? [step, step + 1] : [step];
   const cached = !live || need.every((k) => frames.has(k));
   const id = ++generation;
@@ -624,7 +633,7 @@ function seekTime(value, commit = false) {
       if (id !== generation) return;
       if (step !== current()) selectFrame(step, frame);
       following = next ?? null;
-      elapsed = minute / 60;
+      elapsed = minute / intervalMinutes;
       seeking = null;
       hourMessage("");
       if (commit && hosted)
@@ -665,7 +674,7 @@ async function play() {
         throw Error("The next forecast hour is unavailable.");
       if (live && !frames.has(step))
         hourMessage(
-          "Loading " + formatTime(Date.parse(scene.run) + step * 3600000) + "…",
+          "Loading " + formatTime(Date.parse(scene.run) + step * stepMs) + "…",
         );
       const frame = await getFrame(step);
       if (id !== generation) return;
@@ -683,12 +692,13 @@ async function play() {
           elapsed = Math.min(
             1,
             elapsed +
-              Math.max(0, now - start) / (1000 * Number($("speed").value)),
+              Math.max(0, now - start) /
+                ((1000 * Number($("speed").value) * intervalMinutes) / 60),
           );
           start = now;
           if (elapsed >= 1) break;
-          if (Math.floor(elapsed * 60) !== minute) {
-            minute = Math.floor(elapsed * 60);
+          if (Math.floor(elapsed * intervalMinutes) !== minute) {
+            minute = Math.floor(elapsed * intervalMinutes);
             showTime();
             $("pause").disabled =
               !show || !air || mixed(weather[h], following.weather)[0] < 0.001;
@@ -866,7 +876,7 @@ async function start() {
   $("share").onclick = async () => {
     const link = new URL(
       hosted
-        ? viewLink(live.step, Math.floor(fraction() * 60 + 1e-8))
+        ? viewLink(live.step, Math.floor(fraction() * intervalMinutes + 1e-8))
         : shareURL(location.href, { az, pitch, fov, h }),
     );
     for (const [key, value] of Object.entries(cameraSettings()))
@@ -1149,6 +1159,7 @@ async function start() {
       home,
       steps.indexOf(current()),
       f,
+      intervalMinutes / 60,
     );
     q.writeBuffer(
       buf,
@@ -1221,9 +1232,9 @@ async function start() {
     current() < lastHour &&
     Number.isInteger(initialMinute) &&
     initialMinute > 0 &&
-    initialMinute < 60
+    initialMinute < intervalMinutes
   )
-    seekTime((current() - first) * 60 + initialMinute, true);
+    seekTime((current() - first) * intervalMinutes + initialMinute, true);
   if (imagery) {
     const note = $("photoNote");
     const credit =
@@ -1536,7 +1547,7 @@ $("record").onclick = async () => {
     canvas = $("movie");
   const originalLink = location.href;
   const old = [current(), elapsed, following],
-    seconds = +$("speed").value;
+    seconds = (+$("speed").value * intervalMinutes) / 60;
   let cancelled = false,
     finish;
   cancel.onclick = () => {
@@ -1604,7 +1615,7 @@ $("record").onclick = async () => {
         (city && $("buildings").checked ? " · IGN BD TOPO® Dec 2026" : ""),
     );
     canvas.hidden = false;
-    const date = new Intl.DateTimeFormat("en-GB", {
+    const date = new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -1627,7 +1638,7 @@ $("record").onclick = async () => {
       following = frames.get(steps[i + 1]) ?? null;
       elapsed = following ? t / seconds - i : 0;
       position = i + fraction();
-      const when = origin + Math.floor(position * 60) * 60000;
+      const when = origin + Math.floor(position * intervalMinutes) * 60000;
       clock = formatTime(when) + " " + zoneAt(when);
       status.textContent =
         "Recording " + clock + " · " + Math.round((t / duration) * 100) + "%";
