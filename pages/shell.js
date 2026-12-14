@@ -3,6 +3,8 @@ import { saved } from "./saved.js";
 const $ = (id) => document.getElementById(id);
 const path = {
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
+  drone:
+    "M8 10h8v5H8z M8 11H4V7m12 4h4V7M1 6h6m10 0h6M10 15l-2 4m6-4 2 4M12 12.5h.1",
   bookmark: "M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z",
   gear: "M10 2h4l.6 2.6 2 .9 2.5-1.1 2 3.4-2 1.9.1 3.4 2.1 1.9-2 3.6-2.7-.9-2 1.3-.6 3h-4l-.6-3-2-1.3-2.7.9-2-3.6 2.1-1.9.1-3.4-2-1.9 2-3.4 2.5 1.1 2-.9z M15.5 12a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0",
   close: "M5 5l14 14M5 19L19 5",
@@ -42,8 +44,11 @@ const intro = document.createElement("div");
 intro.id = "top";
 intro.innerHTML =
   '<div id="titleBlock"><strong id="placeTitle">Local Weather View</strong><span id="model"></span></div>' +
+  button("fly", "drone", "Fly mode (hold Space temporarily)") +
   button("book", "bookmark", "Saved views") +
   button("gear", "gear", "Settings");
+intro.querySelector("#fly").disabled = true;
+intro.querySelector("#fly").setAttribute("aria-pressed", "false");
 back.innerHTML = icon("map");
 back.className = "orb";
 back.title = "Choose location";
@@ -82,7 +87,7 @@ panel.id = "panel";
 panel.innerHTML =
   '<div id="cap"><strong id="panelTitle">Settings</strong>' +
   button("dismiss", "close", "Close") +
-  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
+  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone or hold Space to fly. Drag sideways to move and up to rise. Zoom in to fly forward or out to reverse. Height follows the ground. Flight stops at the loaded terrain edge. Readings stay at the starting point. Reset returns you there.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
 const toast = document.createElement("output");
 toast.id = "notice";
 toast.hidden = true;

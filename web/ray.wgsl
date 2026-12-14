@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33> }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f }
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
 @group(0) @binding(0) var<uniform> s:Settings;
@@ -156,7 +156,7 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
  let d=normalize(vec3f(dir*(cos(s.cam.y)+uv.y*sin(s.cam.y))+vec2f(dir.y,-dir.x)*uv.x,sin(s.cam.y)-uv.y*cos(s.cam.y)));
- let eye=vec3f(0,0,eyeHeight+s.screen.w);
+ let eye=vec3f(s.flight.xy,eyeHeight+s.screen.w);
  let sun=s.sun.xyz;
  let day=.065+.935*smoothstep(-.105,.135,sun.z);
  let warm=exp(-max(0.,sun.z)*6.);
@@ -170,7 +170,7 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  // Grazing rays over valleys and lakes must be able to reach the far shore.
  for(var i=0;i<1250;i++){
   let p=eye+t*d;
-  if(t>horizonRange() || (p.z>4.85 && d.z>=0.)){break;}
+  if(max(abs(p.x),abs(p.y))>horizonRange() || t>horizonRange() || (p.z>4.85 && d.z>=0.)){break;}
   let gap=p.z-height(p.xy)+t*t/12742.;
   if(gap<0.){
    for(var j=0;j<7;j++){

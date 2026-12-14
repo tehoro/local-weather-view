@@ -730,3 +730,12 @@ body.clearView #linzCredit {
   height: 100%;
   background: #93d8ff;
 }
+#top #fly[aria-pressed="true"] {
+  background: #9ee4ff;
+  color: #062539;
+  border-color: white;
+  box-shadow: 0 0 0 3px #64d5ff45;
+}
+#view.flying {
+  cursor: move;
+}

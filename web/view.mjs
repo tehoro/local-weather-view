@@ -156,3 +156,56 @@ export function playbackClock(minutes, fraction = 0) {
     },
   };
 }
+
+// The local terrain grid is in km along and left of the initial bearing.
+// Keep the eye inside the unmixed patch, clear of its 150 m edge blend.
+export function flightPosition(patch, x, y) {
+  const {
+    width,
+    height,
+    dx,
+    x: ox,
+    y: oy,
+  } = patch ?? { width: 6144, height: 4096, dx: 0.0025, x: 2048, y: 2048 };
+  const cell = dx * 1000;
+  const limit = (v, o, size) =>
+    Math.max(
+      160 - o * cell,
+      Math.min((size - 1 - o) * cell - 160, Number.isFinite(v) ? v : 0),
+    );
+  const a = limit(x, ox, width),
+    b = limit(y, oy, height);
+  return {
+    x: a,
+    y: b,
+    col: ox + a / cell,
+    row: oy + b / cell,
+    width,
+    edge: a !== x || b !== y,
+  };
+}
+
+export function flightDelta(angle, right, forward) {
+  return [
+    forward * Math.cos(angle) + right * Math.sin(angle),
+    forward * Math.sin(angle) - right * Math.cos(angle),
+  ];
+}
+
+// Match the GPU's filtered r16float elevation, including Zermatt's finer centre.
+export function flightGround(bits, { col, row, width }) {
+  const i = Math.floor(row) * width + Math.floor(col);
+  const metres = (j) => {
+    const h = bits[j],
+      exp = (h >> 10) & 31;
+    return (
+      (h & 32768 ? -1000 : 1000) *
+      ((h & 1023) + (exp ? 1024 : 0)) *
+      2 ** (Math.max(1, exp) - 25)
+    );
+  };
+  const u = col % 1,
+    v = row % 1;
+  const line = (j) => metres(j) * (1 - u) + metres(j + 1) * u;
+  return line(i) * (1 - v) + line(i + width) * v;
+}

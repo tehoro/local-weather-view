@@ -1,5 +1,8 @@
 import { meteogram } from "./meteogram.js";
 import {
+  flightGround,
+  flightPosition,
+  flightDelta,
   playbackClock,
   scene,
   readView,
@@ -70,10 +73,104 @@ let photo = camera && params.get("photo") !== "0",
   maps = null,
   controller,
   loadPhoto;
+const drone = hosted && $("fly");
+let flight = flightPosition(
+  scene.patch,
+  drone ? +params.get("flyX") : 0,
+  drone ? +params.get("flyY") : 0,
+);
+let groundBits,
+  groundOffset = 0,
+  latched = false,
+  spaceHeld = false;
+const flying = () => latched || spaceHeld;
+function flightMode() {
+  if (!drone) return;
+  drone.setAttribute("aria-pressed", String(flying()));
+  cv.classList.toggle("flying", flying());
+  // Rebase an active drag so pressing or releasing Space never jumps.
+  if (ptr.size === 1 && ["pan", "fly"].includes(gesture.mode)) {
+    const [[x, y]] = ptr.values();
+    gesture = {
+      mode: flying() ? "fly" : "pan",
+      x,
+      y,
+      travel: travelScale(),
+      altitude,
+      moved: true,
+    };
+  }
+}
+function moveEye(x, y) {
+  flight = flightPosition(scene.patch, x, y);
+  groundOffset =
+    groundBits && (flight.x || flight.y) ? flightGround(groundBits, flight) : 0;
+  showAltitude();
+}
+function flyBy(right, forward) {
+  const [dx, dy] = flightDelta((home - az) * deg, right, forward);
+  moveEye(flight.x + dx, flight.y + dy);
+  globalThis.viewerUI.feedback(
+    flight.edge
+      ? "Edge of loaded terrain"
+      : Math.round(Math.hypot(flight.x, flight.y)) +
+          " m from start · " +
+          altitude +
+          " m AGL",
+  );
+  update(true);
+}
+const travelScale = () => 110 + altitude * 1.6;
+if (drone) {
+  $("reset").textContent = "↺ Reset view";
+  drone.onclick = (e) => {
+    if (busy || !ready) return;
+    latched = !latched;
+    flightMode();
+    if (e.detail) drone.blur();
+    globalThis.viewerUI.feedback(
+      flying()
+        ? "Fly · Drag to move · Zoom to fly forward or back"
+        : "Look around",
+    );
+  };
+  addEventListener("keydown", (e) => {
+    if (
+      e.code !== "Space" ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      !ready ||
+      busy ||
+      document.querySelector("dialog[open]") ||
+      e.target.closest("input, select, textarea, button, a, [contenteditable]")
+    )
+      return;
+    e.preventDefault();
+    if (!e.repeat) {
+      spaceHeld = true;
+      flightMode();
+    }
+  });
+  function releaseSpace() {
+    spaceHeld = false;
+    flightMode();
+  }
+  addEventListener("keyup", (e) => {
+    if (e.code === "Space") releaseSpace();
+  });
+  addEventListener("blur", releaseSpace);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseSpace();
+  });
+}
 function cameraSettings() {
   return camera
     ? {
         height: altitude,
+        ...(drone
+          ? { flyX: flight.x.toFixed(2), flyY: flight.y.toFixed(2) }
+          : {}),
         photo: +photo,
         ...(city ? { buildings: +$("buildings").checked } : {}),
       }
@@ -82,7 +179,9 @@ function cameraSettings() {
 function showAltitude() {
   $("height").value = altitude;
   $("heightReadout").textContent = altitude + " m";
-  if ($("eye")) $("eye").textContent = scene.eye + altitude - 4 + " m";
+  if ($("eye"))
+    $("eye").textContent =
+      Math.round(scene.eye + altitude - 4 + groundOffset) + " m";
 }
 if (camera) {
   $("trial").hidden = false;
@@ -917,7 +1016,9 @@ $("reset").onclick = () => {
     fov = scene.fov;
     if (camera) {
       altitude = 4;
-      showAltitude();
+      latched = false;
+      flightMode();
+      moveEye(0, 0);
     }
     update();
   }
@@ -981,9 +1082,16 @@ cv.onpointerdown = (e) => {
   ptr.set(e.pointerId, [e.clientX, e.clientY]);
   gesture =
     ptr.size === 2
-      ? { ...pair(), altitude, fov, value: bar.valueAsNumber }
+      ? {
+          ...pair(),
+          travel: travelScale(),
+          altitude,
+          fov,
+          value: bar.valueAsNumber,
+        }
       : {
-          mode: camera && e.shiftKey ? "height" : "pan",
+          mode: flying() ? "fly" : camera && e.shiftKey ? "height" : "pan",
+          travel: travelScale(),
           altitude,
           x: e.clientX,
           y: e.clientY,
@@ -997,6 +1105,17 @@ cv.onpointermove = (e) => {
   ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (ptr.size === 1) {
     if (g.mode === "height") return lift(g.altitude, e.clientY - g.y);
+    if (g.mode === "fly") {
+      if (!g.moved) return;
+      altitude = clamp(
+        Math.round(g.altitude + ((g.y - e.clientY) * 500) / cv.clientHeight),
+        2,
+        maxAltitude,
+      );
+      const lastX = g.lastX ?? g.x;
+      g.lastX = e.clientX;
+      return flyBy(((e.clientX - lastX) * g.travel) / cv.clientWidth, 0);
+    }
     if (g.mode !== "pan") return;
     az -= ((e.clientX - x) * fov) / cv.clientWidth;
     pitch += ((e.clientY - y) * fov) / cv.clientWidth;
@@ -1009,7 +1128,9 @@ cv.onpointermove = (e) => {
       if (Math.max(Math.abs(dx), Math.abs(dy), dist / 2) < 7) return;
       g.mode =
         !hosted || dist > 1.5 * Math.max(Math.abs(dx), Math.abs(dy))
-          ? "zoom"
+          ? flying()
+            ? "travel"
+            : "zoom"
           : Math.abs(dx) > Math.abs(dy)
             ? "time"
             : "height";
@@ -1028,6 +1149,12 @@ cv.onpointermove = (e) => {
       }
       return;
     }
+    if (g.mode === "travel") {
+      const distance = Math.max(1, now.d);
+      const change = Math.log(distance / Math.max(1, g.lastDistance ?? g.d));
+      g.lastDistance = distance;
+      return flyBy(0, change * g.travel);
+    }
     fov = (g.fov * g.d) / Math.max(1, now.d);
   }
   update(true);
@@ -1041,7 +1168,7 @@ cv.onlostpointercapture =
         seekTime(gesture.target, true);
       if (
         hosted &&
-        gesture.mode === "pan" &&
+        (gesture.mode === "pan" || gesture.mode === "fly") &&
         !gesture.moved &&
         e.type === "pointerup" &&
         ready
@@ -1065,6 +1192,8 @@ globalThis.viewerUI?.init(
           "bearing",
           "pitch",
           "height",
+          "flyX",
+          "flyY",
           "fov",
           "photo",
           "buildings",
@@ -1086,6 +1215,15 @@ globalThis.viewerUI?.init(
 cv.onwheel = (e) => {
   e.preventDefault();
   if (!busy) {
+    if (flying()) {
+      const delta =
+        e.deltaY *
+        (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? cv.clientHeight : 1);
+      return flyBy(
+        0,
+        -clamp(delta, -120, 120) * travelScale() * (e.ctrlKey ? 0.009 : 0.0018),
+      );
+    }
     fov *= Math.exp(clamp(e.deltaY, -90, 90) * 0.0018);
     update(true);
   }
@@ -1284,6 +1422,10 @@ async function start() {
             if (mag) bits[i] = (bits[i] & 32768) | (mag - 3072);
           }
     }
+    if (drone && name === "peak") {
+      groundBits = bits;
+      moveEye(flight.x, flight.y);
+    }
     return texture(bits, w, height);
   }
   const distant =
@@ -1355,7 +1497,7 @@ async function start() {
       addressModeW: "repeat",
     });
   const buf = dev.createBuffer({
-    size: (8 + 3 + 33) * 16,
+    size: (8 + 3 + 33 + 1) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -1481,7 +1623,7 @@ async function start() {
         w,
         height,
         +air,
-        (altitude - 4) / 1000,
+        (altitude - 4 + groundOffset) / 1000,
         Math.sin(home * deg),
         Math.cos(home * deg),
         +(photo && !!maps),
@@ -1489,10 +1631,19 @@ async function start() {
         ...(maps ?? Array(12).fill(0)),
         +($("rain").checked && show),
         +spectral,
-        (scene.lon - 2.2945) * 73.24,
-        (scene.lat - 48.85826) * 111.16,
+        // The Paris mesh uses east/north km relative to the Eiffel Tower.
+        (scene.lon - 2.2945) * 73.24 +
+          (flight.x * Math.sin(home * deg) - flight.y * Math.cos(home * deg)) /
+            1000,
+        (scene.lat - 48.85826) * 111.16 +
+          (flight.x * Math.cos(home * deg) + flight.y * Math.sin(home * deg)) /
+            1000,
         ...drift,
         ...beam,
+        flight.x / 1000,
+        flight.y / 1000,
+        0,
+        0,
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -1533,6 +1684,7 @@ async function start() {
   document.body.classList.add("rendered");
   animate = makeFlakes(dev, fmt);
   ready = true;
+  if (drone) drone.disabled = false;
   update();
   const initialMinute = Number(params.get("minute"));
   if (
