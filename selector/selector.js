@@ -62,9 +62,7 @@ if (nz) {
   document.querySelector('label[for="step"]').textContent =
     "Forecast · New Zealand time";
   document.querySelector("section small").textContent =
-    "WRF · up to 54 hours · " +
-    (nz === 1 ? "20-minute" : "Hourly") +
-    " steps · WebGPU required. Terrain and forecast load on demand.";
+    "WRF · up to 54 hours · 20-minute steps · WebGPU required. Terrain and forecast load on demand.";
   document.querySelector("footer").innerHTML =
     "WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames";
   for (const b of document.querySelectorAll("[data-site]"))
@@ -451,7 +449,7 @@ function time(run, k = 0) {
     +run.slice(4, 6) - 1,
     +run.slice(6, 8),
     +run.slice(8),
-    k * (nz === 1 ? 20 : 60),
+    k * (runs.find(r=>r.run===run)?.minutes || 60),
   );
 }
 const formatter = new Intl.DateTimeFormat("en-GB", {
@@ -476,8 +474,10 @@ function hours() {
       : time(r.run, 8)
     : Math.max(Date.now(), day.getTime());
   $("step").value = r.steps.find((k) => time(r.run, k) >= target) ?? r.steps[0];
-  if (saved?.run === r.run && r.steps.includes(saved.step))
-    $("step").value = saved.step;
+  if (saved?.run === r.run) {
+    const step=Math.floor(saved.step*(saved.spacing || (nz===1?20:60))/(r.minutes || 60));
+    if(r.steps.includes(step)) $("step").value=step;
+  }
 }
 $("run").onchange = hours;
 async function refresh() {
@@ -519,12 +519,13 @@ $("go").onclick = async () => {
     fine: true,
     run: $("run").value,
     step: +$("step").value,
+    spacing:runs.find(r=>r.run===$("run").value)?.minutes || 60,
   };
   sessionStorage.setItem("viewpoint" + (nz || ""), JSON.stringify(p));
   if (hosted) {
     const url = new URL("view.html", location.href);
     url.search = new URLSearchParams({
-      ...(nz ? { nz, cycle: p.run } : {}),
+      ...(nz ? { nz, cycle: p.run, spacing:p.spacing } : {}),
       lat: p.lat,
       lon: p.lon,
       axis: p.bearing,

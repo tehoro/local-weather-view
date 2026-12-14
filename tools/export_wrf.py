@@ -19,6 +19,16 @@ def encode(v):
     return np.rint(20 * np.log1p(1e4 * np.maximum(0, v))).clip(0, 255).astype("u1")
 
 
+def pack_volume(raw, width, count):
+    # Store differences of the low height bytes along each tile row.
+    # Modulo 256 is reversible, including at the 255 -> 0 boundary.
+    data = np.frombuffer(raw, "u1").copy()
+    levels = data[: data.size // 6 * 5].reshape(-1, 245, count)[:, :49]
+    rows = levels.reshape(-1, 49, count // width, width)
+    rows[..., 1:] -= rows[..., :-1].copy()
+    return gzip.compress(data.tobytes(), compresslevel=7, mtime=0)
+
+
 def export(source, root, km, minutes, end, after=0):
     folder = root / str(km)
     folder.mkdir(parents=True, exist_ok=True)
@@ -124,7 +134,9 @@ def export(source, root, km, minutes, end, after=0):
                 if step % interval == interval - 1 or step == steps[-1]:
                     # Keep all old frame offsets valid for cached viewers.
                     chunks[key].extend(temperatures[key])
-                    write(folder / f"{step // interval}-{key}.bin", chunks[key])
+                    (folder / f"{step // interval}-{key}.bin").write_bytes(
+                        pack_volume(chunks[key], lat[j, i].shape[1], lat[j, i].size)
+                    )
             if step == first or step % interval == 0:
                 print(km, step, t, flush=True)
     for key, data in series.items():
@@ -140,6 +152,7 @@ def export(source, root, km, minutes, end, after=0):
                 size=size,
                 interval=interval,
                 temperature=True,
+                deltaHeight=True,
                 steps=steps,
             )
         )
@@ -174,5 +187,5 @@ if __name__ == "__main__":
     end, after = map(int, sys.argv[3:]) if len(sys.argv) > 3 else (available, 0)
     if not (30 <= end <= available and (after == 0 or 30 <= after < end)):
         raise SystemExit("Invalid or incomplete WRF forecast window")
-    for km, minutes in [(1, 20), (5, 60)]:
+    for km, minutes in [(1, 20), (5, 20)]:
         export(source, root / source.name, km, minutes, end, after)

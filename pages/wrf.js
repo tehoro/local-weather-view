@@ -18,6 +18,33 @@ async function inflate(blob) {
 async function read(base, name) {
   return inflate(await download(base, name));
 }
+// Each plane stores a single byte of a surface field across all times.
+// An open tab may request a prefix of the most recent surface series.
+export function surfaceBytes(buffer, count, steps, available) {
+  if (steps > available || buffer.byteLength !== available * count * 40)
+    throw Error("Incomplete WRF series");
+  const src = new Uint8Array(buffer),
+    dst = new Uint8Array(steps * count * 40);
+  for (let plane = 0; plane < 40; plane++) {
+    let j = plane * available * count;
+    for (let k = 0; k < steps; k++) {
+      let i = (k * 40 + (plane & ~1)) * count + (plane & 1);
+      for (let cell = 0; cell < count; cell++, i += 2) dst[i] = src[j++];
+    }
+  }
+  return dst.buffer;
+}
+export function restoreHeights(buffer, width, n, length) {
+  if (buffer.byteLength !== 294 * n * length)
+    throw Error("Incomplete WRF volume");
+  const bytes = new Uint8Array(buffer);
+  for (let k = 0; k < length; k++) {
+    const start = k * 245 * n;
+    for (let row = start; row < start + 49 * n; row += width)
+      for (let i = row + 1; i < row + width; i++) bytes[i] += bytes[i - 1];
+  }
+  return buffer;
+}
 function reportPacked() {
   self.postMessage({
     packed: [...packed].filter(([, v]) => v.bytes).map(([k]) => k),
@@ -86,6 +113,7 @@ export async function wrf(p, m, a, b, bins, halves) {
         x,
         y,
         z: Math.round(grid[id + 2 * count]),
+        width,
         i: (row % size) * width + (col % size),
         n: width * Math.min(size, ny - top),
       });
@@ -96,7 +124,17 @@ export async function wrf(p, m, a, b, bins, halves) {
     await Promise.all(
       [...geometry.keys()].map(async (key) => [
         key,
-        await read(base, "s-" + key),
+        m.surfaceHours
+          ? surfaceBytes(
+              await read(
+                new URL("../../h" + m.surfaceHours + "/" + km + "/", base).href,
+                "s-" + key,
+              ),
+              geometry.get(key)[0].n,
+              m.steps.length,
+              1 + (m.surfaceHours * 60) / m.minutes,
+            )
+          : await read(base, "s-" + key),
       ]),
     ),
   );
@@ -107,7 +145,18 @@ export async function wrf(p, m, a, b, bins, halves) {
         async (parts) =>
           new Map(
             await Promise.all(
-              parts.map(async ([key, blob]) => [key, await inflate(blob)]),
+              parts.map(async ([key, blob]) => {
+                const data = await inflate(blob);
+                const { width, n } = geometry.get(key)[0];
+                if (m.deltaHeight)
+                  restoreHeights(
+                    data,
+                    width,
+                    n,
+                    Math.min(interval, m.steps.length - chunk * interval),
+                  );
+                return [key, data];
+              }),
             ),
           ),
       )

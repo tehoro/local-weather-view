@@ -178,12 +178,14 @@ async function start() {
   if (nz) {
     if (manifest.run !== source.cycle)
       throw Error("Forecast cycle mismatch. Reload to retry.");
-    // Unversioned Cook Strait links originally used ten-minute indices.
-    if (nz === 1 && !requested) {
-      const offset = Number(q.get("step")) * 10 + Number(q.get("minute") || 0);
+    // Legacy national links used hourly indices. Cook Strait started at ten minutes.
+    const spacing = Number(q.get("spacing")) || (nz === 5 ? 60 : requested ? 20 : 10);
+    if (spacing !== manifest.minutes) {
+      const offset = Number(q.get("step")) * spacing + Number(q.get("minute") || 0);
       q.set("step", Math.floor(offset / manifest.minutes));
       q.set("minute", offset % manifest.minutes);
     }
+    q.set("spacing", manifest.minutes);
     q.set("cycle", manifest.run);
     history.replaceState(null, "", url);
     manifest.base = base;
@@ -195,7 +197,7 @@ async function start() {
       manifest.minutes +
       " min mean rates ending at the labelled time · Snow includes graupel, in water equivalent";
     document.querySelector("#met summary b").textContent = "WRF meteogram";
-    if (nz === 1) {
+    if (manifest.minutes === 20) {
       document.querySelector("#prev").textContent = "−20 min";
       document.querySelector("#next").textContent = "+20 min";
     }

@@ -7,7 +7,8 @@ export async function dataset(requested) {
     { cache: "no-store" },
   );
   if (!r.ok) throw Error("NZ forecast index unavailable. Reload to retry.");
-  const { run, previous, hours, previousHours } = await r.json();
+  const { run, previous, hours, previousHours, minutes, previousMinutes } =
+    await r.json();
   const cycle =
     requested && requested === previous && previous !== "2026121218"
       ? previous
@@ -19,6 +20,11 @@ export async function dataset(requested) {
   return {
     cycle,
     latest: run,
-    base: root + cycle + "/" + (end ? "h" + end + "/" : ""),
+    base:
+      root +
+      cycle +
+      "/" +
+      ((cycle === run ? minutes : previousMinutes) === 20 ? "m20/" : "") +
+      (end ? "h" + end + "/" : ""),
   };
 }

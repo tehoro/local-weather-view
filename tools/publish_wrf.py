@@ -37,7 +37,7 @@ def remote(path):
 
 def validate(folder, after, end):
     run = folder.name
-    for km, minutes, nx, ny in [(1, 20, 145, 180), (5, 60, 261, 341)]:
+    for km, minutes, nx, ny in [(1, 20, 145, 180), (5, 20, 261, 341)]:
         sub = folder / str(km)
         manifest = sub / "manifest.json"
         steps = list(range(end * 60 // minutes + 1))
@@ -51,6 +51,7 @@ def validate(folder, after, end):
             size=24,
             interval=3,
             temperature=True,
+            deltaHeight=True,
             steps=steps,
         ):
             raise ValueError(manifest)
@@ -77,7 +78,7 @@ def validate(folder, after, end):
 
 def upload(source, after, end):
     run = source.name
-    tag = "lwv-" + run
+    tag = "lwv-" + run + "-20"
     tags = json.loads(gh("release", "list", "--limit", "20", "--json", "tagName"))
     if not any(r["tagName"] == tag for r in tags):
         if after:
@@ -91,7 +92,7 @@ def upload(source, after, end):
             "--title",
             "WRF " + run + " UTC",
             "--notes",
-            "Local Weather View derived forecast. 1 km every 20 minutes and 5 km hourly. See README for credits.",
+            "Local Weather View derived forecast. 1 km and 5 km every 20 minutes. See README for credits.",
         )
     info = json.loads(gh("release", "view", tag, "--json", "isDraft,body,assets"))
     if info["isDraft"] or not info["body"].startswith(
@@ -135,11 +136,13 @@ def upload(source, after, end):
 
 
 def verify(run, end):
-    for km, mins in ((1, 20), (5, 60)):
-        m = remote(f"{run}/h{end}/{km}/manifest.json")
+    for km, mins in ((1, 20), (5, 20)):
+        m = remote(f"{run}/m20/h{end}/{km}/manifest.json")
         if (
             m["run"] != run
             or m["minutes"] != mins
+            or not m.get("deltaHeight")
+            or m.get("surfaceHours") != end
             or m["steps"] != list(range(end * 60 // mins + 1))
         ):
             raise ValueError("Incomplete public manifest")

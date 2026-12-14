@@ -54,6 +54,7 @@ async function resolve(view) {
       if (km) {
         q.set("nz", km);
         q.set("cycle", m.run);
+        q.set("spacing", m.minutes);
       }
       const mins = m.minutes || 60;
       const offset = Math.max(0, Math.min(view.offset, m.steps.at(-1) * mins));
