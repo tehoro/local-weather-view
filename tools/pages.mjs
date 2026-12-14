@@ -6,7 +6,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-const root = "dist/site/";
+const root = (process.env.LWV_SITE_DIR || "dist/site") + "/";
 mkdirSync(root, { recursive: true });
 const text = (f) => readFileSync(f, "utf8"),
   put = (f, t) => writeFileSync(root + f, t);
@@ -15,6 +15,7 @@ for (const path of [
   "web/favicon.ico",
   "web/apple-touch-icon.png",
   ...[
+    "icon.js",
     "nz.js",
     "shell.js",
     "pilot.js",
@@ -51,6 +52,15 @@ for (const path of [
   copyFileSync(path, root + path.split("/").at(-1));
 put("mp4-muxer-license.txt", text("node_modules/mp4-muxer/LICENSE"));
 put("leaflet-license.txt", text("node_modules/leaflet/LICENSE"));
+// Hosts may use same-origin paths or a separate HTTPS object store with CORS.
+function dataRoot(value) {
+  if (!value) return "";
+  if (!/^(https:\/\/|\.\/|\/(?!\/))/.test(value) || /[?#]/.test(value))
+    throw Error("Expected HTTPS or a site-relative ICON data directory");
+  return value.replace(/\/+$/, "") + "/";
+}
+const roots = {ch:dataRoot(process.env.LWV_CH1_ROOT),eu:dataRoot(process.env.LWV_EU_ROOT)};
+put("icon.js", text("pages/icon.js").replace('{ ch: "", eu: "" }', JSON.stringify(roots)));
 put(".nojekyll", "");
 put("CNAME", "localweatherview.neilgordon.me");
 put(
@@ -154,6 +164,7 @@ for (const file of entryPoints) {
   );
 }
 const code = [
+  "icon.js",
   "nz.js",
   "shell.js",
   "pilot.js",

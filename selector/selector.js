@@ -2,12 +2,17 @@ const hosted = document.body.hasAttribute("data-hosted");
 const $ = (id) => document.getElementById(id);
 const requested = +new URL(location.href).searchParams.get("nz");
 const nz = hosted && [1, 5].includes(requested) ? requested : 0;
+const eu = hosted && !nz && new URLSearchParams(location.search).get("icon") === "eu";
+const modelKey = nz || (eu ? "eu" : "");
+const sources = hosted ? import("./icon.js") : null;
+const iconData = hosted && !nz ? sources.then(({iconRuns})=>iconRuns(eu ? "eu" : "ch")) : null;
 const nzRoot = nz
   ? import("./nz.js").then((m) => m.dataset()).then((d) => d.base + nz + "/")
   : null;
 const inside = (lat, lon) =>
   nz
     ? lat >= -49 && lat <= -33 && lon >= 165 && lon <= 180
+    : eu ? lat >= 24 && lat <= 72 && lon >= -26 && lon <= 65
     : lat >= 42 && lat <= 51 && lon >= -1 && lon <= 18;
 const sites =
   nz === 1
@@ -37,17 +42,30 @@ if (hosted) {
 if (hosted) {
   const nav = document.createElement("p");
   for (const [km, label] of [
-    [0, "Europe"],
+    [0, "ICON-CH1"],
     [1, "Cook Strait 1 km"],
     [5, "NZ 5 km"],
   ]) {
-    const item = document.createElement(km === nz ? "strong" : "a");
-    if (km !== nz) item.href = km ? "?nz=" + km : "./";
+    const item = document.createElement(km === nz && !eu ? "strong" : "a");
+    if (km !== nz || eu) item.href = km ? "?nz=" + km : "./";
     item.textContent = label;
     if (nav.childNodes.length) nav.append("  ·  ");
     nav.append(item);
   }
+  sources.then(({roots})=>{
+    if (!roots.eu) return;
+    const item = document.createElement(eu ? "strong" : "a");
+    if (!eu) item.href = "?icon=eu";
+    item.textContent = "ICON-EU";
+    nav.firstChild.after(" · ", item);
+  });
   document.querySelector("h1").before(nav);
+  if (eu) {
+    $("extent").textContent = "ICON-EU coverage ↗";
+    document.querySelector('label[for="step"]').textContent = "Forecast · UTC";
+    document.querySelector("section small").textContent = "DWD ICON-EU · 6.5 km · Hourly forecasts. Rain and snow rates are for the surface only.";
+    document.querySelector("footer").textContent = "Modified DWD ICON-EU · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames and geo.admin.ch";
+  }
 }
 if (nz === 5) {
   const button = document.createElement("button");
@@ -69,14 +87,14 @@ if (nz) {
     b.textContent = sites[b.dataset.site][0];
 }
 const map = L.map("map", {
-  minZoom: 5,
+  minZoom: eu ? 2 : 5,
   maxZoom: 17,
   maxBounds: nz
     ? [
         [-51, 161],
         [-30, 185],
       ]
-    : [
+    : eu ? [[15,-40],[80,80]] : [
         [36, -10],
         [57, 27],
       ],
@@ -108,7 +126,7 @@ let pin,
   runs = [],
   loading = false;
 const saved = JSON.parse(
-  sessionStorage.getItem("viewpoint" + (nz || "")) || "null",
+  sessionStorage.getItem("viewpoint" + modelKey) || "null",
 );
 async function api(path, init) {
   const r = await fetch(path, init);
@@ -218,6 +236,7 @@ $("extent").onclick = () =>
     ],
   );
 async function outline() {
+  if (eu) return api((await iconData)[0].base + "area.json");
   if (!nz) return api("area.json");
   const base = await nzRoot;
   const { nx, ny } = await api(base + "manifest.json");
@@ -248,7 +267,8 @@ outline().then((a) => {
     weight: 3,
     dashArray: "6 5",
   }).addTo(map);
-});
+  if (eu && !saved) map.fitBounds(area.getBounds());
+}).catch(()=>message("Coverage outline unavailable."));
 for (const b of document.querySelectorAll("[data-site]"))
   b.onclick = () => choose(...sites[b.dataset.site]);
 function highlight(index) {
@@ -458,7 +478,7 @@ const formatter = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: nz ? "Pacific/Auckland" : "Europe/Zurich",
+  timeZone: nz ? "Pacific/Auckland" : eu ? "UTC" : "Europe/Zurich",
   timeZoneName: "short",
 });
 function hours() {
@@ -469,7 +489,7 @@ function hours() {
   const day = new Date(time(r.run));
   day.setUTCHours(10);
   const target = hosted
-    ? nz
+    ? nz || r.run !== "2026121300"
       ? Math.min(Date.now(), time(r.run, r.steps.at(-1)))
       : time(r.run, 8)
     : Math.max(Date.now(), day.getTime());
@@ -483,11 +503,7 @@ $("run").onchange = hours;
 async function refresh() {
   try {
     runs = hosted
-      ? [
-          await api(
-            nz ? (await nzRoot) + "manifest.json" : "weather/manifest.json",
-          ),
-        ]
+      ? nz ? [await api((await nzRoot) + "manifest.json")] : await iconData
       : await api("/runs");
     if (!runs.length) throw Error("No complete run found. Reload to retry.");
     $("run").replaceChildren();
@@ -496,11 +512,20 @@ async function refresh() {
         new Option(
           new Date(time(run)).toISOString().slice(0, 13).replace("T", " ") +
             ":00" +
-            (hosted && !nz ? " · archived" : i ? "" : " · latest"),
+            (hosted && !nz && !eu && run === "2026121300" ? " · demo archive" : i ? "" : " · latest"),
           run,
         ),
       ),
     );
+    if (hosted && !nz) {
+      const requested = new URLSearchParams(location.search).get("cycle");
+      if (runs.some(m=>m.run===requested)) $("run").value=requested;
+      if (!eu && (await sources).roots.ch) {
+        document.querySelector("section small").textContent = runs[0].run === "2026121300"
+          ? "Showing the demonstration archive. No recent run is available."
+          : "Choose a recent forecast or the 13 December 2026 demonstration archive.";
+      }
+    }
     hours();
     $("go").disabled = false;
   } catch (e) {
@@ -521,11 +546,11 @@ $("go").onclick = async () => {
     step: +$("step").value,
     spacing:runs.find(r=>r.run===$("run").value)?.minutes || 60,
   };
-  sessionStorage.setItem("viewpoint" + (nz || ""), JSON.stringify(p));
+  sessionStorage.setItem("viewpoint" + modelKey, JSON.stringify(p));
   if (hosted) {
     const url = new URL("view.html", location.href);
     url.search = new URLSearchParams({
-      ...(nz ? { nz, cycle: p.run, spacing:p.spacing } : {}),
+      ...(nz ? { nz, cycle: p.run, spacing:p.spacing } : {cycle:p.run, ...(eu ? {icon:"eu"} : {})}),
       lat: p.lat,
       lon: p.lon,
       axis: p.bearing,

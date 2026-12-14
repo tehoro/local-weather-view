@@ -19,7 +19,7 @@ export function movie(canvas, scene, rows, camera, credits) {
   const u = Math.min(W / (portrait ? 405 : 720), H / 380);
   const pad = 18 * u,
     right = W - pad;
-  const model = scene.km ? "WRF " + scene.km + " km" : "ICON-CH1";
+  const model = scene.km ? "WRF " + scene.km + " km" : scene.model === "icon-eu" ? "ICON-EU" : "ICON-CH1";
   const run = scene.run.slice(0, 13).replace("T", " ") + " UTC";
   const date = new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
     weekday: "short",

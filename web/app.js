@@ -328,7 +328,7 @@ if (live) {
 
   $("back").onclick = () =>
     sessionStorage.setItem(
-      "viewpoint" + (scene.km || ""),
+      "viewpoint" + (scene.km || (scene.model === "icon-eu" ? "eu" : "")),
       JSON.stringify(live),
     );
   cv.parentElement.append(hourStatus);
@@ -637,7 +637,7 @@ let cell,
   surfaceReady,
   surfaceRequest = 0;
 function followSurface() {
-  const next = surfaceCell(scene.locations, flight, scene.km || 1);
+  const next = surfaceCell(scene.locations, flight, scene.km || scene.spacingKm || 1);
   if (next === cell && (!cell || surfaceReady)) return;
   cell = next;
   const id = ++surfaceRequest;
@@ -915,7 +915,7 @@ function selectFrame(step, frame) {
   updateDate();
   try {
     sessionStorage.setItem(
-      "viewpoint" + (scene.km || ""),
+      "viewpoint" + (scene.km || (scene.model === "icon-eu" ? "eu" : "")),
       JSON.stringify(live),
     );
   } catch {}
@@ -2538,7 +2538,7 @@ $("record").onclick = async () => {
       "Local Weather View  ·  " +
       (scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
-        : "MeteoSwiss CC BY 4.0") +
+        : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "MeteoSwiss CC BY 4.0") +
       (scene.preparedTerrain
         ? " · ©swisstopo / COP-DEM"
         : " · Terrain © Mapterhorn") +

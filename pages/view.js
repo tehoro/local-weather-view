@@ -1,3 +1,4 @@
+import { iconRun, archive } from "./icon.js";
 import { dataset } from "./nz.js";
 import "./shell.js";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
@@ -59,6 +60,7 @@ function forecastLoader(p, manifest, run) {
 import { terrain, streamTerrain } from "./terrain.js";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 // A one-degree tile contains many native cells. Decode it once per visit.
+let iconBase, windColumns;
 const pointTiles = new Map();
 function cachedTile(key, load) {
   if (!pointTiles.has(key)) {
@@ -73,7 +75,7 @@ function cachedTile(key, load) {
 async function pointSeries({ tile, index, count }, steps) {
   const view = await cachedTile("series" + tile, async () => {
     const r = await fetch(
-      "weather/series/" + tile + ".bin?hours=" + steps.join("-"),
+      iconBase + "series/" + tile + ".bin?hours=" + steps.join("-"),
     );
     if (!r.ok) throw Error("Meteogram unavailable");
     const bytes = await new Response(
@@ -96,7 +98,7 @@ async function pointSeries({ tile, index, count }, steps) {
 async function cloudWind({ tile }, p, steps) {
   const data = await cachedTile("wind" + tile, async () => {
     const response = await fetch(
-      "weather/wind/" + tile + ".bin?hours=" + steps.join("-"),
+      iconBase + "wind/" + tile + ".bin?hours=" + steps.join("-"),
     );
     if (!response.ok) throw Error("Cloud winds unavailable");
     return new Float32Array(await response.arrayBuffer());
@@ -110,9 +112,9 @@ async function cloudWind({ tile }, p, steps) {
   for (let i = 0; i < data.length; i += stride) {
     const cell = data[i];
     const distance = Math.hypot(
-      (lon + ((cell % 10) + 0.5) / 10 - p.lon) *
+      (lon + ((cell % windColumns) + 0.5) / 10 - p.lon) *
         Math.cos((p.lat * Math.PI) / 180),
-      lat + (Math.floor(cell / 10) + 0.5) / 10 - p.lat,
+      lat + (Math.floor(cell / windColumns) + 0.5) / 10 - p.lat,
     );
     if (distance < best) {
       profile = data.slice(i + 1, i + stride);
@@ -172,16 +174,39 @@ async function start() {
   status("Checking the forecast…");
   const source = nz ? await dataset(requested) : null;
   const base = nz ? source.base + nz + "/" : "";
-  const manifest = await (
-    await fetch(nz ? base + "manifest.json" : "weather/manifest.json")
-  ).json();
+  const eu = !nz && q.get("icon") === "eu";
+  const manifest = nz
+    ? await (await fetch(base + "manifest.json")).json()
+    : await iconRun(eu ? "eu" : "ch", requested || archive);
+  iconBase = manifest.base;
+  windColumns = (manifest.tileDegrees ?? 1) * 10;
+  const label = eu
+    ? "ICON-EU"
+    : manifest.run === archive
+      ? "Archived ICON-CH1"
+      : "ICON-CH1";
+  if (!nz) {
+    document.querySelector("#back").href =
+      "./?" + (eu ? "icon=eu&" : "") + "cycle=" + manifest.run;
+    if (eu) {
+      document.querySelector("footer").textContent =
+        "Modified DWD ICON-EU · Terrain © Mapterhorn";
+      document.querySelector("#met summary b").textContent =
+        "ICON-EU meteogram";
+      document.querySelector("#metAxis span").textContent = "UTC";
+      document.querySelector("#met small").textContent =
+        "UTC · Nearest ICON-EU cell · Surface precipitation only";
+    }
+  }
   if (nz) {
     if (manifest.run !== source.cycle)
       throw Error("Forecast cycle mismatch. Reload to retry.");
     // Legacy national links used hourly indices. Cook Strait started at ten minutes.
-    const spacing = Number(q.get("spacing")) || (nz === 5 ? 60 : requested ? 20 : 10);
+    const spacing =
+      Number(q.get("spacing")) || (nz === 5 ? 60 : requested ? 20 : 10);
     if (spacing !== manifest.minutes) {
-      const offset = Number(q.get("step")) * spacing + Number(q.get("minute") || 0);
+      const offset =
+        Number(q.get("step")) * spacing + Number(q.get("minute") || 0);
       q.set("step", Math.floor(offset / manifest.minutes));
       q.set("minute", offset % manifest.minutes);
     }
@@ -214,7 +239,9 @@ async function start() {
   if (!(
     (nz
       ? p.lat >= -49 && p.lat <= -33 && p.lon >= 165 && p.lon <= 180
-      : p.lat >= 42 && p.lat <= 51 && p.lon >= -1 && p.lon <= 18) &&
+      : eu
+        ? p.lat >= 24 && p.lat <= 72 && p.lon >= -26 && p.lon <= 65
+        : p.lat >= 42 && p.lat <= 51 && p.lon >= -1 && p.lon <= 18) &&
     p.bearing >= 0 &&
     p.bearing <= 360 &&
     manifest.steps.includes(p.step)
@@ -244,11 +271,13 @@ async function start() {
       " " +
       manifest.run.slice(8) +
       " UTC run"
-    : "Archived forecast · ICON-CH1";
+    : label + " · " + stamp(run).slice(0, 13).replace("T", " ") + " UTC run";
   document.title = "Local Weather View · " + p.name;
   document.querySelector("h1").textContent = document.title;
   status(
-    nz ? "Loading nearby WRF columns…" : "Reading nearby ICON-CH1 columns…",
+    nz
+      ? "Loading nearby WRF columns…"
+      : "Reading nearby " + label + " columns…",
   );
   globalThis.loadForecast = forecastLoader(p, manifest, run);
   const air = await globalThis.loadForecast(p.step, true);
@@ -289,10 +318,11 @@ async function start() {
     target: "Initial view",
     lat: p.lat,
     lon: p.lon,
-    model: nz ? "wrf" : "icon-ch1",
+    model: nz ? "wrf" : eu ? "icon-eu" : "icon-ch1",
+    spacingKm: manifest.spacingKm,
     minutes: manifest.minutes || 60,
     km: nz,
-    zone: nz ? "Pacific/Auckland" : "Europe/Zurich",
+    zone: nz ? "Pacific/Auckland" : eu ? "UTC" : "Europe/Zurich",
     run: stamp(run),
     times: [stamp(time)],
     defaultHour: 0,
@@ -311,7 +341,7 @@ async function start() {
   document.querySelector("header .muted").textContent =
     (nz
       ? "WRF · " + nz + " km · " + manifest.minutes + " min · "
-      : "Archived ICON-CH1 · ") +
+      : label + " · ") +
     stamp(run).slice(0, 13).replace("T", " ") +
     " UTC run · " +
     (land.preset

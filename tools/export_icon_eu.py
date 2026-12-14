@@ -1,0 +1,223 @@
+"""Build one complete ICON-EU run in a staging directory. No remote writes."""
+
+import gzip
+import json
+import re
+
+import numpy as np
+from rasterio.features import shapes
+from rasterio.transform import from_origin
+from scipy.spatial import cKDTree
+
+from icon_eu_source import LAYERS, WINDS, N
+from temperature import encode_temperature
+
+TILE = 2
+
+
+def outline(lat, lon):
+    """Nearest-cell mask on the sphere, retaining the curved grid edges."""
+
+    def xyz(a, b):
+        a, b = np.radians(a), np.radians(b)
+        return 6371 * np.column_stack(
+            [np.cos(a) * np.cos(b), np.cos(a) * np.sin(b), np.sin(a)]
+        )
+
+    tree = cKDTree(xyz(lat, lon))
+    size = 0.05
+    x = np.arange(-26, 65, size)
+    y = np.arange(72, 24, -size)
+    mask = np.zeros((len(y), len(x)), dtype="u1")
+    for r in range(0, len(y), 40):
+        a, b = np.meshgrid(y[r : r + 40], x, indexing="ij")
+        d = tree.query(xyz(a.ravel(), b.ravel()), distance_upper_bound=5.9)[0]
+        mask[r : r + 40] = np.isfinite(d).reshape(a.shape)
+    transform = from_origin(x[0] - size / 2, y[0] + size / 2, size, size)
+    ring = max(
+        (g["coordinates"][0] for g, v in shapes(mask, transform=transform) if v),
+        key=len,
+    )
+    return [[round(a, 4), round(b, 4)] for b, a in ring]
+
+
+def partition(lat, lon):
+    x = np.floor(lon / TILE).astype(int) * TILE
+    y = np.floor(lat / TILE).astype(int) * TILE
+    key = 1000 * y + x
+    order = np.argsort(key, kind="stable")
+    return {
+        f"{x[ix[0]]}_{y[ix[0]]}": ix
+        for ix in np.split(order, np.flatnonzero(np.diff(key[order])) + 1)
+    }
+
+
+def write_tiles(folder, tiles, *arrays):
+    folder.mkdir(exist_ok=True)
+    for name, ix in tiles.items():
+        raw = b"".join(a[..., ix].tobytes() for a in arrays)
+        (folder / (name + ".bin")).write_bytes(
+            gzip.compress(raw, compresslevel=3, mtime=0)
+        )
+
+
+def accum(source, hour, kind):
+    return source.read(hour, kind + "_GSP") + source.read(hour, kind + "_CON")
+
+
+def hourly(source, hour, zc, before):
+    # As on the CH1 path, use a standard density profile for cloud extinction.
+    cloud = np.empty(zc.shape, dtype="u1")
+    temp = np.empty_like(cloud)
+    for i, z in enumerate(zc):
+        q = source.read(hour, "QC", i + 1) + 0.23 * source.read(hour, "QI", i + 1)
+        density = 1260 * np.exp(-z / 8800)
+        cloud[i] = np.rint(20 * np.log1p(1e4 * np.maximum(0, q) * density)).clip(0, 255)
+        temp[i] = encode_temperature(source.read(hour, "T", i + 1))
+    t = source.read(hour, "T_2M") - 273.15
+    u, v = (source.read(hour, f + "_10M") for f in "UV")
+    rain, snow = (accum(source, hour, f) for f in ("RAIN", "SNOW"))
+    depth = source.read(hour, "H_SNOW") * 100
+    swe = source.read(hour, "W_SNOW")
+    # No native SNOWC. Ramp from bare to fully covered at 5 mm SWE.
+    cover = np.clip(swe * 20, 0, 100)
+    surface = np.array([t, u, v, depth, cover, swe, before[1], snow], dtype="<f2")
+    series = np.array(
+        [t, u, v, np.maximum(0, rain - before[0]), np.maximum(0, snow - before[1])],
+        dtype="<f2",
+    )
+    if not np.isfinite(surface).all() or not np.isfinite(series).all():
+        raise ValueError("Invalid surface series")
+    return (surface, cloud, np.zeros_like(cloud), temp), series, (rain, snow)
+
+
+def write_winds(folder, tiles, lat, lon, heights, winds):
+    folder.mkdir(exist_ok=True)
+    for name, ix in tiles.items():
+        x, y = map(int, name.split("_"))
+        code = np.floor((lon[ix] - x) * 10).astype(int) + 10 * TILE * np.floor(
+            (lat[ix] - y) * 10
+        ).astype(int)
+        cell, bins, counts = np.unique(code, return_inverse=True, return_counts=True)
+        # Average wind components in tenth-degree bins. Limit working set to one tile.
+        out = np.zeros((len(cell), 4 + 6 * len(winds)), dtype="<f4")
+        out[:, 0] = cell
+        np.add.at(out[:, 1:4], bins, heights[:, ix].T)
+        np.add.at(out[:, 4:], bins, winds[:, :, ix].reshape(-1, len(ix)).T)
+        out[:, 1:] /= counts[:, None]
+        out.tofile(folder / (name + ".bin"))
+
+
+def export(source, folder, scratch, hours):
+    folder.mkdir(parents=True, exist_ok=True)
+    scratch.mkdir(parents=True, exist_ok=True)
+    steps = list(range(1, hours + 1))
+    source.download(0)
+    lat, lon, land = (source.read(0, k) for k in ("CLAT", "CLON", "FR_LAND"))
+    tiles = partition(lat, lon)
+    (folder / "area.json").write_text(
+        json.dumps(outline(lat, lon), separators=(",", ":"))
+    )
+    zc = np.empty((LAYERS, len(lat)), dtype="f4")
+    top = source.read(0, "HHL", 1)
+    for i in range(LAYERS):
+        base = source.read(0, "HHL", i + 2)
+        if not (top > base).all():
+            raise ValueError("Invalid layer heights")
+        zc[i] = 0.5 * (top + base)
+        top = base
+    # Ground is signed. The renderer samples the atmosphere from MSL upwards.
+    write_tiles(
+        folder / "grid",
+        tiles,
+        lat,
+        lon,
+        np.rint(base).astype("<i2"),
+        (land > 0.5).astype("u1"),
+        np.maximum(0, np.rint(zc)).astype("<u2"),
+    )
+    series = np.memmap(
+        scratch / "series", mode="w+", dtype="<f2", shape=(hours, 5, len(lat))
+    )
+    winds = np.memmap(
+        scratch / "winds", mode="w+", dtype="<f4", shape=(hours, 6, len(lat))
+    )
+    before = (np.zeros_like(lat), np.zeros_like(lat))
+    for i, hour in enumerate(steps):
+        source.download(hour)
+        frame, series[i], before = hourly(source, hour, zc, before)
+        for j, l in enumerate(WINDS):
+            for k, f in enumerate("UV"):
+                winds[i, 2 * j + k] = source.read(hour, f, l)
+        write_tiles(folder / str(hour), tiles, *frame)
+        del frame
+        print("Packed", source.cycle, hour, len(tiles), "tiles", flush=True)
+    write_tiles(folder / "series", tiles, series)
+    write_winds(folder / "wind", tiles, lat, lon, zc[np.array(WINDS) - 1] / 1000, winds)
+    manifest = dict(
+        run=source.cycle,
+        model="icon-eu",
+        tileDegrees=TILE,
+        spacingKm=6.5,
+        levels=LAYERS,
+        minutes=60,
+        steps=steps,
+        tiles=list(tiles),
+        precipitationProfiles=False,
+        snowCover="estimated from SWE",
+        source="DWD ICON-EU, modified",
+    )
+    (folder / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")))
+
+
+def validate(site, run, steps):
+    """Re-read every compressed tile before updating a local or remote index."""
+
+    folder = site / run
+    m = json.loads((folder / "manifest.json").read_text())
+    tiles = m["tiles"]
+    ring = json.loads((folder / "area.json").read_text())
+    if (
+        m["model"] != "icon-eu"
+        or m["run"] != run
+        or m["steps"] != steps
+        or m["levels"] != LAYERS
+        or m["tileDegrees"] != TILE
+        or m["precipitationProfiles"] is not False
+        or m["minutes"] != 60
+        or len(set(tiles)) != len(tiles)
+        or len(ring) < 4
+        or ring[0] != ring[-1]
+    ):
+        raise ValueError("Invalid EU manifest or outline")
+    count = 0
+    for tile in tiles:
+        if not re.fullmatch(r"-?\d+_\d+", tile) or any(
+            int(x) % TILE for x in tile.split("_")
+        ):
+            raise ValueError("Invalid EU tile name")
+        name = tile + ".bin"
+
+        def read(key):
+            return gzip.decompress((folder / str(key) / name).read_bytes())
+
+        n, extra = divmod(len(read("grid")), 11 + 2 * LAYERS)
+        count += n
+        if extra or not n or len(read("series")) != 10 * n * len(steps):
+            raise ValueError("Incomplete EU grid or series " + tile)
+        wind = np.fromfile(folder / "wind" / name, "<f4").reshape(
+            -1, 4 + 6 * len(steps)
+        )
+        if (
+            not len(wind)
+            or not np.isfinite(wind).all()
+            or wind[:, 0].min() < 0
+            or wind[:, 0].max() >= (TILE * 10) ** 2
+            or len(set(wind[:, 0])) != len(wind)
+        ):
+            raise ValueError("Invalid EU wind profile " + tile)
+        for k in steps:
+            if len(read(k)) != n * (16 + 3 * LAYERS):
+                raise ValueError(f"Incomplete EU tile {tile} T+{k}")
+    if count != N:
+        raise ValueError(f"Expected {N} grid cells, got {count}")

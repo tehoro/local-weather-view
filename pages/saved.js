@@ -1,3 +1,4 @@
+import { iconRuns, iconRun, archive } from "./icon.js";
 import { dataset } from "./nz.js";
 const key = "lwv.views.1";
 function views() {
@@ -27,10 +28,16 @@ async function resolve(view) {
   const source = q.has("nz") ? await dataset() : null;
   for (const km of q.has("nz") ? [1, 5] : [0]) {
     try {
-      const dir = km ? source.base + km + "/" : "weather/";
-      const m = await (
-        await fetch(dir + "manifest.json", { cache: "no-cache" })
-      ).json();
+      const dir = km ? source.base + km + "/" : "";
+      const eu = q.get("icon") === "eu";
+      const m = km
+        ? await (
+            await fetch(dir + "manifest.json", { cache: "no-cache" })
+          ).json()
+        : !eu && q.get("cycle") === archive
+          ? await iconRun("ch", archive)
+          : (await iconRuns(eu ? "eu" : "ch"))[0];
+      if (!km) q.set("cycle", m.run);
       if (km === 1) {
         const { nx, ny } = m;
         const r = await fetch(dir + "grid.bin");

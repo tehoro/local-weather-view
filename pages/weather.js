@@ -1,15 +1,16 @@
 import { wrf, readings } from "./wrf.js";
-// Native ICON columns are grouped in one-degree bins. Download only those
+// Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
 // One camera per page. Its native grid is shared across all forecast hours.
 const gridTiles = new Map();
-async function gridTile(name) {
-  if (!gridTiles.has(name)) gridTiles.set(name, await unpack("grid/" + name));
-  return gridTiles.get(name);
+async function gridTile(base, name) {
+  if (!gridTiles.has(base + name))
+    gridTiles.set(base + name, await unpack(base + "grid/" + name));
+  return gridTiles.get(base + name);
 }
 async function unpack(file) {
-  const response = await fetch("weather/" + file + ".bin");
+  const response = await fetch(file + ".bin");
   if (!response.ok) throw Error("Forecast tile unavailable. Please reload.");
   return new Response(
     response.body.pipeThrough(new DecompressionStream("gzip")),
@@ -59,16 +60,20 @@ export async function atmosphere(p, manifest, time) {
   const a = Math.sin(bearing * rad),
     b = Math.cos(bearing * rad),
     scale = 111.32 * Math.cos(lat * rad);
-  const reach = 35 * (Math.abs(a) + Math.abs(b));
-  const km = manifest.km || 1,
+  const base = manifest.base || "weather/",
+    levelsPerCell = manifest.levels || 80;
+  const extent = Math.max(35, 32 + 1.5 * (manifest.spacingKm || 1));
+  const reach = extent * (Math.abs(a) + Math.abs(b));
+  const km = manifest.km || manifest.spacingKm || 1,
     nz = !!manifest.km;
+  const degrees = manifest.tileDegrees ?? 1;
   const tiles = (manifest.tiles || []).filter((name) => {
     const [x, y] = name.split("_").map(Number);
     return (
       x <= lon + reach / scale &&
-      x + 1 >= lon - reach / scale &&
+      x + degrees >= lon - reach / scale &&
       y <= lat + reach / 111 &&
-      y + 1 >= lat - reach / 111
+      y + degrees >= lat - reach / 111
     );
   });
   const bins = new Map();
@@ -77,15 +82,18 @@ export async function atmosphere(p, manifest, time) {
     await Promise.all(
       tiles.map(async (name) => {
         const [g, f, rainBytes] = await Promise.all([
-          gridTile(name),
-          unpack(step + "/" + name),
-          unpack(step + "/rain-" + name),
+          gridTile(base, name),
+          unpack(base + step + "/" + name),
+          manifest.precipitationProfiles === false
+            ? null
+            : unpack(base + step + "/rain-" + name),
         ]);
-        const n = g.byteLength / 171;
+        const n = g.byteLength / (11 + 2 * levelsPerCell);
+        const frameSize = 16 + 2 * levelsPerCell;
         if (
           !Number.isInteger(n) ||
-          ![176, 256].includes(f.byteLength / n) ||
-          rainBytes.byteLength !== n * 80
+          ![frameSize, frameSize + levelsPerCell].includes(f.byteLength / n) ||
+          (rainBytes && rainBytes.byteLength !== n * levelsPerCell)
         )
           throw Error("Unexpected weather tile size");
         const coords = new Float32Array(g, 0, 2 * n),
@@ -93,19 +101,19 @@ export async function atmosphere(p, manifest, time) {
           land = new Uint8Array(g, 10 * n, n),
           levels = new Uint16Array(g.slice(11 * n)),
           surface = new Uint16Array(f, 0, n * 8),
-          rain = new Uint8Array(rainBytes),
+          rain = new Uint8Array(rainBytes ?? n * levelsPerCell),
           temperature =
-            f.byteLength === n * 256
-              ? new Uint8Array(f, 176 * n, 80 * n)
+            f.byteLength === n * (frameSize + levelsPerCell)
+              ? new Uint8Array(f, frameSize * n, levelsPerCell * n)
               : null,
-          cloud = new Uint8Array(f, 16 * n, 160 * n);
+          cloud = new Uint8Array(f, 16 * n, 2 * levelsPerCell * n);
         for (let i = 0; i < n; i++) {
           const e = (coords[i + n] - lon) * scale,
             v = (coords[i] - lat) * 111.16,
             x = e * a + v * b,
             y = -e * b + v * a;
-          if (Math.abs(x) > 35 || Math.abs(y) > 35) continue;
-          const key = Math.floor(x) * 100 + Math.floor(y);
+          if (Math.abs(x) > extent || Math.abs(y) > extent) continue;
+          const key = Math.floor(x / km) * 100 + Math.floor(y / km);
           if (!bins.has(key)) bins.set(key, []);
           bins.get(key).push({
             x,
@@ -166,15 +174,15 @@ export async function atmosphere(p, manifest, time) {
     if (c.profile) return c.profile;
     const { n, i, levels, cloud } = c;
     const q = new Float32Array(363);
-    const count = nz ? 49 : 80;
-    let k = nz ? 1 : 79;
+    const count = nz ? 49 : levelsPerCell;
+    let k = nz ? 1 : count - 1;
     for (let l = 0; l < 121; l++) {
       const z = l <= 80 ? l * 100 : 8000 + (l - 80) * 200;
       if (z < c.z) continue;
       if (nz) {
         while (k < 48 && levels[k * n + i] < z) k++;
       } else while (k > 0 && levels[k * n + i] < z) k--;
-      const lo = nz ? k - 1 : Math.min(79, k + 1),
+      const lo = nz ? k - 1 : Math.min(count - 1, k + 1),
         h = levels[lo * n + i],
         w = Math.max(
           0,
@@ -313,7 +321,7 @@ export async function atmosphere(p, manifest, time) {
     .sort((a, b) => a.x - b.x || a.y - b.y);
   return {
     raw,
-    thermal: thermalColumns(local, nz),
+    thermal: thermalColumns(local, nz, levelsPerCell),
     locations: p.indexSurface
       ? local.map((c, slot) => ({
           slot,
@@ -350,8 +358,12 @@ export async function atmosphere(p, manifest, time) {
 }
 
 // Keep just the flight area and normalize both grids to bottom-up order.
-export function thermalColumns(cells, nz) {
-  const count = cells.some((c) => c.temperature) ? (nz ? 49 : 80) : 0;
+export function thermalColumns(cells, nz, levelsPerCell = 80) {
+  const count = cells.some((c) => c.temperature)
+    ? nz
+      ? 49
+      : levelsPerCell
+    : 0;
   const heights = new Uint16Array(cells.length * count);
   const codes = new Uint8Array(heights.length).fill(255);
   const surface = new Float32Array(cells.length);

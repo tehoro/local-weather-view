@@ -76,7 +76,6 @@ const assert = require("node:assert/strict");
       rect.y + rect.height * 0.67,
     );
     assert.equal(await p.locator("#bearing").inputValue(), "180");
-    await p.uncheck("#fine");
     await p.selectOption("#step", "10");
     await p.click("#go");
     await p.waitForURL("**/view.html?**");
