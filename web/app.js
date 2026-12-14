@@ -263,13 +263,19 @@ const intervalMinutes = scene.minutes || 60,
 const steps = scene.steps ?? Array.from({ length: 33 }, (_, i) => i + 1);
 const timeline = document.createElement("select");
 const header = document.querySelector("header .muted");
-const runLabel = header.textContent;
+let runLabel = header.textContent;
 const hourStatus = document.createElement("div");
 hourStatus.setAttribute("role", "status");
 hourStatus.style.cssText =
   "position:absolute;bottom:12px;right:12px;padding:6px 10px;border-radius:7px;background:#081922ed;color:#cef1ff;max-width:65%;pointer-events:none";
 hourStatus.hidden = true;
-const frames = new Map();
+const models = scene.models;
+let activeModel = models?.find(m => m.model === scene.model);
+for (const model of models || []) {
+  model.frames = new Map();
+  model.pending = new Map();
+}
+let frames = activeModel?.frames ?? new Map();
 let loadingHour = false,
   makeWeatherGroup;
 function updateDate() {
@@ -289,6 +295,10 @@ function controls() {
 
 function viewLink(step, minute = 0) {
   const url = new URL(location.href);
+  if (activeModel) {
+    if (activeModel.model === "icon-eu") url.searchParams.set("icon", "eu");
+    else url.searchParams.delete("icon");
+  }
   if (minute) url.searchParams.set("minute", minute);
   else url.searchParams.delete("minute");
   for (const [key, value] of Object.entries({
@@ -328,7 +338,7 @@ if (live) {
 
   $("back").onclick = () =>
     sessionStorage.setItem(
-      "viewpoint" + (scene.km || (scene.model === "icon-eu" ? "eu" : "")),
+      "viewpoint" + (scene.km || (models ? "pair" : scene.model === "icon-eu" ? "eu" : "")),
       JSON.stringify(live),
     );
   cv.parentElement.append(hourStatus);
@@ -575,7 +585,7 @@ async function localForecast(request) {
     raw: new Uint8Array(await inflate(await volume.blob())),
   };
 }
-function remember(step, data, group, path) {
+function remember(step, data, group, path, cache = frames) {
   // Keep a bounded rolling window for WRF. Terrain lives in
   // the shared bindings. Never retain the decompressed source volume here.
   const frame = {
@@ -587,7 +597,16 @@ function remember(step, data, group, path) {
     group,
     path,
   };
-  frames.set(step, frame);
+  cache.set(step, frame);
+  // Keep each comparison grid independent, including late prefetch replies.
+  if (models) {
+    for (const key of cache.keys()) {
+      if (cache.size <= 6) break;
+      if (key !== step && key !== live.step && key !== live.step + 1)
+        cache.delete(key);
+    }
+    return frame;
+  }
   if (!hosted) chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
   const lead = wrfBuffer ? aheadSteps() : 1;
   while (
@@ -872,21 +891,91 @@ function stopPlay(reset = false) {
   }
   playbackUI();
 }
-function getFrame(step) {
+function getFrame(step) { return loadFrame(step, activeModel); }
+function loadFrame(step, model) {
+  const cache = model?.frames ?? frames;
+  const pending = model?.pending ?? pendingFrames;
   if (!live) return Promise.resolve({ sun: sun[step], weather: weather[step] });
-  if (frames.has(step)) return Promise.resolve(frames.get(step));
-  if (!pendingFrames.has(step)) {
+  if (cache.has(step)) return Promise.resolve(cache.get(step));
+  if (!pending.has(step)) {
     const task = (async () => {
       const data = hosted
-        ? await globalThis.loadForecast(step)
+        ? await (model?.load ?? globalThis.loadForecast)(step, !!model && !model.locations)
         : await localForecast({ ...live, step });
       if (![254, 375].includes(data.raw.byteLength / 4096))
         throw Error("Incomplete weather volume.");
-      return remember(step, data, makeWeatherGroup(data.raw.buffer), data.path);
-    })().finally(() => pendingFrames.delete(step));
-    pendingFrames.set(step, task);
+      if (model && !model.locations) {
+        model.windProfile = await model.wind(data.point);
+        model.locations = data.locations;
+        model.modelHeights = data.modelHeights;
+      }
+      return remember(step, data, makeWeatherGroup(data.raw.buffer), data.path, cache);
+    })().finally(() => pending.delete(step));
+    pending.set(step, task);
   }
-  return pendingFrames.get(step);
+  return pending.get(step);
+}
+function showModel() {
+  const { label, model } = activeModel;
+  const eu = model === "icon-eu";
+  runLabel = runLabel.replace(/ICON-(CH1|EU)/, label);
+  $("model").textContent = label + " · " + scene.run.slice(0,13).replace("T"," ") + " UTC run";
+  $("driftOption").hidden = !scene.windProfile;
+  document.querySelector("#met summary b").textContent = label + " meteogram";
+  document.querySelector("#met small").textContent =
+    "Central European time · Nearest " + label + " cell" +
+    (eu ? " · Surface precipitation only" : "");
+  for (const m of models)
+    m.button.setAttribute("aria-pressed", String(m === activeModel));
+}
+
+async function changeModel(target) {
+  if (!ready || busy || loadingHour || failed || seeking !== null || activeModel === target) return;
+  const resume = playing, step = current(), part = elapsed;
+  loadingHour = true;
+  stopPlay();
+  controls();
+  hourMessage("Loading " + target.label + "…");
+  try {
+    // Keep displaying and flying in the old scene until both target hours exist.
+    const frame = await loadFrame(step,target);
+    const next = part && step < lastHour ? await loadFrame(step+1,target) : null;
+    const { locations, spacingKm, surfaceAt, windProfile, modelHeights, model } = target;
+    if (!surfaceCell(locations,flight,spacingKm))
+      throw Error("Outside " + target.label + " coverage at this position.");
+    activeModel = target;
+    frames = target.frames;
+    Object.assign(scene,{locations,spacingKm,surfaceAt,windProfile,modelHeights,model});
+    showModel();
+    selectFrame(step,frame);
+    following = next;
+    elapsed = part;
+    followSurface();
+    history.replaceState(null,"",viewLink(step, Math.floor(fraction()*intervalMinutes+1e-8)));
+    hourMessage("");
+  } catch (error) {
+    hourMessage(error.message);
+  } finally {
+    loadingHour = false;
+    update();
+    if (resume && !document.hidden && !failed) play();
+  }
+}
+
+function installComparison() {
+  const chooser = document.createElement("div");
+  chooser.id = "modelPair";
+  chooser.setAttribute("role", "group");
+  chooser.setAttribute("aria-label","Forecast model");
+  for (const m of models) {
+    const button = m.button = document.createElement("button");
+    button.type = "button";
+    button.textContent = m.label + " · " + m.spacingKm + " km";
+    button.onclick = () => { button.blur(); changeModel(m); };
+    chooser.append(button);
+  }
+  $("top").append(chooser);
+  showModel();
 }
 function selectFrame(step, frame) {
   elapsed = 0;
@@ -915,7 +1004,7 @@ function selectFrame(step, frame) {
   updateDate();
   try {
     sessionStorage.setItem(
-      "viewpoint" + (scene.km || (scene.model === "icon-eu" ? "eu" : "")),
+      "viewpoint" + (scene.km || (models ? "pair" : scene.model === "icon-eu" ? "eu" : "")),
       JSON.stringify(live),
     );
   } catch {}
@@ -1367,6 +1456,10 @@ globalThis.viewerUI?.init(
           "lat",
           "lon",
           "nz",
+          "icon",
+          "pair",
+          "preview",
+          "cycle",
           "axis",
           "bearing",
           "pitch",
@@ -1901,6 +1994,7 @@ async function start() {
   document.body.classList.add("rendered");
   animate = makeFlakes(dev, fmt);
   ready = true;
+  if (models) installComparison();
   if (drone) drone.disabled = false;
   update();
   const initialMinute = Number(params.get("minute"));

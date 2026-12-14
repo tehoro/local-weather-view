@@ -1063,3 +1063,44 @@ body:has(#met[open]) #pilot .stick {
     top: 47%;
   }
 }
+
+/* Keep the shared clock and camera visible in both flight modes. */
+#modelPair {
+  position: absolute;
+  top: calc(18px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 4px;
+  background: #091d30e6;
+  border: 1px solid #ffffff42;
+  border-radius: 28px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+#modelPair button {
+  font: 600 14px system-ui;
+  color: white;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+#modelPair button[aria-pressed="true"] {
+  background: var(--ice);
+  color: #092337;
+}
+@media (max-width: 1020px) {
+  #modelPair { top: calc(74px + env(safe-area-inset-top)); }
+  #modelPair button { font-size: 12px; padding: 10px; }
+  body:has(#modelPair) .flightBar { top: calc(128px + env(safe-area-inset-top)); }
+  body:has(#modelPair) .instruments { top: calc(178px + env(safe-area-inset-top)); }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #modelPair { top: 4px; left: 40%; }
+  #modelPair button { font-size: 11px; padding: 8px; }
+  #top:has(#modelPair) #titleBlock { visibility: hidden; }
+  body:has(#modelPair) .flightBar { top: 54px; }
+  body:has(#modelPair) .instruments { top: 96px; }
+}

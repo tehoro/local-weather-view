@@ -1,4 +1,4 @@
-import { iconRun, archive } from "./icon.js";
+import { iconRun, pairedRun, archive } from "./icon.js";
 import { dataset } from "./nz.js";
 import "./shell.js";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
@@ -60,7 +60,7 @@ function forecastLoader(p, manifest, run) {
 import { terrain, streamTerrain } from "./terrain.js";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 // A one-degree tile contains many native cells. Decode it once per visit.
-let iconBase, windColumns;
+
 const pointTiles = new Map();
 function cachedTile(key, load) {
   if (!pointTiles.has(key)) {
@@ -72,8 +72,8 @@ function cachedTile(key, load) {
   }
   return pointTiles.get(key);
 }
-async function pointSeries({ tile, index, count }, steps) {
-  const view = await cachedTile("series" + tile, async () => {
+async function pointSeries({ tile, index, count }, { steps, base: iconBase }) {
+  const view = await cachedTile(iconBase + "series" + tile, async () => {
     const r = await fetch(
       iconBase + "series/" + tile + ".bin?hours=" + steps.join("-"),
     );
@@ -95,8 +95,13 @@ async function pointSeries({ tile, index, count }, steps) {
     Array.from({ length: 5 }, (_, j) => value((5 * i + j) * count + index)),
   );
 }
-async function cloudWind({ tile }, p, steps) {
-  const data = await cachedTile("wind" + tile, async () => {
+async function cloudWind(
+  { tile },
+  p,
+  { steps, base: iconBase, tileDegrees = 1 },
+) {
+  const windColumns = tileDegrees * 10;
+  const data = await cachedTile(iconBase + "wind" + tile, async () => {
     const response = await fetch(
       iconBase + "wind/" + tile + ".bin?hours=" + steps.join("-"),
     );
@@ -175,11 +180,16 @@ async function start() {
   const source = nz ? await dataset(requested) : null;
   const base = nz ? source.base + nz + "/" : "";
   const eu = !nz && q.get("icon") === "eu";
-  const manifest = nz
-    ? await (await fetch(base + "manifest.json")).json()
-    : await iconRun(eu ? "eu" : "ch", requested || archive);
-  iconBase = manifest.base;
-  windColumns = (manifest.tileDegrees ?? 1) * 10;
+  const pair =
+    !nz && q.get("pair") === "1"
+      ? await pairedRun(requested, q.has("preview"))
+      : null;
+  const manifest = pair
+    ? pair[eu ? "eu" : "ch"]
+    : nz
+      ? await (await fetch(base + "manifest.json")).json()
+      : await iconRun(eu ? "eu" : "ch", requested || archive);
+  const steps = pair?.steps ?? manifest.steps;
   const label = eu
     ? "ICON-EU"
     : manifest.run === archive
@@ -197,6 +207,12 @@ async function start() {
       document.querySelector("#met small").textContent =
         "UTC · Nearest ICON-EU cell · Surface precipitation only";
     }
+  }
+  if (pair) {
+    document.querySelector("#back").href = "./?pair=1&cycle=" + manifest.run;
+    document.querySelector("#metAxis span").textContent = "Local time";
+    document.querySelector("footer").textContent =
+      "MeteoSwiss · Modified DWD ICON-EU · Terrain © Mapterhorn";
   }
   if (nz) {
     if (manifest.run !== source.cycle)
@@ -244,7 +260,7 @@ async function start() {
         : p.lat >= 42 && p.lat <= 51 && p.lon >= -1 && p.lon <= 18) &&
     p.bearing >= 0 &&
     p.bearing <= 360 &&
-    manifest.steps.includes(p.step)
+    steps.includes(p.step)
   ))
     throw Error("Choose a location and an available hour on the map.");
   const run = new Date(
@@ -281,7 +297,7 @@ async function start() {
   );
   globalThis.loadForecast = forecastLoader(p, manifest, run);
   const air = await globalThis.loadForecast(p.step, true);
-  async function surfaceAt(cell) {
+  async function surfaceAt(cell, m = manifest) {
     if (nz) return globalThis.readWRFSurface(cell);
     const angle = (p.bearing * Math.PI) / 180;
     const a = Math.sin(angle),
@@ -294,21 +310,43 @@ async function start() {
           (111.32 * Math.cos((p.lat * Math.PI) / 180)),
     };
     const [rows, windProfile] = await Promise.all([
-      pointSeries(cell, manifest.steps),
-      cloudWind(cell, location, manifest.steps).catch(() => null),
+      pointSeries(cell, m),
+      cloudWind(cell, location, m).catch(() => null),
     ]);
-    return { rows, windProfile };
+    return { rows: rows.slice(0, steps.length), windProfile };
   }
   status("Building the terrain…");
   const [land, windProfile] = await Promise.all([
     terrain(p, status),
     nz
       ? air.point.windProfile
-      : cloudWind(air.point, p, manifest.steps).catch(() => null),
+      : cloudWind(air.point, p, manifest).catch(() => null),
   ]);
   const detail = land.detail;
+  const models =
+    pair &&
+    ["ch", "eu"].map((key) => {
+      const m = pair[key];
+      return {
+        model: key === "ch" ? "icon-ch1" : "icon-eu",
+        label: key === "ch" ? "ICON-CH1" : "ICON-EU",
+        spacingKm: m.spacingKm || 1,
+        load:
+          m === manifest ? globalThis.loadForecast : forecastLoader(p, m, run),
+        surfaceAt: (cell) => surfaceAt(cell, m),
+        wind: (point) => cloudWind(point, p, m).catch(() => null),
+        ...(m === manifest
+          ? {
+              locations: air.locations,
+              modelHeights: air.modelHeights,
+              windProfile,
+            }
+          : {}),
+      };
+    });
   globalThis.localPack = {
     id: "pages",
+    models,
     windProfile,
     surfaceAt,
     locations: air.locations,
@@ -322,11 +360,11 @@ async function start() {
     spacingKm: manifest.spacingKm,
     minutes: manifest.minutes || 60,
     km: nz,
-    zone: nz ? "Pacific/Auckland" : eu ? "UTC" : "Europe/Zurich",
+    zone: nz ? "Pacific/Auckland" : eu && !pair ? "UTC" : "Europe/Zurich",
     run: stamp(run),
     times: [stamp(time)],
     defaultHour: 0,
-    steps: manifest.steps,
+    steps,
     bearing: p.bearing,
     pitch: land.pitch,
     fov: land.preset ? (land.patch ? 49 : 43) : 66,

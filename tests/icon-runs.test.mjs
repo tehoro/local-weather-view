@@ -59,3 +59,18 @@ test("EU cycle and vertical grid are validated independently of the Swiss grid",
     [74, 100, 7400],
   );
 });
+
+test("comparison picks the same UTC run and keeps native series strides", async () => {
+  const { pairRuns } = await import("../pages/icon.js");
+  const hours = (n) => Array.from({ length: n }, (_, i) => i + 1);
+  const ch = { run: "2026121512", steps: hours(33) };
+  const eu = { run: ch.run, steps: hours(36) };
+  const next = { ...eu, run: "2026121600" };
+  assert.equal(pairRuns([ch], [next]).length, 0);
+  const [pair] = pairRuns([ch], [next, eu]);
+  assert.equal(pair.run, ch.run);
+  assert.deepEqual(pair.steps, hours(33));
+  assert.equal(pair.eu.steps.length, 36);
+  assert.equal(pair.ch.steps.length, 33);
+  assert.deepEqual(pairRuns([sample(archive)], [sample(archive)]), []);
+});

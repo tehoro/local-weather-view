@@ -2,10 +2,11 @@ const hosted = document.body.hasAttribute("data-hosted");
 const $ = (id) => document.getElementById(id);
 const requested = +new URL(location.href).searchParams.get("nz");
 const nz = hosted && [1, 5].includes(requested) ? requested : 0;
-const eu = hosted && !nz && new URLSearchParams(location.search).get("icon") === "eu";
-const modelKey = nz || (eu ? "eu" : "");
+const paired = hosted && !nz && new URLSearchParams(location.search).get("pair")==="1";
+const eu = hosted && !nz && !paired && new URLSearchParams(location.search).get("icon") === "eu";
+const modelKey = nz || (paired ? "pair" : eu ? "eu" : "");
 const sources = hosted ? import("./icon.js") : null;
-const iconData = hosted && !nz ? sources.then(({iconRuns})=>iconRuns(eu ? "eu" : "ch")) : null;
+const iconData = hosted && !nz ? sources.then(({iconRuns,pairedRuns})=>paired ? pairedRuns() : iconRuns(eu ? "eu" : "ch")) : null;
 const nzRoot = nz
   ? import("./nz.js").then((m) => m.dataset()).then((d) => d.base + nz + "/")
   : null;
@@ -46,8 +47,8 @@ if (hosted) {
     [1, "Cook Strait 1 km"],
     [5, "NZ 5 km"],
   ]) {
-    const item = document.createElement(km === nz && !eu ? "strong" : "a");
-    if (km !== nz || eu) item.href = km ? "?nz=" + km : "./";
+    const item = document.createElement(km === nz && !eu && !paired ? "strong" : "a");
+    if (km !== nz || eu || paired) item.href = km ? "?nz=" + km : "./";
     item.textContent = label;
     if (nav.childNodes.length) nav.append("  ·  ");
     nav.append(item);
@@ -58,8 +59,19 @@ if (hosted) {
     if (!eu) item.href = "?icon=eu";
     item.textContent = "ICON-EU";
     nav.firstChild.after(" · ", item);
+    if (roots.ch) {
+      const link = document.createElement(paired ? "strong" : "a");
+      if (!paired) link.href="?pair=1";
+      link.textContent="Compare ICON models";
+      item.after(" · ", link);
+    }
   });
   document.querySelector("h1").before(nav);
+  if (paired) {
+    document.querySelector("h1").textContent="Compare ICON models";
+    document.querySelector("h1+p").textContent="Choose a viewpoint inside ICON-CH1 coverage. Switch between 1 km and 6.5 km during flight.";
+    document.querySelector("footer").prepend("Modified DWD ICON-EU · ");
+  }
   if (eu) {
     $("extent").textContent = "ICON-EU coverage ↗";
     document.querySelector('label[for="step"]').textContent = "Forecast · UTC";
@@ -489,7 +501,7 @@ function hours() {
   const day = new Date(time(r.run));
   day.setUTCHours(10);
   const target = hosted
-    ? nz || r.run !== "2026121300"
+    ? paired && r.preview ? time(r.run, r.steps[0]) : nz || r.run !== "2026121300"
       ? Math.min(Date.now(), time(r.run, r.steps.at(-1)))
       : time(r.run, 8)
     : Math.max(Date.now(), day.getTime());
@@ -512,7 +524,7 @@ async function refresh() {
         new Option(
           new Date(time(run)).toISOString().slice(0, 13).replace("T", " ") +
             ":00" +
-            (hosted && !nz && !eu && run === "2026121300" ? " · demo archive" : i ? "" : " · latest"),
+            (paired && runs[i].preview ? " · preview" : hosted && !nz && !eu && run === "2026121300" ? " · demo archive" : i ? "" : " · latest"),
           run,
         ),
       ),
@@ -520,7 +532,11 @@ async function refresh() {
     if (hosted && !nz) {
       const requested = new URLSearchParams(location.search).get("cycle");
       if (runs.some(m=>m.run===requested)) $("run").value=requested;
-      if (!eu && (await sources).roots.ch) {
+      if (paired) {
+        document.querySelector("section small").textContent = runs[0].preview
+          ? "Preview while the full runs load. Reopen this map later for the full comparison."
+          : "Only shared forecast hours are shown. Times are in Central European time.";
+      } else if (!eu && (await sources).roots.ch) {
         document.querySelector("section small").textContent = runs[0].run === "2026121300"
           ? "Showing the demonstration archive. No recent run is available."
           : "Choose a recent forecast or the 13 December 2026 demonstration archive.";
@@ -550,7 +566,7 @@ $("go").onclick = async () => {
   if (hosted) {
     const url = new URL("view.html", location.href);
     url.search = new URLSearchParams({
-      ...(nz ? { nz, cycle: p.run, spacing:p.spacing } : {cycle:p.run, ...(eu ? {icon:"eu"} : {})}),
+      ...(nz ? { nz, cycle: p.run, spacing:p.spacing } : {cycle:p.run, ...(eu ? {icon:"eu"} : {}), ...(paired ? {pair:1, ...(runs.find(r=>r.run===p.run)?.preview ? {preview:1} : {})} : {})}),
       lat: p.lat,
       lon: p.lon,
       axis: p.bearing,

@@ -31,3 +31,11 @@ For publication, configure one writer with a dedicated rclone prefix ending in `
 * All 74 model levels of QC, QI and T use the native half-level heights. Cloud rendering combines cloud water and 0.23 times cloud ice with a standard density profile. Wind uses three representative U/V layers, averaged in 0.1-degree bins.
 * Surface rain and snow water rates use changes in the sum of convective and grid-scale accumulations. DWD's native feed lacks QR/QS profiles. The viewer receives `precipitationProfiles: false` and no 3D rain or falling snow. Snow cover is estimated from W_SNOW, with full cover at 5 mm water equivalent. H_SNOW supplies snow depth.
 * The two-hour 14 December 2026 18 UTC test measured 45.5 MB of fixed downloads and about 96 MB per forecast hour. A 36-hour cycle is estimated at 3.5 GB in, 1.4 GB packed, and 42,123 output objects plus publication metadata. At twelve-hourly updates, that is roughly 210 GB downloaded and 2.53 million data writes per 30 days. Six-hourly doubles both. Confirm the storage and request budget before enabling public writes.
+
+## Comparing the two ICON grids in flight
+
+With both data roots configured, open the map with `?pair=1` or choose **Compare ICON models**. The map uses the Swiss outline and lists only cycles shared by the two feeds. A comparison keeps Central European time on both grids. The hourly timeline is the common prefix of the two forecasts, normally T+1 through T+33. ICON-EU alone also covers T+34 through T+36.
+
+A switch pauses the forecast clock long enough to load the new volume and, for intermediate times, its interpolation partner. The terrain, drone and camera remain live. Both models have independent frame, surface and wind caches. The flight display and meteogram follow the selected grid. ICON-EU carries surface precipitation rates only.
+
+For a private build, `LWV_PAIR_PREVIEW` can point to a directory containing matching short runs in `ch/` and `eu/`. The map offers the preview only while there is no common routine run. Reopen the map to switch from a preview to a complete pair. An open comparison stays pinned to its original files. Run `node tests/compare.cjs http://127.0.0.1:18768/live/` with Chrome and playwright-core against a paired build containing at least three hourly forecasts.
