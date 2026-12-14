@@ -50,6 +50,8 @@ const { chromium } = require("playwright-core"),
         row: document.querySelector("#readings").textContent,
         met: document.querySelector(".metCols")?.textContent,
         camera: document.querySelector("#label").textContent,
+        flight: document.querySelector("#flightWeather").innerText,
+        height: document.querySelector("#elevation").innerText,
         particles: !document.querySelector("#flakes").hidden,
         error: document.querySelector("#msg").textContent,
       }));
@@ -74,9 +76,17 @@ const { chromium } = require("playwright-core"),
       const w = await state();
       console.log(v, w.cell, w.row, w.camera, w.particles);
       assert(Math.abs(parseFloat(w.row)) < 80);
+      assert.equal(w.height, v + " m AGL");
+      if (v >= 16000) assert.equal(w.flight, "— · —");
       if (v < 16000) {
         assert.match(w.camera, /Estimated wind (?!unavailable)/);
         assert.match(w.camera, /°[CF] \(?(model profile|lapse-rate estimate)/);
+        const estimate = w.camera.includes("lapse-rate estimate") ? "≈" : "";
+        const temp = w.camera.split(" · ")[1].split(" ")[0];
+        assert.equal(
+          w.flight,
+          estimate + temp + " · " + w.camera.split("Estimated wind ")[1],
+        );
         if (nz && snapshot && v < 6000) assert.match(w.camera, /model profile/);
       }
       if (w.camera.includes("Snow 0.000 g/m³ · Rain 0.000"))

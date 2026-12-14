@@ -2072,6 +2072,11 @@ function cameraLabel() {
   const speed = available
     ? wind.direction + " " + speedText(wind.speed) + " " + unit("m/s")
     : "unavailable";
+  const inRange = cell && scene.base + groundOffset + altitude < 16000;
+  const degrees = temperature ? tempText(temperature.value) + unit("°C") : "—";
+  $("flightTemp").textContent =
+    inRange && temperature ? (temperature.estimated ? "≈" : "") + degrees : "—";
+  $("flightWind").textContent = inRange && available ? speed : "—";
   const mass = (n) => (n > 0 && n < 0.001 ? "<0.001" : n.toFixed(3));
   $("label").textContent =
     scene.base + groundOffset + altitude >= 16000
@@ -2080,8 +2085,7 @@ function cameraLabel() {
         ? "Camera outside forecast coverage"
         : "At camera · " +
           (temperature
-            ? tempText(temperature.value) +
-              unit("°C") +
+            ? degrees +
               (temperature.estimated
                 ? " (lapse-rate estimate)"
                 : " (model profile)") +
