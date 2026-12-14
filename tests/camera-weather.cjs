@@ -52,6 +52,7 @@ const { chromium } = require("playwright-core"),
         camera: document.querySelector("#label").textContent,
         flight: document.querySelector("#flightWeather").innerText,
         height: document.querySelector("#elevation").innerText,
+        msl: document.querySelector("#msl").innerText,
         particles: !document.querySelector("#flakes").hidden,
         error: document.querySelector("#msg").textContent,
       }));
@@ -74,9 +75,10 @@ const { chromium } = require("playwright-core"),
       }, v);
       await p.waitForTimeout(320);
       const w = await state();
-      console.log(v, w.cell, w.row, w.camera, w.particles);
+      console.log(v, w.msl, w.cell, w.row, w.camera, w.particles);
       assert(Math.abs(parseFloat(w.row)) < 80);
       assert.equal(w.height, v + " m AGL");
+      assert.match(w.msl, /^-?\d+ m MSL$/);
       if (v >= 16000) assert.equal(w.flight, "— · —");
       if (v < 16000) {
         assert.match(w.camera, /Estimated wind (?!unavailable)/);
@@ -101,6 +103,7 @@ const { chromium } = require("playwright-core"),
     assert(initial.cell && initial.met.length > 100);
     for (const z of [500, 1500, 3500, 6000, 12000, 17000]) {
       const s = await height(z);
+      assert.equal(parseInt(s.msl) - parseInt(initial.msl), z - 4);
       assert.equal(initial.met, s.met);
       assert.equal(initial.row, s.row);
       if (z === 17000) assert(!s.particles);
@@ -118,12 +121,14 @@ const { chromium } = require("playwright-core"),
     await p.keyboard.up("Space");
     await wait(() => document.querySelector("#wxtemp").textContent !== "—");
     const moved = await height(4);
+    if (!nz) assert.notEqual(moved.msl, initial.msl);
     assert.notEqual(moved.cell, initial.cell);
     assert.notEqual(moved.met, initial.met);
     assert.notEqual(moved.row, initial.row);
     await p.keyboard.press("r");
     await wait(() => document.querySelector("#wxtemp").textContent !== "—");
     const reset = await height(4);
+    assert.equal(reset.msl, initial.msl);
     assert.equal(reset.met, initial.met);
     assert.equal(reset.row, initial.row);
     assert.equal(reset.error, "");

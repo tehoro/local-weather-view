@@ -204,6 +204,9 @@ function cameraSettings() {
       }
     : {};
 }
+function cameraMSL() {
+  return Math.round(scene.eye - 4 + groundOffset + altitude);
+}
 // Expand between slider gestures, never underneath the pointer.
 function showAltitude(rescale = true) {
   if (rescale) {
@@ -212,9 +215,7 @@ function showAltitude(rescale = true) {
   }
   $("height").value = altitude;
   $("heightReadout").textContent = altitude + " m";
-  if ($("eye"))
-    $("eye").textContent =
-      Math.round(scene.eye + altitude - 4 + groundOffset) + " m";
+  if ($("eye")) $("eye").textContent = cameraMSL() + " m";
 }
 if (camera) {
   $("trial").hidden = false;
@@ -729,7 +730,7 @@ function showTime() {
         " s per hour · " +
         ($("smooth").checked ? "Smooth transitions" : "Forecast steps")) +
     localWarning;
-  globalThis.viewerUI?.time(t, altitude);
+  globalThis.viewerUI?.time(t, altitude, cameraMSL());
   chart.mark((live ? steps.indexOf(current()) : h) + f, true);
   bar.disabled = !ready || busy || loadingHour || failed;
   bar.step = $("smooth").checked ? 1 : intervalMinutes;

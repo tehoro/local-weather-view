@@ -175,7 +175,7 @@ figure [role="status"] {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font-size: clamp(14px, 1.1vw, 18px);
+  font-size: 13px;
   line-height: 1.45;
 }
 #flightReadings b {
@@ -187,7 +187,7 @@ figure [role="status"] {
 #flightWind {
   color: var(--ice);
 }
-@media (max-width: 1060px) {
+@media (max-width: 1140px) {
   #flightReadings {
     display: block;
     font-size: 13px;
@@ -757,7 +757,7 @@ body.clearView #linzCredit {
     font-size: clamp(15px, 4.8vw, 22px);
   }
   #flightReadings {
-    font-size: clamp(11px, 3.2vw, 14px);
+    font-size: clamp(11px, 3.2vw, 13px);
   }
   #linzCredit {
     bottom: calc(172px + env(safe-area-inset-bottom)) !important;
@@ -789,5 +789,10 @@ body.clearView #linzCredit {
   }
   #linzCredit {
     bottom: calc(114px + env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (max-width: 600px) and (orientation: landscape) {
+  #flightReadings {
+    display: block;
   }
 }

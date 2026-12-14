@@ -76,7 +76,7 @@ bottom.innerHTML =
     )
     .join("") +
   '</div><div id="direction"><div id="flightReadings" role="group" aria-label="At drone height">' +
-  '<span id="elevation"></span><span id="flightWeather"><b id="flightTemp">—</b> · <b id="flightWind">—</b></span></div></div>' +
+  '<span><span id="elevation"></span> · <span id="msl"></span></span><span id="flightWeather"><b id="flightTemp">—</b> · <b id="flightWind">—</b></span></div></div>' +
   button("graph", "chart", "Meteogram") +
   '</div><div id="transport"></div>';
 $("met").open = false;
@@ -88,7 +88,7 @@ panel.id = "panel";
 panel.innerHTML =
   '<div id="cap"><strong id="panelTitle">Settings</strong>' +
   button("dismiss", "close", "Close") +
-  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone or hold Space to fly. Drag right to move left or left to move right. Drag down to rise by default. Zoom in to fly forward or out to reverse. Height follows the ground. Release the height slider at its upper end to extend the range. Terrain and photography load as you fly, up to 16 km along either grid axis. Surface readings follow the nearest forecast cell below you. The temperature and wind beside AGL follow the drone. ≈ marks a temperature estimated from the surface. Wind is interpolated between model levels. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
+  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone or hold Space to fly. Drag right to move left or left to move right. Drag down to rise by default. Zoom in to fly forward or out to reverse. AGL is height above ground. MSL is altitude above mean sea level. Release the height slider at its upper end to extend the range. Terrain and photography load as you fly, up to 16 km along either grid axis. Surface readings follow the nearest forecast cell below you. The temperature and wind beside AGL follow the drone. ≈ marks a temperature estimated from the surface. Wind is interpolated between model levels. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
 const toast = document.createElement("output");
 toast.id = "notice";
 toast.hidden = true;
@@ -243,10 +243,11 @@ globalThis.viewerUI = {
       year: "numeric",
       timeZone: scene.zone,
     });
-    this.time = (ms, alt) => {
+    this.time = (ms, alt, msl) => {
       const date = fmt.format(ms);
       if ($("day").textContent !== date) $("day").textContent = date;
       $("elevation").textContent = alt + " m AGL";
+      $("msl").textContent = msl + " m MSL";
     };
   },
   feedback(msg) {
