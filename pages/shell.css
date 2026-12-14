@@ -126,7 +126,15 @@ figure [role="status"] {
   flex-direction: column;
   align-items: stretch;
   padding: 64px var(--side) calc(18px + env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, #051320b3 43%, #04131fee);
+  /* Ease into the footer so bright fog and snow stay visible behind the controls. */
+  background: linear-gradient(
+    #04131f00,
+    #04131f06 15%,
+    #04131f18 30%,
+    #04131f50 60%,
+    #04131f85
+  );
+  text-shadow: 0 1px 3px #031522, 0 0 7px #031522bd;
   gap: 10px;
 }
 #strip,
@@ -206,6 +214,7 @@ figure [role="status"] {
   flex-wrap: nowrap;
 }
 #transport button {
+  text-shadow: inherit;
   border: none;
   background: none;
   min-width: 44px;
@@ -221,6 +230,7 @@ figure [role="status"] {
   order: -1;
 }
 #transport #play {
+  text-shadow: none;
   border-radius: 50%;
   background: var(--ice);
   color: #092337;
