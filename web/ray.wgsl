@@ -164,19 +164,23 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let mu=max(0.,dot(sun,d));
  let low=s.cam.w>0.;
  var bg=sky(d,day,warm,false);
- var stop=30.;
- var t=.003;
- var last=0.;
+ // Skip empty space above the forecast when looking down from high altitude.
+ var entry=0.;
+ if(eye.z>16. && d.z<0.){entry=(eye.z-16.)/(-d.z);}
+ let airEnd=entry+30.;
+ var stop=airEnd;
+ var t=entry+.003;
+ var last=entry;
  // Grazing rays over valleys and lakes must be able to reach the far shore.
  for(var i=0;i<1250;i++){
   let p=eye+t*d;
-  if(max(abs(p.x),abs(p.y))>horizonRange() || t>horizonRange() || (p.z>4.85 && d.z>=0.)){break;}
-  let gap=p.z-height(p.xy)+t*t/12742.;
+  if(max(abs(p.x),abs(p.y))>horizonRange() || t-entry>horizonRange() || (p.z>4.85 && d.z>=0.)){break;}
+  let gap=p.z-height(p.xy)+dot(t*d.xy,t*d.xy)/12742.;
   if(gap<0.){
    for(var j=0;j<7;j++){
     let mid=(last+t)*.5;
     let a=eye+d*mid;
-    if(a.z<height(a.xy)-mid*mid/12742.){t=mid;}else{last=mid;}
+    if(a.z<height(a.xy)-dot(mid*d.xy,mid*d.xy)/12742.){t=mid;}else{last=mid;}
    }
    stop=t;
    let hit=eye+d*t;
@@ -214,18 +218,18 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let haze=sky(d,day,warm,true);
  // Keep the forecast march within its original 30 km volume. Beyond it
  // attenuate distant terrain with clear-air haze only.
- if(stop>30.){
-  let meanZ=eye.z+d.z*(30.+stop)*.5;
-  bg=mix(haze,bg,exp(-(.014+.019*warm)*exp(-meanZ*.57)*(stop-30.)));
-  stop=30.;
+ if(stop>airEnd){
+  let meanZ=eye.z+d.z*(airEnd+stop)*.5;
+  bg=mix(haze,bg,exp(-(.014+.019*warm)*exp(-meanZ*.57)*(stop-airEnd)));
+  stop=airEnd;
  }
- var col=vec3f(0.);var tr=1.;var dist=.03;
+ var col=vec3f(0.);var tr=1.;var dist=entry+.03;
  let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))))*.35+.325;
  for(var i=0;i<380;i++){
   if(dist>=stop || tr<.006){break;}
   let step=min(stop-dist,min(.185,.029+dist*.007)*select(1.,2.3,low));
   let p=eye+d*(dist+step*jitter);
-  if(p.z>16.){break;}
+  if(p.z>16. || max(abs(p.x),abs(p.y))>31.5){break;}
   let sampleAir=volume(p);let q=sampleAir.x;
   var ext=0.;var scatter=vec3f(0.);
   if(q>.00001){

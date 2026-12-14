@@ -64,9 +64,12 @@ const grindelwald =
   Math.hypot((scene.lat - 46.624) * 111.16, (scene.lon - 8.041) * 76.5) < 2;
 const params = new URL(location.href).searchParams;
 const requestedHeight = Number(params.get("height"));
-const maxAltitude = Number($("height").max);
+
 let altitude =
-  camera && requestedHeight >= 2 && requestedHeight <= maxAltitude
+  camera &&
+  params.get("height")?.trim() &&
+  requestedHeight >= 0 &&
+  Number.isSafeInteger(Math.round(requestedHeight))
     ? Math.round(requestedHeight)
     : 4;
 let photo = camera && params.get("photo") !== "0",
@@ -176,7 +179,12 @@ function cameraSettings() {
       }
     : {};
 }
-function showAltitude() {
+// Expand between slider gestures, never underneath the pointer.
+function showAltitude(rescale = true) {
+  if (rescale) {
+    $("height").max =
+      1000 * 2 ** Math.max(0, Math.floor(Math.log2(altitude / 1000)) + 1);
+  }
   $("height").value = altitude;
   $("heightReadout").textContent = altitude + " m";
   if ($("eye"))
@@ -200,9 +208,10 @@ if (camera) {
   };
   $("height").oninput = () => {
     altitude = +$("height").value;
-    showAltitude();
+    showAltitude(false);
     update(true);
   };
+  $("height").onchange = () => showAltitude();
   $("villageView").onclick = () => {
     if (busy) return;
     if (grindelwald) az = 278;
@@ -1065,13 +1074,15 @@ function pair() {
   const [[x, y], [u, v]] = [...ptr.values()];
   return { x: (x + u) / 2, y: (y + v) / 2, d: Math.hypot(x - u, y - v) };
 }
-function lift(start, dy) {
+function draggedHeight(start, dy) {
   const direction = $("invertAltitude")?.checked ? -1 : 1;
-  altitude = clamp(
+  return Math.max(
+    0,
     Math.round(start + (direction * dy * 500) / cv.clientHeight),
-    2,
-    maxAltitude,
   );
+}
+function lift(start, dy) {
+  altitude = draggedHeight(start, dy);
   showAltitude();
   globalThis.viewerUI?.feedback(altitude + " m above ground");
   update(true);
@@ -1107,14 +1118,10 @@ cv.onpointermove = (e) => {
     if (g.mode === "height") return lift(g.altitude, e.clientY - g.y);
     if (g.mode === "fly") {
       if (!g.moved) return;
-      altitude = clamp(
-        Math.round(g.altitude + ((g.y - e.clientY) * 500) / cv.clientHeight),
-        2,
-        maxAltitude,
-      );
+      altitude = draggedHeight(g.altitude, e.clientY - g.y);
       const lastX = g.lastX ?? g.x;
       g.lastX = e.clientX;
-      return flyBy(((e.clientX - lastX) * g.travel) / cv.clientWidth, 0);
+      return flyBy(((lastX - e.clientX) * g.travel) / cv.clientWidth, 0);
     }
     if (g.mode !== "pan") return;
     az -= ((e.clientX - x) * fov) / cv.clientWidth;
@@ -1623,7 +1630,8 @@ async function start() {
         w,
         height,
         +air,
-        (altitude - 4 + groundOffset) / 1000,
+        // Leave a small clearance at ground level to avoid intersecting the surface.
+        (Math.max(0.1, altitude) - 4 + groundOffset) / 1000,
         Math.sin(home * deg),
         Math.cos(home * deg),
         +(photo && !!maps),
@@ -1969,6 +1977,7 @@ function makeFlakes(dev, fmt) {
       !show ||
       !air ||
       amount < 0.001 ||
+      scene.base + groundOffset + altitude >= 16000 ||
       (busy && !captureFrame) ||
       failed
     ) {

@@ -52,7 +52,7 @@ const { chromium } = require("playwright-core"),
     const drag = async () => {
       await p.mouse.move(640, 360);
       await p.mouse.down();
-      await p.mouse.move(790, 270, { steps: 6 });
+      await p.mouse.move(790, 450, { steps: 6 });
       await p.mouse.up();
     };
     const pressed = () => p.getAttribute("#fly", "aria-pressed");
@@ -61,6 +61,13 @@ const { chromium } = require("playwright-core"),
         (process.argv[3] ||
           "view.html?lat=46.624&lon=8.041&axis=208&step=16&name=Grindelwald&fine=1"),
     );
+    await p.click("#gear");
+    if (!(await p.isVisible("#height"))) await p.click("#camera summary");
+    await p.locator("#height").press("End");
+    await p.locator("#height").press("End");
+    assert.equal(await p.inputValue("#height"), "2000");
+    await p.click("#dismiss");
+    await p.evaluate(() => document.activeElement.blur());
     const start = await state();
     await p.keyboard.down("Space");
     assert.equal(await pressed(), "true");
@@ -69,13 +76,14 @@ const { chromium } = require("playwright-core"),
     await p.waitForTimeout(450);
     let s = await state();
     console.log("desktop", s.toString());
-    assert(+s.get("flyX") > 0 && +s.get("flyY") < 0 && +s.get("height") > 4);
+    assert(+s.get("flyX") > 0 && +s.get("flyY") > 0 && +s.get("height") > 2000);
     for (const key of ["bearing", "pitch", "fov"])
       assert.equal(s.get(key), start.get(key));
     await p.keyboard.up("Space");
     assert.equal(await pressed(), "false");
     await go(base + "view.html?" + s);
     assert.equal((await state()).get("flyX"), s.get("flyX"));
+    assert.equal((await state()).get("height"), s.get("height"));
     await p.keyboard.press("r");
     assert.equal(+(await state()).get("flyX"), 0);
     await p.setViewportSize({ width: 390, height: 844 });
@@ -88,7 +96,7 @@ const { chromium } = require("playwright-core"),
         touchPoints: points.map(([x, y], id) => ({ x, y, id })),
       });
     await touch("touchStart", [190, 440]);
-    await touch("touchMove", [120, 360]);
+    await touch("touchMove", [120, 520]);
     await touch("touchEnd");
     await touch("touchStart", [140, 430], [250, 430]);
     await touch("touchMove", [80, 430], [310, 430]);
@@ -98,7 +106,7 @@ const { chromium } = require("playwright-core"),
     if (process.env.FLIGHT_PREVIEW)
       await p.screenshot({ path: process.env.FLIGHT_PREVIEW });
     console.log("touch", s.toString());
-    assert(+s.get("flyX") > 0 && +s.get("flyY") > 0 && +s.get("height") > 4);
+    assert(+s.get("flyX") > 0 && +s.get("flyY") < 0 && +s.get("height") > 4);
     assert.equal(s.get("fov"), start.get("fov"));
     await p.tap("#fly");
     assert.equal(await pressed(), "false");
