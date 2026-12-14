@@ -178,6 +178,15 @@ const { chromium } = require("playwright-core"),
     await p.tap("#skySwitch");
     assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "false");
     await touch("touchStart", await stick("right", 1, 0));
+    await p.waitForTimeout(4800);
+    console.log("Full travel", await p.innerText("#flightSpeed"));
+    await touch("touchEnd");
+    await p.waitForTimeout(180);
+    const fast = await state();
+    assert(Math.hypot(+fast.get("flyX"), +fast.get("flyY")) > 250);
+    await p.waitForTimeout(320);
+    assert.equal((await state()).toString(), fast.toString());
+    await touch("touchStart", await stick("right", 1, 0));
     await p.waitForTimeout(620);
     await touch("touchEnd");
     await p.tap("#cruise");

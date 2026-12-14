@@ -29,6 +29,49 @@ export function advance(velocity, input, mode, dt) {
   return distance;
 }
 
+// Extra travel at the rim has no inertia. Backing off must restore fine
+// control immediately, even when crossing a valley at a kilometre a second.
+const maximum = { cine: [50, 15], normal: [500, 120], explore: [1000, 300] };
+function ramp(held, strength, dt) {
+  if (strength <= 0.85) return 0;
+  return Math.min(4.5, held + dt);
+}
+function fraction(held, strength) {
+  const edge = Math.min(1, Math.max(0, (strength - 0.85) / 0.13));
+  return edge * edge * (3 - 2 * edge) * (Math.max(0, held - 0.5) / 4) ** 2;
+}
+export function flightStep(v, held, input, mode, dt, cruise = null) {
+  const xy = Math.hypot(input.right, input.forward);
+  const z = Math.abs(input.up);
+  if (input.right * v.right + input.forward * v.forward < 0) held.xy = 0;
+  if (input.up * v.up < 0) held.z = 0;
+  held.xy = ramp(held.xy, cruise ? 0 : xy, dt);
+  held.z = ramp(held.z, z, dt);
+  if (!xy || cruise) v.right = v.forward = 0;
+  if (!z) v.up = 0;
+  const delta = advance(
+    v,
+    cruise ? { ...input, forward: 0, right: 0 } : input,
+    mode,
+    dt,
+  );
+  const extra =
+    ((maximum[mode][0] - limits[mode][0]) * fraction(held.xy, xy)) / (xy || 1);
+  const climb =
+    (maximum[mode][1] - limits[mode][1]) *
+    fraction(held.z, z) *
+    Math.sign(input.up);
+  const speed = {
+    right: cruise ? cruise.right : v.right + extra * input.right,
+    forward: cruise ? cruise.forward : v.forward + extra * input.forward,
+    up: v.up + climb,
+  };
+  for (const k of ["right", "forward"])
+    delta[k] = cruise ? dt * speed[k] : delta[k] + dt * extra * input[k];
+  delta.up += dt * climb;
+  return { delta, speed };
+}
+
 export function deflection(x, y) {
   const r = Math.hypot(x, y);
   if (r < 0.07) return [0, 0];
@@ -51,7 +94,7 @@ export function pilotControls({
   panel.hidden = true;
   panel.innerHTML = `
  <div class="flightBar" role="group" aria-label="Flight controls">
- <select id="pace" aria-label="Flight speed" title="Maximum horizontal speed">
+ <select id="pace" aria-label="Flight speed" title="Base speed · Hold at the edge to accelerate">
  <option value="cine">Cine · 5 m/s</option><option value="normal" selected>Normal · 20 m/s</option><option value="explore">Explore · 100 m/s</option></select>
  <select id="hold" aria-label="Altitude mode" title="Altitude mode">
  <option value="msl">Hold MSL</option><option value="agl">Follow terrain</option></select>
@@ -80,6 +123,7 @@ export function pilotControls({
   const keys = new Set(),
     sticks = [],
     velocity = zero(),
+    held = { xy: 0, z: 0 },
     codes = [
       "KeyW",
       "KeyA",
@@ -106,15 +150,15 @@ export function pilotControls({
     cruise = value;
     button.setAttribute("aria-pressed", String(!!value));
   };
-  const display = () => {
-    const v = Math.hypot(velocity.forward, velocity.right);
+  const display = (speed = velocity) => {
+    const v = Math.hypot(speed.forward, speed.right);
     const text =
       v < 0.05
-        ? Math.abs(velocity.up) < 0.05
+        ? Math.abs(speed.up) < 0.05
           ? "Hover"
-          : velocity.up > 0
-            ? "Climbing"
-            : "Descending"
+          : speed.up > 0
+            ? "↑ " + formatSpeed(speed.up)
+            : "↓ " + formatSpeed(-speed.up)
         : formatSpeed(v);
     if ($("flightSpeed").textContent !== text)
       $("flightSpeed").textContent = text;
@@ -127,6 +171,7 @@ export function pilotControls({
     lastTravel = null;
     keys.clear();
     sticks.forEach((s) => s.release());
+    held.xy = held.z = 0;
     Object.assign(velocity, zero());
     display();
   }
@@ -141,13 +186,10 @@ export function pilotControls({
       brake();
       return;
     }
-    const current = input();
     const travel =
-      Math.hypot(current.forward, current.right) > 0.02
-        ? current
-        : lastTravel && performance.now() - lastTravel.time < 1800
-          ? lastTravel
-          : null;
+      lastTravel && performance.now() - lastTravel.time < 1800
+        ? lastTravel
+        : null;
     if (!travel) {
       feedback("Move first, then tap Cruise");
       return;
@@ -179,23 +221,33 @@ export function pilotControls({
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     const command = input();
-    if (cruise) Object.assign(command, cruise);
-    else if (command.right || command.forward)
-      lastTravel = { ...command, time: now };
     const boost = keys.has("ShiftLeft") || keys.has("ShiftRight");
     const mode = boost
       ? $("pace").value === "cine"
         ? "normal"
         : "explore"
       : $("pace").value;
-    const delta = advance(velocity, command, mode, dt);
+    const { delta, speed } = flightStep(
+      velocity,
+      held,
+      command,
+      mode,
+      dt,
+      cruise,
+    );
+    if (
+      !cruise &&
+      (command.right || command.forward) &&
+      (speed.forward || speed.right)
+    )
+      lastTravel = { ...speed, time: now };
     if (move(delta, $("hold").value === "agl")) {
       brake();
       feedback("Edge of regional terrain · Hovering");
       return;
     }
-    display();
-    if (axes.some((k) => velocity[k] || command[k]))
+    display(speed);
+    if (cruise || axes.some((k) => velocity[k] || command[k]))
       handle = requestAnimationFrame(step);
   }
   for (const side of ["left", "right"]) {
@@ -244,6 +296,7 @@ export function pilotControls({
         };
   }
   $("tilt").oninput = () => tilt(+$("tilt").value);
+  $("pace").onchange = brake;
   $("brake").onclick = brake;
   $("cruise").onclick = toggleCruise;
   $("pilotHome").onclick = () => {
@@ -304,8 +357,8 @@ export function pilotControls({
       document.body.classList.toggle("piloting", on);
       if (on) {
         $("flightHint").textContent = matchMedia("(pointer: coarse)").matches
-          ? "Drag scene to aim · Double tap to level"
-          : "WASD move · Q/E turn · R/F lift · Space brake";
+          ? "Hold stick at edge to accelerate"
+          : "WASD move · Q/E turn · R/F lift · Hold to accelerate · Space brake";
         sync(angle);
       }
     },
