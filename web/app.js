@@ -1,6 +1,10 @@
-import { meteogram } from "./meteogram.js";
+import { meteogram, windFrom, speedText, unit } from "./meteogram.js";
 import {
   surfaceOffset,
+  surfaceCell,
+  particleField,
+  sampleParticles,
+  particleWind,
   flightPosition,
   flightDelta,
   playbackClock,
@@ -125,6 +129,7 @@ function moveEye(x, y) {
     ? surfaceOffset(flight, scene.base, regionalBits, groundBits, detail)
     : 0;
   showAltitude();
+  if (hosted) followSurface();
   followTerrain?.(flight);
   followPhoto?.();
 }
@@ -376,27 +381,39 @@ function sync() {
     globalThis.Units?.unit("mm") === "in"
       ? (depth / 2.54).toFixed(1) + " in"
       : depth.toFixed(1) + " cm";
-  $("fall").textContent = air ? "Hide falling snow" : "Show falling snow";
-  $("fall").disabled = !show;
-  $("pause").textContent = paused ? "Animate flakes" : "Pause flakes";
-  $("pause").disabled = !show || !air || amount < 0.001;
-  $("label").textContent = !show
-    ? "Terrain only"
-    : !air
-      ? "Falling snow hidden"
-      : amount >= 0.001
-        ? "Illustrative flakes · past interval"
-        : amount > 0
-          ? "Trace of village snowfall"
-          : "No local snowfall this interval";
-  if (live)
-    $("label").textContent = $("label").textContent.replace("village", "local");
+  if (hosted) {
+    $("fall").textContent = air
+      ? "Hide flakes and drops"
+      : "Show flakes and drops";
+    $("pause").textContent = paused ? "Animate particles" : "Pause particles";
+    $("fall").disabled = !show;
+    cameraLabel();
+  } else {
+    $("fall").textContent = air ? "Hide falling snow" : "Show falling snow";
+    $("fall").disabled = !show;
+    $("pause").textContent = paused ? "Animate flakes" : "Pause flakes";
+    $("pause").disabled = !show || !air || amount < 0.001;
+    $("label").textContent = !show
+      ? "Terrain only"
+      : !air
+        ? "Falling snow hidden"
+        : amount >= 0.001
+          ? "Illustrative flakes · past interval"
+          : amount > 0
+            ? "Trace of village snowfall"
+            : "No local snowfall this interval";
+    if (live)
+      $("label").textContent = $("label").textContent.replace(
+        "village",
+        "local",
+      );
+  }
   animate();
   az = ((az % 360) + 360) % 360;
   pitch = clamp(pitch, camera ? -89 : -24, 77);
   fov = clamp(fov, 16, 95);
   playbackUI();
-  if (fraction() && show && air)
+  if (!hosted && fraction() && show && air)
     $("label").textContent = "Interpolated weather";
   buttons.forEach((b, i) => b.setAttribute("aria-current", i === h));
   if (live) controls();
@@ -413,7 +430,7 @@ function sync() {
     items.map((v) => "<td>" + v + "</td>").join("") +
     "</tr>";
   $("summary").textContent =
-    "Snowfall along " +
+    (hosted ? "Snowfall from start along " : "Snowfall along ") +
     az.toFixed(1) +
     "° · " +
     buttons[h].textContent +
@@ -421,7 +438,7 @@ function sync() {
     zoneAt(scene.times[h]);
   $("transect").innerHTML =
     row("Distance", [
-      live ? "Camera" : "Village",
+      hosted ? "Start" : live ? "Camera" : "Village",
       "2 km",
       "4 km",
       "6 km",
@@ -566,8 +583,7 @@ function remember(step, data, group, path) {
     path,
   };
   frames.set(step, frame);
-  if (!hosted || !globalThis.hasSeries)
-    chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
+  if (!hosted) chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
   const lead = wrfBuffer ? aheadSteps() : 1;
   while (
     frames.size > (hosted && !scene.km ? steps.length : Math.max(11, lead + 4))
@@ -611,12 +627,41 @@ function pointValues([amount, temp, x, y, , rain]) {
     b = Math.cos(home * deg);
   return [temp, x * a - y * b, x * b + y * a, rain, amount];
 }
+let cell,
+  series,
+  surfaceReady,
+  surfaceRequest = 0;
+function followSurface() {
+  const next = surfaceCell(scene.locations, flight, scene.km || 1);
+  if (next === cell && (!cell || surfaceReady)) return;
+  cell = next;
+  const id = ++surfaceRequest;
+  series = null;
+  chart.replace(null);
+  const strip = $("readings");
+  strip.dataset.cell = cell ? cell.tile + "/" + cell.index : "";
+  if (!cell) {
+    surfaceReady = null;
+    return;
+  }
+  surfaceReady = scene
+    .surfaceAt(cell)
+    .then((result) => {
+      if (id !== surfaceRequest) return;
+      series = result;
+      chart.replace(result.rows);
+      if (ready && !busy) update();
+    })
+    .catch((error) => {
+      if (id !== surfaceRequest) return;
+      console.warn(error);
+      surfaceReady = null;
+      globalThis.viewerUI.feedback("Surface data unavailable");
+    });
+}
 if (!live) chart.add(weather.map((row, i) => [i, pointValues(row)]));
-else if (hosted) {
-  globalThis.seriesReady.then((rows) => {
-    if (rows) chart.add(rows.entries());
-  });
-} else {
+else if (hosted) followSurface();
+else {
   fetch("series.json")
     .then((r) => r.json())
     .then((rows) => chart.add(rows.map(([k, p]) => [steps.indexOf(k), p])))
@@ -982,10 +1027,15 @@ async function play() {
           if (Math.floor(elapsed * intervalMinutes) !== minute) {
             minute = Math.floor(elapsed * intervalMinutes);
             showTime();
-            $("pause").disabled =
-              !show || !air || mixed(weather[h], following.weather)[0] < 0.001;
-            if (fraction() && show && air)
-              $("label").textContent = "Interpolated weather";
+            if (hosted) cameraLabel();
+            else {
+              $("pause").disabled =
+                !show ||
+                !air ||
+                mixed(weather[h], following.weather)[0] < 0.001;
+              if (fraction() && show && air)
+                $("label").textContent = "Interpolated weather";
+            }
           }
           if (fraction()) {
             dirty = true;
@@ -1579,7 +1629,12 @@ async function start() {
             121,
           )
         : noRain;
-    return { vol, snowtex, rain };
+    return {
+      vol,
+      snowtex,
+      rain,
+      particles: hosted ? particleField(new Uint8Array(r)) : null,
+    };
   };
   const noCity = dev
     .createTexture({
@@ -1966,12 +2021,66 @@ $("bench").onclick = benchmark;
 start().catch(fail);
 
 // Draw wind-advected snow in a local 3D volume. The distant snow stays in the ray marcher.
+function cameraWeather() {
+  if (!hosted) {
+    const [amount, , x, y] = mixed(weather[h], following?.weather);
+    return { amount, rain: 0, x, y };
+  }
+  const ground = scene.base + groundOffset,
+    z = ground + altitude;
+  const index = steps.indexOf(current()),
+    f = fraction();
+  // The detailed terrain sometimes lies below the model surface. Use
+  // the first represented layer there, never a preceding surface total.
+  const level = Math.max(z, Math.ceil((cell?.z ?? 0) / 100) * 100);
+  const sample = (frame) =>
+    sampleParticles(frame?.group?.particles, flight.x, flight.y, level);
+  const [solid, water] = !cell
+    ? [0, 0]
+    : mixed(sample(frames.get(current())), f ? sample(following) : null);
+  const wind = (i) => particleWind(series, i, z, ground);
+  const [u, v] = mixed(wind(index), f ? wind(index + 1) : null);
+  const a = Math.sin(home * deg),
+    b = Math.cos(home * deg);
+  // Illustrative particle density. The HUD keeps the model interval rates.
+  return {
+    amount: solid * 3.6,
+    rain: $("rain").checked ? water : 0,
+    x: u * a + v * b,
+    y: -u * b + v * a,
+    solid,
+    water,
+    u,
+    v,
+  };
+}
+function cameraLabel() {
+  const { amount, rain, water, solid, u, v } = cameraWeather();
+  $("pause").disabled = !show || !air || (amount < 0.001 && rain < 0.0003);
+  const wind = windFrom(u, v);
+  const available = series && (altitude <= 10 || series.windProfile);
+  const speed = available
+    ? wind.direction + " " + speedText(wind.speed) + " " + unit("m/s")
+    : "unavailable";
+  const mass = (n) => (n > 0 && n < 0.001 ? "<0.001" : n.toFixed(3));
+  $("label").textContent =
+    scene.base + groundOffset + altitude >= 16000
+      ? "Camera above the precipitation data"
+      : !cell
+        ? "Camera outside forecast coverage"
+        : "At camera · Snow " +
+          mass(solid) +
+          " g/m³ · Rain " +
+          mass(water) +
+          " g/m³ · Estimated wind " +
+          speed;
+}
 function makeFlakes(dev, fmt) {
   const layer = $("flakes"),
     context = layer.getContext("webgpu");
   context.configure({ device: dev, format: fmt, alphaMode: "premultiplied" });
   const code = `
- struct Inputs{cam:vec4f,wind:vec4f,size:vec4f}
+ struct Inputs{cam:vec4f,wind:vec4f,size:vec4f,shift:vec4f}
  @group(0) @binding(0) var<uniform> u:Inputs;
  struct Vertex{@builtin(position) clip:vec4f,@location(0) xy:vec2f,@location(1) alpha:f32}
  fn rand(a:u32)->f32{
@@ -1980,22 +2089,25 @@ function makeFlakes(dev, fmt) {
  }
  @vertex fn vs(@builtin(vertex_index) j:u32,@builtin(instance_index) i:u32)->Vertex{
    // A second, compact volume keeps some particles within arm's reach.
-   let nearLens=i>=u32(u.size.z);
-   let span=select(16.,3.,nearLens);
-   let r=select(i,i-u32(u.size.z)+150000u,nearLens)*31u;
+   let drop=i>=u32(u.size.w);
+   let nearLens=i>=u32(u.size.z) && !drop;
+   let span=select(select(16.,3.,nearLens),7.,drop);
+   let r=select(select(i,i-u32(u.size.z)+150000u,nearLens),i-u32(u.size.w)+160000u,drop)*31u;
    let seed=vec3f(rand(r),rand(r+1u),rand(r+2u));
    // Slow the foreground display while keeping the model wind bearing.
    let t=u.wind.z;
    let phase=6.283185*rand(r+3u);
    let spin=6.283185*rand(r+17u);
    let freq=.55+.61*rand(r+19u);
-   let wind=u.wind.xy*(.026+.035*rand(r+4u));
-   let fall=.085+.095*rand(r+5u);
+   let speed=select(.026+.035*rand(r+4u),.19,drop);
+   let wind=u.wind.xy*speed;
+   let fall=select(.085+.095*rand(r+5u),.94+.65*rand(r+5u),drop);
    let sweep=vec2f(sin(t*.42+seed.y*4.),cos(t*.53+seed.x*3.))*.084;
    let drift=vec2f(sin(freq*t+phase),cos(.87*freq*t+spin))*(.065+.075*rand(r+26u));
    let swirl=vec2f(cos(1.93*freq*t+spin),sin(1.57*freq*t+phase))*.025;
    let lift=.044*sin(t*freq+spin)+.016*cos(t*1.72*freq+phase);
-   let p=(fract(seed+vec3f(t*wind+sweep+drift+swirl,lift-t*fall)/span)-.5)*span;
+   let wobble=select(1.,.06,drop);
+   let p=(fract(seed+vec3f(u.shift.xy*speed+wobble*(sweep+drift+swirl),wobble*lift-t*fall)/span)-.5)*span;
    let dir=vec2f(cos(u.cam.x),sin(u.cam.x));
    let forward=dot(dir,p.xy);
    let depth=forward*cos(u.cam.y)+p.z*sin(u.cam.y);
@@ -2008,13 +2120,21 @@ function makeFlakes(dev, fmt) {
    let physical=.0012+.0053*size*size;
    let projected=physical*scale*.5;
    let blur=.0048*focus/max(.32,depth);
-   let radius=min(.022,sqrt(projected*projected+blur*blur+.00000175));
+   let radius=select(min(.022,sqrt(projected*projected+blur*blur+.00000175)),min(.0015,.00035+.00033*scale),drop);
    let angle=spin+t*freq;
    let axis=vec2f(cos(angle),sin(angle));
    let shape=vec2f(1.,mix(.63+.32*rand(r+8u),1.,focus));
    var offset=mat2x2f(axis,vec2f(-axis.y,axis.x))*(corner*shape);
    // A short virtual exposure stretches near flakes along their projected motion.
-   if(depth>.16 && depth<2. && abs(pos.x)<depth*u.cam.z && abs(pos.y)<depth*u.cam.z){
+   if(drop){
+     // Short camera exposure, projected along the drop's motion.
+     let vf=dot(wind,dir);
+     let vd=vf*cos(u.cam.y)-fall*sin(u.cam.y);
+     let velocity=vec2f(dot(wind,vec2f(dir.y,-dir.x)),-fall*cos(u.cam.y)-vf*sin(u.cam.y));
+     let travel=velocity-pos*(vd/max(.15,depth));
+     let along=travel/max(.00001,length(travel));
+     offset=corner+along*dot(corner,along)*min(14.,length(travel)*scale*.002/radius);
+   }else if(depth>.16 && depth<2. && abs(pos.x)<depth*u.cam.z && abs(pos.y)<depth*u.cam.z){
      let driftSpeed=freq*(.065+.075*rand(r+26u))*vec2f(cos(freq*t+phase),-.87*sin(.87*freq*t+spin));
      let velocity=wind+driftSpeed+.084*vec2f(.42*cos(t*.42+seed.y*4.),-.53*sin(t*.53+seed.x*3.))
        +.025*freq*vec2f(-1.93*sin(1.93*freq*t+spin),1.57*cos(1.57*freq*t+phase));
@@ -2030,7 +2150,7 @@ function makeFlakes(dev, fmt) {
    let aspect=u.size.x/u.size.y;
    let clip=(pos*scale+offset*radius*2.)*vec2f(1.,aspect);
    let fade=1.-smoothstep(.25*span,.49*span,length(p));
-   let alpha=fade*smoothstep(.16,.45,depth)*(.56+.41*rand(r+9u))*(1.-.56*focus);
+   let alpha=select(1.,.19,drop)*fade*smoothstep(.16,.45,depth)*(.56+.41*rand(r+9u))*(1.-.56*focus);
    return Vertex(vec4f(clip,0.,1.),corner,alpha);
  }
  @fragment fn fs(in:Vertex)->@location(0) vec4f {
@@ -2053,7 +2173,7 @@ function makeFlakes(dev, fmt) {
     },
   });
   const buffer = dev.createBuffer({
-    size: 48,
+    size: 64,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const group = dev.createBindGroup({
@@ -2063,14 +2183,16 @@ function makeFlakes(dev, fmt) {
   let last = 0,
     time = 0,
     token = 0;
+  let shiftX = 0,
+    shiftY = 0;
   function tick(now) {
     token = 0;
-    const [amount, , east, north] = mixed(weather[h], following?.weather);
+    const { amount, rain, x: east, y: north } = cameraWeather();
     if (
       !ready ||
       !show ||
       !air ||
-      amount < 0.001 ||
+      (amount < 0.001 && rain < 0.0003) ||
       scene.base + groundOffset + altitude >= 16000 ||
       (busy && !captureFrame) ||
       failed
@@ -2098,11 +2220,17 @@ function makeFlakes(dev, fmt) {
       layer.width = w;
       layer.height = height;
     }
-    if (!paused) time += movieDelta ?? Math.min(0.08, (now - last) / 1000);
+    if (!paused) {
+      const dt = movieDelta ?? Math.min(0.08, (now - last) / 1000);
+      time += dt;
+      shiftX += dt * east;
+      shiftY += dt * north;
+    }
     last = now;
 
     const distant = Math.min(120000, Math.round(390000 * amount));
     const nearby = Math.round(3200 * Math.sqrt(distant / 120000));
+    const drops = Math.min(30000, Math.round(rain * 95000));
     dev.queue.writeBuffer(
       buffer,
       0,
@@ -2118,6 +2246,10 @@ function makeFlakes(dev, fmt) {
         layer.width,
         layer.height,
         distant,
+        distant + nearby,
+        shiftX,
+        shiftY,
+        0,
         0,
       ]),
     );
@@ -2134,7 +2266,7 @@ function makeFlakes(dev, fmt) {
     });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
-    pass.draw(3, distant + nearby);
+    pass.draw(3, distant + nearby + drops);
     pass.end();
     dev.queue.submit([cmd.finish()]);
     if (!paused && !captureFrame) token = requestAnimationFrame(tick);
@@ -2251,6 +2383,8 @@ $("record").onclick = async () => {
       check();
       await new Promise((r) => setTimeout(r, 100));
     }
+    check();
+    await surfaceReady;
     check();
     const rows = chart.readings();
     const caption =

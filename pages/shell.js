@@ -63,10 +63,10 @@ bottom.innerHTML =
       (k) =>
         '<span title="' +
         {
-          temp: "Temperature",
-          wind: "Wind from",
-          rain: "Rain rate",
-          snow: "Snow rate in water equivalent",
+          temp: "Surface air temperature",
+          wind: "Surface wind from",
+          rain: "Surface rain rate",
+          snow: "Surface snow rate in water equivalent",
         }[k] +
         '">' +
         icon(k) +
@@ -87,7 +87,7 @@ panel.id = "panel";
 panel.innerHTML =
   '<div id="cap"><strong id="panelTitle">Settings</strong>' +
   button("dismiss", "close", "Close") +
-  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone or hold Space to fly. Drag right to move left or left to move right. Drag down to rise by default. Zoom in to fly forward or out to reverse. Height follows the ground. Release the height slider at its upper end to extend the range. Terrain and photography load as you fly, up to 16 km along either grid axis. Readings stay at the starting point. Reset returns you there.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
+  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone or hold Space to fly. Drag right to move left or left to move right. Drag down to rise by default. Zoom in to fly forward or out to reverse. Height follows the ground. Release the height slider at its upper end to extend the range. Terrain and photography load as you fly, up to 16 km along either grid axis. Surface readings follow the nearest forecast cell below you. Open Weather &amp; playback for conditions at camera height. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
 const toast = document.createElement("output");
 toast.id = "notice";
 toast.hidden = true;
@@ -113,6 +113,8 @@ $("more").append(
 $("line").open = false;
 options.append(about);
 $("weather").prepend($("hours"));
+$("village").querySelector("strong").textContent = "Start point";
+$("rain").parentElement.lastChild.textContent = " Rain haze and drops";
 $("weather").append($("label"), $("rate"));
 document.body.append($("movieDialog"));
 $("movie").insertAdjacentHTML(
@@ -185,7 +187,7 @@ document.addEventListener(
       : "Full screen"),
 );
 for (const [k, title] of Object.entries({
-  temperature: "Temperature",
+  temperature: "Surface air temperature",
   wind: "Wind",
   rain: "Rain & snow",
 })) {

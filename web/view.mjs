@@ -231,3 +231,91 @@ export function flightGround(bits, { col, row, width }) {
   const line = (j) => metres(j) * (1 - u) + metres(j + 1) * u;
   return line(i) * (1 - v) + line(i + width) * v;
 }
+
+// Use native model cells for the surface series, independent of the 1 km
+// resampling used for the volume. Do not extrapolate beyond model coverage.
+export function surfaceCell(cells, flight, km) {
+  let best = null,
+    limit = (0.94 * km) ** 2;
+  for (const c of cells) {
+    const d = (flight.x / 1000 - c.x) ** 2 + (flight.y / 1000 - c.y) ** 2;
+    if (d < limit) {
+      best = c;
+      limit = d;
+    }
+  }
+  return best;
+}
+
+// Keep only the two precipitation channels within the +/-16 km flight area.
+// The same log encoding and vertical coordinates are used by ray.wgsl.
+const densityTable = Float32Array.from(
+  { length: 256 },
+  (_, n) => Math.expm1(n / 20) / 1e4,
+);
+export function particleField(raw) {
+  const data = new Uint8Array(33 * 33 * 121 * 2);
+  let j = 0;
+  for (let z = 0; z <= 120; z++)
+    for (let y = 16; y <= 48; y++) {
+      let i = (z * 64 + y) * 64 + 16;
+      for (let x = 0; x < 33; x++, i++) {
+        data[j++] = raw[i * 2 + 1];
+        data[j++] = raw[254 * 4096 + i];
+      }
+    }
+  return data;
+}
+
+export function sampleParticles(field, x, y, z) {
+  if (
+    !field ||
+    z < 0 ||
+    z >= 16000 ||
+    Math.max(Math.abs(x), Math.abs(y)) > 16000
+  )
+    return [0, 0];
+  const u = 16 + x / 1000,
+    v = 16 + y / 1000,
+    w = z <= 8000 ? z / 100 : 80 + (z - 8000) / 200;
+  const a = Math.min(31, Math.floor(u)),
+    b = Math.min(31, Math.floor(v)),
+    c = Math.floor(w);
+  const result = [0, 0];
+  for (let k = 0; k < 2; k++)
+    for (let j = 0; j < 2; j++)
+      for (let i = 0; i < 2; i++) {
+        const idx = 2 * ((c + k) * 1089 + (b + j) * 33 + a + i);
+        const weight =
+          (i ? u - a : 1 - u + a) *
+          (j ? v - b : 1 - v + b) *
+          (k ? w - c : 1 - w + c);
+        result[0] += weight * densityTable[field[idx]];
+        result[1] += weight * densityTable[field[idx + 1]];
+      }
+  return result;
+}
+
+// Interpolate earth-relative components, not compass angles. The three
+// archived wind levels are in km MSL. WRF supplies heights for each step.
+export function particleWind(series, index, z, ground) {
+  const row = series?.rows[index];
+  if (!row) return [0, 0];
+  let u = row[1],
+    v = row[2],
+    h = ground + 10;
+  const profile = series.windProfile;
+  if (!profile) return z <= h ? [u, v] : [0, 0];
+  for (let j = 0; j < 3; j++) {
+    const top = 1000 * (series.heights?.[index]?.[j] ?? profile[j]);
+    const n = 3 + index * 6 + j * 2;
+    if (top <= h || !Number.isFinite(top + profile[n] + profile[n + 1]))
+      continue;
+    const f = Math.max(0, Math.min(1, (z - h) / (top - h)));
+    u += f * (profile[n] - u);
+    v += f * (profile[n + 1] - v);
+    if (z <= top) break;
+    h = top;
+  }
+  return [u, v];
+}

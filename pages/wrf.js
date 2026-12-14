@@ -82,6 +82,7 @@ export async function wrf(p, m, a, b, bins, halves) {
         width = Math.min(size, nx - left);
       if (!geometry.has(key)) geometry.set(key, []);
       geometry.get(key).push({
+        key,
         x,
         y,
         z: Math.round(grid[id + 2 * count]),
@@ -162,5 +163,17 @@ export function readings(c, m) {
     for (let j = 11; j < 17; j++) windProfile.push(c.val(j, k));
     return [0, 1, 2, 3, 4].map((j) => (k === 0 && j >= 3 ? null : c.val(j, k)));
   });
-  return { rows, windProfile };
+  const heights = m.steps.map((k) => [17, 18, 19].map((j) => c.val(j, k)));
+  return { rows, windProfile, heights };
+}
+
+// Surface packs already cover all forecast times and the entire flight area.
+export function wrfSurface({ tile, index, count }, manifest, halves) {
+  const fields = new Uint16Array(series.get(tile));
+  if (fields.length !== 20 * manifest.steps.length * count)
+    throw Error("Incomplete surface series");
+  return readings(
+    { val: (j, k) => halves[fields[(k * 20 + j) * count + index]] },
+    manifest,
+  );
 }

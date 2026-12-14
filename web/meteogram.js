@@ -280,6 +280,11 @@ export function meteogram(times, zone, seek, preview) {
     mark,
     readings: () => label.map((_, i) => data.get(i)),
     labels: label,
+    replace(rows) {
+      data.clear();
+      rows?.forEach((row, i) => data.set(i, row));
+      plot();
+    },
     add(rows) {
       for (const [i, values] of rows)
         if (i >= 0 && i < times.length) {

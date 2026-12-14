@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
-import { pack, wrf } from "../pages/wrf.js";
+import { pack, wrf, wrfSurface } from "../pages/wrf.js";
 
 test("WRF preloading shares downloads, retries failures and reuses compressed data", async (t) => {
   const m = {
@@ -36,6 +36,11 @@ test("WRF preloading shares downloads, retries failures and reuses compressed da
   const read = (step) =>
     wrf({ lat: 0, lon: 0, step }, m, 1, 0, new Map(), new Float32Array(65536));
   await read(0);
+  const halves = new Float32Array(65536);
+  halves[0] = 12;
+  const local = wrfSurface({ tile: "0_0", index: 0, count: 1 }, m, halves);
+  assert.deepEqual(local.rows[3], [12, 12, 12, 12, 12]);
+  assert.deepEqual(local.heights[3], [12, 12, 12]);
   await assert.rejects(pack(m, 1));
   assert.deepEqual(loaded.at(-1), [0]);
   await Promise.all([pack(m, 1), read(3), read(4)]);

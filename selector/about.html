@@ -156,16 +156,23 @@
         at a deliberately reduced speed. Cloud banks can stay over the hills.
         Both effects can be switched off in Playback settings.
         The intermediate minutes are illustrative. The chart and readings show
-        the most recent model step at the closest grid cell.
+        the most recent model step at the closest grid cell beneath the camera.
+        Flying sideways can change the whole meteogram. Climbing in place leaves it unchanged.
       </p>
       <p>
         The meteogram shows 2 m air temperature, 10 m wind and interval mean
         precipitation rates. We subtract consecutive model accumulations
         of rain and snow separately. Snow is expressed as water equivalent.
         The renderer estimates how cloud water, ice, rain and falling snow dim the view
-        along each ray. The <strong>Rain haze</strong> checkbox isolates the effect of rain.
+        along each ray. The <strong>Rain haze and drops</strong> checkbox controls the effect of rain.
         The viewer uses the three-dimensional rainwater field at the forecast time.
-        This can differ from the preceding interval’s rate on the chart. It does not draw individual drops.
+        This can differ from the preceding interval’s rate on the chart. The flakes and faint rain streaks near the lens sample the 3D snow and rain
+        concentrations at camera height, blended through time. Below the model
+        ground they use the lowest represented layer. The display in Weather
+        &amp; playback gives the mass of precipitation per cubic metre of air.
+        It estimates drift between the local 10 m wind and three winds aloft,
+        holding the highest wind above its level. ICON winds aloft are averaged
+        over 0.1° boxes. Particle speeds are slowed for viewing.
         Older offline and cached views may lack this field.
       </p>
       <p>

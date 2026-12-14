@@ -1,6 +1,19 @@
-import { pack } from "./wrf.js";
-import { atmosphere } from "./weather.js";
-self.onmessage = async ({ data: { request, manifest, time, warm } }) => {
+import { pack, wrfSurface } from "./wrf.js";
+import { atmosphere, halves } from "./weather.js";
+self.onmessage = async ({
+  data: { request, manifest, time, warm, surface, id },
+}) => {
+  if (surface) {
+    try {
+      self.postMessage({
+        step: id,
+        result: wrfSurface(surface, manifest, halves),
+      });
+    } catch (error) {
+      self.postMessage({ step: id, error: error.message });
+    }
+    return;
+  }
   if (warm != null) {
     try {
       await pack(manifest, warm);

@@ -15,7 +15,7 @@ async function unpack(file) {
     response.body.pipeThrough(new DecompressionStream("gzip")),
   ).arrayBuffer();
 }
-const halves = Float32Array.from({ length: 65536 }, (_, i) => {
+export const halves = Float32Array.from({ length: 65536 }, (_, i) => {
   const e = (i >> 10) & 31;
   return (
     (i & 32768 ? -1 : 1) *
@@ -302,6 +302,22 @@ export async function atmosphere(p, manifest, time) {
   const [temp, u, v, depth, , , before, after] = center.s;
   return {
     raw,
+    // Only send the compact native grid index once. No atmospheric columns
+    // or terrain need rebuilding when the camera crosses a cell boundary.
+    locations: p.indexSurface
+      ? [...bins.values()].flatMap((group) =>
+          group
+            .filter((c) => Math.max(Math.abs(c.x), Math.abs(c.y)) <= 16 + km)
+            .map((c) => ({
+              x: c.x,
+              y: c.y,
+              z: c.z,
+              tile: nz ? c.key : c.name,
+              index: c.i,
+              count: c.n,
+            })),
+        )
+      : null,
     point: nz
       ? readings(center, manifest)
       : { tile: center.name, index: center.i, count: center.n },

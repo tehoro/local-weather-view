@@ -37,12 +37,20 @@ function forecastLoader(p, manifest, run) {
     for (const task of pending.values()) task.reject(failure);
     pending.clear();
   };
-  return (step) =>
+  let sequence = 0;
+  globalThis.readWRFSurface = (surface) =>
+    new Promise((resolve, reject) => {
+      if (failure) return reject(failure);
+      const id = "surface" + sequence++;
+      pending.set(id, { resolve, reject });
+      worker.postMessage({ surface, id, manifest });
+    });
+  return (step, indexSurface = false) =>
     new Promise((resolve, reject) => {
       if (failure) return reject(failure);
       pending.set(step, { resolve, reject });
       worker.postMessage({
-        request: { ...p, step },
+        request: { ...p, step, indexSurface },
         manifest,
         time: new Date(+run + step * (manifest.minutes || 60) * 60000),
       });
@@ -50,17 +58,31 @@ function forecastLoader(p, manifest, run) {
 }
 import { terrain, streamTerrain } from "./terrain.js";
 const status = (text) => (document.querySelector("#msg").textContent = text);
+// A one-degree tile contains many native cells. Decode it once per visit.
+const pointTiles = new Map();
+function cachedTile(key, load) {
+  if (!pointTiles.has(key)) {
+    const task = load().catch((e) => {
+      pointTiles.delete(key);
+      throw e;
+    });
+    pointTiles.set(key, task);
+  }
+  return pointTiles.get(key);
+}
 async function pointSeries({ tile, index, count }, steps) {
-  const r = await fetch(
-    "weather/series/" + tile + ".bin?hours=" + steps.join("-"),
-  );
-  if (!r.ok) throw Error("Meteogram unavailable");
-  const bytes = await new Response(
-    r.body.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer();
-  if (bytes.byteLength !== 10 * count * steps.length)
-    throw Error("Incomplete meteogram");
-  const view = new DataView(bytes);
+  const view = await cachedTile("series" + tile, async () => {
+    const r = await fetch(
+      "weather/series/" + tile + ".bin?hours=" + steps.join("-"),
+    );
+    if (!r.ok) throw Error("Meteogram unavailable");
+    const bytes = await new Response(
+      r.body.pipeThrough(new DecompressionStream("gzip")),
+    ).arrayBuffer();
+    if (bytes.byteLength !== 10 * count * steps.length)
+      throw Error("Incomplete meteogram");
+    return new DataView(bytes);
+  });
   function value(offset) {
     const n = view.getUint16(2 * offset, true),
       e = (n >> 10) & 31,
@@ -72,11 +94,13 @@ async function pointSeries({ tile, index, count }, steps) {
   );
 }
 async function cloudWind({ tile }, p, steps) {
-  const response = await fetch(
-    "weather/wind/" + tile + ".bin?hours=" + steps.join("-"),
-  );
-  if (!response.ok) throw Error("Cloud winds unavailable");
-  const data = new Float32Array(await response.arrayBuffer());
+  const data = await cachedTile("wind" + tile, async () => {
+    const response = await fetch(
+      "weather/wind/" + tile + ".bin?hours=" + steps.join("-"),
+    );
+    if (!response.ok) throw Error("Cloud winds unavailable");
+    return new Float32Array(await response.arrayBuffer());
+  });
   const stride = 4 + steps.length * 6;
   if (!data.length || data.length % stride)
     throw Error("Incomplete cloud winds");
@@ -225,17 +249,25 @@ async function start() {
     nz ? "Loading nearby WRF columns…" : "Reading nearby ICON-CH1 columns…",
   );
   globalThis.loadForecast = forecastLoader(p, manifest, run);
-  const air = await globalThis.loadForecast(p.step);
-  globalThis.seriesReady = (
-    nz
-      ? Promise.resolve(air.point.rows)
-      : pointSeries(air.point, manifest.steps)
-  )
-    .then((rows) => {
-      globalThis.hasSeries = true;
-      return rows;
-    })
-    .catch(() => null);
+  const air = await globalThis.loadForecast(p.step, true);
+  async function surfaceAt(cell) {
+    if (nz) return globalThis.readWRFSurface(cell);
+    const angle = (p.bearing * Math.PI) / 180;
+    const a = Math.sin(angle),
+      b = Math.cos(angle);
+    const location = {
+      lat: p.lat + (cell.x * b + cell.y * a) / 111.16,
+      lon:
+        p.lon +
+        (cell.x * a - cell.y * b) /
+          (111.32 * Math.cos((p.lat * Math.PI) / 180)),
+    };
+    const [rows, windProfile] = await Promise.all([
+      pointSeries(cell, manifest.steps),
+      cloudWind(cell, location, manifest.steps).catch(() => null),
+    ]);
+    return { rows, windProfile };
+  }
   status("Building the terrain…");
   const [land, windProfile] = await Promise.all([
     terrain(p, status),
@@ -247,6 +279,8 @@ async function start() {
   globalThis.localPack = {
     id: "pages",
     windProfile,
+    surfaceAt,
+    locations: air.locations,
     request: p,
     place: p.name,
     target: "Initial view",
