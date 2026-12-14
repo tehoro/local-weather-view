@@ -1,4 +1,5 @@
 struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f }
+@group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
 @group(0) @binding(0) var<uniform> s:Settings;
@@ -36,11 +37,20 @@ fn regional(p:vec2f)->f32 {
  return textureSampleLevel(alps,lin,(p/.018+1024.5)/2048.,0.).x;
 }
 fn height(p:vec2f)->f32 {
- let v=regional(p);
+ var v=regional(p);
  let size=vec2f(textureDimensions(peak));
  let pos=p/spacing+vec2f(originX,originY);
  let edge=min(pos,size-1.-pos);
- let a=min(edge.x,edge.y)*spacing;
+ let a=select(min(edge.x,edge.y)*spacing,-1.,spacing>.01 && s.flight.z<50.);
+ if(a<.15){
+   let cell=(p-s.flight.zw)/.002+512.;
+   let margin=min(cell,1023.-cell);
+   let m=min(margin.x,margin.y)*.002;
+   if(m>0.){
+     let h=textureSampleLevel(moving,lin,(cell+.5)/1024.,0.).x+baseHeight;
+     v=mix(v,h,smoothstep(0.,.15,m));
+   }
+ }
  if(a<0.){return v;}
  let h=textureSampleLevel(peak,lin,(pos+.5)/size,0.).x+baseHeight;
  return mix(v,h,smoothstep(0.,.15,a));

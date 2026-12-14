@@ -1,8 +1,18 @@
 // Mapterhorn Terrarium WebP. Sample only tiles intersecting the visible DEMs.
 const rad = Math.PI / 180;
+// Only the flight worker retains decoded tiles (1 MiB each).
+const recent = new Map();
 async function tile(z, x, y) {
+  const key = z + "/" + x + "/" + y;
+  if (recent.has(key)) {
+    const value = recent.get(key);
+    recent.delete(key);
+    recent.set(key, value);
+    return value;
+  }
   const r = await fetch(
     "https://tiles.mapterhorn.com/" + z + "/" + x + "/" + y + ".webp",
+    { signal: AbortSignal.timeout(10000) },
   );
   // Offshore Mapterhorn tiles may be absent. Keep the rest of the horizon.
   if (z === 9 && r.status === 404) return new Float32Array(512 * 512);
@@ -19,6 +29,10 @@ async function tile(z, x, y) {
   for (let i = 0; i < values.length; i++)
     values[i] =
       pixels[i * 4] * 256 + pixels[i * 4 + 1] + pixels[i * 4 + 2] / 256 - 32768;
+  if (typeof document === "undefined") {
+    recent.set(key, values);
+    if (recent.size > 24) recent.delete(recent.keys().next().value);
+  }
   return values;
 }
 async function raster(p, z, patch, progress) {
@@ -30,7 +44,10 @@ async function raster(p, z, patch, progress) {
   const scale = m / (360 * 111.32 * Math.cos(p.lat * rad));
   const ox = m * (0.5 + p.lon / 360) - 0.5;
   // Interpolate Mercator northing at 100 m intervals.
-  const centre = Math.ceil(Math.hypot(Math.max(x, width-x), Math.max(y, height-y)) * dx * 10) + 2;
+  const centre =
+    Math.ceil(
+      Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * dx * 10,
+    ) + 2;
   const table = Float64Array.from(
     { length: 2 * centre + 1 },
     (_, i) =>
@@ -186,5 +203,82 @@ async function nearby(p, progress) {
     base,
     pitch,
     detail,
+  };
+}
+
+// One sliding 2 km square. Reuse the initial projection, even after turning.
+// The worker processes one request at a time and coalesces rapid camera moves.
+export function streamTerrain(p, publish, unavailable) {
+  let worker,
+    wanted,
+    active,
+    current,
+    timer,
+    retry,
+    attempts = 0;
+  function pump() {
+    if (active || !wanted || wanted.key === current) return;
+    const target = (active = wanted);
+    const failed = () => {
+      worker?.terminate();
+      worker = null;
+      active = null;
+      if (wanted?.key !== target.key) {
+        pump();
+        return;
+      }
+      unavailable();
+      clearTimeout(retry);
+      if (++attempts <= 2) retry = setTimeout(pump, 15000 * attempts);
+    };
+    try {
+      if (!worker) worker = new Worker("./terrain.js", { type: "module" });
+      worker.onerror = failed;
+      worker.onmessage = ({ data }) => {
+        if (!data.bits) return failed();
+        active = null;
+        if (wanted?.key === target.key) {
+          current = target.key;
+          publish(data);
+        }
+        pump();
+      };
+      worker.postMessage({ p, x: target.x, y: target.y });
+    } catch {
+      failed();
+    }
+  }
+  return (pos) => {
+    // For coarse-only starting views try for detail once the camera moves.
+    const x = Math.round(pos.x / 512) * 512,
+      y = Math.round(pos.y / 512) * 512;
+    const next =
+      (pos.margin > 650 && p.detail) || (!pos.x && !pos.y)
+        ? null
+        : { key: x + "," + y, x, y };
+    if (next?.key === wanted?.key) return;
+    wanted = next;
+    attempts = 0;
+    clearTimeout(timer);
+    clearTimeout(retry);
+    timer = setTimeout(pump, 120);
+  };
+}
+
+if (typeof document === "undefined" && typeof self !== "undefined") {
+  self.onmessage = async ({ data: { p, x, y } }) => {
+    const patch = {
+      width: 1024,
+      height: 1024,
+      x: 512 - x / 2,
+      y: 512 - y / 2,
+      dx: 0.002,
+    };
+    try {
+      const bits = await raster(p, 15, patch, () => {});
+      self.postMessage({ patch, bits }, [bits.buffer]);
+    } catch {
+      self.postMessage({ error: true });
+    }
   };
 }

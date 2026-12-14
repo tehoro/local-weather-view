@@ -75,7 +75,7 @@ function upload(dev, texture, layer, canvas) {
 export function inDunedin({ lat, lon }) {
   return Math.abs(lat + 45.87416) < 0.04 && Math.abs(lon - 170.50362) < 0.057;
 }
-async function dunedin(dev, texture, scene, progress, signal, tile) {
+async function dunedin(dev, texture, scene, progress, signal, tile, target) {
   const base =
     (location.hostname === "localweatherview.neilgordon.me"
       ? "https://tehoro.github.io"
@@ -102,8 +102,16 @@ async function dunedin(dev, texture, scene, progress, signal, tile) {
     const n = 2 ** z,
       x = (0.5 + scene.lon / 360) * n,
       y = mercator(scene.lat) * n;
-    const west = 2 * Math.round(x / 2) - 4,
-      north = 2 * Math.round(y / 2) - 4;
+    const shift = n / (360 * Math.cos(scene.lat * rad));
+    const west = 2 * Math.round((x + (target.east * shift) / 111.32) / 2) - 4,
+      north =
+        2 *
+          Math.round(
+            (y -
+              (target.north * (1 + target.north * 0.000083) * shift) / 111.16) /
+              2,
+          ) -
+        4;
     const canvas = new OffscreenCanvas(2048, 2048),
       ctx = canvas.getContext("2d");
     const jobs = [];
@@ -171,6 +179,38 @@ async function dunedin(dev, texture, scene, progress, signal, tile) {
   return failures;
 }
 
+// Store compressed source blobs only. A moving mosaic mostly reuses its
+// neighbours, including tiles from the initial Swiss and Paris packs.
+const recent = new Map();
+let bytes = 0;
+function remember(key, blob) {
+  if (recent.has(key)) {
+    bytes -= recent.get(key).size;
+    recent.delete(key);
+  }
+  recent.set(key, blob);
+  bytes += blob.size;
+  while (recent.size > 240 || bytes > 16 * 1024 * 1024) {
+    const oldest = recent.keys().next().value;
+    bytes -= recent.get(oldest).size;
+    recent.delete(oldest);
+  }
+  return blob;
+}
+function centred(maps, layer, target) {
+  const i = layer * 4;
+  if (!maps?.[i + 2]) return false;
+  const x = maps[i] + target.east * maps[i + 2],
+    y =
+      maps[i + 1] - target.north * (1 + target.north * 0.000083) * maps[i + 3];
+  return Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < 0.22;
+}
+export function needsAerial(scene, maps, target) {
+  return ![0, 1, 2]
+    .slice(0, scene.imagery === "EOX" ? 1 : 3)
+    .every((i) => centred(maps, i, target));
+}
+
 export async function loadAerial(
   dev,
   texture,
@@ -178,18 +218,22 @@ export async function loadAerial(
   usePack,
   progress,
   signal,
+  target = { east: 0, north: 0 },
+  previous = null,
 ) {
   const swiss = scene.imagery === "Swiss",
     french = scene.imagery === "IGN";
   const basemaps = scene.imagery === "Basemaps";
-  const side = basemaps || scene.smallFallback ? 4 : usePack ? 8 : 6,
+  const side = texture.width / 256,
     width = side * 256;
-  const maps = Array(12).fill(0);
+  const maps = previous ? [...previous] : Array(12).fill(0);
   let next = 0,
     total = 0,
     failures = 0;
   // Keep request starts below the WMTS fair-use rate, including near tile boundaries.
   async function tile(z, x, y) {
+    const key = [scene.imagery, z, x, y].join("/");
+    if (recent.has(key)) return remember(key, recent.get(key));
     const start = Math.max(performance.now(), next);
     next = start + 70;
     await new Promise((resolve) =>
@@ -215,10 +259,10 @@ export async function loadAerial(
     );
     if (basemaps && [400, 401, 403, 429].includes(r.status)) failures = 10;
     if (!r.ok) throw Error("Imagery " + r.status);
-    return r.blob();
+    return remember(key, await r.blob());
   }
   if (scene.imagery === "LINZ")
-    return dunedin(dev, texture, scene, progress, signal, tile);
+    return dunedin(dev, texture, scene, progress, signal, tile, target);
   for (const [layer, z] of (basemaps
     ? [14, 16, 18]
     : swiss || french
@@ -229,11 +273,21 @@ export async function loadAerial(
     const n = 2 ** z,
       x = (0.5 + scene.lon / 360) * n,
       y = mercator(scene.lat) * n;
+    if (centred(previous, layer, target)) continue;
+    const scale = n / (side * 360 * Math.cos(scene.lat * rad));
+    const cx = x + (target.east * side * scale) / 111.32,
+      cy =
+        y -
+        (target.north * (1 + target.north * 0.000083) * side * scale) / 111.16;
     const paris = french && scene.lat === 48.86255 && scene.lon === 2.288;
     const pack =
-      usePack || paris ? await packed(z, paris).catch(() => null) : null;
-    const west = pack?.west ?? Math.round(x) - side / 2,
-      north = pack?.north ?? Math.round(y) - side / 2;
+      (usePack || paris) &&
+      !previous &&
+      Math.max(Math.abs(cx - x), Math.abs(cy - y)) < 1
+        ? await packed(z, paris).catch(() => null)
+        : null;
+    const west = pack?.west ?? Math.round(cx) - side / 2,
+      north = pack?.north ?? Math.round(cy) - side / 2;
     const coverage = swiss
       ? mask(z, west, north, width)
       : new OffscreenCanvas(width, width);
@@ -258,8 +312,12 @@ export async function loadAerial(
         while (queue.length && failures < 10 && !signal.aborted) {
           const { i, col, row } = queue.shift();
           try {
-            const blob =
-              pack?.tiles[i] ?? (await tile(z, west + col, north + row));
+            const blob = pack
+              ? remember(
+                  [scene.imagery, z, west + col, north + row].join("/"),
+                  pack.tiles[i],
+                )
+              : await tile(z, west + col, north + row);
             const image = await createImageBitmap(blob);
             ctx.drawImage(image, col * 256, row * 256);
             image.close();
@@ -278,7 +336,7 @@ export async function loadAerial(
       ctx.filter = "none";
       ctx.drawImage(coverage, 0, 0);
       upload(dev, texture, layer, canvas);
-      const scale = n / (side * 360 * Math.cos(scene.lat * rad));
+
       maps.splice(
         4 * layer,
         4,

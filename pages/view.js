@@ -48,7 +48,7 @@ function forecastLoader(p, manifest, run) {
       });
     });
 }
-import { terrain } from "./terrain.js";
+import { terrain, streamTerrain } from "./terrain.js";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 async function pointSeries({ tile, index, count }, steps) {
   const r = await fetch(
@@ -243,6 +243,7 @@ async function start() {
       ? air.point.windProfile
       : cloudWind(air.point, p, manifest.steps).catch(() => null),
   ]);
+  const detail = land.detail;
   globalThis.localPack = {
     id: "pages",
     windProfile,
@@ -266,6 +267,8 @@ async function start() {
     eye: land.base + 4,
     modelHeights: air.modelHeights,
     patch: land.patch,
+    streamTerrain: (publish, unavailable) =>
+      streamTerrain({ ...p, detail }, publish, unavailable),
     preparedTerrain: !!land.preset,
   };
   document.querySelector("header .muted").textContent =

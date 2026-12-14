@@ -1,6 +1,6 @@
 import { meteogram } from "./meteogram.js";
 import {
-  flightGround,
+  surfaceOffset,
   flightPosition,
   flightDelta,
   playbackClock,
@@ -41,8 +41,19 @@ function fail(e) {
   failed = true;
   $("msg").textContent = String(e);
 }
-addEventListener("unhandledrejection", (e) => fail(e.reason));
-addEventListener("error", (e) => fail(e.message));
+// Safari may deliver errors from injected scripts to the page, even when
+// every viewer module is still running. Keep those in the developer console.
+function viewerError(error, file) {
+  const source =
+    file ||
+    String(error?.stack || "")
+      .split("\n")
+      .find((line) => line.includes("://"));
+  if (!hosted || (!ready && source?.includes(location.origin + "/")))
+    fail(error);
+}
+addEventListener("unhandledrejection", (e) => viewerError(e.reason));
+addEventListener("error", (e) => viewerError(e.error || e.message, e.filename));
 const formatTime = (t) =>
   new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
     hour: "2-digit",
@@ -82,7 +93,11 @@ let flight = flightPosition(
   drone ? +params.get("flyX") : 0,
   drone ? +params.get("flyY") : 0,
 );
-let groundBits,
+let regionalBits,
+  detail,
+  followTerrain,
+  followPhoto,
+  groundBits,
   groundOffset = 0,
   latched = false,
   spaceHeld = false;
@@ -106,16 +121,19 @@ function flightMode() {
 }
 function moveEye(x, y) {
   flight = flightPosition(scene.patch, x, y);
-  groundOffset =
-    groundBits && (flight.x || flight.y) ? flightGround(groundBits, flight) : 0;
+  groundOffset = groundBits
+    ? surfaceOffset(flight, scene.base, regionalBits, groundBits, detail)
+    : 0;
   showAltitude();
+  followTerrain?.(flight);
+  followPhoto?.();
 }
 function flyBy(right, forward) {
   const [dx, dy] = flightDelta((home - az) * deg, right, forward);
   moveEye(flight.x + dx, flight.y + dy);
   globalThis.viewerUI.feedback(
     flight.edge
-      ? "Edge of loaded terrain"
+      ? "Edge of regional terrain"
       : Math.round(Math.hypot(flight.x, flight.y)) +
           " m from start · " +
           altitude +
@@ -461,7 +479,7 @@ function update(moving = false) {
   clearTimeout(timer);
   if (moving) timer = setTimeout(() => update(false), 170);
   dirty = true;
-  if (!running && ready) draw();
+  if (!running && ready) draw().catch(fail);
 }
 async function draw() {
   running = true;
@@ -971,7 +989,7 @@ async function play() {
           }
           if (fraction()) {
             dirty = true;
-            if (!running) draw();
+            if (!running) draw().catch(fail);
           }
         }
       }
@@ -1429,6 +1447,7 @@ async function start() {
             if (mag) bits[i] = (bits[i] & 32768) | (mag - 3072);
           }
     }
+    if (drone && name === "alps") regionalBits = bits;
     if (drone && name === "peak") {
       groundBits = bits;
       moveEye(flight.x, flight.y);
@@ -1446,6 +1465,36 @@ async function start() {
       scene.patch?.height ?? 4096,
     ),
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
+  const moving = dev.createTexture({
+    label: "Flight terrain",
+    size: drone ? [1024, 1024] : [1, 1],
+    format: "r16float",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const movingView = moving.createView();
+  if (drone) {
+    followTerrain = scene.streamTerrain(
+      ({ patch, bits }) => {
+        const encoded = new Uint16Array(bits.buffer);
+        for (let i = 0; i < bits.length; i++)
+          encoded[i] = relative[(bits[i] - scene.base) & 65535];
+        q.writeTexture(
+          { texture: moving },
+          encoded,
+          { bytesPerRow: 2048 },
+          [1024, 1024],
+        );
+        detail = { patch, bits: encoded };
+        moveEye(flight.x, flight.y);
+        update();
+      },
+      () =>
+        globalThis.viewerUI.feedback(
+          "Using regional terrain · Retrying detail",
+        ),
+    );
+    followTerrain(flight);
+  }
   let imagery;
   if (camera) {
     try {
@@ -1581,6 +1630,7 @@ async function start() {
         b.rain,
         cityView,
         distant,
+        movingView,
       ].map((resource, binding) => ({ binding, resource })),
     }));
   }
@@ -1650,8 +1700,8 @@ async function start() {
         ...beam,
         flight.x / 1000,
         flight.y / 1000,
-        0,
-        0,
+        detail ? (512 - detail.patch.x) * 0.002 : 100,
+        detail ? (512 - detail.patch.y) * 0.002 : 100,
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -1719,9 +1769,44 @@ async function start() {
     let credit = baseCredit;
     if (scene.imagery === "EOX" || scene.imagery === "LINZ")
       $("eox").hidden = false;
-    let complete = false;
-    loadPhoto = async () => {
-      if (complete || controller) return;
+    let complete = false,
+      pending = false,
+      photoTimer,
+      usingFallback = false;
+    function centre() {
+      const a = home * deg;
+      return {
+        east: (flight.x * Math.sin(a) - flight.y * Math.cos(a)) / 1000,
+        north: (flight.x * Math.cos(a) + flight.y * Math.sin(a)) / 1000,
+      };
+    }
+    followPhoto = () => {
+      if (!photo || photoTimer) return;
+      photoTimer = setTimeout(() => {
+        photoTimer = null;
+        if (controller) {
+          pending = true;
+          return;
+        }
+        loadPhoto(true);
+      }, 180);
+    };
+    loadPhoto = async (refresh = false) => {
+      if (controller || !photo) return;
+      pending = false;
+      const target = centre();
+      if (
+        refresh &&
+        usingFallback &&
+        !imagery.needsAerial({ imagery: "EOX" }, maps, target)
+      )
+        return;
+      if (
+        (complete || refresh) &&
+        maps &&
+        !imagery.needsAerial(scene, maps, target)
+      )
+        return;
       controller = new AbortController();
       const { signal } = controller;
       note.textContent = "Loading aerial imagery…";
@@ -1740,6 +1825,7 @@ async function start() {
               $("linzCredit").hidden = !photo;
               $("eox").hidden = true;
             }
+            usingFallback = false;
             movieCredit = credit;
             maps = layers;
             note.textContent =
@@ -1750,6 +1836,8 @@ async function start() {
             update();
           },
           signal,
+          target,
+          usingFallback || !refresh ? null : maps,
         );
         complete = !missing;
         note.textContent =
@@ -1762,7 +1850,10 @@ async function start() {
                 : "Buildings and trees are flat."));
       } catch (error) {
         if (signal.aborted) note.textContent = maps ? credit : "";
-        else if (scene.imagery === "Basemaps") {
+        else if (maps && refresh && !usingFallback) {
+          note.textContent =
+            credit + " · Partial coverage. Move or toggle imagery to retry.";
+        } else if (scene.imagery === "Basemaps") {
           const dunedin = imagery.inDunedin(scene);
           const fallback = {
             ...scene,
@@ -1776,6 +1867,7 @@ async function start() {
               fallback,
               false,
               (layers, i, survey) => {
+                usingFallback = true;
                 maps = layers;
                 $("linzCredit").hidden = true;
                 $("eox").hidden = false;
@@ -1787,6 +1879,7 @@ async function start() {
                 update();
               },
               signal,
+              target,
             );
             note.textContent =
               "LINZ Basemaps unavailable. Showing " +
@@ -1808,6 +1901,7 @@ async function start() {
       } finally {
         controller = null;
         if (signal.aborted && photo) loadPhoto();
+        else if (pending && photo) followPhoto();
       }
     };
     if (photo) loadPhoto();

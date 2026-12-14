@@ -157,9 +157,18 @@ export function playbackClock(minutes, fraction = 0) {
   };
 }
 
-// The local terrain grid is in km along and left of the initial bearing.
-// Keep the eye inside the unmixed patch, clear of its 150 m edge blend.
+// Grid axes point along and left of the starting bearing. Keep the eye
+// inside the full-resolution part of the regional fallback on every flight.
 export function flightPosition(patch, x, y) {
+  const bound = (v) =>
+    Number.isFinite(v) ? Math.max(-16000, Math.min(16000, v)) : 0;
+  const a = bound(x),
+    b = bound(y);
+  const grid = gridPoint(patch, a, b);
+  if (patch?.dx > 0.01) grid.margin = -1;
+  return { x: a, y: b, edge: a !== x || b !== y, ...grid };
+}
+function gridPoint(patch, x, y) {
   const {
     width,
     height,
@@ -167,22 +176,35 @@ export function flightPosition(patch, x, y) {
     x: ox,
     y: oy,
   } = patch ?? { width: 6144, height: 4096, dx: 0.0025, x: 2048, y: 2048 };
-  const cell = dx * 1000;
-  const limit = (v, o, size) =>
-    Math.max(
-      160 - o * cell,
-      Math.min((size - 1 - o) * cell - 160, Number.isFinite(v) ? v : 0),
-    );
-  const a = limit(x, ox, width),
-    b = limit(y, oy, height);
+  const cell = dx * 1000,
+    col = ox + x / cell,
+    row = oy + y / cell;
   return {
-    x: a,
-    y: b,
-    col: ox + a / cell,
-    row: oy + b / cell,
+    col,
+    row,
     width,
-    edge: a !== x || b !== y,
+    margin: Math.min(col, row, width - 1 - col, height - 1 - row) * cell,
   };
+}
+
+// Match the order and 150 m smoothstep in ray.wgsl to keep the eye above
+// the same surface during a download, at seams and after a texture swap.
+export function surfaceOffset(pos, base, regional, original, detail) {
+  if (!pos.x && !pos.y && pos.margin > 0) return 0;
+  if (pos.margin >= 150) return flightGround(original, pos);
+  const blend = (grid, bits, below) => {
+    if (grid.margin <= 0) return below;
+    const t = Math.min(1, grid.margin / 150);
+    return below + (flightGround(bits, grid) - below) * t * t * (3 - 2 * t);
+  };
+  let z =
+    flightGround(regional, {
+      width: 2048,
+      col: 1024 + pos.x / 18,
+      row: 1024 + pos.y / 18,
+    }) - base;
+  if (detail) z = blend(gridPoint(detail.patch, pos.x, pos.y), detail.bits, z);
+  return blend(pos, original, z);
 }
 
 export function flightDelta(angle, right, forward) {
