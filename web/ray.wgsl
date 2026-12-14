@@ -115,9 +115,8 @@ fn volume(p:vec3f)->vec2f{
 fn cloud(p:vec3f)->f32{
  let q=volume(p);return q.x+.11*q.y*s.screen.z;
 }
-fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool)->vec3f {
+fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool,h:f32)->vec3f {
  let mu=clamp(dot(d,s.sun.xyz),0.,1.);
- let h=select(max(0.,d.z),.055,diffuseOnly);
  var b=mix(vec3f(.62,.81,1.1),vec3f(.009,.15,.46),1.-exp(-5.*h));
  b=mix(b,vec3f(.96,.485,.234)*(.47+.6*mu)+vec3f(.1,.06,.09),exp(-abs(s.sun.z)*6.-5.*h));
  let glow=mix(vec3f(1.,.97,.86),vec3f(1.,.42,.125),warm);
@@ -162,6 +161,15 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let snowMix=clamp(cover,0.,1.)*retention(normal)*(.96-.38*forest);
  return mix(original,mix(base,whitened,snowMix),weight);
 }
+// Distance in km to the near intersection with a sea-level sphere.
+// Rationalize the smaller root to retain precision close to the water.
+fn seaDistance(h:f32, dz:f32)->f32 {
+ let drop=h*(12742.+h);
+ let along=-(6371.+h)*dz;
+ let disc=along*along-drop;
+ if(dz>=0. || disc<0.){return -1.;}
+ return drop/(along+sqrt(disc));
+}
 @fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
@@ -173,12 +181,14 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let light=mix(vec3f(1.,.976,.92),vec3f(1.35,.57,.23),warm)*smoothstep(-.035,.16,sun.z);
  let mu=max(0.,dot(sun,d));
  let low=s.cam.w>0.;
- var bg=sky(d,day,warm,false);
+ var bg=sky(d,day,warm,false,max(0.,d.z));
  // Skip empty space above the forecast when looking down from high altitude.
  var entry=0.;
  if(eye.z>16. && d.z<0.){entry=(eye.z-16.)/(-d.z);}
  let airEnd=entry+30.;
  var stop=airEnd;
+ var hitTerrain=false;
+ var ocean=0.;
  var t=entry+.003;
  var last=entry;
  // Grazing rays over valleys and lakes must be able to reach the far shore.
@@ -193,8 +203,12 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
     if(a.z<height(a.xy)-dot(mid*d.xy,mid*d.xy)/12742.){t=mid;}else{last=mid;}
    }
    stop=t;
+   hitTerrain=true;
    let hit=eye+d*t;
    let x=hit.xy;
+   // Blend out of the local photography before reaching the DEM boundary.
+   let shore=1.-smoothstep(.0001,.001,height(x));
+   ocean=shore*smoothstep(.25,.7,t/horizonRange());
    let delta=select(.009,.0027,x.x> -5. && x.x<10. && abs(x.y)<5.)+.051*smoothstep(16.,18.,max(abs(x.x),abs(x.y)));
    let e=vec2f(delta,0.);
    let n=normalize(vec3f(height(x-e)-height(x+e),height(x-e.yx)-height(x+e.yx),2.*delta));
@@ -219,18 +233,57 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
   last=t;
   t+=clamp(gap*.35,select(.003,.007,low)+.0036*t,.29);
  }
+ // A ray leaving the loaded terrain over sea continues to the true
+ // horizon. Do not extrapolate water across an inland map boundary.
+ if(!hitTerrain && d.z<0.){
+  let sea=seaDistance(eye.z,d.z);
+  if(sea>0.){
+   // The camera may be above the forecast ceiling, with the first
+   // atmospheric sample already outside the map. Stay inside the DEM.
+   let reach=horizonRange();
+   let limits=(vec2f(reach)-sign(d.xy)*eye.xy)/max(abs(d.xy),vec2f(.000001));
+   let edge=eye.xy+d.xy*min(min(limits.x,limits.y),min(reach,last));
+   if(regional(edge)<.0001){
+    stop=sea;
+    ocean=1.;
+   }
+  }
+ }
+ if(ocean>0.){
+  let water=day*vec3f(.015,.036,.057)+light*max(0.,sun.z)*vec3f(.014,.026,.032);
+  bg=mix(bg,water,ocean);
+ }
  // Draw only a city surface that is closer than the terrain. The volume
  // march then integrates the same haze, clouds and precipitation up to it.
  if(textureDimensions(buildings).x>1u){
   let city=textureLoad(buildings,vec2i(pix.xy),0);
-  if(city.w>0. && city.w<stop){bg=city.xyz;stop=city.w;}
+  if(city.w>0. && city.w<stop){bg=city.xyz;stop=city.w;ocean=0.;}
  }
- let haze=sky(d,day,warm,true);
+ let haze=sky(d,day,warm,true,.055);
  // Keep the forecast march within its original 30 km volume. Beyond it
  // attenuate distant terrain with clear-air haze only.
  if(stop>airEnd){
   let meanZ=eye.z+d.z*(airEnd+stop)*.5;
-  bg=mix(haze,bg,exp(-(.014+.019*warm)*exp(-meanZ*.57)*(stop-airEnd)));
+  var density=exp(-meanZ*.57);
+  if(ocean>0.){
+   // The sea falls below the local tangent plane. Evaluate the haze
+   // above that surface, especially for long, grazing lines of sight.
+   var sum=0.;
+   for(var j=0;j<6;j++){
+    let r=mix(airEnd,stop,(f32(j)+.5)/6.);
+    let z=eye.z+d.z*r+dot(d.xy,d.xy)*r*r/12742.;
+    sum+=exp(-max(0.,z)*.57);
+   }
+   density=mix(density,sum/6.,ocean);
+  }
+  bg=mix(haze,bg,exp(-(.014+.019*warm)*density*(stop-airEnd)));
+  if(ocean>0.){
+   // Let the distant water approach the horizon colour without
+   // reflecting the solar disc or drawing a hard line at tangency.
+   let limb=sqrt(max(0.,eye.z*(12742.+eye.z)));
+   let distantHaze=sky(d,day,warm,true,0.);
+   bg=mix(bg,distantHaze,ocean*.9*smoothstep(.35,1.,stop/max(.001,limb))*smoothstep(30.,85.,stop));
+  }
   stop=airEnd;
  }
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
