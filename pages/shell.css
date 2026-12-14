@@ -796,3 +796,270 @@ body.clearView #linzCredit {
     display: block;
   }
 }
+
+/* Mode 2 sticks leave the centre of the landscape and the time strip clear. */
+#top #skySwitch[aria-pressed="true"] {
+  color: #ffdc88;
+  background: #152639cc;
+  border-color: #ffd285;
+}
+#pilot {
+  --pad: clamp(108px, 16vmin, 166px);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  color: white;
+  font: 500 13px/1.3 system-ui;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#pilot :is(button, select, input, .stick) {
+  pointer-events: auto;
+  touch-action: none;
+}
+.flightBar,
+.instruments {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+.flightBar {
+  top: calc(80px + env(safe-area-inset-top));
+  padding: 4px;
+  background: #091d30cc;
+  border: 1px solid #ffffff38;
+  border-radius: 24px;
+  backdrop-filter: blur(14px);
+}
+.flightBar button,
+.flightBar select {
+  font: 600 13px system-ui;
+  color: #f5fbff;
+  height: 37px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 20px;
+  cursor: pointer;
+  background: #ffffff0e;
+}
+.flightBar button {
+  display: grid;
+  place-items: center;
+}
+.flightBar select {
+  padding-right: 4px;
+}
+.flightBar option {
+  background: #132b40;
+}
+.flightBar button:hover,
+.flightBar select:hover {
+  background: #ffffff26;
+}
+.flightBar button[aria-pressed="true"] {
+  background: #9ce4ff;
+  color: #082233;
+}
+.flightBar svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+#brake {
+  background: #ffc681;
+  color: #35230c;
+}
+#brake svg {
+  stroke-width: 4;
+}
+.instruments {
+  top: calc(134px + env(safe-area-inset-top));
+  text-shadow: 0 1px 4px #000;
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: #091d3099;
+  gap: 12px;
+}
+#flightSpeed {
+  color: #aeecff;
+  font-weight: 650;
+}
+#flightHint {
+  font-size: 12px;
+}
+.stick {
+  position: absolute;
+  bottom: calc(max(165px, 22vh) + env(safe-area-inset-bottom));
+  width: var(--pad);
+  height: var(--pad);
+  border-radius: 50%;
+  background:
+    linear-gradient(#ffffff6b, #ffffff6b) center/1px 80% no-repeat,
+    linear-gradient(#ffffff6b, #ffffff6b) center/80% 1px no-repeat,
+    radial-gradient(circle, #0921352e, #09213591);
+  border: 1px solid #ffffffae;
+  box-shadow:
+    inset 0 0 0 5px #ffffff10,
+    0 2px 12px #07182d36;
+  opacity: 0.66;
+  transition: opacity 0.2s;
+  cursor: grab;
+}
+#leftStick {
+  left: max(var(--side), 6vw);
+}
+#rightStick {
+  right: max(var(--side), 6vw);
+}
+.stick.held,
+.stick:hover {
+  opacity: 1;
+  cursor: grabbing;
+}
+.stick i {
+  position: absolute;
+  inset: 36%;
+  border: 2px solid #e8f9ff;
+  border-radius: 50%;
+  background: #12344fc9;
+  box-shadow: 0 1px 7px #0005;
+}
+.stick.held i {
+  background: #99e3ff;
+  box-shadow: 0 0 18px #9ceaff77;
+}
+.stick span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(100% + 6px);
+  white-space: nowrap;
+  letter-spacing: 0.025em;
+  text-shadow: 0 1px 4px #000;
+  font-size: 12px;
+}
+.tiltLever {
+  position: absolute;
+  right: var(--side);
+  top: 44%;
+  transform: translateY(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: white;
+  text-shadow: 0 1px 4px #000;
+}
+#pilot #tilt {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 36px;
+  min-width: 0;
+  height: clamp(80px, 16vh, 180px);
+  accent-color: var(--ice);
+  cursor: ns-resize;
+}
+body.piloting #notice {
+  top: 30%;
+}
+body:has(#met[open]) #pilot .stick {
+  display: none;
+}
+@media (max-width: 600px) {
+  #top .orb {
+    width: 36px;
+    height: 36px;
+  }
+  #top {
+    gap: 5px;
+  }
+  .flightBar {
+    top: calc(68px + env(safe-area-inset-top));
+    gap: 1px;
+    padding: 2px;
+  }
+  .flightBar button,
+  .flightBar select {
+    font-size: 11px;
+    padding: 0 5px;
+    height: 36px;
+  }
+  .flightBar select {
+    max-width: 25vw;
+  }
+  .flightBar button:has(svg) {
+    width: 34px;
+  }
+  .instruments {
+    top: calc(115px + env(safe-area-inset-top));
+    gap: 5px;
+  }
+  #flightHint {
+    font-size: 10px;
+  }
+  .stick {
+    bottom: calc(190px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 680px) {
+  #pilot {
+    --pad: clamp(82px, 19vh, 112px);
+  }
+  .flightBar {
+    top: calc(58px + env(safe-area-inset-top));
+  }
+  .instruments {
+    top: calc(108px + env(safe-area-inset-top));
+  }
+  #flightHint {
+    display: none;
+  }
+  .tiltLever {
+    top: 40%;
+  }
+  #pilot #tilt {
+    height: 70px;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .flightBar {
+    top: 54px;
+    gap: 2px;
+    padding: 2px;
+  }
+  .flightBar button,
+  .flightBar select {
+    font-size: 11px;
+    height: 32px;
+    padding: 0 6px;
+  }
+  .instruments {
+    top: 96px;
+  }
+  .stick {
+    bottom: calc(113px + env(safe-area-inset-bottom));
+  }
+  #leftStick {
+    left: max(10vw, calc(var(--side) + 40px));
+  }
+  #rightStick {
+    right: max(10vw, calc(var(--side) + 40px));
+  }
+  .stick span {
+    display: none;
+  }
+  .tiltLever {
+    top: 47%;
+  }
+}

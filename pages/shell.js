@@ -1,8 +1,12 @@
+import { pilotControls } from "./pilot.js";
 import "./display.js";
 import { saved } from "./saved.js";
 const $ = (id) => document.getElementById(id);
 const path = {
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
+  cloud: "M6 19a5 5 0 1 1 1-10 6 6 0 0 1 11.8 1A4.5 4.5 0 0 1 18 19Z",
+  clear:
+    "M12 7a5 5 0 1 1 0 10 5 5 0 1 1 0-10 M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
   drone:
     "M8 10h8v5H8z M8 11H4V7m12 4h4V7M1 6h6m10 0h6M10 15l-2 4m6-4 2 4M12 12.5h.1",
   bookmark: "M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z",
@@ -44,7 +48,8 @@ const intro = document.createElement("div");
 intro.id = "top";
 intro.innerHTML =
   '<div id="titleBlock"><strong id="placeTitle">Local Weather View</strong><span id="model"></span></div>' +
-  button("fly", "drone", "Fly mode (hold Space temporarily)") +
+  button("skySwitch", "cloud", "Hide clouds, rain and falling snow") +
+  button("fly", "drone", "Drone mode") +
   button("book", "bookmark", "Saved views") +
   button("gear", "gear", "Settings");
 intro.querySelector("#fly").disabled = true;
@@ -88,7 +93,7 @@ panel.id = "panel";
 panel.innerHTML =
   '<div id="cap"><strong id="panelTitle">Settings</strong>' +
   button("dismiss", "close", "Close") +
-  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone or hold Space to fly. Drag right to move left or left to move right. Drag down to rise by default. Zoom in to fly forward or out to reverse. AGL is height above ground. MSL is altitude above mean sea level. Release the height slider at its upper end to extend the range. Terrain and photography load as you fly, up to 16 km along either grid axis. Surface readings follow the nearest forecast cell below you. The temperature and wind beside AGL follow the drone. ≈ marks a temperature estimated from the surface. Wind is interpolated between model levels. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
+  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone to fly. The left stick changes height and turns. The right stick moves forward, back and sideways. Drag the view to aim, pinch to zoom or double-tap to level. Tap the drone again to stay here and watch the weather.</small><small>Use WASD to move, Q/E to turn and R/F to climb or descend. Shift boosts speed. C locks horizontal travel, Space brakes, Home resets and Esc leaves flight. Outside Drone mode, hold Space and drag to reposition or scroll to travel.</small><small>Hold MSL keeps altitude above sea level, climbing if needed to clear terrain. Follow terrain keeps height above ground. Cruise holds travel relative to your heading. Use Brake to hover. AGL is height above ground. MSL is altitude above mean sea level. Release the height slider at its upper end to extend the range. Terrain and photography load as you fly, up to 16 km along either grid axis. Surface readings follow the nearest forecast cell below you. The temperature and wind beside AGL follow the drone. ≈ marks a temperature estimated from the surface. Wind is interpolated between model levels. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
 const toast = document.createElement("output");
 toast.id = "notice";
 toast.hidden = true;
@@ -159,12 +164,12 @@ panel.onclick = (e) => {
 };
 $("record").addEventListener("click", () => panel.close());
 const met = $("met");
-function showGraph(on) {
+function showGraph(on, save = true) {
   met.hidden = !on;
   met.open = on;
   $("graph").setAttribute("aria-pressed", on);
   $("chartSwitch").checked = on;
-  pref("graph", on ? "1" : "0");
+  if (save) pref("graph", on ? "1" : "0");
 }
 showGraph(pref("graph") === "1");
 $("graph").onclick = () => showGraph(!met.open);
@@ -232,6 +237,24 @@ for (const key of [
 }
 $("book").disabled = true;
 globalThis.viewerUI = {
+  pilotControls,
+  graphForFlight(active) {
+    if (active) {
+      this.restoreGraph = met.open;
+      if (met.open) showGraph(false, false);
+    } else if (this.restoreGraph && pref("graph") === "1")
+      showGraph(true, false);
+  },
+  sky(show) {
+    const btn = $("skySwitch");
+    if (btn.getAttribute("aria-pressed") === String(!show)) return;
+    btn.setAttribute("aria-pressed", String(!show));
+    btn.innerHTML = icon(show ? "cloud" : "clear");
+    btn.title = show
+      ? "Hide clouds, rain and falling snow"
+      : "Restore forecast weather";
+    btn.setAttribute("aria-label", btn.title);
+  },
   init(scene, snapshot, rotate) {
     $("book").disabled = false;
     saved(panel.querySelector(".saved"), snapshot);

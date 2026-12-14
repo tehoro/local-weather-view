@@ -86,7 +86,53 @@ const { chromium } = require("playwright-core"),
     assert.equal((await state()).get("height"), s.get("height"));
     await p.keyboard.press("r");
     assert.equal(+(await state()).get("flyX"), 0);
-    await p.setViewportSize({ width: 390, height: 844 });
+    await p.click("#fly");
+    assert(await p.isVisible("#pilot"));
+    await p.click("#skySwitch");
+    assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "true");
+    await p.waitForFunction(() => document.querySelector("#flakes").hidden);
+    const hold = async (key, ms = 650) => {
+      await p.keyboard.down(key);
+      await p.waitForTimeout(ms);
+      await p.keyboard.up(key);
+      await p.keyboard.press("Space");
+    };
+    await hold("r");
+    assert(+(await state()).get("height") > 4);
+    await p.keyboard.press("Home");
+    assert.equal(+(await state()).get("height"), 4);
+    await p.selectOption("#pace", "explore");
+    await hold("r", 950);
+    const msl = await p.innerText("#msl");
+    await p.selectOption("#pace", "cine");
+    await hold("w");
+    assert.equal(await p.innerText("#msl"), msl);
+    assert(+(await state()).get("flyX") > 0);
+    await p.selectOption("#pace", "normal");
+    await p.selectOption("#hold", "agl");
+    const agl = await p.innerText("#elevation");
+    await hold("d");
+    assert(+(await state()).get("flyY") < 0);
+    assert.equal(await p.innerText("#elevation"), agl);
+    await p.keyboard.down("w");
+    await p.waitForTimeout(400);
+    await p.keyboard.press("c");
+    await p.keyboard.up("w");
+    assert.equal(await p.getAttribute("#cruise", "aria-pressed"), "true");
+    const cruise = await state();
+    await p.waitForTimeout(500);
+    assert(+(await state()).get("flyX") > +cruise.get("flyX"));
+    await p.keyboard.press("Space");
+    assert.equal(await p.getAttribute("#cruise", "aria-pressed"), "false");
+    await drag();
+    const stop = await state();
+    await p.keyboard.press("Escape");
+    assert.equal(await pressed(), "false");
+    await p.waitForTimeout(350);
+    assert.equal((await state()).toString(), stop.toString());
+    assert.notEqual(stop.get("pitch"), start.get("pitch"));
+    await p.keyboard.press("r");
+    await p.setViewportSize({ width: 1194, height: 834 });
     await p.tap("#fly");
     assert.equal(await pressed(), "true");
     const c = await p.context().newCDPSession(p);
@@ -95,21 +141,55 @@ const { chromium } = require("playwright-core"),
         type,
         touchPoints: points.map(([x, y], id) => ({ x, y, id })),
       });
-    await touch("touchStart", [190, 440]);
-    await touch("touchMove", [120, 520]);
+    async function stick(id, x, y) {
+      const r = await p.locator("#" + id + "Stick").boundingBox();
+      return [
+        r.x + r.width * (0.5 + x * 0.37),
+        r.y + r.height * (0.5 - y * 0.37),
+      ];
+    }
+    await touch(
+      "touchStart",
+      await stick("left", 0, 0),
+      await stick("right", 0, 0),
+    );
+    await touch(
+      "touchMove",
+      await stick("left", 0.5, 0.8),
+      await stick("right", 0, 1),
+    );
+    await p.waitForTimeout(900);
     await touch("touchEnd");
-    await touch("touchStart", [140, 430], [250, 430]);
-    await touch("touchMove", [80, 430], [310, 430]);
-    await touch("touchEnd");
-    await p.waitForTimeout(450);
+    await p.waitForTimeout(1600);
     s = await state();
+    console.log("iPad", s.toString());
+    assert(
+      +s.get("flyX") > 0 && +s.get("height") > 4 && +s.get("bearing") > 208,
+    );
+    assert.equal(s.get("pitch"), start.get("pitch"));
+    await p.waitForTimeout(180);
+    assert.equal((await state()).toString(), s.toString());
+    await touch("touchStart", [450, 400], [640, 400]);
+    await touch("touchMove", [400, 400], [690, 400]);
+    await touch("touchEnd");
+    assert(+(await state()).get("fov") < +s.get("fov"));
+    await p.setViewportSize({ width: 820, height: 1180 });
+    await p.waitForTimeout(250);
+    await p.tap("#skySwitch");
+    assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "false");
+    await touch("touchStart", await stick("right", 1, 0));
+    await p.waitForTimeout(620);
+    await touch("touchEnd");
+    await p.tap("#cruise");
+    assert.equal(await p.getAttribute("#cruise", "aria-pressed"), "true");
+    await p.tap("#fly");
+    s = await state();
+    await p.waitForTimeout(450);
+    assert.equal((await state()).toString(), s.toString());
+    assert.equal(await pressed(), "false");
+    assert(!(await p.isVisible("#pilot")));
     if (process.env.FLIGHT_PREVIEW)
       await p.screenshot({ path: process.env.FLIGHT_PREVIEW });
-    console.log("touch", s.toString());
-    assert(+s.get("flyX") > 0 && +s.get("flyY") < 0 && +s.get("height") > 4);
-    assert.equal(s.get("fov"), start.get("fov"));
-    await p.tap("#fly");
-    assert.equal(await pressed(), "false");
     await p.mouse.move(170, 300);
     await p.mouse.wheel(0, -90);
     await p.waitForTimeout(300);

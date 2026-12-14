@@ -17,6 +17,7 @@ for (const path of [
   ...[
     "nz.js",
     "shell.js",
+    "pilot.js",
     "shell.css",
     "display.js",
     "saved.js",
@@ -155,6 +156,7 @@ for (const file of entryPoints) {
 const code = [
   "nz.js",
   "shell.js",
+  "pilot.js",
   "shell.css",
   "display.js",
   "saved.js",

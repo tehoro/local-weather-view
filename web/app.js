@@ -107,10 +107,12 @@ let regionalBits,
   groundOffset = 0,
   latched = false,
   spaceHeld = false;
-const flying = () => latched || spaceHeld;
+let pilot,
+  lastTap = null;
+const flying = () => spaceHeld && !latched;
 function flightMode() {
   if (!drone) return;
-  drone.setAttribute("aria-pressed", String(flying()));
+  drone.setAttribute("aria-pressed", String(latched || flying()));
   cv.classList.toggle("flying", flying());
   // Rebase an active drag so pressing or releasing Space never jumps.
   if (ptr.size === 1 && ["pan", "fly"].includes(gesture.mode)) {
@@ -125,11 +127,13 @@ function flightMode() {
     };
   }
 }
-function moveEye(x, y) {
+function moveEye(x, y, holdMSL = false) {
+  const previous = groundOffset;
   flight = flightPosition(scene.patch, x, y);
   groundOffset = groundBits
     ? surfaceOffset(flight, scene.base, regionalBits, groundBits, detail)
     : 0;
+  if (holdMSL) altitude = Math.max(2, altitude + previous - groundOffset);
   showAltitude();
   if (hosted) followSurface();
   followTerrain?.(flight);
@@ -143,7 +147,7 @@ function flyBy(right, forward) {
       ? "Edge of regional terrain"
       : Math.round(Math.hypot(flight.x, flight.y)) +
           " m from start · " +
-          altitude +
+          Math.round(altitude) +
           " m AGL",
   );
   update(true);
@@ -151,19 +155,14 @@ function flyBy(right, forward) {
 const travelScale = () => 110 + altitude * 1.6;
 if (drone) {
   $("reset").textContent = "↺ Reset view";
-  drone.onclick = (e) => {
+  drone.onclick = () => {
     if (busy || !ready) return;
-    latched = !latched;
-    flightMode();
-    if (e.detail) drone.blur();
-    globalThis.viewerUI.feedback(
-      flying()
-        ? "Fly · Drag to move · Zoom to fly forward or back"
-        : "Look around",
-    );
+    setPilot(!latched);
+    drone.blur();
   };
   addEventListener("keydown", (e) => {
     if (
+      latched ||
       e.code !== "Space" ||
       e.altKey ||
       e.ctrlKey ||
@@ -195,7 +194,7 @@ if (drone) {
 function cameraSettings() {
   return camera
     ? {
-        height: altitude,
+        height: Math.round(altitude),
         ...(drone
           ? { flyX: flight.x.toFixed(2), flyY: flight.y.toFixed(2) }
           : {}),
@@ -214,7 +213,7 @@ function showAltitude(rescale = true) {
       1000 * 2 ** Math.max(0, Math.floor(Math.log2(altitude / 1000)) + 1);
   }
   $("height").value = altitude;
-  $("heightReadout").textContent = altitude + " m";
+  $("heightReadout").textContent = Math.round(altitude) + " m";
   if ($("eye")) $("eye").textContent = cameraMSL() + " m";
 }
 if (camera) {
@@ -414,6 +413,7 @@ function sync() {
   animate();
   az = ((az % 360) + 360) % 360;
   pitch = clamp(pitch, camera ? -89 : -24, 77);
+  pilot?.sync(pitch);
   fov = clamp(fov, 16, 95);
   playbackUI();
   if (!hosted && fraction() && show && air)
@@ -475,6 +475,7 @@ function sync() {
   $("bearing").textContent = az.toFixed(1) + "°";
   $("zoom").value = fov;
   $("fov").textContent = Math.round(fov) + "°";
+  globalThis.viewerUI?.sky(show);
   $("clouds").textContent = show ? "Hide clouds" : "Show clouds";
   $("snow").textContent =
     "Nearest model cells · Snow cover and depth · " +
@@ -730,7 +731,7 @@ function showTime() {
         " s per hour · " +
         ($("smooth").checked ? "Smooth transitions" : "Forecast steps")) +
     localWarning;
-  globalThis.viewerUI?.time(t, altitude, cameraMSL());
+  globalThis.viewerUI?.time(t, Math.round(altitude), cameraMSL());
   chart.mark((live ? steps.indexOf(current()) : h) + f, true);
   bar.disabled = !ready || busy || loadingHour || failed;
   bar.step = $("smooth").checked ? 1 : intervalMinutes;
@@ -1097,13 +1098,22 @@ $("reset").onclick = () => {
     fov = scene.fov;
     if (camera) {
       altitude = 4;
-      latched = false;
+      pilot?.brake();
       flightMode();
       moveEye(0, 0);
     }
     update();
   }
 };
+if (hosted)
+  $("skySwitch").onclick = () => {
+    if (busy || !ready) return;
+    $("clouds").click();
+    $("skySwitch").blur();
+    globalThis.viewerUI.feedback(
+      show ? "Forecast weather" : "Clear sky · Weather readings retained",
+    );
+  };
 $("clouds").onclick = () => {
   if (!busy) {
     show = !show;
@@ -1138,10 +1148,86 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
     hour(h + (e.key === "ArrowLeft" ? -1 : 1));
   }
-  if (e.key.toLowerCase() === "r") $("reset").click();
+  if (!latched && e.key.toLowerCase() === "r") $("reset").click();
 });
 const ptr = new Map();
 let gesture;
+function setPilot(on) {
+  latched = on;
+  spaceHeld = false;
+  ptr.clear();
+  lastTap = null;
+  document.body.classList.remove("clearView");
+  globalThis.viewerUI.graphForFlight(on);
+  pilot.set(on, pitch);
+  flightMode();
+  drone.title = on ? "Exit drone mode and keep view" : "Drone mode";
+  // Leaving flight is a hard stop, with no change to the camera or clock.
+  update();
+}
+if (drone) {
+  pilot = globalThis.viewerUI.pilotControls({
+    blocked: () => busy || failed || !ready,
+    home: () => $("reset").click(),
+    exit: () => setPilot(false),
+    feedback: (msg) => globalThis.viewerUI.feedback(msg),
+    formatSpeed: (speed) => speedText(speed * 3.6) + " " + unit("m/s"),
+    tilt: (value) => {
+      pitch = value;
+      update(true);
+    },
+    move: ({ turn, forward, right, up }, follow) => {
+      const [dx, dy] = flightDelta(
+        (home - az - turn / 2) * deg,
+        right,
+        forward,
+      );
+      az += turn;
+      // Resolve the path at roughly metre intervals, including on slow frames.
+      // Maintain MSL unless the ground rises to within two metres of the eye.
+      if (dx || dy) {
+        const steps = Math.ceil(Math.hypot(dx, dy)),
+          x = flight.x,
+          y = flight.y;
+        altitude = Math.max(2, altitude);
+        if (!follow) {
+          for (let i = 1; i < steps; i++) {
+            const pos = flightPosition(
+              scene.patch,
+              x + (dx * i) / steps,
+              y + (dy * i) / steps,
+            );
+            const terrain = surfaceOffset(
+              pos,
+              scene.base,
+              regionalBits,
+              groundBits,
+              detail,
+            );
+            altitude = Math.max(altitude, terrain - groundOffset + 2);
+          }
+        }
+        moveEye(x + dx, y + dy, !follow);
+      }
+      if (up) {
+        altitude = Math.max(2, altitude + up);
+        showAltitude();
+      }
+      update(true);
+      return !!((dx || dy) && flight.edge);
+    },
+  });
+  // Never keep moving behind settings, the chart or the movie dialog.
+  for (const id of ["gear", "book", "graph"]) {
+    $(id).addEventListener(
+      "click",
+      () => {
+        if (latched) pilot.brake();
+      },
+      true,
+    );
+  }
+}
 function pair() {
   const [[x, y], [u, v]] = [...ptr.values()];
   return { x: (x + u) / 2, y: (y + v) / 2, d: Math.hypot(x - u, y - v) };
@@ -1173,7 +1259,11 @@ cv.onpointerdown = (e) => {
           value: bar.valueAsNumber,
         }
       : {
-          mode: flying() ? "fly" : camera && e.shiftKey ? "height" : "pan",
+          mode: flying()
+            ? "fly"
+            : !latched && camera && e.shiftKey
+              ? "height"
+              : "pan",
           travel: travelScale(),
           altitude,
           x: e.clientX,
@@ -1206,7 +1296,7 @@ cv.onpointermove = (e) => {
     if (!g.mode) {
       if (Math.max(Math.abs(dx), Math.abs(dy), dist / 2) < 7) return;
       g.mode =
-        !hosted || dist > 1.5 * Math.max(Math.abs(dx), Math.abs(dy))
+        latched || !hosted || dist > 1.5 * Math.max(Math.abs(dx), Math.abs(dy))
           ? flying()
             ? "travel"
             : "zoom"
@@ -1252,7 +1342,17 @@ cv.onlostpointercapture =
         e.type === "pointerup" &&
         ready
       ) {
-        document.body.classList.toggle("clearView");
+        if (latched) {
+          const now = performance.now();
+          if (
+            lastTap &&
+            now - lastTap.time < 360 &&
+            Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30
+          ) {
+            pitch = 0;
+            lastTap = null;
+          } else lastTap = { time: now, x: e.clientX, y: e.clientY };
+        } else document.body.classList.toggle("clearView");
       }
       gesture = { mode: "wait" };
       update();
@@ -1284,7 +1384,7 @@ globalThis.viewerUI?.init(
       Math.floor(fraction() * intervalMinutes + 1e-8),
   }),
   (dx, dy) => {
-    if (!busy && !ptr.size && !captureFrame) {
+    if (!latched && !busy && !ptr.size && !captureFrame) {
       az += dx;
       pitch += dy;
       update(true);
@@ -1539,7 +1639,7 @@ async function start() {
           [1024, 1024],
         );
         detail = { patch, bits: encoded };
-        moveEye(flight.x, flight.y);
+        moveEye(flight.x, flight.y, latched && !pilot.follow());
         update();
       },
       () =>
@@ -2432,7 +2532,7 @@ $("record").onclick = async () => {
       (show ? "" : "Terrain only  ·  ") +
       $("angle").textContent +
       "  ·  " +
-      altitude +
+      Math.round(altitude) +
       " m AGL";
     const credits =
       "Local Weather View  ·  " +

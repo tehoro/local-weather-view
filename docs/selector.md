@@ -107,3 +107,18 @@ Run `python3 tools/peaks.py` to rebuild the checked-in summit catalogues from Ge
 The ICON area exporter checks for `T{step:02}.grb` and tries the matching control forecast when files are missing. An available profile adds 80 top-down model levels to the end of each tile using the [WRF temperature encoding](new-zealand.md). The reader accepts both 176 and 256 bytes per cell. The older archive uses the same lapse-rate estimate as WRF.
 
 For snow concentration S in g/m³ and temperature T in °C the visual scale is `exp(0.03 × clamp(T, −40, 0)) × clamp((S/0.20)^0.25, 0.55, 1.35)`. The temperature dependence follows the [WSM snow size distribution](https://www2.mmm.ucar.edu/wrf/site_linked_files/phys_refs/micro_phys/WSM3_5.pdf). The largest tenth of flakes receive up to 40% extra diameter near −15°C, inspired by [observed aggregation](https://acp.copernicus.org/articles/19/5753/2019/). The reference size, bounds, cluster enhancement, visible counts and settling speeds are illustrative. The model determines phase even above freezing.
+
+## Flying the camera
+
+Tap the drone to fly. Tap it again or press Escape to stop at the current view and return to normal weather controls. Home resets the view. The cloud/sun switch hides clouds and precipitation while retaining sunlight and terrain shadows. The forecast readings remain available.
+
+| DJI Mode 2 control | Keyboard | Action |
+| --- | --- | --- |
+| Left stick vertical | R / F | Climb / descend |
+| Left stick horizontal | Q / E | Turn left / right |
+| Right stick vertical | W / S | Forward / backward |
+| Right stick horizontal | A / D | Move left / right |
+
+Drag the scene to aim, use the right slider to tilt, double-tap to level and pinch or scroll to zoom. Release to hover. Tap Cruise or press C while moving or just after release to maintain horizontal travel relative to the heading. Steer with the left stick. Press Space or tap the orange pause button to brake immediately.
+
+Cine, Normal and Explore allow up to 5, 20 and 100 m/s respectively. Shift temporarily selects the next faster speed. Hold MSL maintains altitude above sea level, climbing as needed for two metres of terrain clearance. Follow terrain (Hold AGL on phones) maintains height above ground. Buildings are outside the terrain clearance check.
