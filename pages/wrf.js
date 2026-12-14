@@ -128,11 +128,18 @@ export async function wrf(p, m, a, b, bins, halves) {
   for (const [key, points] of geometry) {
     const n = points[0].n;
     const surface = new Uint16Array(series.get(key));
-    const volume = new Uint8Array(
-      decoded.get(key),
-      (p.step % interval) * 245 * n,
-      245 * n,
-    );
+    const data = decoded.get(key);
+    const length = Math.min(interval, m.steps.length - chunk * interval);
+    if (data.byteLength !== length * n * (m.temperature ? 294 : 245))
+      throw Error("Incomplete WRF volume");
+    const temperature = m.temperature
+      ? new Uint8Array(
+          data,
+          (245 * length + 49 * (p.step % interval)) * n,
+          49 * n,
+        )
+      : null;
+    const volume = new Uint8Array(data, (p.step % interval) * 245 * n, 245 * n);
     if (surface.length !== 20 * n * m.steps.length)
       throw Error("Incomplete WRF series");
     const levels = new Uint16Array(49 * n);
@@ -146,6 +153,7 @@ export async function wrf(p, m, a, b, bins, halves) {
       const cell = {
         ...point,
         levels,
+        temperature,
         cloud,
         rain,
         val,

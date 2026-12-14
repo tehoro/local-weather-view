@@ -26,7 +26,13 @@ self.onmessage = async ({
   const { step } = request;
   try {
     const result = await atmosphere(request, manifest, time);
-    self.postMessage({ step, result }, [result.raw.buffer]);
+    const { heights, codes, surface } = result.thermal;
+    self.postMessage({ step, result }, [
+      result.raw.buffer,
+      heights.buffer,
+      codes.buffer,
+      surface.buffer,
+    ]);
   } catch (error) {
     self.postMessage({ step, error: error.message });
   }

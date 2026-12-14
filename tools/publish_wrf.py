@@ -50,6 +50,7 @@ def validate(folder, after, end):
             ny=ny,
             size=24,
             interval=3,
+            temperature=True,
             steps=steps,
         ):
             raise ValueError(manifest)
@@ -70,7 +71,7 @@ def validate(folder, after, end):
                 for k in range(first // 3 * 3, len(steps), 3):
                     yield check(
                         str(k // 3) + key,
-                        245 * n * (min(k + 3, len(steps)) - max(first, k)),
+                        294 * n * (min(k + 3, len(steps)) - max(first, k)),
                     )
 
 

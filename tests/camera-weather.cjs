@@ -23,6 +23,21 @@ const { chromium } = require("playwright-core"),
     p.on("pageerror", (e) => errors.push(e.message));
 
     const nz = process.argv[3];
+    // Optionally route NZ requests to a locally assembled Pages snapshot.
+    const snapshot = process.env.WRF_SITE;
+    if (nz && snapshot)
+      await p.route(
+        "https://tehoro.github.io/local-weather-view-nz/**",
+        (r) => {
+          const path = new URL(r.request().url()).pathname.slice(
+            "/local-weather-view-nz/".length,
+          );
+          return r.fulfill({
+            path: snapshot + "/" + path,
+            headers: { "access-control-allow-origin": "*" },
+          });
+        },
+      );
     const place = nz
       ? "nz=" + nz + "&lat=-40.76&lon=175.15&axis=95&step=11&name=Otaki"
       : "lat=46.624&lon=8.041&axis=208&step=16&name=Grindelwald";
@@ -59,7 +74,11 @@ const { chromium } = require("playwright-core"),
       const w = await state();
       console.log(v, w.cell, w.row, w.camera, w.particles);
       assert(Math.abs(parseFloat(w.row)) < 80);
-      if (v < 16000) assert.match(w.camera, /Estimated wind (?!unavailable)/);
+      if (v < 16000) {
+        assert.match(w.camera, /Estimated wind (?!unavailable)/);
+        assert.match(w.camera, /°[CF] \(?(model profile|lapse-rate estimate)/);
+        if (nz && snapshot && v < 6000) assert.match(w.camera, /model profile/);
+      }
       if (w.camera.includes("Snow 0.000 g/m³ · Rain 0.000"))
         assert(!w.particles);
       if (!nz && v === 1500) {

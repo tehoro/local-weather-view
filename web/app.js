@@ -1,10 +1,12 @@
-import { meteogram, windFrom, speedText, unit } from "./meteogram.js";
+import { meteogram, windFrom, speedText, tempText, unit } from "./meteogram.js";
 import {
   surfaceOffset,
   surfaceCell,
   particleField,
   sampleParticles,
   particleWind,
+  flightTemperature,
+  snowAppearance,
   flightPosition,
   flightDelta,
   playbackClock,
@@ -575,6 +577,7 @@ function remember(step, data, group, path) {
   // Keep a bounded rolling window for WRF. Terrain lives in
   // the shared bindings. Never retain the decompressed source volume here.
   const frame = {
+    thermal: data.thermal,
     sun: data.sun[0],
     weather: data.weather[0],
     snow: data.snow[0],
@@ -1695,7 +1698,7 @@ async function start() {
   if (live) {
     remember(
       live.step,
-      { sun, weather, snow, swath },
+      { sun, weather, snow, swath, thermal: scene.thermal },
       groups[0],
       location.pathname,
     );
@@ -2044,6 +2047,13 @@ function cameraWeather() {
     b = Math.cos(home * deg);
   // Illustrative particle density. The HUD keeps the model interval rates.
   return {
+    temperature: flightTemperature(
+      frames.get(current())?.thermal,
+      following?.thermal,
+      f,
+      cell,
+      z,
+    ),
     amount: solid * 3.6,
     rain: $("rain").checked ? water : 0,
     x: u * a + v * b,
@@ -2055,7 +2065,7 @@ function cameraWeather() {
   };
 }
 function cameraLabel() {
-  const { amount, rain, water, solid, u, v } = cameraWeather();
+  const { amount, rain, water, solid, u, v, temperature } = cameraWeather();
   $("pause").disabled = !show || !air || (amount < 0.001 && rain < 0.0003);
   const wind = windFrom(u, v);
   const available = series && (altitude <= 10 || series.windProfile);
@@ -2068,7 +2078,16 @@ function cameraLabel() {
       ? "Camera above the precipitation data"
       : !cell
         ? "Camera outside forecast coverage"
-        : "At camera · Snow " +
+        : "At camera · " +
+          (temperature
+            ? tempText(temperature.value) +
+              unit("°C") +
+              (temperature.estimated
+                ? " (lapse-rate estimate)"
+                : " (model profile)") +
+              " · "
+            : "") +
+          "Snow " +
           mass(solid) +
           " g/m³ · Rain " +
           mass(water) +
@@ -2107,7 +2126,7 @@ function makeFlakes(dev, fmt) {
    let swirl=vec2f(cos(1.93*freq*t+spin),sin(1.57*freq*t+phase))*.025;
    let lift=.044*sin(t*freq+spin)+.016*cos(t*1.72*freq+phase);
    let wobble=select(1.,.06,drop);
-   let p=(fract(seed+vec3f(u.shift.xy*speed+wobble*(sweep+drift+swirl),wobble*lift-t*fall)/span)-.5)*span;
+   let p=(fract(seed+vec3f(u.shift.xy*speed+wobble*(sweep+drift+swirl),wobble*lift-select(u.cam.w,t,drop)*fall)/span)-.5)*span;
    let dir=vec2f(cos(u.cam.x),sin(u.cam.x));
    let forward=dot(dir,p.xy);
    let depth=forward*cos(u.cam.y)+p.z*sin(u.cam.y);
@@ -2117,10 +2136,12 @@ function makeFlakes(dev, fmt) {
    // Work in units of frame width, independent of the terrain render target.
    let focus=1.-smoothstep(.32,1.7,depth);
    let size=rand(r+6u);
-   let physical=.0012+.0053*size*size;
+   // Only the largest flakes get the dendritic aggregation boost.
+   let factor=u.shift.z*(1.+u.shift.w*smoothstep(.90,1.,size));
+   let physical=(.0012+.0053*size*size)*factor;
    let projected=physical*scale*.5;
    let blur=.0048*focus/max(.32,depth);
-   let radius=select(min(.022,sqrt(projected*projected+blur*blur+.00000175)),min(.0015,.00035+.00033*scale),drop);
+   let radius=select(min(.022,sqrt(projected*projected+blur*blur+.00000175*factor)),min(.0015,.00035+.00033*scale),drop);
    let angle=spin+t*freq;
    let axis=vec2f(cos(angle),sin(angle));
    let shape=vec2f(1.,mix(.63+.32*rand(r+8u),1.,focus));
@@ -2138,7 +2159,7 @@ function makeFlakes(dev, fmt) {
      let driftSpeed=freq*(.065+.075*rand(r+26u))*vec2f(cos(freq*t+phase),-.87*sin(.87*freq*t+spin));
      let velocity=wind+driftSpeed+.084*vec2f(.42*cos(t*.42+seed.y*4.),-.53*sin(t*.53+seed.x*3.))
        +.025*freq*vec2f(-1.93*sin(1.93*freq*t+spin),1.57*cos(1.57*freq*t+phase));
-     let vz=-fall+freq*(.044*cos(t*freq+spin)-.02752*sin(t*1.72*freq+phase));
+     let vz=-fall*u.wind.w+freq*(.044*cos(t*freq+spin)-.02752*sin(t*1.72*freq+phase));
      let vf=dot(velocity,dir);
      let vdepth=vf*cos(u.cam.y)+vz*sin(u.cam.y);
      let vpos=vec2f(dot(velocity,vec2f(dir.y,-dir.x)),vz*cos(u.cam.y)-vf*sin(u.cam.y));
@@ -2150,7 +2171,7 @@ function makeFlakes(dev, fmt) {
    let aspect=u.size.x/u.size.y;
    let clip=(pos*scale+offset*radius*2.)*vec2f(1.,aspect);
    let fade=1.-smoothstep(.25*span,.49*span,length(p));
-   let alpha=select(1.,.19,drop)*fade*smoothstep(.16,.45,depth)*(.56+.41*rand(r+9u))*(1.-.56*focus);
+   let alpha=select(min(1.,factor/(1.+.06*max(0.,depth)*(1.-min(1.,factor)))),.19,drop)*fade*smoothstep(.16,.45,depth)*(.56+.41*rand(r+9u))*(1.-.56*focus);
    return Vertex(vec4f(clip,0.,1.),corner,alpha);
  }
  @fragment fn fs(in:Vertex)->@location(0) vec4f {
@@ -2183,11 +2204,20 @@ function makeFlakes(dev, fmt) {
   let last = 0,
     time = 0,
     token = 0;
+  let settling = 0;
   let shiftX = 0,
     shiftY = 0;
   function tick(now) {
     token = 0;
-    const { amount, rain, x: east, y: north } = cameraWeather();
+    const {
+      amount,
+      rain,
+      x: east,
+      y: north,
+      solid,
+      temperature,
+    } = cameraWeather();
+    const appearance = snowAppearance(temperature?.value, solid);
     if (
       !ready ||
       !show ||
@@ -2223,12 +2253,18 @@ function makeFlakes(dev, fmt) {
     if (!paused) {
       const dt = movieDelta ?? Math.min(0.08, (now - last) / 1000);
       time += dt;
+      // Integrate speed so flying through a thermal gradient never moves
+      // already visible flakes retroactively. Rain keeps its own clock.
+      settling += dt * appearance.fall;
       shiftX += dt * east;
       shiftY += dt * north;
     }
     last = now;
 
-    const distant = Math.min(120000, Math.round(390000 * amount));
+    const distant = Math.min(
+      120000,
+      Math.round(390000 * amount * appearance.count),
+    );
     const nearby = Math.round(3200 * Math.sqrt(distant / 120000));
     const drops = Math.min(30000, Math.round(rain * 95000));
     dev.queue.writeBuffer(
@@ -2238,19 +2274,19 @@ function makeFlakes(dev, fmt) {
         (home - az) * deg,
         pitch * deg,
         2 * Math.tan((fov * deg) / 2),
-        0,
+        settling,
         east,
         north,
         time,
-        0,
+        appearance.fall,
         layer.width,
         layer.height,
         distant,
         distant + nearby,
         shiftX,
         shiftY,
-        0,
-        0,
+        appearance.scale,
+        appearance.clusters,
       ]),
     );
     const cmd = dev.createCommandEncoder();

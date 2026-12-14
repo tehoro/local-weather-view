@@ -37,3 +37,9 @@ Use QSNOW for airborne snow and differences of SNOWNC for the model's accumulate
 The public viewer requests aerial WebP tiles at zoom levels 14, 16 and 18 from the Cloudflare Worker in `worker/linz.mjs`. Deploy with `wrangler deploy --config worker/linz.toml`. Set or rotate the secret using the interactive prompt from `wrangler secret put LINZ_API_KEY --config worker/linz.toml`. Never commit credentials or include them in client code. Origin checks deter other sites from embedding the service but are not authentication. The Worker limits paths and geographic bounds, strips upstream headers and errors, and does not keep an imagery archive. Preserve the source links in the viewer and credit text in recordings. A failed load falls back to the regional Dunedin survey or EOX.
 
 Weather Explorer also uses the Worker at zoom levels 10, 12, 14 and 16. Each site forwards its own origin to LINZ. Changes to the Worker are deployed separately from Pages.
+
+## Air temperature at the camera
+
+New WRF runs include temperature from pressure and potential temperature on all 49 levels. The manifest sets `temperature` to true. For a chunk with N cells and K times the original 245 × N × K bytes stay at the front, followed by K × 49 × N temperature bytes ordered by time, level and cell. Each byte represents −75°C plus 0.5°C per count. Code 255 means missing. The publisher joins the two sections separately when completing a partial chunk. Start a new cycle when changing the format.
+
+At the nearest cell the viewer interpolates from the 2 m reading through the native levels using altitude above sea level, then blends consecutive frames. Old archives without profiles use a 6.5°C/km estimate from the model surface up to 11 km MSL.

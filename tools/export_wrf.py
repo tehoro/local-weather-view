@@ -8,6 +8,7 @@ import sys
 import netCDF4 as nc
 import numpy as np
 from wrf_snow import ground
+from temperature import encode_temperature
 
 
 def write(path, raw):
@@ -55,6 +56,7 @@ def export(source, root, km, minutes, end, after=0):
                 c, s = field("COSALPHA"), field("SINALPHA")
             if step == first or step % interval == 0:
                 chunks = {key: bytearray() for key in tiles}
+                temperatures = {key: bytearray() for key in tiles}
 
             def rotate(u, v):
                 return [u * c - v * s, v * c + u * s]
@@ -63,7 +65,9 @@ def export(source, root, km, minutes, end, after=0):
             z = (z[1:] + z[:-1]) * 0.5
             assert len(z) == 49 and np.all(np.diff(z, axis=0) > 0) and z.max() < 32767
             pr = field("P") + field("PB")
-            rho = 1000 * pr / (287 * (field("T") + 300) * (pr / 100000) ** 0.286)
+            kelvin = (field("T") + 300) * (pr / 100000) ** (287.0 / 1004.5)
+            temperature = encode_temperature(kelvin)
+            rho = 1000 * pr / (287 * kelvin)
             cloud = encode(rho * (field("QCLOUD") + 0.23 * field("QICE")))
             snow = encode(rho * (field("QSNOW") + field("QGRAUP")))
             rain = encode(rho * field("QRAIN"))
@@ -115,9 +119,12 @@ def export(source, root, km, minutes, end, after=0):
             )
             for key, (j, i) in tiles.items():
                 chunks[key].extend(volume[:, j, i].tobytes())
+                temperatures[key].extend(temperature[:, j, i].tobytes())
                 series[key].extend(surface[:, j, i].tobytes())
                 if step % interval == interval - 1 or step == steps[-1]:
-                    write(folder / f"{step//interval}-{key}.bin", chunks[key])
+                    # Keep all old frame offsets valid for cached viewers.
+                    chunks[key].extend(temperatures[key])
+                    write(folder / f"{step // interval}-{key}.bin", chunks[key])
             if step == first or step % interval == 0:
                 print(km, step, t, flush=True)
     for key, data in series.items():
@@ -132,6 +139,7 @@ def export(source, root, km, minutes, end, after=0):
                 ny=ny,
                 size=size,
                 interval=interval,
+                temperature=True,
                 steps=steps,
             )
         )

@@ -319,3 +319,60 @@ export function particleWind(series, index, z, ground) {
   }
   return [u, v];
 }
+
+// Heights are metres MSL. Anchor the 2 m field to the model's own terrain,
+// including where the detailed DEM places the camera below model ground.
+export function airTemperature(profile, cell, z) {
+  if (!cell || !profile) return null;
+  const { slot } = cell;
+  let h = cell.z + 2,
+    t = profile.surface[slot];
+  if (!Number.isFinite(t)) return null;
+  const start = slot * profile.count;
+  for (let i = start; i < start + profile.count; i++) {
+    const top = profile.heights[i],
+      code = profile.codes[i];
+    if (top <= h || code === 255) continue;
+    const value = code * 0.5 - 75;
+    if (z <= top)
+      return {
+        value: t + (value - t) * Math.max(0, (z - h) / (top - h)),
+        estimated: false,
+      };
+    h = top;
+    t = value;
+  }
+  // Stop extending the archive lapse rate at the standard tropopause.
+  return {
+    value: t - 0.0065 * Math.max(0, Math.min(z, 11000) - h),
+    estimated: true,
+  };
+}
+
+export function flightTemperature(a, b, f, cell, z) {
+  const t = airTemperature(a, cell, z);
+  if (!f || !t) return t;
+  const next = airTemperature(b, cell, z);
+  if (!next) return null;
+  return {
+    value: t.value + f * (next.value - t.value),
+    estimated: t.estimated || next.estimated,
+  };
+}
+
+// WSM-style size scaling at fixed mass density. Reference content and the
+// optional large-aggregate tail around -15 C are appearance heuristics.
+// The model determines precipitation phase even above freezing.
+export function snowAppearance(t, solid) {
+  if (!Number.isFinite(t) || !(solid > 0))
+    return { scale: 1, clusters: 0, fall: 1, count: 1 };
+  const scale =
+    Math.exp(0.03 * Math.max(-40, Math.min(0, t))) *
+    Math.max(0.55, Math.min(1.35, (solid / 0.2) ** 0.25));
+  return {
+    scale,
+    clusters: 0.4 * Math.exp(-(((t + 15) / 3) ** 2)),
+    fall: 0.65 + 0.35 * scale,
+    count: 1 / Math.max(0.35, scale),
+  };
+}

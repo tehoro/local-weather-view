@@ -101,3 +101,9 @@ The Paris pilot covers approximately 4.6 km each way around the Eiffel Tower. Re
 After first render, the worker prefetches two batches at a time. The default window is six hours, rising to nine at 2 s/h or ten at 1 s/h. Play continues fetching towards the end. Preload entire forecast also fills earlier times while paused. Scrubbing reprioritises the queue. The timeline line represents downloaded batches, not GPU readiness. The worker retains up to 112 MiB compressed and two decoded batches. HTTP caching can help later visits.
 
 Run `python3 tools/peaks.py` to rebuild the checked-in summit catalogues from GeoNames (CC BY). See About for attribution. The maps load only their own regional catalogue and give prominent peaks priority at lower zoom levels.
+
+## Temperature and flake appearance
+
+The ICON area exporter checks for `T{step:02}.grb` and tries the matching control forecast when files are missing. An available profile adds 80 top-down model levels to the end of each tile using the [WRF temperature encoding](new-zealand.md). The reader accepts both 176 and 256 bytes per cell. The older archive uses the same lapse-rate estimate as WRF.
+
+For snow concentration S in g/m³ and temperature T in °C the visual scale is `exp(0.03 × clamp(T, −40, 0)) × clamp((S/0.20)^0.25, 0.55, 1.35)`. The temperature dependence follows the [WSM snow size distribution](https://www2.mmm.ucar.edu/wrf/site_linked_files/phys_refs/micro_phys/WSM3_5.pdf). The largest tenth of flakes receive up to 40% extra diameter near −15°C, inspired by [observed aggregation](https://acp.copernicus.org/articles/19/5753/2019/). The reference size, bounds, cluster enhancement, visible counts and settling speeds are illustrative. The model determines phase even above freezing.

@@ -84,7 +84,7 @@ export async function atmosphere(p, manifest, time) {
         const n = g.byteLength / 171;
         if (
           !Number.isInteger(n) ||
-          f.byteLength !== n * 176 ||
+          ![176, 256].includes(f.byteLength / n) ||
           rainBytes.byteLength !== n * 80
         )
           throw Error("Unexpected weather tile size");
@@ -94,7 +94,11 @@ export async function atmosphere(p, manifest, time) {
           levels = new Uint16Array(g.slice(11 * n)),
           surface = new Uint16Array(f, 0, n * 8),
           rain = new Uint8Array(rainBytes),
-          cloud = new Uint8Array(f, 16 * n);
+          temperature =
+            f.byteLength === n * 256
+              ? new Uint8Array(f, 176 * n, 80 * n)
+              : null,
+          cloud = new Uint8Array(f, 16 * n, 160 * n);
         for (let i = 0; i < n; i++) {
           const e = (coords[i + n] - lon) * scale,
             v = (coords[i] - lat) * 111.16,
@@ -112,6 +116,7 @@ export async function atmosphere(p, manifest, time) {
             land: land[i],
             name,
             levels,
+            temperature,
             cloud,
             rain,
             s: Array.from({ length: 8 }, (_, j) => halves[surface[j * n + i]]),
@@ -300,23 +305,25 @@ export async function atmosphere(p, manifest, time) {
       swath.cells.push(indices.get(c));
     }
   const [temp, u, v, depth, , , before, after] = center.s;
+  // Sort independently of tile arrival order so each cell keeps the same
+  // column across frames, even when a different set of requests wins a race.
+  const local = [...bins.values()]
+    .flat()
+    .filter((c) => Math.max(Math.abs(c.x), Math.abs(c.y)) <= 16 + km)
+    .sort((a, b) => a.x - b.x || a.y - b.y);
   return {
     raw,
-    // Only send the compact native grid index once. No atmospheric columns
-    // or terrain need rebuilding when the camera crosses a cell boundary.
+    thermal: thermalColumns(local, nz),
     locations: p.indexSurface
-      ? [...bins.values()].flatMap((group) =>
-          group
-            .filter((c) => Math.max(Math.abs(c.x), Math.abs(c.y)) <= 16 + km)
-            .map((c) => ({
-              x: c.x,
-              y: c.y,
-              z: c.z,
-              tile: nz ? c.key : c.name,
-              index: c.i,
-              count: c.n,
-            })),
-        )
+      ? local.map((c, slot) => ({
+          slot,
+          x: c.x,
+          y: c.y,
+          z: c.z,
+          tile: nz ? c.key : c.name,
+          index: c.i,
+          count: c.n,
+        }))
       : null,
     point: nz
       ? readings(center, manifest)
@@ -340,4 +347,22 @@ export async function atmosphere(p, manifest, time) {
       ),
     ],
   };
+}
+
+// Keep just the flight area and normalize both grids to bottom-up order.
+export function thermalColumns(cells, nz) {
+  const count = cells.some((c) => c.temperature) ? (nz ? 49 : 80) : 0;
+  const heights = new Uint16Array(cells.length * count);
+  const codes = new Uint8Array(heights.length).fill(255);
+  const surface = new Float32Array(cells.length);
+  cells.forEach((c, slot) => {
+    surface[slot] = c.s[0];
+    if (!c.temperature) return;
+    for (let j = 0; j < count; j++) {
+      const ix = (nz ? j : count - 1 - j) * c.n + c.i;
+      heights[slot * count + j] = c.levels[ix];
+      codes[slot * count + j] = c.temperature[ix];
+    }
+  });
+  return { count, heights, codes, surface };
 }

@@ -281,6 +281,7 @@ async function start() {
     windProfile,
     surfaceAt,
     locations: air.locations,
+    thermal: air.thermal,
     request: p,
     place: p.name,
     target: "Initial view",
