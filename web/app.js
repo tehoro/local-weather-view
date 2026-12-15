@@ -2026,7 +2026,10 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         [satellite.textContent, satellite.href] = module.credits.EOX;
         satellite.target = "_blank";
         satellite.rel = "noopener";
-        credit.querySelector("span").append(" · ", satellite);
+        satellite.id = "satelliteCredit";
+        satellite.hidden = true;
+        satellite.prepend(" · ");
+        credit.querySelector("span").append(satellite);
         cv.parentElement.append(credit);
       } else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
       else if (hosted || module.inSwitzerland(scene)) {
@@ -2516,7 +2519,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     const note = $("photoNote");
     const baseCredit =
       scene.imagery === "Basemaps"
-        ? "© LINZ CC BY 4.0 © Imagery Basemap contributors · " + imagery.credits.EOX.join(" ")
+        ? "© LINZ CC BY 4.0 © Imagery Basemap contributors"
         : scene.imagery === "Europe" ? "" : imagery.credits.EOX[0];
     let credit = baseCredit;
     if (scene.imagery === "EOX" || scene.imagery === "LINZ")
@@ -2591,6 +2594,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
               });
               credit = labels.join(" · ");
               badge.hidden = !photo || !credit;
+            }
+            if (nzLakes) {
+              const satellite = layers.satellite?.some(Boolean);
+              $("satelliteCredit").hidden = !satellite;
+              if (satellite) credit += " · " + imagery.credits.EOX.join(" ");
             }
             movieCredit = credit;
             if (scene.imagery === "Basemaps") {

@@ -410,6 +410,7 @@ export async function loadAerial(
   const info = [...(previous?.info || [])];
   const basemaps = scene.imagery === "Basemaps";
   let wideMissing = 0;
+  const satellite = [...(previous?.satellite ?? [])];
   const side = texture.width / 256,
     width = side * 256;
   const maps = previous ? [...previous] : Array(basemaps ? 20 : 12).fill(0);
@@ -491,6 +492,7 @@ export async function loadAerial(
       continue;
     }
     const wide = basemaps && z < 14;
+    let usedSatellite = false;
     const canvas = new OffscreenCanvas(width, width),
       ctx = canvas.getContext("2d");
     const queue = Array.from({ length: side * side }, (_, i) => ({
@@ -503,7 +505,15 @@ export async function loadAerial(
         while (queue.length && failures < 10 && !signal.aborted) {
           const { col, row } = queue.shift();
           try {
-            const blob = await tile(z, west + col, north + row, wide ? "EOX" : scene.imagery);
+            const x = west + col, y = north + row;
+            let blob;
+            try {
+              blob = await tile(z, x, y);
+            } catch (error) {
+              if (!wide || signal.aborted || failures >= 10) throw error;
+              blob = await tile(z, x, y, "EOX");
+              usedSatellite = true;
+            }
             const image = await createImageBitmap(blob);
             ctx.drawImage(image, col * 256, row * 256);
             image.close();
@@ -527,10 +537,11 @@ export async function loadAerial(
         scale / 111.16,
       );
       total += count;
-      progress([...maps], layer);
+      satellite[layer] = usedSatellite;
+      progress(Object.assign([...maps], { satellite: [...satellite] }), layer);
     }
-    // A satellite outage must not suppress the local aerial survey.
-    if (wide) {
+    // Keep loading the local survey after isolated gaps in the outer layer.
+    if (wide && failures < 10) {
       wideMissing += failures;
       failures = 0;
     } else if (failures >= 10) break;

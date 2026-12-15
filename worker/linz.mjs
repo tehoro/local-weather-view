@@ -1,6 +1,6 @@
 // Only the public NZ viewer's imagery pyramid. Never accept an upstream URL.
 const sites = new Map([
-  ["https://localweatherview.neilgordon.me", [14, 16, 18]],
+  ["https://localweatherview.neilgordon.me", [10, 12, 14, 16, 18]],
   ["https://weatherexplorer.neilgordon.me", [10, 12, 14, 16]],
 ]);
 export function tilePath(url) {

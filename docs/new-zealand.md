@@ -34,9 +34,9 @@ Use QSNOW for airborne snow and differences of SNOWNC for the model's accumulate
 
 ### Shared LINZ service
 
-The public viewer requests aerial WebP tiles at zoom levels 14, 16 and 18 from the Cloudflare Worker in `worker/linz.mjs`. Deploy with `wrangler deploy --config worker/linz.toml`. Set or rotate the secret using the interactive prompt from `wrangler secret put LINZ_API_KEY --config worker/linz.toml`. Never commit credentials or include them in client code. Origin checks deter other sites from embedding the service but are not authentication. The Worker limits paths and geographic bounds, strips upstream headers and errors, and does not keep an imagery archive. Preserve the source links in the viewer and credit text in recordings. A failed load falls back to the regional Dunedin survey or EOX.
+The public viewer requests aerial WebP tiles at zoom levels 10, 12, 14, 16 and 18 from the Cloudflare Worker in `worker/linz.mjs`. Deploy with `wrangler deploy --config worker/linz.toml`. Set or rotate the secret using the interactive prompt from `wrangler secret put LINZ_API_KEY --config worker/linz.toml`. Never commit credentials or include them in client code. Origin checks deter other sites from embedding the service but are not authentication. The Worker limits paths and geographic bounds, strips upstream headers and errors, and does not keep an imagery archive. Preserve the source links in the viewer and credit text in recordings. A failed load falls back to the regional Dunedin survey or EOX.
 
-EOxCloudless satellite imagery at zooms 10 and 12 supplies two wider layers covering roughly 118 km and 30 km across at Kāpiti. They load first and move independently of the closer imagery. The outer layer fades gradually into distant terrain.
+The two widest LINZ layers use EOxCloudless as a fallback for missing tiles. They cover roughly 118 km and 30 km across at Kāpiti. They load first and move independently of the closer imagery. The outer layer fades gradually into distant terrain.
 
 Weather Explorer also uses the Worker at zoom levels 10, 12, 14 and 16. Each site forwards its own origin to LINZ. Changes to the Worker are deployed separately from Pages.
 
