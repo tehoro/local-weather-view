@@ -11,6 +11,7 @@ import {
   flightTemperature,
   snowAppearance,
   flightPosition,
+  cameraCoordinates, photoPlace,
   flightDelta,
   playbackClock,
   scene,
@@ -2095,10 +2096,9 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     const mu = light[2] / norm;
     let aerosol=null;
     if(sampleCams){
-      const a=Math.sin(home*deg),b=Math.cos(home*deg),origin=Date.parse(scene.run);
+      const {lat,lon}=cameraCoordinates(scene,flight),origin=Date.parse(scene.run);
       const sample=$("cams").checked ? sampleCams(
-        scene.lat+(flight.x*b+flight.y*a)/111160,
-        scene.lon+(flight.x*a-flight.y*b)/(111320*Math.cos(scene.lat*deg)),
+        lat,lon,
         origin+(current()+f)*stepMs,origin
       ) : {status:"Fixed haze and sunlight"};
       if(sample.values)aerosol=aerosolProfile(sample.values,(scene.base+groundOffset)/1000);
@@ -2839,7 +2839,8 @@ if (snapshot) snapshot.onclick = async () => {
     const minutes = Math.floor(fraction() * intervalMinutes + 1e-8);
     const when = Date.parse(scene.times[h]) + minutes * 60000;
     const rows = scene.global ? [] : chart.readings();
-    const compose = movie(canvas, scene, rows, cameraCaption() + " · " + cameraMSL() + " m MSL", viewCredits(), true);
+    const photo = { ...scene, place: photoPlace(scene, flight) };
+    const compose = movie(canvas, photo, rows, cameraCaption() + " · " + cameraMSL() + " m MSL", viewCredits(), true);
     // Both WebGPU layers must be copied in the same task as submission.
     await render(canvas.width, canvas.height, false, () =>
       compose(cv, $("flakes"), live ? steps.indexOf(current()) : h, when, $("clock").textContent));

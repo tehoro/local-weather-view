@@ -159,6 +159,25 @@ export function playbackClock(minutes, fraction = 0) {
   };
 }
 
+// Flight offsets stay relative to the launch bearing even after turning.
+export function cameraCoordinates({ lat, lon, bearing }, { x, y }) {
+  const rad = Math.PI / 180;
+  const a = Math.sin(bearing * rad), b = Math.cos(bearing * rad);
+  const longitude = lon + (x * a - y * b) / (111320 * Math.cos(lat * rad));
+  return {
+    lat: lat + (x * b + y * a) / 111160,
+    lon: longitude > 180 ? longitude - 360 : longitude < -180 ? longitude + 360 : longitude,
+  };
+}
+
+export function photoPlace(scene, flight) {
+  if (scene.place.trim() && !/^map point$/i.test(scene.place.trim())) return scene.place;
+  const { lat, lon } = cameraCoordinates(scene, flight);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return scene.place;
+  return Math.abs(lat).toFixed(5) + "° " + (lat < 0 ? "S" : "N") + ", " +
+    Math.abs(lon).toFixed(5) + "° " + (lon < 0 ? "W" : "E");
+}
+
 // Grid axes point along and left of the starting bearing. Keep the eye
 // inside the full-resolution part of the regional fallback on every flight.
 export function flightPosition(patch, x, y) {

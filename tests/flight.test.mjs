@@ -5,6 +5,7 @@ import {
   encodeDetail,
   flightGround,
   flightPosition,
+  photoPlace,
   surfaceOffset,
 } from "../web/view.mjs";
 
@@ -54,4 +55,12 @@ test("Grand Canyon slopes retain fractions on both sides of launch altitude", ()
     const actual = base + flightGround(bits, { col, row: 0.5, width: 2 });
     assert.ok(Math.abs(actual - (2097.875 + col / 16)) < 0.0001);
   }
+});
+
+test("map point photos identify the camera position and preserve place names", () => {
+  const point = { place: "Map point", lat: -45.03123, lon: 168.66123, bearing: 90 };
+  assert.equal(photoPlace(point, { x: 0, y: 0 }), "45.03123° S, 168.66123° E");
+  const moved = { x: 1113.2, y: 1111.6 };
+  assert.equal(photoPlace({ ...point, lat: 0, lon: 179.995 }, moved), "0.01000° N, 179.99500° W");
+  assert.equal(photoPlace({ ...point, place: "Queenstown" }, moved), "Queenstown");
 });
