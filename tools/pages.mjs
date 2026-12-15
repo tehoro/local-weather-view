@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  cpSync,
   mkdirSync,
   copyFileSync,
   readFileSync,
@@ -8,6 +9,12 @@ import {
 } from "node:fs";
 const root = (process.env.LWV_SITE_DIR || "dist/site") + "/";
 mkdirSync(root, { recursive: true });
+// Generate with uv run tools/buildings.py. Keep pre-existing Pages
+// tiles when rebuilding without a local copy of the source extracts.
+if (existsSync(".cache/cities/buildings-v1/index.json")) {
+  cpSync(".cache/cities/buildings-v1", root+"buildings-v1", {recursive:true});
+  copyFileSync("tools/buildings.py",root+"buildings-v1/buildings.py");
+}
 const text = (f) => readFileSync(f, "utf8"),
   put = (f, t) => writeFileSync(root + f, t);
 for (const path of [
@@ -40,6 +47,7 @@ for (const path of [
   "pages/forecast-worker.js",
   "pages/terrain.js",
   "pages/paris.js",
+  "pages/buildings.js",
   "selector/area.json",
   "selector/peaks-nz.json",
   "selector/peaks-eu.json",
@@ -183,6 +191,7 @@ const code = [
   "weather.js",
   "terrain.js",
   "paris.js",
+  "buildings.js",
   "ray.wgsl",
   "meteogram.js",
   "movie.js",

@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
   home = scene.bearing;
-let city = null;
+let city = null, blocks = null, cityCredit = "IGN BD TOPO® Dec 2026";
 let movieDelta = null,
   captureFrame = null,
   movieCredit = "",
@@ -1882,6 +1882,53 @@ async function start() {
       console.warn(e);
     }
   }
+  if (hosted && !city && drone &&
+      ((scene.lat > 45.9 && scene.lat < 46.5 && scene.lon > 5.7 && scene.lon < 6.6) ||
+       (scene.lat > -41.6 && scene.lat < -36.5 && scene.lon > 174.3 && scene.lon < 175.6))) {
+    // Keep the weather view usable even if the optional survey is offline.
+    async function setupBuildings() {
+      const [{ district, stream, attribution }, response] = await Promise.all([
+        import("./buildings.js"),
+        fetch("./buildings-v1/index.json", { signal: AbortSignal.timeout(9000) }),
+      ]);
+      if (!response.ok) throw Error("Building index unavailable");
+      const area = district(await response.json(), scene);
+      if (!area) return;
+      const { renderer } = await import("./paris.js");
+      const a = Math.sin(home*deg), b = Math.cos(home*deg);
+      function ground(e, n) {
+        const pos = flightPosition(scene.patch, e*a+n*b, -e*b+n*a);
+        return scene.base + surfaceOffset(pos, scene.base, regionalBits, groundBits, detail);
+      }
+      const badge = document.createElement("a");
+      badge.href = "./about.html#building-data";
+      badge.target = "_blank";
+      badge.rel = "noopener";
+      badge.textContent = attribution;
+      badge.hidden = true;
+      badge.id = "buildingCredit";
+      badge.style.cssText = "position:absolute;left:var(--side);bottom:calc(142px + env(safe-area-inset-bottom));max-width:30%;font-size:10px;color:white;background:#091923df;padding:3px 6px;border-radius:4px;z-index:2";
+      const label = $("cityOption");
+      const toggle = $("buildings");
+      const text = document.createTextNode("");
+      const streamData = stream(dev, area, scene, ground, () => update(), (count, pending, failed) => {
+        badge.hidden = !count || !toggle.checked;
+        text.data = " 3D buildings · heights estimated where missing" +
+          (!toggle.checked ? "" : failed ? " · Partial coverage" : pending ? " · Loading…" :
+           !count ? (altitude > 1800 ? " · Above trial height" : " · Outside coverage") : "");
+      });
+      city = await renderer(dev, buf, scene.eye / 1000, streamData.loaded, true);
+      blocks = streamData;
+      cityCredit = attribution;
+      cv.parentElement.append(badge);
+      label.replaceChildren(toggle, text);
+      label.hidden = false;
+      toggle.checked = params.get("buildings") !== "0";
+      toggle.onchange = () => update();
+      update();
+    }
+    setupBuildings().catch(e => console.warn("Building trial unavailable",e));
+  }
   let bound, left, right, prior, later;
   function bind(a, b, before, after) {
     if (left === a && right === b && prior === before && later === after) return bound;
@@ -1969,10 +2016,10 @@ async function start() {
         +($("rain").checked && show),
         +spectral,
         // The Paris mesh uses east/north km relative to the Eiffel Tower.
-        (scene.lon - 2.2945) * 73.24 +
+        (blocks ? 0 : (scene.lon - 2.2945) * 73.24) +
           (flight.x * Math.sin(home * deg) - flight.y * Math.cos(home * deg)) /
             1000,
-        (scene.lat - 48.85826) * 111.16 +
+        (blocks ? 0 : (scene.lat - 48.85826) * 111.16) +
           (flight.x * Math.cos(home * deg) + flight.y * Math.sin(home * deg)) /
             1000,
         ...drift,
@@ -1984,8 +2031,13 @@ async function start() {
       ]),
     );
     const cmd = dev.createCommandEncoder();
+    if (blocks) {
+      const a = Math.sin(home*deg), b = Math.cos(home*deg);
+      blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
+        altitude, $("buildings").checked, detail);
+    }
     const surface =
-      city && $("buildings").checked ? city(cmd, w, height) : noCity;
+      city && (!blocks || blocks.loaded.size) && $("buildings").checked ? city(cmd, w, height) : noCity;
     if (surface !== cityView) {
       left = null;
       cityView = surface;
@@ -2142,7 +2194,7 @@ async function start() {
           (missing
             ? " · Partial coverage. Toggle imagery to retry."
             : " · Simulated lighting and snow. " +
-              (city
+              (blocks ? "3D building trial. Some heights are estimated." : city
                 ? "Buildings from IGN BD TOPO® · Dec 2026 · Modelled Eiffel Tower."
                 : "Buildings and trees are flat."));
       } catch (error) {
@@ -2681,7 +2733,7 @@ $("record").onclick = async () => {
         ? " · ©swisstopo / COP-DEM"
         : " · Terrain © Mapterhorn") +
       (photo && movieCredit ? "  ·  " + movieCredit : "") +
-      (city && $("buildings").checked ? " · IGN BD TOPO® Dec 2026" : "");
+      (city && $("buildings").checked ? " · " + cityCredit : "");
     const compose = movie(canvas, scene, rows, caption, credits);
     canvas.hidden = false;
     let index = 0,

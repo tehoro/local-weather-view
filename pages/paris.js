@@ -11,15 +11,27 @@ export async function paris(device, uniforms, eye) {
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(vertices, 0, bytes);
+  return renderer(
+    device,
+    uniforms,
+    eye,
+    [{ buffer: vertices, count: bytes.byteLength / 8 }],
+    false,
+  );
+}
+
+// The original Paris pack is in eighths of metres. Streamed meshes use
+// floating point metres relative to the launch with the same camera axes.
+export async function renderer(device, uniforms, eye, tiles, streamed) {
   const module = device.createShaderModule({
     code: `
 struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,3>,options:vec4f}
 @group(0) @binding(0) var<uniform> s:Camera;
 struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @interpolate(flat) kind:f32 }
-@vertex fn vs(@location(0) point:vec4i)->V{
- let world=vec3f(point.xyz)*.000125;
+@vertex fn vs(@location(0) point:${streamed ? "vec4f" : "vec4i"})->V{
+ let world=vec3f(point.xyz)*${streamed ? ".001" : ".000125"};
  let en=world.xy-s.options.zw;
- let p=vec3f(dot(en,s.geo.xy),dot(en,vec2f(-s.geo.y,s.geo.x)),world.z-${eye.toFixed(7)}-s.screen.w);
+ let p=vec3f(dot(en,s.geo.xy),dot(en,vec2f(-s.geo.y,s.geo.x)),world.z-(${eye.toFixed(7)})-s.screen.w);
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
  let a=dot(p.xy,dir);
  let z=a*cos(s.cam.y)+p.z*sin(s.cam.y);
@@ -48,7 +60,7 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
   let window=(1.-smoothstep(.16,.24,win.x))*(1.-smoothstep(.21,.33,win.y));
   color*=1.-mix(.74*window,.19,smoothstep(.38,1.1,length(v.delta)));
  }
- return vec4f(color*(day*vec3f(.24,.28,.36)*(.66+.34*n.z)+sun*vec3f(.8,.68,.5)),length(v.delta));
+ return vec4f(color*(day*vec3f(.24,.28,.36)*(.66+.34*n.z)+sun*vec3f(.8,.68,.5)),length(v.delta)*select(1.,-1.,${streamed} && k>=10. && k<20.));
 }`,
   });
   const pipe = await device.createRenderPipelineAsync({
@@ -58,8 +70,14 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
       entryPoint: "vs",
       buffers: [
         {
-          arrayStride: 8,
-          attributes: [{ shaderLocation: 0, offset: 0, format: "sint16x4" }],
+          arrayStride: streamed ? 16 : 8,
+          attributes: [
+            {
+              shaderLocation: 0,
+              offset: 0,
+              format: streamed ? "float32x4" : "sint16x4",
+            },
+          ],
         },
       ],
     },
@@ -110,8 +128,10 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
     });
     pass.setPipeline(pipe);
     pass.setBindGroup(0, group);
-    pass.setVertexBuffer(0, vertices);
-    pass.draw(bytes.byteLength / 8);
+    for (const { buffer, count } of tiles.values()) {
+      pass.setVertexBuffer(0, buffer);
+      pass.draw(count);
+    }
     pass.end();
     return view;
   };

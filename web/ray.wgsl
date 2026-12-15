@@ -281,7 +281,18 @@ fn seaDistance(h:f32, dz:f32)->f32 {
  // march then integrates the same haze, clouds and precipitation up to it.
  if(textureDimensions(buildings).x>1u){
   let city=textureLoad(buildings,vec2i(pix.xy),0);
-  if(city.w>0. && city.w<stop){bg=city.xyz;stop=city.w;surface=0.;}
+  // Negative distance marks a streamed roof. Reproject the aerial
+  // texture at the roof intersection and retain some neutral material
+  // for registration errors, especially near tall buildings.
+  if(city.w!=0. && abs(city.w)<stop){
+   bg=city.xyz;stop=abs(city.w);surface=0.;
+   if(city.w<0. && s.geo.z>0.){
+    let roofPoint=eye+d*stop;
+    let roof=photograph(roofPoint.xy,stop,vec3f(0.,0.,1.),snow(roofPoint),vec3f(.24));
+    let lighting=day*vec3f(.20,.28,.44)+light*max(0.,sun.z)*1.42;
+    bg=mix(bg,roof*lighting,.76);
+   }
+  }
  }
  let haze=sky(d,day,warm,true,.055);
  // Keep the forecast march within its original 30 km volume. Beyond it
