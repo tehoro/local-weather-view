@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "leaflet": "1.9.4",
-    "mp4-muxer": "5.2.2"
+    "mp4-muxer": "5.2.2",
+    "tz-lookup": "^6.1.25"
   }
 }

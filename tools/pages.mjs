@@ -17,7 +17,9 @@ if (existsSync(".cache/cities/buildings-v1/index.json")) {
 }
 const text = (f) => readFileSync(f, "utf8"),
   put = (f, t) => writeFileSync(root + f, t);
+put("zones.js",text("node_modules/tz-lookup/tz.js")+"\nexport default tzlookup;\n");
 for (const path of [
+  "pages/global.js",
   "web/favicon.svg",
   "web/favicon.ico",
   "web/apple-touch-icon.png",
@@ -191,7 +193,7 @@ const code = [
   "weather.js",
   "terrain.js",
   "paris.js",
-  "buildings.js",
+  "buildings.js", "global.js", "zones.js",
   "ray.wgsl",
   "meteogram.js",
   "movie.js",

@@ -3,6 +3,9 @@ const rad = Math.PI / 180;
 // Only the flight worker retains decoded tiles (1 MiB each).
 const recent = new Map();
 async function tile(z, x, y) {
+  const count=2**z;
+  x=((x%count)+count)%count;
+  if(y<0 || y>=count) return new Float32Array(512*512);
   const key = z + "/" + x + "/" + y;
   if (recent.has(key)) {
     const value = recent.get(key);
@@ -15,7 +18,7 @@ async function tile(z, x, y) {
     { signal: AbortSignal.timeout(10000) },
   );
   // Offshore Mapterhorn tiles may be absent. Keep the rest of the horizon.
-  if (z === 9 && r.status === 404) return new Float32Array(512 * 512);
+  if (r.status === 404 && z<=11) return new Float32Array(512 * 512);
   if (!r.ok) throw Error("Elevation unavailable");
   const img = await createImageBitmap(await r.blob(), {
     colorSpaceConversion: "none",
@@ -36,6 +39,8 @@ async function tile(z, x, y) {
   return values;
 }
 async function raster(p, z, patch, progress) {
+  // Bound projected tile counts at high latitudes.
+  if (p.global) z += Math.min(0,Math.ceil(Math.log2(Math.cos(p.lat*rad)/0.72)));
   const { width, height, dx, x, y } = patch;
   const angle = p.bearing * rad,
     a = Math.sin(angle),
@@ -84,7 +89,7 @@ async function raster(p, z, patch, progress) {
       while (tasks.length && !error) {
         const key = tasks.pop();
         try {
-          data.set(key, await tile(z, Math.floor(key / 65536), key % 65536));
+          data.set(key, await tile(z, Math.floor(key / 65536), ((key % 65536)+65536)%65536));
           progress(
             (z > 11 ? "Detailed" : "Regional") +
               " terrain · " +

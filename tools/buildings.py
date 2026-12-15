@@ -17,7 +17,7 @@ import shapely
 
 release = "2026-11-18.0"
 cities = [
-    ("otaki", -40.755, 175.14, 4),
+    ("nyc", 40.724, -73.97, 12),
     ("wellington", -41.298, 174.78, 6),
     ("auckland", -36.864, 174.766, 8),
     ("geneva", 46.203, 6.145, 6),
@@ -61,7 +61,7 @@ def extract(name, lat, lon, radius):
 
 def height(row, area, name):
     h, levels = row["height"], row["num_floors"]
-    if h and 1 <= h <= 400:
+    if h and 1 <= h <= 650:
         return h, 1
     if levels and 1 <= levels <= 100:
         return levels * 3.2 + 0.6, 2
@@ -69,10 +69,10 @@ def height(row, area, name):
     if kind in ("shed", "garage", "farm_auxiliary") or area < 36:
         return 2.6, 0
     if row["subtype"] in ("industrial", "commercial", "education") or area > 700:
-        return (6 if name == "otaki" else 8), 0
+        return 8, 0
     if kind in ("apartments", "hotel", "office"):
         return 10, 0
-    if name == "geneva":
+    if name in ("geneva", "nyc"):
         return (12 if area > 250 else 6.5), 0
     return 3.8, 0
 

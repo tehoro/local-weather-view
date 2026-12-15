@@ -84,7 +84,7 @@ export function movie(canvas, scene, rows, camera, credits) {
       portrait ? W - 2 * pad : W * 0.57,
     );
     text(
-      model + " forecast  ·  " + run + " run",
+      scene.global ? "Global · Sun and shadows" : model + " forecast  ·  " + run + " run",
       pad,
       51 * u,
       11,

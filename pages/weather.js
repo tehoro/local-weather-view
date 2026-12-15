@@ -24,7 +24,7 @@ export const halves = Float32Array.from({ length: 65536 }, (_, i) => {
     2 ** (e - 15)
   );
 });
-function solar(t, lat, lon, a, b) {
+export function solar(t, lat, lon, a, b) {
   const g =
     ((2 * Math.PI) / 365) *
     ((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 - 0.5);
@@ -45,7 +45,7 @@ function solar(t, lat, lon, a, b) {
     0.002697 * cos(3 * g) +
     0.00148 * sin(3 * g);
   const h =
-      ((t.getUTCHours() * 60 + t.getUTCMinutes() + eq) / 4 + lon - 180) * rad,
+      ((t.getUTCHours() * 60 + t.getUTCMinutes() + t.getUTCSeconds()/60 + t.getUTCMilliseconds()/60000 + eq) / 4 + lon - 180) * rad,
     l = lat * rad;
   const east = -cos(d) * sin(h),
     north = sin(d) * cos(l) - cos(d) * cos(h) * sin(l);

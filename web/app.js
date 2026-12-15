@@ -32,7 +32,7 @@ let az = home,
   pitch = scene.pitch,
   fov = scene.fov,
   h = scene.defaultHour,
-  show = true,
+  show = !scene.global,
   ready = false,
   busy = false,
   drag = false,
@@ -339,7 +339,7 @@ if (live) {
 
   $("back").onclick = () =>
     sessionStorage.setItem(
-      "viewpoint" + (scene.km || (models ? "pair" : scene.model === "icon-eu" ? "eu" : "")),
+      "viewpoint" + (scene.global ? "global" : scene.km || (models ? "pair" : scene.model === "icon-eu" ? "eu" : "")),
       JSON.stringify(live),
     );
   cv.parentElement.append(hourStatus);
@@ -657,6 +657,7 @@ let cell,
   surfaceReady,
   surfaceRequest = 0;
 function followSurface() {
+  if(scene.global)return;
   const next = surfaceCell(scene.locations, flight, scene.km || scene.spacingKm || 1);
   if (next === cell && (!cell || surfaceReady)) return;
   cell = next;
@@ -744,7 +745,7 @@ function showTime() {
   const t = Date.parse(scene.times[h]) + minutes * 60000;
   $("clock").textContent =
     (minutes ? formatTime(t) : buttons[h].textContent) + " " + zoneAt(t);
-  $("playNote").textContent =
+  $("playNote").textContent = scene.global ? "Sun and shadows · 36 hours" :
     (f
       ? "Interpolated view · Readings at " + buttons[h].textContent
       : playbackSpeed() +
@@ -1024,7 +1025,7 @@ function selectFrame(step, frame) {
   updateDate();
   try {
     sessionStorage.setItem(
-      "viewpoint" + (scene.km || (models ? "pair" : scene.model === "icon-eu" ? "eu" : "")),
+      "viewpoint" + (scene.global ? "global" : scene.km || (models ? "pair" : scene.model === "icon-eu" ? "eu" : "")),
       JSON.stringify(live),
     );
   } catch {}
@@ -1476,6 +1477,7 @@ globalThis.viewerUI?.init(
           "lat",
           "lon",
           "nz",
+          "global",
           "icon",
           "pair",
           "preview",
@@ -1766,7 +1768,7 @@ async function start() {
   if (camera) {
     try {
       const module = await import("./aerial.js");
-      if (hosted && scene.km) {
+      if (hosted && (scene.km || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
         credit.id = "linzCredit";
@@ -1883,13 +1885,14 @@ async function start() {
     }
   }
   if (hosted && !city && drone &&
-      ((scene.lat > 45.9 && scene.lat < 46.5 && scene.lon > 5.7 && scene.lon < 6.6) ||
+      ((scene.lat > 40.37 && scene.lat < 41.08 && scene.lon > -74.45 && scene.lon < -73.48) ||
+       (scene.lat > 45.9 && scene.lat < 46.5 && scene.lon > 5.7 && scene.lon < 6.6) ||
        (scene.lat > -41.6 && scene.lat < -36.5 && scene.lon > 174.3 && scene.lon < 175.6))) {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution }, response] = await Promise.all([
         import("./buildings.js"),
-        fetch("./buildings-v1/index.json", { signal: AbortSignal.timeout(9000) }),
+        fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }),
       ]);
       if (!response.ok) throw Error("Building index unavailable");
       const area = district(await response.json(), scene);
@@ -1970,6 +1973,11 @@ async function start() {
       groups[0],
       location.pathname,
     );
+    if(scene.global) {
+      for(const step of steps) frames.set(step, {
+        ...frames.get(live.step), sun:scene.light(step), group:groups[0],
+      });
+    }
     if (hosted) delete globalThis.localData;
   }
   render = async (w, height, low) => {
@@ -1979,7 +1987,10 @@ async function start() {
       cv.height = height;
     }
     const f = fraction();
-    const light = mixed(sun[h], following?.sun);
+    const light = scene.global
+      ? scene.light(current()+f,flight.x*Math.sin(home*deg)-flight.y*Math.cos(home*deg),
+                         flight.x*Math.cos(home*deg)+flight.y*Math.sin(home*deg))
+      : mixed(sun[h], following?.sun);
     const norm = f ? Math.hypot(...light) : 1;
     const mu = light[2] / norm;
     const spectral = $("spectral").checked && mu < 0.32 && mu > -0.07;
@@ -2316,6 +2327,7 @@ start().catch(fail);
 
 // Draw wind-advected snow in a local 3D volume. The distant snow stays in the ray marcher.
 function cameraWeather() {
+  if(scene.global)return {amount:0,rain:0,x:0,y:0,solid:0};
   if (!hosted) {
     const [amount, , x, y] = mixed(weather[h], following?.weather);
     return { amount, rain: 0, x, y };
@@ -2356,6 +2368,7 @@ function cameraWeather() {
   };
 }
 function cameraLabel() {
+  if(scene.global)return;
   const { amount, rain, water, solid, u, v, temperature } = cameraWeather();
   $("pause").disabled = !show || !air || (amount < 0.001 && rain < 0.0003);
   const wind = windFrom(u, v);
@@ -2717,7 +2730,7 @@ $("record").onclick = async () => {
     check();
     await surfaceReady;
     check();
-    const rows = chart.readings();
+    const rows = scene.global ? [] : chart.readings();
     const caption =
       (show ? "" : "Terrain only  ·  ") +
       $("angle").textContent +
@@ -2726,7 +2739,7 @@ $("record").onclick = async () => {
       " m AGL";
     const credits =
       "Local Weather View  ·  " +
-      (scene.km
+      (scene.global ? "Global · Clear sky" : scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
         : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "MeteoSwiss CC BY 4.0") +
       (scene.preparedTerrain

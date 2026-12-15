@@ -242,6 +242,7 @@ export const credits = {
   ],
 };
 export function tileURL(source, z, x, y) {
+  x=((x%2**z)+2**z)%2**z;
   const query = `&SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/jpeg&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`;
   switch (source) {
     case "FRA":

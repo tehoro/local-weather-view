@@ -174,6 +174,12 @@ async function start() {
   }
   const url = new URL(location.href),
     q = url.searchParams;
+  if(q.get("global")==="1"){
+    const [{launch},{solar}]=await Promise.all([import("./global.js"),import("./weather.js")]);
+    await launch(url,adapter,status,terrain,streamTerrain,solar);
+    await import("./app.js");
+    return;
+  }
   const nz = ["1", "5"].includes(q.get("nz")) ? Number(q.get("nz")) : 0;
   const requested = q.get("cycle");
   status("Checking the forecast…");

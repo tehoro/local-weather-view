@@ -23,6 +23,12 @@ async function resolve(view) {
   const url = new URL("view.html", location.href);
   url.search = new URLSearchParams(view.params);
   const q = url.searchParams;
+  if(q.get("global")==="1"){
+    const offset=Math.max(0,Math.min(2160,view.offset||0));
+    q.set("step",Math.floor(offset/60));
+    q.set("minute",offset%60);
+    return url.href;
+  }
   const lat = +q.get("lat"),
     lon = +q.get("lon");
   const source = q.has("nz") ? await dataset() : null;
@@ -80,7 +86,7 @@ async function resolve(view) {
 }
 export function saved(root, snapshot) {
   root.innerHTML =
-    '<p>Saved in this browser. Reopen at the same time into the forecast using the highest resolution available.</p><div class="entries"></div><small role="status"></small>';
+    '<p>Saved in this browser. Global views reopen at the same offset from now. Forecast views use the highest resolution available.</p><div class="entries"></div><small role="status"></small>';
   const note = root.querySelector("small"),
     list = root.querySelector(".entries");
   function store(items) {

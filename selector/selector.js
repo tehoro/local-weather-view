@@ -1,16 +1,19 @@
 const hosted = document.body.hasAttribute("data-hosted");
 const $ = (id) => document.getElementById(id);
+const world = hosted && new URLSearchParams(location.search).get("global")==="1";
+let refreshGlobal;
 const requested = +new URL(location.href).searchParams.get("nz");
-const nz = hosted && [1, 5].includes(requested) ? requested : 0;
+const nz = !world && hosted && [1, 5].includes(requested) ? requested : 0;
 const paired = hosted && !nz && new URLSearchParams(location.search).get("pair")==="1";
 const eu = hosted && !nz && !paired && new URLSearchParams(location.search).get("icon") === "eu";
 const modelKey = nz || (paired ? "pair" : eu ? "eu" : "");
 const sources = hosted ? import("./icon.js") : null;
-const iconData = hosted && !nz ? sources.then(({iconRuns,pairedRuns})=>paired ? pairedRuns() : iconRuns(eu ? "eu" : "ch")) : null;
+const iconData = !world && hosted && !nz ? sources.then(({iconRuns,pairedRuns})=>paired ? pairedRuns() : iconRuns(eu ? "eu" : "ch")) : null;
 const nzRoot = nz
   ? import("./nz.js").then((m) => m.dataset()).then((d) => d.base + nz + "/")
   : null;
 const inside = (lat, lon) =>
+  world ? Math.abs(lat)<=85 && Math.abs(lon)<=180 :
   nz
     ? lat >= -49 && lat <= -33 && lon >= 165 && lon <= 180
     : eu ? lat >= 24 && lat <= 72 && lon >= -26 && lon <= 65
@@ -66,6 +69,18 @@ if (hosted) {
       item.after(" · ", link);
     }
   });
+  if(world) {
+    sites.splice(0,sites.length,
+      ["New York City",40.705,-74.013,25],["Geneva",46.2053,6.147,199],
+      ["Wellington",-41.284,174.782,250],["Auckland",-36.842,174.765,188]);
+    for(const b of document.querySelectorAll("[data-site]")) b.textContent=sites[b.dataset.site][0];
+    const first=document.createElement("a");
+    first.href="./";first.textContent=nav.firstChild.textContent;nav.firstChild.replaceWith(first);
+  }
+  const globalLink=document.createElement(world?"strong":"a");
+  globalLink.textContent="Global";
+  if(!world) globalLink.href="?global=1";
+  nav.append(" · ",globalLink);
   document.querySelector("h1").before(nav);
   if (paired) {
     document.querySelector("h1").textContent="Compare ICON models";
@@ -99,9 +114,10 @@ if (nz) {
     b.textContent = sites[b.dataset.site][0];
 }
 const map = L.map("map", {
-  minZoom: eu ? 2 : 5,
+  worldCopyJump:world,
+  minZoom: world ? 1 : eu ? 2 : 5,
   maxZoom: 17,
-  maxBounds: nz
+  maxBounds: world ? undefined : nz
     ? [
         [-51, 161],
         [-30, 185],
@@ -138,7 +154,7 @@ let pin,
   runs = [],
   loading = false;
 const saved = JSON.parse(
-  sessionStorage.getItem("viewpoint" + modelKey) || "null",
+  sessionStorage.getItem("viewpoint" + (world ? "global" : modelKey)) || "null",
 );
 async function api(path, init) {
   const r = await fetch(path, init);
@@ -206,10 +222,11 @@ function closeSuggestions() {
 function choose(name, lat, lon, br, zoom = true) {
   closeSuggestions();
   if (!inside(lat, lon))
-    return message("Outside model coverage. See the coverage outline.");
+    return message(world ? "Choose a point between 85°S and 85°N." : "Outside model coverage. See the coverage outline.");
   pin = L.latLng(+lat.toFixed(5), +lon.toFixed(5));
   if (br !== undefined) $("bearing").value = br;
   $("place").textContent = name;
+  refreshGlobal?.();
   $("coords").textContent = pin.lat.toFixed(5) + ", " + pin.lng.toFixed(5);
   $("query").value = "";
   dot.setLatLng(pin);
@@ -220,11 +237,12 @@ function choose(name, lat, lon, br, zoom = true) {
 }
 if (saved) {
   choose(saved.name, saved.lat, saved.lon, saved.bearing);
-} else choose(...sites[0]);
+} else { choose(...sites[0]); if(world) map.fitWorld(); }
 map.on("zoomend resize", draw);
 $("bearing").oninput = draw;
 $("aim").onclick = () => aim(!aiming);
 map.on("click", ({ latlng: t }) => {
+  if (world) t=t.wrap();
   if (!aiming) return choose("Map point", t.lat, t.lng, undefined, false);
   $("bearing").value =
     (Math.round(
@@ -240,7 +258,7 @@ map.on("click", ({ latlng: t }) => {
   aim(false);
   draw();
 });
-$("extent").onclick = () =>
+$("extent").onclick = () => world ? map.fitWorld() :
   map.fitBounds(
     area?.getBounds() || [
       [42, -1],
@@ -271,7 +289,7 @@ async function outline() {
     ...ys.reverse().map((y) => pt(0, y)),
   ];
 }
-outline().then((a) => {
+if(!world) outline().then((a) => {
   area = L.polygon(a, {
     interactive: false,
     fill: false,
@@ -435,7 +453,7 @@ function searchPlaces(submit = false) {
               : 2;
         for (const row of rows.sort((a, b) => rank(a) - rank(b))) offer(row);
         if (!list.children.length)
-          note.textContent = "No match in the model area.";
+          note.textContent = "No matching place found.";
       } catch (e) {
         if (!signal.aborted) note.textContent = e.message;
       }
@@ -549,8 +567,13 @@ async function refresh() {
     $("run").replaceChildren(new Option("Unavailable"));
   }
 }
-refresh();
-$("go").onclick = async () => {
+if(world) {
+  const build=new URL(document.querySelector('script[src*="selector"]').src).searchParams.get("v");
+  import("./global.js").then(({picker})=>{
+    refreshGlobal=picker(()=>({lat:pin.lat,lon:pin.lng,bearing:+$("bearing").value,name:$("place").textContent}),saved,build);
+  }).catch(e=>message(e.message));
+} else refresh();
+if(!world) $("go").onclick = async () => {
   if (loading) return;
   const p = {
     lat: pin.lat,
@@ -562,7 +585,7 @@ $("go").onclick = async () => {
     step: +$("step").value,
     spacing:runs.find(r=>r.run===$("run").value)?.minutes || 60,
   };
-  sessionStorage.setItem("viewpoint" + modelKey, JSON.stringify(p));
+  sessionStorage.setItem("viewpoint" + (world ? "global" : modelKey), JSON.stringify(p));
   if (hosted) {
     const url = new URL("view.html", location.href);
     url.search = new URLSearchParams({
@@ -584,7 +607,7 @@ $("go").onclick = async () => {
     }
     // A new map release should also open a fresh viewer document.
     const build = new URL(
-      document.querySelector('script[src*="selector.js"]').src,
+      document.querySelector('script[src*="selector"]').src,
     ).searchParams.get("v");
     if (build) url.searchParams.set("v", build);
     location.href = url;
@@ -633,7 +656,7 @@ async function publicSearch(q, signal) {
         c.longitude,
       ]),
     ),
-    nz
+    nz || world
       ? Promise.resolve([])
       : api(
           "https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=8&origins=zipcode,gazetteer,gg25&searchText=" +
