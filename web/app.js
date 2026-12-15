@@ -14,6 +14,7 @@ import {
   readView,
   shareURL,
   sunlight,
+  camsSampler, aerosolProfile,
   textureDrift,
 } from "./view.mjs";
 const $ = (id) => document.getElementById(id),
@@ -1855,7 +1856,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       addressModeW: "repeat",
     });
   const buf = dev.createBuffer({
-    size: (8 + 3 + 33 + 3) * 16,
+    size: (8 + 3 + 33 + 5) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -1919,6 +1920,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       $("cityOption").textContent = "Paris buildings unavailable";
       console.warn(e);
     }
+  }
+  const sampleCams=hosted ? camsSampler(()=>update()) : null;
+  if(hosted){
+    $("camsOption").hidden=$("camsNote").hidden=false;
+    $("cams").onchange=()=>update();
   }
   let jet, sprayTimer, sprayTime=0, lastSpray=0;
   if (hosted && !city && drone &&
@@ -2039,10 +2045,21 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       : mixed(sun[h], following?.sun);
     const norm = f ? Math.hypot(...light) : 1;
     const mu = light[2] / norm;
+    let aerosol=null;
+    if(sampleCams){
+      const a=Math.sin(home*deg),b=Math.cos(home*deg),origin=Date.parse(scene.run);
+      const sample=$("cams").checked ? sampleCams(
+        scene.lat+(flight.x*b+flight.y*a)/111160,
+        scene.lon+(flight.x*a-flight.y*b)/(111320*Math.cos(scene.lat*deg)),
+        origin+(current()+f)*stepMs,origin
+      ) : {status:"Fixed haze and sunlight"};
+      if(sample.values)aerosol=aerosolProfile(sample.values,(scene.base+groundOffset)/1000);
+      if($("camsNote").textContent!==sample.status)$("camsNote").textContent=sample.status;
+    }
     const spectral = $("spectral").checked && mu < 0.32 && mu > -0.07;
     const beam = new Float32Array(33 * 4);
     if (spectral)
-      for (let j = 0; j <= 32; j++) beam.set(sunlight(j * 0.5, mu), 4 * j);
+      for (let j = 0; j <= 32; j++) beam.set(sunlight(j * 0.5, mu, aerosol), 4 * j);
     // Sample the fountain's own surface cell, independently of drone height and position.
     let spray=[0,0,0,0,0,0,0,0];
     clearTimeout(sprayTimer);
@@ -2111,6 +2128,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         detail ? (512 - detail.patch.x) * 0.002 : 100,
         detail ? (512 - detail.patch.y) * 0.002 : 100,
         ...spray,
+        ...(aerosol ? [aerosol.ground,aerosol.scale,aerosol.tau[1]/aerosol.scale,1,
+          ...sunlight((scene.base+groundOffset+altitude)/1000,mu,aerosol),0] : Array(8).fill(0)),
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -2818,7 +2837,8 @@ $("record").onclick = async () => {
         ? " · ©swisstopo / COP-DEM"
         : " · Terrain © Mapterhorn") +
       (photo && movieCredit ? "  ·  " + movieCredit : "") +
-      (city && $("buildings").checked ? " · " + cityCredit : "");
+      (city && $("buildings").checked ? " · " + cityCredit : "") +
+      ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026" : "");
     const compose = movie(canvas, scene, rows, caption, credits);
     canvas.hidden = false;
     let index = 0,

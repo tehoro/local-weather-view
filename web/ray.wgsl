@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec4f }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -136,15 +136,21 @@ fn volume(p:vec3f)->vec2f{
 fn cloud(p:vec3f)->f32{
  let q=volume(p);return q.x+.11*q.y*s.screen.z;
 }
+fn hazeExt(z:f32,warm:f32)->f32{
+ if(s.aerosol.w==0.){return (.014+.019*warm)*exp(-z*.57);}
+ let air=.009*exp(-max(0.,z)/8.);
+ return air+s.aerosol.z*exp(-max(0.,z-s.aerosol.x)/s.aerosol.y);
+}
 fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool,h:f32)->vec3f {
  let mu=clamp(dot(d,s.sun.xyz),0.,1.);
  var b=mix(vec3f(.62,.81,1.1),vec3f(.009,.15,.46),1.-exp(-5.*h));
  b=mix(b,vec3f(.96,.485,.234)*(.47+.6*mu)+vec3f(.1,.06,.09),exp(-abs(s.sun.z)*6.-5.*h));
- let glow=mix(vec3f(1.,.97,.86),vec3f(1.,.42,.125),warm);
+ var glow=mix(vec3f(1.,.97,.86),vec3f(1.,.42,.125),warm);
+ if(s.aerosol.w>0.){glow=s.solarBeam.rgb;}
  // Haze takes its colour from the horizon, but scattering follows the
  // actual ray. Only directly visible sky contributes a disc and tight halo.
  if(diffuseOnly){return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)));}
- return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)+1.1*pow(mu,600.)+5.*pow(mu,7800.)))+glow*30.*smoothstep(.999979,.999993,mu)*smoothstep(-.012,.004,s.sun.z);
+ return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)+1.1*pow(mu,600.)+5.*pow(mu,7800.)))+glow*(1.-s.aerosol.w)*30.*smoothstep(.999979,.999993,mu)*smoothstep(-.012,.004,s.sun.z);
 }
 // Project the terrain intersection back into the north-up SWISSIMAGE mosaics.
 // Correct Mercator scale with latitude and feather the boundaries of each layer.
@@ -242,6 +248,10 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
  let mu=max(0.,dot(sun,d));
  let low=s.cam.w>0.;
  var bg=sky(d,day,warm,false,max(0.,d.z));
+ // The spectral beam already includes the full aerosol and molecular path.
+ // Only solid surfaces, spray and forecast hydrometeors should mask it again.
+ var disc=s.aerosol.w*smoothstep(.999979,.999993,mu);
+ var cloudPath=0.;
  // Skip empty space above the forecast when looking down from high altitude.
  var entry=0.;
  if(eye.z>16. && d.z<0.){entry=(eye.z-16.)/(-d.z);}
@@ -318,6 +328,7 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
   let land=day*vec3f(.028,.038,.043)+light*max(0.,sun.z)*vec3f(.045,.052,.039);
   bg=mix(bg,mix(water,land,landTint),surface);
  }
+ if(hitTerrain || surface>0.){disc=0.;}
  // Draw only a city surface that is closer than the terrain. The volume
  // march then integrates the same haze, clouds and precipitation up to it.
  if(textureDimensions(buildings).x>1u){
@@ -326,7 +337,7 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
   // texture at the roof intersection and retain some neutral material
   // for registration errors, especially near tall buildings.
   if(city.w!=0. && abs(city.w)<stop){
-   bg=city.xyz;stop=abs(city.w);surface=0.;
+   disc=0.;bg=city.xyz;stop=abs(city.w);surface=0.;
    if(city.w<0. && s.geo.z>0.){
     let roofPoint=eye+d*stop;
     let roof=photograph(roofPoint.xy,stop,vec3f(0.,0.,1.),snow(roofPoint),vec3f(.24));
@@ -339,7 +350,7 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
  if(s.jet.w>0.){
   let water=fountain(eye,d,stop*1000.);
   let white=vec3f(.71,.81,.94)*day+light*.43;
-  bg=mix(bg,white,water.x);
+  bg=mix(bg,white,water.x);disc*=1.-water.x;
   stop=mix(stop,water.y*.001,water.x);
  }
  let haze=sky(d,day,warm,true,.055);
@@ -347,7 +358,7 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
  // attenuate distant terrain with clear-air haze only.
  if(stop>airEnd){
   let meanZ=eye.z+d.z*(airEnd+stop)*.5;
-  var density=exp(-meanZ*.57);
+  var density=hazeExt(meanZ,warm);
   if(surface>0.){
    // The sphere falls below the local tangent plane. Evaluate the haze
    // above that surface, especially for long, grazing lines of sight.
@@ -355,11 +366,11 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
    for(var j=0;j<6;j++){
     let r=mix(airEnd,stop,(f32(j)+.5)/6.);
     let z=eye.z+d.z*r+dot(d.xy,d.xy)*r*r/12742.;
-    sum+=exp(-max(0.,z)*.57);
+    sum+=hazeExt(max(0.,z),warm);
    }
    density=mix(density,sum/6.,surface);
   }
-  bg=mix(haze,bg,exp(-(.014+.019*warm)*density*(stop-airEnd)));
+  bg=mix(haze,bg,exp(-density*(stop-airEnd)));
   if(surface>0.){
    // Let the distant surface approach the horizon colour without
    // reflecting the solar disc or drawing a hard line at tangency.
@@ -372,7 +383,7 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
  let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))))*.35+.325;
  for(var i=0;i<380;i++){
-  if(dist>=stop || tr<.006){break;}
+  if(dist>=stop || (tr<.006 && (disc==0. || cloudPath>10.))){break;}
   let step=min(stop-dist,min(.185,.029+dist*.007)*select(1.,2.3,low));
   let p=eye+d*(dist+step*jitter);
   if(p.z>16. || max(abs(p.x),abs(p.y))>31.5){break;}
@@ -429,20 +440,21 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
       +direct*mix(1.,clearance,grazing)*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
    }
   }
-  let fog=(.014+.019*warm)*exp(-p.z*.57);
+  let fog=hazeExt(p.z,warm);
   // Approximate scattering by falling snow in g/m3, integrated over distance in km.
   let snowExt=sampleAir.y*s.screen.z*3.0;
   let snowLight=day*vec3f(.37,.43,.52)+light*.18;
   let rainExt=rainExtinction(p);
   let rainLight=day*vec3f(.24,.29,.35)+light*.12;
   let total=ext+fog+snowExt+rainExt;
+  cloudPath+=(ext+snowExt+rainExt)*step;
   let op=1.-exp(-total*step);
   col+=tr*op*(ext*scatter+fog*haze+snowExt*snowLight+rainExt*rainLight)/total;
   tr*=1.-op;
   dist+=step;
  }
  col*=1.+2.6*(1.-smoothstep(-.1,.04,sun.z));
- col=pow(max(vec3f(0.),(col+tr*bg)*(1.04-.125*dot(uv,uv))),vec3f(1.13));
+ col=pow(max(vec3f(0.),(col+tr*bg+disc*100.*s.solarBeam.rgb*exp(-cloudPath))*(1.04-.125*dot(uv,uv))),vec3f(1.13));
  col=col*(1.+col*.16)/(1.+col*.89);
  return vec4f(pow(clamp(col,vec3f(0.),vec3f(1.)),vec3f(.4545)),1.);
 }

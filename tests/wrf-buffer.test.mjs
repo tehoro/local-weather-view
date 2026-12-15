@@ -41,8 +41,8 @@ test("WRF preloading shares downloads, retries failures and reuses compressed da
   const local = wrfSurface({ tile: "0_0", index: 0, count: 1 }, m, halves);
   assert.deepEqual(local.rows[3], [12, 12, 12, 12, 12]);
   assert.deepEqual(local.heights[3], [12, 12, 12]);
-  await assert.rejects(pack(m, 1));
-  assert.deepEqual(loaded.at(-1), [0]);
+  await pack(m, 1);
+  assert.deepEqual(loaded.at(-1), [0, 1]);
   await Promise.all([pack(m, 1), read(3), read(4)]);
   await read(6);
   await read(0);

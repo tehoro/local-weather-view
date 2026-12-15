@@ -71,7 +71,7 @@ export function shareURL(url, { az, pitch, fov, h }, pack = scene) {
 
 // Direct beam at cloud height. Integrate along a straight ray through spherical
 // exponential layers, once per height per frame. All distances are km.
-export function sunlight(z, mu) {
+export function sunlight(z, mu, aerosol=null) {
   const radius = 6371,
     r = radius + z;
   const limb = Math.sqrt(z * (2 * radius + z)) / r;
@@ -91,7 +91,9 @@ export function sunlight(z, mu) {
       Math.sqrt(r * r + t * (2 * projection + t)) - radius,
     );
     airColumn += Math.exp(-height / 8) * ds;
-    aerosolColumn += Math.exp(-height / 1.3) * ds;
+    aerosolColumn += aerosol
+      ? Math.exp(-Math.max(0,height-aerosol.ground)/aerosol.scale)*ds/aerosol.scale
+      : Math.exp(-height / 1.3) * ds;
   }
   // Approximate Rayleigh and a fixed, clear aerosol profile. Preserve
   // overhead white balance by referencing a vertical sea-level path.
@@ -102,7 +104,7 @@ export function sunlight(z, mu) {
       [1, 0.976, 0.92][i] *
       Math.exp(
         -0.012 * ratio ** 4 * (airColumn - 8) -
-          0.018 * ratio ** 1.3 * (aerosolColumn - 1.3),
+          (aerosol ? aerosol.tau[i]*aerosolColumn : 0.018 * ratio ** 1.3 * (aerosolColumn - 1.3)),
       )
     );
   });
@@ -374,5 +376,68 @@ export function snowAppearance(t, solid) {
     clusters: 0.4 * Math.exp(-(((t + 15) / 3) ** 2)),
     fall: 0.65 + 0.35 * scale,
     count: 1 / Math.max(0.35, scale),
+  };
+}
+
+// CAMS 0.4 degree grid. Tiles include their east and south interpolation edges.
+export function camsPoint(lat,lon){
+  const x=((lon%360+360)%360)/.4, y=Math.max(0,Math.min(449.999999,(90-lat)/.4));
+  return {tile:Math.floor(x/25)+"_"+Math.floor(y/25),x:x%25,y:y%25};
+}
+export function camsValues(data,{x,y},hour){
+  if(data.length!==21*26*26*4 || !(hour>=0 && hour<=60))return null;
+  const t=hour/3,k=Math.min(19,Math.floor(t)),i=Math.floor(x),j=Math.floor(y);
+  const mix=(a,b,f)=>a+(b-a)*f;
+  return Array.from({length:4},(_,c)=>{
+    const point=(h,r,col)=>Math.expm1(data[((h*26+r)*26+col)*4+c]/8192);
+    const row=(h,r)=>mix(point(h,r,i),point(h,r,i+1),x-i);
+    const plane=h=>mix(row(h,j),row(h,j+1),y-j);
+    return mix(plane(k),plane(k+1),t-k);
+  });
+}
+export function aerosolProfile([red,green,blue,ext],ground){
+  // A single exponential conserves column optical depth. Bound the inferred
+  // depth where smoke aloft or sharp inversions make the ratio extreme.
+  const scale=Math.min(4,Math.max(.15,green/Math.max(.0001,ext)));
+  return {tau:[red,green,blue],ground,scale};
+}
+export function camsSampler(refresh){
+  const root="https://lwv-fields.neilgordon.workers.dev/cams/";
+  const cache=new Map();
+  function read(path){
+    let entry=cache.get(path);
+    if(entry && entry.expires>Date.now())return entry;
+    entry={expires:Infinity,status:"Loading CAMS…"};
+    cache.set(path,entry);
+    if(cache.size>12)cache.delete([...cache.keys()].find(k=>k!=="latest.json"));
+    fetch(root+path,{signal:AbortSignal.timeout(15000)}).then(async r=>{
+      if(!r.ok)throw Error("CAMS unavailable");
+      if(path==="latest.json"){
+        const meta=await r.json();
+        if(meta.version!==1 || !Array.isArray(meta.runs))throw Error("CAMS version");
+        entry.value=meta.runs;
+        entry.expires=Date.now()+1800000;
+      }else{
+        const data=new Uint16Array(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+        if(data.length!==21*26*26*4)throw Error("CAMS tile length");
+        entry.value=data;
+      }
+    }).catch(()=>{entry.expires=Date.now()+60000;entry.status="CAMS unavailable · fixed haze";}).finally(refresh);
+    return entry;
+  }
+  return (lat,lon,when,origin)=>{
+    const index=read("latest.json");
+    if(!index.value)return index;
+    const point=camsPoint(lat,lon);
+    for(const run of index.value){
+      const start=Date.UTC(+run.slice(0,4),+run.slice(4,6)-1,+run.slice(6,8),+run.slice(8));
+      const hour=(when-start)/3600000;
+      if(start>origin || hour<0 || hour>60)continue;
+      const entry=read(run+"/tiles/"+point.tile+".bin");
+      if(!entry.value)return entry;
+      const values=camsValues(entry.value,point,hour);
+      return {values,status:"AOD 550 nm "+values[1].toFixed(3)+" · "+new Date(start).toISOString().slice(5,13).replace("T"," ")+" UTC"};
+    }
+    return {status:"Outside CAMS forecast · fixed haze"};
   };
 }

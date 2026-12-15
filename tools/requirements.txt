@@ -4,3 +4,4 @@ scipy>=1.14
 requests>=2.32
 rasterio>=1.4
 pyproj>=3.6
+cdsapi>=0.7.7

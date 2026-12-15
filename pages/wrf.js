@@ -6,9 +6,15 @@ const chunks = new Map();
 const packed = new Map();
 let bytes = 0;
 async function download(base, name) {
-  const r = await fetch(base + name + ".bin");
-  if (!r.ok) throw Error("NZ forecast tile unavailable. Try reloading.");
-  return r.blob();
+  for (let attempt=0; attempt<3; attempt++) {
+    try {
+      const r = await fetch(base + name + ".bin", {signal:AbortSignal.timeout(20000)});
+      if (r.ok) return await r.blob();
+      if (r.status===404) break;
+    } catch {}
+    if (attempt<2) await new Promise(resolve=>setTimeout(resolve,400*2**attempt));
+  }
+  throw Error("NZ forecast tile unavailable. Reopen the map to load the latest run.");
 }
 async function inflate(blob) {
   return new Response(

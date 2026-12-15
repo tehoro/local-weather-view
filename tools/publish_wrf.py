@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
+import requests
 import zipfile
 
 from export_wrf import horizon
@@ -19,7 +19,7 @@ from export_wrf import horizon
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".cache" / "publisher"
 REPO = "tehoro/local-weather-view-nz"
-SITE = "https://tehoro.github.io/local-weather-view-nz/"
+SITE = "https://lwv-fields.neilgordon.workers.dev/nz/"
 
 
 def gh(*args):
@@ -29,10 +29,9 @@ def gh(*args):
 
 
 def remote(path):
-    with urllib.request.urlopen(
-        SITE + path + "?check=" + str(time.time_ns()), timeout=30
-    ) as r:
-        return json.load(r)
+    response = requests.get(SITE + path + "?check=" + str(time.time_ns()), timeout=30)
+    response.raise_for_status()
+    return response.json()
 
 
 def validate(folder, after, end):
@@ -152,38 +151,16 @@ def publish(source, index, end):
     run = source.name
     extending = run == index["run"]
     after = index["hours"] if extending else 0
-    prev = index.get("previous") if extending else index["run"]
-    prevhours = index.get("previousHours") if extending else index["hours"]
     end = upload(source, after, end)
-    args = [
-        "workflow",
-        "run",
-        "forecast.yml",
-        "--ref",
-        "main",
-        "-f",
-        "cycle=" + run,
-        "-f",
-        f"hours={end}",
-    ]
-    if prev:
-        args.extend(["-f", "previous=" + prev, "-f", f"previousHours={prevhours}"])
+    # GitHub releases retain the source parts. Serve both complete runs
+    # from R2, independently of Pages size limits and rate limiting.
+    from nz_fields import mirror
+
     if remote("latest.json") != index:
-        raise RuntimeError(
-            "Public forecast changed during preparation. Rechecking next pass."
-        )
-    gh(*args)
-    print("Deployment requested", run, end, flush=True)
-    for _ in range(90):
-        time.sleep(12)
-        try:
-            current = remote("latest.json")
-            if current["run"] == run and current.get("hours") == end:
-                verify(run, end)
-                return end
-        except (OSError, ValueError, KeyError):
-            pass
-    raise RuntimeError("Deployment not verified")
+        raise RuntimeError("Public forecast changed during preparation")
+    mirror(run, end)
+    verify(run, end)
+    return end
 
 
 def main(cycles):

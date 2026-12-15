@@ -82,9 +82,9 @@
         the forecast varies along the line of sight.
       </p>
       <aside>
-        The European demo uses the
-        <strong>13 December 2026 forecast issued at 00 UTC</strong>, covering 06:00–20:00 CET. The local
-        version can fetch newer runs. Check the run and forecast hour in the
+        The two latest complete 00 and 12 UTC Swiss forecasts appear alongside the
+        <strong>13 December 2026 forecast issued at 00 UTC</strong>, covering 06:00–20:00 CET. The
+        forecast updates depend on data availability. Check the run and forecast hour in the
         viewer. These simulated views cannot establish actual visibility, snow
         conditions or route safety.
       </aside>
@@ -140,7 +140,14 @@
         location and time. Near sunrise and sunset, the viewer estimates how
         much red, green and blue sunlight reaches clouds at different heights
         above a curved Earth. High clouds can stay sunlit after sunset below.
-        Haze and aerosol amounts are illustrative and use fixed profiles.
+        In Settings, switch CAMS aerosols on to use the
+        <a href="https://ads.atmosphere.copernicus.eu/datasets/cams-global-atmospheric-composition-forecasts">Copernicus Atmosphere Monitoring Service global forecast</a>
+        for haze, the solar disc and low-angle sunlight on clouds. We interpolate three-hourly
+        optical depths at 645, 550 and 440 nm and near-surface extinction at 532 nm.
+        The 0.4° grid cannot resolve local valleys. The vertical profile is an estimate.
+        Switch CAMS off to compare with fixed haze and lighting. Fixed profiles also apply
+        when data are unavailable. Contains modified Copernicus Atmosphere Monitoring Service
+        information (2026), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
         The public viewer draws terrain up to 60 km away when elevation tiles
         are available. Beyond 30 km it adds haze only. The forecast cloud
         and precipitation along the line of sight stop at 30 km.

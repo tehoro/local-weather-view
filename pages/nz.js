@@ -1,6 +1,6 @@
-// Pin both grids to one Pages snapshot per navigation. Public data live
+// Pin both grids to one forecast snapshot per navigation. Public data live
 // separately from the UI so publishing a forecast never rebuilds the app.
-const root = "https://tehoro.github.io/local-weather-view-nz/";
+const root = "https://lwv-fields.neilgordon.workers.dev/nz/";
 export async function dataset(requested) {
   const r = await fetch(
     root + "latest.json?v=" + Math.floor(Date.now() / 180000),
