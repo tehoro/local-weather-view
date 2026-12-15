@@ -1183,7 +1183,8 @@ async function stepView(n) {
 }
 // Show cached pairs immediately. Avoid fetching every crossed hour while
 // dragging, especially in the local viewer where a new hour can start a job.
-function seekTime(value, commit = false) {
+function seekTime(value, commit = false, fromLive = false) {
+  if (!fromLive) comparison?.stopLive();
   if (!ready || busy || loadingHour || failed) return;
   const step = first + Math.floor(value / intervalMinutes),
     minute = value % intervalMinutes;
@@ -1237,6 +1238,7 @@ async function bufferAhead(step, id, limit = lastHour) {
   }
 }
 async function play() {
+  comparison?.stopLive();
   const id = ++generation;
   const clock = playbackClock(intervalMinutes, elapsed);
   let started = false;
@@ -1318,6 +1320,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 function hour(n) {
+  comparison?.stopLive();
   if (busy || loadingHour) return;
   if (playing || elapsed || seeking !== null) {
     stopPlay(true);
@@ -2495,10 +2498,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (scene.webcam) {
     const start = Date.parse(scene.run) + first*stepMs;
     comparison = scene.webcam.compare(start,Date.parse(scene.run)+lastHour*stepMs,
-      t => {
-        if (busy || loadingHour) return;
+      (t,fromLive) => {
+        if (busy || loadingHour || failed) return false;
         $("smooth").checked = true;
-        seekTime(Math.round((t-start)/60000),true);
+        seekTime(Math.round((t-start)/60000),true,fromLive);
+        return true;
       }, () => $("reset").click(),scene.webcam.camera);
   }
   if (models) installComparison();
@@ -2525,7 +2529,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   ) {
     // An explicitly shared intermediate minute takes priority for this visit.
     $("smooth").checked = true;
-    seekTime((current() - first) * intervalMinutes + initialMinute, true);
+    seekTime((current() - first) * intervalMinutes + initialMinute, true, true);
   }
   if (imagery) {
     const note = $("photoNote");

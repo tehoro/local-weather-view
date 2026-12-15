@@ -349,8 +349,15 @@ fn lunarSurface(n:vec3f)->f32{
 fn moonDisc(d:vec3f)->vec3f{
  let pixel=s.cam.z/s.screen.x;
  let delta=d-s.moon.xyz;
- let limit=s.moon.w+pixel;
+ let limit=10.*s.moon.w+pixel;
  if(dot(delta,delta)>limit*limit || s.lunarSun.w<.0001){return vec3f(0.);}
+ // Low-light bloom from the illuminated fraction. The same sky path
+ // lets foreground ridges and cloud extinguish the disc and glow together.
+ let night=1.-smoothstep(-.08,.15,s.sun.z);
+ let tint=mix(vec3f(1.,.49,.21),vec3f(1.,.97,.91),smoothstep(0.,.18,d.z));
+ let r=length(delta)/s.moon.w;
+ let glow=tint*night*sqrt(s.lunarSun.w)*(.24*exp(-.45*r*r)+.046*exp(-.058*r*r));
+ if(length(delta)>s.moon.w+pixel){return glow;}
  // Tangent-plane offsets avoid cancellation in the small angular disc.
  let p=delta/s.moon.w;
  // Subpixel coverage of the limb and terminator together. Softening
@@ -367,8 +374,7 @@ fn moonDisc(d:vec3f)->vec3f{
   let incidence=dot(normal,s.lunarSun.xyz);
   if(incidence>0.){radiance+=(.65+.35*incidence)*lunarSurface(normal);}
  }
- let tint=mix(vec3f(1.,.49,.21),vec3f(1.,.97,.91),smoothstep(0.,.18,d.z));
- return tint*(radiance/16.*mix(3.,1.3,smoothstep(-.08,.15,s.sun.z)));
+ return glow+tint*(radiance/16.*mix(1.3,7.,night));
 }
 // Modest fill on moon-facing slopes. Keep the existing ambient floor and
 // suppress the added light under cloud without a second terrain shadow pass.

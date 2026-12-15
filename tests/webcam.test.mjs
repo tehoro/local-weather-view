@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cameras,openingFov,archiveFrame,matchFrame,gorn,project} from "../pages/webcam.js";
+import {forecastFor,frameAge,cameras,openingFov,archiveFrame,matchFrame,gorn,project} from "../pages/webcam.js";
 
 function item(date,hm="09-20") {
   const base="https://storage2.roundshot.com/654a1a9541a1f0.15183569/";
@@ -62,4 +62,18 @@ test("opening views stay inside each panorama on tablets and widescreens",()=>{
       assert.ok(row>Math.abs(camera.roll) && row<1024-Math.abs(camera.roll));
     }
   }
+});
+
+test("Live selects a run covering the complete interpolation interval",()=>{
+  const runs=[{run:"2026121512",steps:[1,2,3]},{run:"2026121500",steps:[12,13,14]}];
+  const at=time=>forecastFor(runs,Date.parse("2026-12-15T"+time+"Z"));
+  assert.deepEqual(at("12:50"),{cycle:"2026121500",step:12,minute:50});
+  assert.deepEqual(at("13:10"),{cycle:"2026121512",step:1,minute:10});
+  assert.deepEqual(at("15:00"),{cycle:"2026121512",step:3,minute:0});
+  assert.equal(at("15:01"),null);
+});
+test("Live reports elapsed time even across midnight and daylight saving",()=>{
+  assert.equal(frameAge(0,55000),"Just now");
+  assert.equal(frameAge(0,60000),"1 min ago");
+  assert.equal(frameAge(Date.parse("2026-10-25T00:45Z"),Date.parse("2026-10-25T02:05Z")),"1 h 20 min ago");
 });

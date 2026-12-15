@@ -3,6 +3,8 @@ import "./display.js";
 import { saved } from "./saved.js";
 const $ = (id) => document.getElementById(id);
 const path = {
+  expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
+  shrink: "M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5",
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
   cloud: "M6 19a5 5 0 1 1 1-10 6 6 0 0 1 11.8 1A4.5 4.5 0 0 1 18 19Z",
   haze: "M3 9h18M6 13h12M3 17h18M8 9a4 4 0 0 1 8 0",
@@ -54,6 +56,7 @@ intro.innerHTML =
   button("fly", "drone", "Drone mode") +
   '<button type="button" class="orb" id="qualitySwitch">A</button>' +
   button("snapshot", "camera", "Save photo of current view") +
+  button("screenSwitch", "expand", "Enter full screen") +
   button("gear", "gear", "Settings");
 intro.querySelector("#snapshot").disabled = true;
 intro.querySelector("#fly").disabled = true;
@@ -185,21 +188,35 @@ $("chartSwitch").onchange = () => showGraph($("chartSwitch").checked);
 met.addEventListener("toggle", () => {
   if (!met.open && !met.hidden) showGraph(false);
 });
-$("full").hidden = !document.fullscreenEnabled;
-$("full").onclick = async () => {
-  panel.close();
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  } catch {}
-};
-document.addEventListener(
-  "fullscreenchange",
-  () =>
-    ($("full").textContent = document.fullscreenElement
-      ? "Exit full screen"
-      : "Full screen"),
-);
+const root = document.documentElement;
+const standard = document.fullscreenEnabled && root.requestFullscreen && document.exitFullscreen;
+const supported = standard || (document.webkitFullscreenEnabled &&
+  root.webkitRequestFullscreen && document.webkitExitFullscreen);
+const screenButton = $("screenSwitch");
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function syncScreen() {
+  const active=isFull();
+  const label=active ? "Exit full screen" : "Enter full screen";
+  screenButton.title = $("full").textContent = label;
+  screenButton.setAttribute("aria-label",label);
+  screenButton.innerHTML=icon(active ? "shrink" : "expand");
+}
+screenButton.hidden = $("full").hidden = !supported;
+if (supported) {
+  screenButton.onclick = $("full").onclick = async () => {
+    if (panel.open) panel.close();
+    try {
+      if (isFull()) await (standard ? document.exitFullscreen() : document.webkitExitFullscreen());
+      else await (standard ? root.requestFullscreen() : root.webkitRequestFullscreen());
+    } catch {
+      globalThis.viewerUI.feedback("Full screen unavailable");
+    }
+    syncScreen();
+  };
+  document.addEventListener("fullscreenchange",syncScreen);
+  document.addEventListener("webkitfullscreenchange",syncScreen);
+  syncScreen();
+}
 for (const [k, title] of Object.entries({
   temperature: "Surface air temperature",
   wind: "Wind",
