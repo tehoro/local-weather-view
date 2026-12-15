@@ -223,6 +223,17 @@ for (const [k, title] of Object.entries({
   label.append(select);
   $("units").append(label);
 }
+function rememberSetting(key, el) {
+  const field = el.type === "checkbox" ? "checked" : "value",
+    val = pref(key);
+  if (val != null) {
+    // Assigning a stale option to a select clears its current selection.
+    if (el.options && !Array.from(el.options).some((o) => o.value === val))
+      pref(key, el.value);
+    else el[field] = field === "checked" ? val === "true" : val;
+  }
+  el.addEventListener("change", () => pref(key, el[field]));
+}
 for (const key of [
   "names",
   "invertAltitude",
@@ -234,16 +245,7 @@ for (const key of [
   "ifsCover",
   "drift",
 ]) {
-  const el = $(key),
-    field = el.type === "checkbox" ? "checked" : "value",
-    val = pref(key);
-  if (val != null) {
-    // Assigning a stale option to a select clears its current selection.
-    if (el.options && !Array.from(el.options).some((o) => o.value === val))
-      pref(key, el.value);
-    else el[field] = field === "checked" ? val === "true" : val;
-  }
-  el.addEventListener("change", () => pref(key, el[field]));
+  rememberSetting(key, $(key));
 }
 function showNamesState() {
   const enabled = $("names").checked;
@@ -258,6 +260,7 @@ $("nameSwitch").onclick = () => {
 };
 $("book").disabled = true;
 globalThis.viewerUI = {
+  rememberSetting,
   pilotControls,
   showNamesState,
   graphForFlight(active) {

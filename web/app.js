@@ -765,6 +765,8 @@ if (wrfBuffer || (iconBuffer && !models && !scene.study)) {
   fullLoad = document.createElement("input");
   fullLoad.type = "checkbox";
   fullLoad.id = wrfBuffer ? "preloadWRF" : "preloadICON";
+  fullLoad.defaultChecked = true;
+  globalThis.viewerUI.rememberSetting("preloadForecast", fullLoad);
   label.append(fullLoad, " Preload entire forecast (uses more data)");
   $("speed").closest(".group").append(label);
   fullLoad.onchange = scheduleForecast;

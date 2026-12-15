@@ -119,12 +119,13 @@
         Historical EOX imagery can show old snow or clouds. Snowfall includes
         graupel. Near the edge of either grid, distant weather can be missing.
         Use the national view for wider coverage.</p>
-      <p>Once the first view appears, WRF prepares six forecast hours ahead,
-        or up to ten at faster playback speeds. The thin blue line under the
-        timeline shows downloaded weather. Play continues downloading ahead.
-        Under Weather &amp; playback → Playback settings, choose Preload entire forecast
-        to download the full timeline for this view even when paused. This can use
-        tens of megabytes on the 1 km grid. Recording downloads your selected range first.</p>
+      <p>Once the first view appears, ICON-CH1 and both WRF grids automatically
+        download the full forecast for your viewpoint, even while paused.
+        The thin blue line under the timeline shows downloaded weather.
+        This can use tens of megabytes on the 1 km grid. To reduce data use,
+        turn off <strong>Preload entire forecast</strong> under Weather &amp; playback
+        → Playback settings. The viewer remembers your choice in this browser
+        and still loads ahead during playback. Recording downloads your selected range first.</p>
       <p>New Zealand views automatically request up to 48 aerial tiles from
         <a href="https://basemaps.linz.govt.nz/">LINZ Basemaps</a> through a Cloudflare Worker.
         The service receives the requested tile locations. No personal API key is needed.

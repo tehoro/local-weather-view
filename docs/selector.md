@@ -98,7 +98,7 @@ The Paris pilot covers approximately 4.6 km each way around the Eiffel Tower. Re
 
 ### WRF downloads and summit labels
 
-After first render, the worker prefetches two batches at a time. The default window is six hours, rising to nine at 2 s/h or ten at 1 s/h. Play continues fetching towards the end. Preload entire forecast also fills earlier times while paused. Scrubbing reprioritises the queue. The timeline line represents downloaded batches, not GPU readiness. The worker retains up to 112 MiB compressed and two decoded batches. HTTP caching can help later visits.
+After first render, the worker prefetches two batches at a time. Full forecast preloading is on by default for WRF and standalone ICON forecasts. The browser remembers the choice across grids. With preloading off, paused WRF views fetch six hours ahead, rising to nine at 2 s/h or ten at 1 s/h. Play continues fetching towards the end. Scrubbing reprioritises the queue. The timeline line represents downloaded batches, not GPU readiness. The worker retains up to 112 MiB compressed and two decoded batches. HTTP caching can help later visits.
 
 Run `python3 tools/peaks.py` to rebuild the checked-in summit catalogues from GeoNames (CC BY). See About for attribution. The maps load only their own regional catalogue and give prominent peaks priority at lower zoom levels.
 
