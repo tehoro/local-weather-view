@@ -106,11 +106,32 @@ fn rainExtinction(p:vec3f)->f32{
  if(s.geo.w>0.){mass=mix(mass,textureSampleLevel(nextRain,lin,point,0.).x,s.geo.w);}
  return 2.24*pow(max(0.,mass),.75);
 }
+@group(0) @binding(16) var prevAir:texture_3d<f32>;
+@group(0) @binding(17) var afterAir:texture_3d<f32>;
+// PCHIP on equally spaced fourth-root cloud densities. Thin cloud fades
+// gradually, while sample times, local extrema and the snow channel are preserved.
+fn cloudSlope(a:f32,b:f32)->f32{
+ if(a*b<=0.){return 0.;}
+ return 2.*a*b/(a+b);
+}
 fn volume(p:vec3f)->vec2f{
  let point=coordinates(p);
  let a=textureSampleLevel(atm,lin,point,0.).xy;
  if(s.geo.w==0.){return a*s.sun.w;}
- return mix(a,textureSampleLevel(nextAir,lin,point,0.).xy,s.geo.w)*s.sun.w;
+ let b=textureSampleLevel(nextAir,lin,point,0.).xy;
+ let t=s.geo.w;
+ var v=mix(a,b,t);
+ if(a.x!=b.x){
+   let prev=textureSampleLevel(prevAir,lin,point,0.).x;
+   let next=textureSampleLevel(afterAir,lin,point,0.).x;
+   let r=sqrt(sqrt(max(vec4f(0.),vec4f(prev,a.x,b.x,next))));
+   let d=r.z-r.y;
+   let m=cloudSlope(r.y-r.x,d);
+   let n=cloudSlope(d,r.w-r.z);
+   let h=mix(r.y,r.z,t*t*(3.-2.*t))+t*(1.-t)*((1.-t)*m-t*n);
+   v.x=clamp(h*h*h*h,min(a.x,b.x),max(a.x,b.x));
+ }
+ return v*s.sun.w;
 }
 fn cloud(p:vec3f)->f32{
  let q=volume(p);return q.x+.11*q.y*s.screen.z;
@@ -189,6 +210,7 @@ fn seaDistance(h:f32, dz:f32)->f32 {
  var stop=airEnd;
  var hitTerrain=false;
  var surface=0.;
+ var seaLight=max(0.,sun.z);
  var t=entry+.003;
  var last=entry;
  // Grazing rays over valleys and lakes must be able to reach the far shore.
@@ -206,12 +228,14 @@ fn seaDistance(h:f32, dz:f32)->f32 {
    hitTerrain=true;
    let hit=eye+d*t;
    let x=hit.xy;
-   // Blend out of the local photography before reaching the DEM boundary.
-   let shore=1.-smoothstep(.0001,.001,height(x));
-   surface=shore*smoothstep(.25,.7,t/horizonRange());
+   // Imagery may end offshore in opaque white pixels. Use the same water
+   // as the horizon on flat sea-level DEM samples, including near the eye.
+   // Limit the mask to sea level so inland depressions retain their imagery.
+   let shore=1.-smoothstep(.00015,.00065,abs(height(x)));
    let delta=select(.009,.0027,x.x> -5. && x.x<10. && abs(x.y)<5.)+.051*smoothstep(16.,18.,max(abs(x.x),abs(x.y)));
    let e=vec2f(delta,0.);
    let n=normalize(vec3f(height(x-e)-height(x+e),height(x-e.yx)-height(x+e.yx),2.*delta));
+   surface=shore*smoothstep(.985,.9999,n.z);
    var bright=max(0.,dot(n,sun));
    var shade=0.;
    if(bright>0. && sun.z>0.){
@@ -222,6 +246,7 @@ fn seaDistance(h:f32, dz:f32)->f32 {
     }
     for(var k=.2;k<19.;k+=.48){shade+=cloud(hit+sun*k);}
    }
+   seaLight=mix(bright*exp(-shade*10.),seaLight,smoothstep(.25,.7,t/horizonRange()));
    let rough=noise(hit*1.8)+.46*noise(hit*7.)+.17*noise(hit*24.);
    let rock=mix(vec3f(.066,.078,.062),vec3f(.22,.20,.18),smoothstep(2.,2.6,hit.z+rough*.25));
    let cover=snow(hit);
@@ -249,7 +274,7 @@ fn seaDistance(h:f32, dz:f32)->f32 {
   }
  }
  if(surface>0.){
-  let water=day*vec3f(.015,.036,.057)+light*max(0.,sun.z)*vec3f(.014,.026,.032);
+  let water=day*vec3f(.015,.036,.057)+light*seaLight*vec3f(.014,.026,.032);
   let land=day*vec3f(.028,.038,.043)+light*max(0.,sun.z)*vec3f(.045,.052,.039);
   bg=mix(bg,mix(water,land,landTint),surface);
  }

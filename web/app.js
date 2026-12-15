@@ -613,7 +613,7 @@ function remember(step, data, group, path, cache = frames) {
     frames.size > (hosted && !scene.km ? steps.length : Math.max(11, lead + 4))
   ) {
     const stale = [...frames.keys()].find(
-      (k) => k !== step && (k < live.step || k > live.step + lead),
+      (k) => k !== step && (k < live.step - 1 || k > live.step + Math.max(lead, 2)),
     );
     if (stale === undefined) break;
     frames.delete(stale);
@@ -939,7 +939,7 @@ async function changeModel(target) {
   try {
     // Keep displaying and flying in the old scene until both target hours exist.
     const frame = await loadFrame(step,target);
-    const next = part && step < lastHour ? await loadFrame(step+1,target) : null;
+    const next = part && step < lastHour ? await transition(step + 1, k => loadFrame(k, target)) : null;
     const { locations, spacingKm, surfaceAt, windProfile, modelHeights, model } = target;
     if (!surfaceCell(locations,flight,spacingKm))
       throw Error("Outside " + target.label + " coverage at this position.");
@@ -976,6 +976,25 @@ function installComparison() {
   }
   $("top").append(chooser);
   showModel();
+}
+// Attach the outer cloud samples to the interval, never to cached frames.
+// A missing neighbour flattens just that endpoint's slope.
+function transitionSteps(right) {
+  if (!live || !$("smooth").checked) return [];
+  return [right - 2, right + 1].filter(k => k >= first && k <= lastHour);
+}
+async function transition(right, load = getFrame) {
+  const outer = transitionSteps(right);
+  if (!outer.length) return load(right);
+  const [frame, ...extra] = await Promise.all([
+    load(right),
+    ...outer.map(k => load(k).catch(() => null)),
+  ]);
+  return {
+    ...frame,
+    before: extra[outer.indexOf(right - 2)]?.group.vol,
+    after: extra[outer.indexOf(right + 1)]?.group.vol,
+  };
 }
 function selectFrame(step, frame) {
   elapsed = 0;
@@ -1036,7 +1055,7 @@ function seekTime(value, commit = false) {
   const step = first + Math.floor(value / intervalMinutes),
     minute = value % intervalMinutes;
   const need = minute ? [step, step + 1] : [step];
-  const cached = !live || need.every((k) => frames.has(k));
+  const cached = !live || [...need, ...(minute ? transitionSteps(step + 1) : [])].every(k => frames.has(k));
   const id = ++generation;
   playing = false;
   clearTimeout(seekTimer);
@@ -1045,7 +1064,7 @@ function seekTime(value, commit = false) {
   hourMessage(cached ? "" : "Loading " + $("seekTime").textContent + "…");
   async function applyTime() {
     try {
-      const [frame, next] = await Promise.all(need.map(getFrame));
+      const [frame, next] = await Promise.all(need.map((k,i) => i ? transition(k) : getFrame(k)));
       if (id !== generation) return;
       if (step !== current()) selectFrame(step, frame);
       following = next ?? null;
@@ -1097,12 +1116,12 @@ async function play() {
       const step = restart ? first : current() + 1;
       if (live && !steps.includes(step))
         throw Error("The next forecast hour is unavailable.");
-      const buffering = live && !frames.has(step);
+      const buffering = live && (!frames.has(step) || (!restart && transitionSteps(step).some(k => !frames.has(k))));
       if (buffering)
         hourMessage(
           "Loading " + formatTime(Date.parse(scene.run) + step * stepMs) + "…",
         );
-      const frame = await getFrame(step);
+      const frame = await (restart ? getFrame(step) : transition(step));
       if (id !== generation) return;
       hourMessage("");
       if (!restart) {
@@ -1859,9 +1878,11 @@ async function start() {
       console.warn(e);
     }
   }
-  let bound, left, right;
-  function bind(a, b) {
-    if (left === a && right === b) return bound;
+  let bound, left, right, prior, later;
+  function bind(a, b, before, after) {
+    if (left === a && right === b && prior === before && later === after) return bound;
+    prior = before;
+    later = after;
     left = a;
     right = b;
     return (bound = dev.createBindGroup({
@@ -1883,6 +1904,8 @@ async function start() {
         cityView,
         distant,
         movingView,
+        before,
+        after,
       ].map((resource, binding) => ({ binding, resource })),
     }));
   }
@@ -1977,7 +2000,9 @@ async function start() {
     const a = live ? frames.get(live.step).group : groups[h];
     const b = f ? (live ? following.group : groups[h + 1]) : a;
     $("rainOption").hidden = a.rain === noRain && b.rain === noRain;
-    pass.setBindGroup(0, bind(a, b));
+    const before = f && (live ? following.before : groups[h - 1]?.vol);
+    const after = f && (live ? following.after : groups[h + 2]?.vol);
+    pass.setBindGroup(0, bind(a, b, before || a.vol, after || b.vol));
     pass.draw(3);
     pass.end();
     q.submit([cmd.finish()]);
@@ -2667,13 +2692,13 @@ $("record").onclick = async () => {
       if (i !== loaded) {
         const next = i < endIndex ? steps[i + 1] : null;
         const buffering =
-          !frames.has(steps[i]) || (next != null && !frames.has(next));
+          !frames.has(steps[i]) || (next != null && (!frames.has(next) || transitionSteps(next).some(k => !frames.has(k))));
         const before = performance.now();
         if (buffering && finish) finish.pause();
         const frame = await getFrame(steps[i]);
         check();
         if (current() !== steps[i]) selectFrame(steps[i], frame);
-        following = next == null ? null : await getFrame(next);
+        following = next == null ? null : await transition(next);
         check();
         if (buffering && finish) {
           start += performance.now() - before;
