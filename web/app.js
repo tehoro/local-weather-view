@@ -595,7 +595,7 @@ function cacheFrame(cache, step, frame) {
   if (models) {
     for (const key of cache.keys()) {
       if (cache.size <= 6) break;
-      if (key !== step && key !== live.step && key !== live.step + 1)
+      if (key !== step && (key < live.step - 1 || key > live.step + 2))
         cache.delete(key);
     }
     return;
@@ -750,21 +750,24 @@ function showTime() {
   positionBar(seeking ?? (current() - first) * intervalMinutes + minutes);
 }
 const wrfBuffer = hosted && scene.km && globalThis.wrfBuffer;
+const iconBuffer = hosted && !scene.km && !scene.global && canPlay;
 let plan = "",
   revision = 0,
-  fullLoad;
+  fullLoad,
+  showIconBuffer;
 const aheadSteps = () =>
   Math.ceil(60 / intervalMinutes) *
   Math.min(10, Math.max(6, Math.ceil(18 / playbackSpeed())));
-if (wrfBuffer) {
+if (iconBuffer || wrfBuffer)
+  document.addEventListener("visibilitychange", scheduleForecast);
+if (wrfBuffer || (iconBuffer && !models && !scene.study)) {
   const label = document.createElement("label");
   fullLoad = document.createElement("input");
   fullLoad.type = "checkbox";
-  fullLoad.id = "preloadWRF";
+  fullLoad.id = wrfBuffer ? "preloadWRF" : "preloadICON";
   label.append(fullLoad, " Preload entire forecast (uses more data)");
   $("speed").closest(".group").append(label);
   fullLoad.onchange = scheduleForecast;
-  document.addEventListener("visibilitychange", scheduleForecast);
   const strip = document.createElement("span");
   strip.id = "buffered";
   strip.setAttribute("aria-hidden", "true");
@@ -773,10 +776,11 @@ if (wrfBuffer) {
   bar.before(track);
   track.append(bar, strip);
   $("seekHelp").append(" The thin blue line shows downloaded weather.");
-  wrfBuffer.changed = () => {
-    const width = wrfBuffer.interval;
+  const showBuffer = () => {
+    const width = wrfBuffer ? wrfBuffer.interval : 1;
+    const loaded = wrfBuffer ? wrfBuffer.loaded : frames.keys();
     strip.replaceChildren(
-      ...[...wrfBuffer.loaded].map((k) => {
+      ...[...loaded].map((k) => {
         const part = document.createElement("i");
         part.style.left = (100 * (k * width - first)) / steps.length + "%";
         part.style.width = (100 * width) / steps.length + "%";
@@ -784,7 +788,9 @@ if (wrfBuffer) {
       }),
     );
   };
-  wrfBuffer.changed();
+  if (wrfBuffer) wrfBuffer.changed = showBuffer;
+  else showIconBuffer = showBuffer;
+  showBuffer();
 }
 async function downloadRange(start, end, active, progress) {
   const chunk = (k) => Math.floor(k / wrfBuffer.interval);
@@ -813,10 +819,33 @@ async function downloadRange(start, end, active, progress) {
   progress?.(0, total);
   await Promise.all([lane(), lane()]);
 }
+// Smooth playback from t to t+1 already consumes t-1 and t+2.
+// Prepare through t+3 before Play so the next boundary needs no new data.
+// Paired models each retain six frames, including the previous hour.
+function prepareIcon(start, end, active) {
+  const queue = new Set([start, start + 1, ...transitionSteps(start + 1)]);
+  for (let k = start + 2; k <= end; k++) queue.add(k);
+  if (fullLoad?.checked) for (const k of steps) queue.add(k);
+  const jobs = queue.values();
+  async function lane() {
+    while (active()) {
+      const { value: k, done } = jobs.next();
+      if (done) return;
+      if (frames.has(k)) continue;
+      try {
+        await getFrame(k);
+      } catch {
+        // A failed speculative hour is retried on demand.
+      }
+    }
+  }
+  return Promise.all([lane(), lane()]);
+}
 function scheduleForecast() {
-  if (!wrfBuffer) return;
+  if (!wrfBuffer && !iconBuffer) return;
   const start = current() === lastHour ? first : current();
-  const end = Math.min(start + aheadSteps(), lastHour);
+  const lead = iconBuffer && (!playing || models) ? 3 : aheadSteps();
+  const end = iconBuffer && fullLoad?.checked ? lastHour : Math.min(start + lead, lastHour);
   const pause =
     !ready ||
     busy ||
@@ -826,12 +855,13 @@ function scheduleForecast() {
     loadingHour;
   const key = pause
     ? "paused"
-    : [start, end, playing, fullLoad.checked].join("/");
+    : [start, end, playing, fullLoad?.checked, $("smooth").checked, scene.model].join("/");
   if (key === plan) return;
   plan = key;
   const token = ++revision;
   if (pause) return;
   const active = () => token === revision;
+  if (iconBuffer) return prepareIcon(start, end, active);
   // Two batches at a time, independently of GPU preparation. On a seek
   // abandon the old queue but reuse any downloads already in flight.
   (async () => {
@@ -902,7 +932,9 @@ function loadFrame(step, model) {
         model.locations = data.locations;
         model.modelHeights = data.modelHeights;
       }
-      return remember(step, data, makeWeatherGroup(data.raw.buffer), data.path, cache);
+      const frame = remember(step, data, makeWeatherGroup(data.raw.buffer), data.path, cache);
+      showIconBuffer?.();
+      return frame;
     })().finally(() => pending.delete(step));
     pending.set(step, task);
   }
@@ -1096,7 +1128,7 @@ bar.onpointerup = bar.onpointercancel = () => {
   // Releasing over the original minute sometimes fires no change event.
   if (seeking !== null) seekTime(bar.valueAsNumber, true);
 };
-// Keep recording and non-WRF playback supplied with the next forecast hour.
+// Keep WRF recording supplied with the next forecast hour.
 async function bufferAhead(step, id, limit = lastHour) {
   const count = Math.ceil(60 / intervalMinutes);
   for (let i = 1; i <= count && id === generation && step + i <= limit; i++) {
@@ -1126,7 +1158,6 @@ async function play() {
       hourMessage("");
       if (!restart) {
         following = frame;
-        if (hosted && !wrfBuffer) bufferAhead(step, id).catch(() => {}); // Retry on demand.
         // Exclude real stalls. Synchronous UI updates and frame rounding
         // are part of playback time and must not add a delay each step.
         if (!started || buffering) clock.start(performance.now());
@@ -2065,6 +2096,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       groups[0],
       location.pathname,
     );
+    showIconBuffer?.();
     if(scene.global) {
       for(const step of steps) frames.set(step, {
         ...frames.get(live.step), sun:scene.light(step), group:{...groups[0]},

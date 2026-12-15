@@ -100,3 +100,25 @@ test("a distant seek restores its left frame after smoothing neighbours evict it
   assert.equal(frames.get(live.step)?.group.vol,57);
   assert.ok(frames.size<=11);
 });
+
+test("ICON prepares both smooth intervals before play and can preload the whole run", async () => {
+  const src = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
+  const frames = new Map([[9, true]]);
+  const fullLoad = { checked: false };
+  const prepare = new Function("frames", "fullLoad", `
+    const steps = Array.from({length:15}, (_, i) => i+5);
+    const first=5, lastHour=19, live=true, scene={}, $=()=>({checked:true});
+    const getFrame = async k => frames.set(k,true);
+    ${src.slice(src.indexOf("function transitionSteps("),src.indexOf("async function transition("))}
+    ${src.slice(src.indexOf("function prepareIcon("),src.indexOf("function scheduleForecast("))}
+    return prepareIcon;
+  `)(frames, fullLoad);
+  await prepare(9, 12, () => true);
+  assert.deepEqual([...frames.keys()].sort((a,b)=>a-b), [8,9,10,11,12]);
+  await prepare(13, 16, () => false);
+  assert.equal(frames.size, 5);
+  fullLoad.checked = true;
+  await prepare(17, 19, () => true);
+  assert.equal(frames.size, 15);
+  assert.ok(frames.has(5) && frames.has(19));
+});
