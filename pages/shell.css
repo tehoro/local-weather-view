@@ -47,7 +47,7 @@ figure [role="status"] {
   bottom: 155px !important;
   right: var(--side) !important;
 }
-#linzCredit {
+:is(#linzCredit, #aerialCredit) {
   bottom: calc(140px + env(safe-area-inset-bottom)) !important;
   right: var(--side) !important;
   font-size: 10px !important;
@@ -272,7 +272,7 @@ figure [role="status"] {
 #bottom #met summary {
   cursor: pointer;
 }
-body:has(#met[open]) #linzCredit {
+body:has(#met[open]) :is(#linzCredit, #aerialCredit) {
   top: 85px;
   bottom: auto !important;
 }
@@ -497,7 +497,7 @@ body:has(#met[open]) #linzCredit {
   #model {
     font-size: 11px;
   }
-  #linzCredit {
+  :is(#linzCredit, #aerialCredit) {
     bottom: calc(95px + env(safe-area-inset-bottom)) !important;
   }
 }
@@ -562,7 +562,7 @@ body.clearView #top,
 body.clearView #bottom {
   visibility: hidden;
 }
-body.clearView #linzCredit {
+body.clearView :is(#linzCredit, #aerialCredit) {
   top: auto !important;
   bottom: max(4px, env(safe-area-inset-bottom)) !important;
 }
@@ -769,7 +769,7 @@ body.clearView #linzCredit {
   #flightReadings {
     font-size: clamp(11px, 3.2vw, 13px);
   }
-  #linzCredit {
+  :is(#linzCredit, #aerialCredit) {
     bottom: calc(172px + env(safe-area-inset-bottom)) !important;
   }
 }
@@ -797,7 +797,7 @@ body.clearView #linzCredit {
   #clock {
     font-size: 16px;
   }
-  #linzCredit {
+  :is(#linzCredit, #aerialCredit) {
     bottom: calc(114px + env(safe-area-inset-bottom)) !important;
   }
 }

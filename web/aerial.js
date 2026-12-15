@@ -1,4 +1,5 @@
 // SWISSIMAGE ©swisstopo. See about.html for source details.
+import borders from "./orthoborders.js";
 import rings from "./border.js";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
@@ -15,11 +16,11 @@ export function inSwitzerland({ lat, lon }) {
   }
   return inside;
 }
-function mask(z, west, north, size) {
+function mask(z, west, north, size, paths) {
   const canvas = new OffscreenCanvas(size, size);
   const ctx = canvas.getContext("2d");
   ctx.beginPath();
-  for (const ring of rings) {
+  for (const ring of paths) {
     for (const [i, [lon, lat]] of ring.entries()) {
       const x = 256 * ((0.5 + lon / 360) * 2 ** z - west),
         y = 256 * (mercator(lat) * 2 ** z - north);
@@ -175,7 +176,8 @@ async function dunedin(dev, texture, scene, progress, signal, tile, target) {
     );
     progress([...maps], layer, !!detailed);
   }
-  if (!total) throw Error("No aerial tiles available");
+  if (!total && !info.some((layer) => layer.sources.length))
+    throw Error("No aerial tiles available");
   return failures;
 }
 
@@ -205,10 +207,189 @@ function centred(maps, layer, target) {
       maps[i + 1] - target.north * (1 + target.north * 0.000083) * maps[i + 3];
   return Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < 0.22;
 }
+const regions = { ...borders, Swiss: rings };
+// Reject distant countries before allocating a full-size mask on mobile.
+const bounds = Object.entries(regions).map(([source, paths]) => {
+  let left = 1,
+    right = 0,
+    top = 1,
+    bottom = 0;
+  for (const ring of paths)
+    for (const [lon, lat] of ring) {
+      const x = 0.5 + lon / 360,
+        y = mercator(lat);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  return { source, paths, left, right, top, bottom };
+});
+export const credits = {
+  FRA: ["© IGN France · BD ORTHO®", "https://geoservices.ign.fr/bdortho"],
+  ESP: [
+    "PNOA © Instituto Geográfico Nacional de España",
+    "https://pnoa.ign.es/",
+  ],
+  AUT: ["Data source: basemap.at", "https://basemap.at/"],
+  Swiss: [
+    "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC",
+    "https://www.swisstopo.admin.ch/",
+  ],
+  EOX: [
+    "EOxCloudless by EOX IT Services GmbH · modified Copernicus Sentinel data 2016 · CC BY 4.0",
+    "https://cloudless.eox.at/",
+  ],
+};
+export function tileURL(source, z, x, y) {
+  const query = `&SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/jpeg&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`;
+  switch (source) {
+    case "FRA":
+      return (
+        "https://data.geopf.fr/wmts?LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM" +
+        query
+      );
+    case "ESP":
+      return (
+        "https://www.ign.es/wmts/pnoa-ma?LAYER=OI.OrthoimageCoverage&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible" +
+        query
+      );
+    case "AUT":
+      return `https://maps.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${x}.jpeg`;
+    case "Swiss":
+      return `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${z}/${x}/${y}.jpeg`;
+    case "Basemaps":
+      return `https://lwv-linz.neilgordon.workers.dev/aerial/${z}/${x}/${y}.webp`;
+    default:
+      return `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/${z}/${y}/${x}.jpg`;
+  }
+}
+// Hysteresis avoids swapping the inner mosaic repeatedly over uneven ground.
+export function detailZoom(height, last) {
+  if (height < (last === 19 ? 145 : 110)) return 19;
+  if (height < (last >= 18 ? 360 : 300)) return 18;
+  return 16;
+}
+function levels(scene, target, previous) {
+  if (scene.imagery === "EOX") return [13];
+  if (scene.imagery !== "Europe") return [14, 16, 18];
+  const z = detailZoom(target.height, previous?.info?.[2]?.z);
+  return [13, z === 16 ? 15 : 16, z];
+}
+function reusable(previous, layer, z, target) {
+  const info = previous?.info?.[layer];
+  return (!info || info.z === z) && centred(previous, layer, target);
+}
+
+// Clip each provider independently. A border tile may need two photographs
+// and a satellite background. Upper layers leave holes for the wider layer.
+async function europeanLayer(
+  z,
+  west,
+  north,
+  side,
+  pack,
+  packedSource,
+  tile,
+  signal,
+) {
+  const width = side * 256;
+  const canvas = new OffscreenCanvas(width, width);
+  const ctx = canvas.getContext("2d");
+  const probe = new OffscreenCanvas(32, 32).getContext("2d", {
+    willReadFrequently: true,
+  });
+  const jobs = Array.from({ length: side * side }, (_, i) => ({
+    i,
+    x: i % side,
+    y: Math.floor(i / side),
+    sources: [],
+  }));
+  const n = 2 ** z;
+  for (const { source, paths, left, right, top, bottom } of bounds) {
+    if (
+      left * n >= west + side ||
+      right * n <= west ||
+      top * n >= north + side ||
+      bottom * n <= north
+    )
+      continue;
+    const coverage = mask(z, west, north, width, paths);
+    for (const job of jobs) {
+      probe.clearRect(0, 0, 32, 32);
+      probe.drawImage(
+        coverage,
+        job.x * 256,
+        job.y * 256,
+        256,
+        256,
+        0,
+        0,
+        32,
+        32,
+      );
+      const data = probe.getImageData(0, 0, 32, 32).data;
+      let full = true,
+        any = false;
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i]) any = true;
+        if (data[i] !== 255) full = false;
+      }
+      if (any)
+        job.sources.push({ source, coverage: full ? null : coverage, full });
+    }
+  }
+  const used = new Set(),
+    errors = new Map();
+  async function worker() {
+    const scratch = new OffscreenCanvas(256, 256).getContext("2d");
+    while (jobs.length) {
+      signal.throwIfAborted();
+      const { i, x, y, sources } = jobs.shift();
+      async function draw(source, clip) {
+        if (errors.get(source) >= 5) return false;
+        try {
+          const blob =
+            pack && source === packedSource
+              ? remember(
+                  [source, z, west + x, north + y].join("/"),
+                  pack.tiles[i],
+                )
+              : await tile(z, west + x, north + y, source);
+          const image = await createImageBitmap(blob);
+          scratch.globalCompositeOperation = "copy";
+          scratch.drawImage(image, 0, 0, 256, 256);
+          image.close();
+          if (clip) {
+            scratch.globalCompositeOperation = "destination-in";
+            scratch.drawImage(clip, x * 256, y * 256, 256, 256, 0, 0, 256, 256);
+          }
+          ctx.drawImage(scratch.canvas, x * 256, y * 256);
+          used.add(source);
+          return true;
+        } catch {
+          signal.throwIfAborted();
+          errors.set(source, (errors.get(source) || 0) + 1);
+          return false;
+        }
+      }
+      if (sources.length === 1 && sources[0].full) {
+        if (!(await draw(sources[0].source)) && z === 13) await draw("EOX");
+      } else {
+        if (z === 13) await draw("EOX");
+        for (const { source, coverage } of sources)
+          await draw(source, coverage);
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, worker));
+  signal.throwIfAborted();
+  return { canvas, sources: [...used].sort(), missing: errors.size };
+}
 export function needsAerial(scene, maps, target) {
-  return ![0, 1, 2]
-    .slice(0, scene.imagery === "EOX" ? 1 : 3)
-    .every((i) => centred(maps, i, target));
+  return levels(scene, target, maps).some(
+    (z, i) => !reusable(maps, i, z, target),
+  );
 }
 
 export async function loadAerial(
@@ -221,8 +402,8 @@ export async function loadAerial(
   target = { east: 0, north: 0 },
   previous = null,
 ) {
-  const swiss = scene.imagery === "Swiss",
-    french = scene.imagery === "IGN";
+  const europe = scene.imagery === "Europe";
+  const info = [...(previous?.info || [])];
   const basemaps = scene.imagery === "Basemaps";
   const side = texture.width / 256,
     width = side * 256;
@@ -231,8 +412,8 @@ export async function loadAerial(
     total = 0,
     failures = 0;
   // Keep request starts below the WMTS fair-use rate, including near tile boundaries.
-  async function tile(z, x, y) {
-    const key = [scene.imagery, z, x, y].join("/");
+  async function tile(z, x, y, source = scene.imagery) {
+    const key = [source, z, x, y].join("/");
     if (recent.has(key)) return remember(key, recent.get(key));
     const start = Math.max(performance.now(), next);
     next = start + 70;
@@ -241,83 +422,82 @@ export async function loadAerial(
     );
     signal.throwIfAborted();
     if (basemaps && failures >= 10) throw Error("LINZ unavailable");
-    const r = await fetch(
-      basemaps
-        ? `https://lwv-linz.neilgordon.workers.dev/aerial/${z}/${x}/${y}.webp`
-        : french
-          ? `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`
-          : !swiss
-            ? `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/${z}/${y}/${x}.jpg`
-            : "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/" +
-              z +
-              "/" +
-              x +
-              "/" +
-              y +
-              ".jpeg",
-      { signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]) },
-    );
+    const r = await fetch(tileURL(source, z, x, y), {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
+    });
     if (basemaps && [400, 401, 403, 429].includes(r.status)) failures = 10;
     if (!r.ok) throw Error("Imagery " + r.status);
     return remember(key, await r.blob());
   }
   if (scene.imagery === "LINZ")
     return dunedin(dev, texture, scene, progress, signal, tile, target);
-  for (const [layer, z] of (basemaps
-    ? [14, 16, 18]
-    : swiss || french
-      ? [13, 15, 16]
-      : [13]
-  ).entries()) {
+  for (const [layer, z] of levels(scene, target, previous).entries()) {
     signal.throwIfAborted();
     const n = 2 ** z,
       x = (0.5 + scene.lon / 360) * n,
       y = mercator(scene.lat) * n;
-    if (centred(previous, layer, target)) continue;
+    if (reusable(previous, layer, z, target)) continue;
     const scale = n / (side * 360 * Math.cos(scene.lat * rad));
     const cx = x + (target.east * side * scale) / 111.32,
       cy =
         y -
         (target.north * (1 + target.north * 0.000083) * side * scale) / 111.16;
-    const paris = french && scene.lat === 48.86255 && scene.lon === 2.288;
+    const paris = europe && scene.lat === 48.86255 && scene.lon === 2.288;
     const pack =
       (usePack || paris) &&
+      z <= 16 &&
       !previous &&
       Math.max(Math.abs(cx - x), Math.abs(cy - y)) < 1
         ? await packed(z, paris).catch(() => null)
         : null;
     const west = pack?.west ?? Math.round(cx) - side / 2,
       north = pack?.north ?? Math.round(cy) - side / 2;
-    const coverage = swiss
-      ? mask(z, west, north, width)
-      : new OffscreenCanvas(width, width);
-    if (!swiss) coverage.getContext("2d").fillRect(0, 0, width, width);
-    const small = new OffscreenCanvas(16, 16);
-    const probe = small.getContext("2d", { willReadFrequently: true });
-    // Test each tile against the national boundary before requesting it.
+    if (europe) {
+      const result = await europeanLayer(
+        z,
+        west,
+        north,
+        side,
+        pack,
+        paris ? "FRA" : "Swiss",
+        tile,
+        signal,
+      );
+      failures += result.missing;
+      // Clear stale detail on crossing out of coverage. Empty layers still
+      // have a centre so flight over satellite-only areas does not poll.
+      if (
+        result.sources.length ||
+        previous?.info?.[layer]?.sources.length ||
+        !previous
+      )
+        upload(dev, texture, layer, result.canvas);
+      total += result.sources.length;
+      info[layer] = { z, sources: result.sources };
+      maps.splice(
+        4 * layer,
+        4,
+        (x - west) / side,
+        (y - north) / side,
+        scale / 111.32,
+        scale / 111.16,
+      );
+      progress(Object.assign([...maps], { info: [...info] }), layer);
+      continue;
+    }
     const canvas = new OffscreenCanvas(width, width),
       ctx = canvas.getContext("2d");
-    const queue = [];
-    for (let i = 0; i < side * side; i++) {
-      const col = i % side,
-        row = Math.floor(i / side);
-      probe.clearRect(0, 0, 16, 16);
-      probe.drawImage(coverage, col * 256, row * 256, 256, 256, 0, 0, 16, 16);
-      if (probe.getImageData(0, 0, 16, 16).data.some((v) => v))
-        queue.push({ i, col, row });
-    }
+    const queue = Array.from({ length: side * side }, (_, i) => ({
+      col: i % side,
+      row: Math.floor(i / side),
+    }));
     let count = 0;
     await Promise.all(
       Array.from({ length: 6 }, async () => {
         while (queue.length && failures < 10 && !signal.aborted) {
-          const { i, col, row } = queue.shift();
+          const { col, row } = queue.shift();
           try {
-            const blob = pack
-              ? remember(
-                  [scene.imagery, z, west + col, north + row].join("/"),
-                  pack.tiles[i],
-                )
-              : await tile(z, west + col, north + row);
+            const blob = await tile(z, west + col, north + row);
             const image = await createImageBitmap(blob);
             ctx.drawImage(image, col * 256, row * 256);
             image.close();
@@ -330,11 +510,6 @@ export async function loadAerial(
     );
     signal.throwIfAborted();
     if (count) {
-      ctx.globalCompositeOperation = "destination-in";
-      ctx.filter = "blur(12px)";
-      ctx.drawImage(coverage, 0, 0);
-      ctx.filter = "none";
-      ctx.drawImage(coverage, 0, 0);
       upload(dev, texture, layer, canvas);
 
       maps.splice(
@@ -350,6 +525,7 @@ export async function loadAerial(
     }
     if (failures >= 10) break;
   }
-  if (!total) throw Error("No imagery available");
+  if (!total && !info.some((layer) => layer.sources.length))
+    throw Error("No imagery available");
   return failures;
 }

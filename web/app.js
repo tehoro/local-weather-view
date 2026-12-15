@@ -137,7 +137,6 @@ function moveEye(x, y, holdMSL = false) {
   showAltitude();
   if (hosted) followSurface();
   followTerrain?.(flight);
-  followPhoto?.();
 }
 function flyBy(right, forward) {
   const [dx, dy] = flightDelta((home - az) * deg, right, forward);
@@ -208,6 +207,7 @@ function cameraMSL() {
 }
 // Expand between slider gestures, never underneath the pointer.
 function showAltitude(rescale = true) {
+  followPhoto?.();
   if (rescale) {
     $("height").max =
       1000 * 2 ** Math.max(0, Math.floor(Math.log2(altitude / 1000)) + 1);
@@ -225,6 +225,7 @@ if (camera) {
   }
   $("photo").onchange = () => {
     photo = $("photo").checked;
+    if ($("aerialCredit")) $("aerialCredit").hidden = !photo || !movieCredit;
     if ($("linzCredit"))
       $("linzCredit").hidden = !photo || !movieCredit.startsWith("© LINZ");
     if (photo) loadPhoto?.();
@@ -1765,8 +1766,7 @@ async function start() {
   if (camera) {
     try {
       const module = await import("./aerial.js");
-      if (module.inSwitzerland(scene)) scene.imagery = "Swiss";
-      else if (hosted && scene.km) {
+      if (hosted && scene.km) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
         credit.id = "linzCredit";
@@ -1777,11 +1777,15 @@ async function start() {
           '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/linz-copyright">© LINZ CC BY 4.0</a> © <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a>';
         cv.parentElement.append(credit);
       } else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
-      else if (hosted)
-        scene.imagery =
-          Math.abs(scene.lat - 48.86) < 0.25 && Math.abs(scene.lon - 2.33) < 0.4
-            ? "IGN"
-            : "EOX";
+      else if (hosted || module.inSwitzerland(scene)) {
+        scene.imagery = "Europe";
+        const badge = document.createElement("div");
+        badge.id = "aerialCredit";
+        badge.hidden = true;
+        badge.style.cssText =
+          "position:absolute;bottom:4px;right:6px;background:#091923df;color:white;padding:3px 7px;font-size:12px;border-radius:5px;z-index:2;max-width:65%;text-align:right";
+        cv.parentElement.append(badge);
+      }
       if (scene.imagery) imagery = module;
     } catch {
       $("photoNote").textContent = "Imagery service unavailable";
@@ -2039,11 +2043,7 @@ async function start() {
     const baseCredit =
       scene.imagery === "Basemaps"
         ? "© LINZ CC BY 4.0 © Imagery Basemap contributors"
-        : scene.imagery === "Swiss"
-          ? "SWISSIMAGE ©swisstopo · CNES, Spot Image, NPOC"
-          : scene.imagery === "IGN"
-            ? "Aerial photography © IGN France · Géoplateforme"
-            : "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016) · CC BY 4.0";
+        : scene.imagery === "Europe" ? "" : imagery.credits.EOX[0];
     let credit = baseCredit;
     if (scene.imagery === "EOX" || scene.imagery === "LINZ")
       $("eox").hidden = false;
@@ -2054,6 +2054,7 @@ async function start() {
     function centre() {
       const a = home * deg;
       return {
+        height: altitude,
         east: (flight.x * Math.sin(a) - flight.y * Math.cos(a)) / 1000,
         north: (flight.x * Math.cos(a) + flight.y * Math.sin(a)) / 1000,
       };
@@ -2099,6 +2100,24 @@ async function start() {
               ? "Otago 2023–24 aerial imagery © Otago Regional Council via LINZ · CC BY 4.0 · " +
                 baseCredit
               : baseCredit;
+            if (scene.imagery === "Europe") {
+              const sources = [...new Set(layers.info.flatMap(layer => layer.sources))];
+              const badge = $("aerialCredit");
+              badge.replaceChildren();
+              const labels = sources.map(source => {
+                const [label, href] = imagery.credits[source];
+                const link = document.createElement("a");
+                link.textContent = label;
+                link.href = href;
+                link.target = "_blank";
+                link.rel = "noopener";
+                if (badge.childNodes.length) badge.append(" · ");
+                badge.append(link);
+                return source === "EOX" ? label + " https://cloudless.eox.at/" : label;
+              });
+              credit = labels.join(" · ");
+              badge.hidden = !photo || !credit;
+            }
             if (scene.imagery === "Basemaps") {
               $("linzCredit").hidden = !photo;
               $("eox").hidden = true;

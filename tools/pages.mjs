@@ -29,6 +29,7 @@ for (const path of [
   "web/movie.js",
   "web/aerial.js",
   "web/border.js",
+  "web/orthoborders.js",
   "selector/about.html",
   "web/view.mjs",
   "web/ray.wgsl",
@@ -188,6 +189,7 @@ const code = [
   "mp4-muxer.mjs",
   "aerial.js",
   "border.js",
+  "orthoborders.js",
 ];
 const files = [...entryPoints, ...code];
 const hash = createHash("sha256");
