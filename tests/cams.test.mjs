@@ -39,3 +39,10 @@ test("CAMS sampler uses valid data for archived dates and declines uncovered dat
   assert.ok(urls[1].includes("/2026121300/"));
   assert.equal(sample(46,6,origin+61*3600000,origin).values,undefined);
 });
+test("zero initial CAMS extinction uses hour three without shifting optical depths",()=>{
+  const a=new Uint16Array(21*26*26*4);
+  a.fill(encode(.2),26*26*4);
+  const v=camsValues(a,{x:1,y:1},1.5);
+  assert.ok(Math.abs(v[3]-.2)<.001);
+  assert.ok(Math.abs(v[1]-.1)<.001);
+});

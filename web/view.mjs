@@ -392,7 +392,11 @@ export function camsValues(data,{x,y},hour){
     const point=(h,r,col)=>Math.expm1(data[((h*26+r)*26+col)*4+c]/8192);
     const row=(h,r)=>mix(point(h,r,i),point(h,r,i+1),x-i);
     const plane=h=>mix(row(h,j),row(h,j+1),y-j);
-    return mix(plane(k),plane(k+1),t-k);
+    // Some CAMS runs initialise extinction to zero across the whole globe.
+    // Hold the first valid estimate for those first three hours only.
+    const left=plane(k),right=plane(k+1);
+    if(c===3 && k===0 && left===0)return right;
+    return mix(left,right,t-k);
   });
 }
 export function aerosolProfile([red,green,blue,ext],ground){
