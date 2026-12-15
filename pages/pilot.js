@@ -1,22 +1,18 @@
 // Camera drone. Stick values are centred commands in the aircraft's frame.
 // Flight time is wall time and is independent of the forecast clock.
-// Travel (m/s), climb (m/s), turn (degrees/s). Drag the view for large turns.
-const limits = {
-  cine: [5, 2, 9],
-  normal: [20, 6, 19],
-  explore: [100, 25, 31],
-};
+// Slider speeds are km/h. Lift and yaw retain the Normal response.
+const climbRate = 6, yawRate = 19;
 const axes = ["right", "forward", "up", "turn"];
 const zero = () => ({ right: 0, forward: 0, up: 0, turn: 0 });
 
-export function advance(velocity, input, mode, dt) {
-  const [speed, climb, yaw] = limits[mode];
+export function advance(velocity, input, kph, dt) {
+  const speed = kph / 3.6;
   const length = Math.max(1, Math.hypot(input.right, input.forward));
   const target = {
     right: (speed * input.right) / length,
     forward: (speed * input.forward) / length,
-    up: climb * input.up,
-    turn: yaw * input.turn,
+    up: climbRate * input.up,
+    turn: yawRate * input.turn,
   };
   // Integrate a first order response analytically, even on a slower GPU.
   const distance = {};
@@ -30,9 +26,7 @@ export function advance(velocity, input, mode, dt) {
   return distance;
 }
 
-// Extra travel at the rim has no inertia. Backing off must restore fine
-// control immediately, even when crossing a valley at a kilometre a second.
-const maximum = { cine: [50, 15], normal: [500, 120], explore: [1000, 300] };
+// Holding full lift accelerates vertically without changing horizontal speed.
 function ramp(held, strength, dt) {
   if (strength <= 0.85) return 0;
   return Math.min(4.5, held + dt);
@@ -41,34 +35,29 @@ function fraction(held, strength) {
   const edge = Math.min(1, Math.max(0, (strength - 0.85) / 0.13));
   return edge * edge * (3 - 2 * edge) * (Math.max(0, held - 0.5) / 4) ** 2;
 }
-export function flightStep(v, held, input, mode, dt, cruise = null) {
+export function flightStep(v, held, input, kph, dt, cruise = null) {
   const xy = Math.hypot(input.right, input.forward);
   const z = Math.abs(input.up);
-  if (input.right * v.right + input.forward * v.forward < 0) held.xy = 0;
   if (input.up * v.up < 0) held.z = 0;
-  held.xy = ramp(held.xy, cruise ? 0 : xy, dt);
   held.z = ramp(held.z, z, dt);
   if (!xy || cruise) v.right = v.forward = 0;
   if (!z) v.up = 0;
   const delta = advance(
     v,
     cruise ? { ...input, forward: 0, right: 0 } : input,
-    mode,
+    kph,
     dt,
   );
-  const extra =
-    ((maximum[mode][0] - limits[mode][0]) * fraction(held.xy, xy)) / (xy || 1);
   const climb =
-    (maximum[mode][1] - limits[mode][1]) *
+    (120 - climbRate) *
     fraction(held.z, z) *
     Math.sign(input.up);
   const speed = {
-    right: cruise ? cruise.right : v.right + extra * input.right,
-    forward: cruise ? cruise.forward : v.forward + extra * input.forward,
+    right: cruise ? cruise.right : v.right,
+    forward: cruise ? cruise.forward : v.forward,
     up: v.up + climb,
   };
-  for (const k of ["right", "forward"])
-    delta[k] = cruise ? dt * speed[k] : delta[k] + dt * extra * input[k];
+  if (cruise) for (const k of ["right","forward"]) delta[k] = dt * speed[k];
   delta.up += dt * climb;
   return { delta, speed };
 }
@@ -96,16 +85,13 @@ export function pilotControls({
   panel.innerHTML = `
  <div class="flightDeck">
  <div class="flightBar" role="group" aria-label="Flight controls">
- <select id="pace" aria-label="Flight speed" title="Cine 5 m/s · Normal 20 m/s · Explore 100 m/s">
- <option value="cine">Cine</option><option value="normal" selected>Normal</option><option value="explore">Explore</option></select>
- <label id="cruiseControl" hidden>
+ <label id="cruiseControl">
    <output for="cruiseSpeed" id="cruiseValue"></output>
-   <input id="cruiseSpeed" type="range" min="1" max="1800" step="1" aria-label="Cruise speed in kilometres per hour">
+   <input id="cruiseSpeed" type="range" min="10" max="2000" value="72" step="1" aria-label="Flight speed in kilometres per hour">
  </label>
  <select id="hold" aria-label="Altitude mode" title="Hold MSL for constant altitude or AGL to follow terrain">
  <option value="msl">Hold MSL</option><option value="agl">Hold AGL</option></select>
- <button id="cruise" aria-pressed="false" title="Cruise ahead or hold current movement (C)">Cruise</button>
- <button id="brake" title="Brake and hover (Space)" aria-label="Brake and hover"><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12"/></svg></button>
+ <button id="cruise" aria-pressed="false" title="Toggle cruise and hover (C)">Cruise</button>
  <button id="pilotHome" title="Back to starting view (Home)" aria-label="Back to starting view"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/></svg></button>
  </div>
    <div class="pads">
@@ -118,13 +104,13 @@ export function pilotControls({
      <label class="tiltLever">Tilt<input type="range" id="tilt" min="-89" max="77" step="1" aria-label="Camera tilt in degrees"><span id="tiltValue"></span></label>
    </div>
    <div id="telemetry"></div>
-   <div class="flightState"><span id="flightSpeed" title="Hold at the edge to accelerate · Space to brake"></span></div>
+   <div class="flightState"><span id="flightSpeed" title="Hold full lift to accelerate vertically · Space to brake"></span></div>
  </div>`;
   $("view").parentElement.append(panel);
   const keys = new Set(),
     sticks = [],
     velocity = zero(),
-    held = { xy: 0, z: 0 },
+    held = { z: 0 },
     codes = [
       "KeyW",
       "KeyA",
@@ -160,11 +146,8 @@ export function pilotControls({
     }
   };
   slider.oninput = setSpeed;
-  const preset = () => { slider.value = limits[$("pace").value][0] * 3.6; };
-  preset();
+  setSpeed();
   const cruising = (value) => {
-    $("pace").hidden = !!value;
-    $("cruiseControl").hidden = !value;
     cruise = value;
     button.setAttribute("aria-pressed", String(!!value));
   };
@@ -189,7 +172,7 @@ export function pilotControls({
     lastTravel = null;
     keys.clear();
     sticks.forEach((s) => s.release());
-    held.xy = held.z = 0;
+    held.z = 0;
     Object.assign(velocity, zero());
     display();
   }
@@ -208,7 +191,6 @@ export function pilotControls({
     // Once hovering, Cruise always starts along the current view bearing.
     const cmd = input();
     const travel = (cmd.forward || cmd.right) && lastTravel;
-    if (travel) slider.value = Math.round(Math.hypot(travel.right, travel.forward)*3.6);
     cruising(travel ? {right:travel.right, forward:travel.forward} : {right:0, forward:1});
     setSpeed();
     wake();
@@ -238,16 +220,12 @@ export function pilotControls({
     last = now;
     const command = input();
     const boost = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const mode = boost
-      ? $("pace").value === "cine"
-        ? "normal"
-        : "explore"
-      : $("pace").value;
+    const kph = Math.min(2000, slider.valueAsNumber * (boost ? 5 : 1));
     const { delta, speed } = flightStep(
       velocity,
       held,
       command,
-      mode,
+      kph,
       dt,
       cruise,
     );
@@ -324,8 +302,6 @@ export function pilotControls({
         };
   }
   $("tilt").oninput = () => tilt(+$("tilt").value);
-  $("pace").onchange = () => { brake(); preset(); };
-  $("brake").onclick = brake;
   $("cruise").onclick = toggleCruise;
   $("pilotHome").onclick = () => {
     brake();

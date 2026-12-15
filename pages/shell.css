@@ -832,7 +832,7 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
 }
 .flightBar {
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,1.05fr) auto 34px 34px;
+  grid-template-columns: minmax(0,1fr) 90px auto 34px;
   gap: 4px;
   align-items: center;
   white-space: nowrap;
@@ -856,7 +856,7 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
   place-items: center;
 }
 .flightBar select { padding-right: 0; }
-#cruiseControl:not([hidden]) {
+#cruiseControl {
   display: grid;
   min-width: 0;
   text-align: center;
@@ -893,14 +893,6 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
   stroke-linejoin: round;
   stroke-width: 2;
 }
-#brake {
-  background: #ffc681;
-  color: #35230c;
-}
-#brake svg {
-  stroke-width: 4;
-}
-
 .flightDeck {
   box-sizing: border-box;
   width: min(360px, calc(100vw - 2 * var(--side)));
@@ -1005,12 +997,12 @@ body:has(#met[open]) .flightDeck { display: none; }
   .flightDeck { width: min(320px, calc(100vw - 2 * var(--side))); }
   .flightBar {
     gap: 2px;
-    grid-template-columns: minmax(0,1fr) minmax(0,1.08fr) auto 32px 32px;
+    grid-template-columns: minmax(0,1fr) 80px auto 32px;
     padding-bottom: 5px;
     margin-bottom: 6px;
   }
   .flightBar button, .flightBar select { font-size: 11px; padding: 0 3px; }
-  #cruiseControl:not([hidden]) { font-size: 11px; }
+  #cruiseControl { font-size: 11px; }
 }
 @media (max-width: 420px), (max-height: 680px) {
   #pilot { --pad: clamp(86px, 28vw, 108px); }
@@ -1183,4 +1175,13 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
 @media(max-width:430px),(max-height:550px){
   #webcamBox :is(select,button) {font-size:11px;padding-inline:4px}
   #webcamBox #wcLive {padding-inline:4px}
+}
+
+/* Reserve the upper-left corner for Safari's floating fullscreen exit. */
+@media (min-width:531px) {
+  .viewerFullscreen #top {padding-left:max(var(--side),calc(96px + env(safe-area-inset-left)))}
+}
+@media (max-width:530px) {
+  .viewerFullscreen #top {top:56px}
+  .viewerFullscreen :is(#webcamBox,#modelPair) {top:calc(150px + env(safe-area-inset-top))}
 }

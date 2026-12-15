@@ -88,13 +88,20 @@ const { chromium } = require("playwright-core"),
     assert.equal(+(await state()).get("flyX"), 0);
     await p.click("#fly");
     assert(await p.isVisible("#pilot"));
+    assert(await p.isVisible("#cruiseSpeed"));
+    assert.equal(await p.locator("#pace,#brake").count(),0);
+    const speed = kph => p.locator("#cruiseSpeed").evaluate((slider,kph)=>{
+      slider.value=kph;
+      slider.dispatchEvent(new Event("input"));
+    },kph);
     await p.tap("#cruise");
     assert.equal(await p.inputValue("#cruiseSpeed"), "72");
     await p.locator("#cruiseSpeed").press("End");
     await p.waitForTimeout(600);
-    assert.equal(await p.inputValue("#cruiseSpeed"), "1800");
+    assert.equal(await p.inputValue("#cruiseSpeed"), "2000");
     assert(+(await state()).get("flyX") > 50);
-    await p.keyboard.press("Space");
+    await p.tap("#cruise");
+    assert.equal(await p.getAttribute("#cruise","aria-pressed"),"false");
     assert.equal(await p.innerText("#flightSpeed"), "Hover");
     await p.click("#pilotHome");
     const haze = () => p.getAttribute("#hazeSwitch", "aria-pressed");
@@ -117,17 +124,17 @@ const { chromium } = require("playwright-core"),
       await p.keyboard.press("Space");
     };
     await hold("r");
-    assert(+(await state()).get("height") > 4);
+    assert(+(await state()).get("height") > 30);
     await p.keyboard.press("Home");
-    assert.equal(+(await state()).get("height"), 4);
-    await p.selectOption("#pace", "explore");
+    assert.equal(+(await state()).get("height"), 30);
+    await speed(360);
     await hold("r", 950);
     const msl = await p.innerText("#msl");
-    await p.selectOption("#pace", "cine");
+    await speed(10);
     await hold("w");
     assert.equal(await p.innerText("#msl"), msl);
     assert(+(await state()).get("flyX") > 0);
-    await p.selectOption("#pace", "normal");
+    await speed(72);
     await p.selectOption("#hold", "agl");
     const agl = await p.innerText("#elevation");
     await hold("d");
@@ -183,7 +190,7 @@ const { chromium } = require("playwright-core"),
     s = await state();
     console.log("iPad", s.toString());
     assert(
-      +s.get("flyX") > 0 && +s.get("height") > 4 && +s.get("bearing") > 208,
+      +s.get("flyX") > 0 && +s.get("height") > 30 && +s.get("bearing") > 208,
     );
     assert.equal(s.get("pitch"), start.get("pitch"));
     await p.waitForTimeout(180);
@@ -196,6 +203,7 @@ const { chromium } = require("playwright-core"),
     await p.waitForTimeout(250);
     await p.tap("#skySwitch");
     assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "true");
+    await speed(360);
     await touch("touchStart", await stick("right", 1, 0));
     await p.waitForTimeout(4800);
     console.log("Full travel", await p.innerText("#flightSpeed"));

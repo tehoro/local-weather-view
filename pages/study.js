@@ -508,7 +508,7 @@ export function studyControls(scene, readCamera, preview) {
       camera,
       center: scene.center,
       start,
-      settings: { ...prefs, show, drone, pace: $("pace").value, hold: $("hold").value },
+      settings: { ...prefs, show, drone, cruiseSpeed: $("cruiseSpeed").valueAsNumber, hold: $("hold").value },
       visible,
       manifest: manifest ? { ...manifest, base: undefined } : null,
     };

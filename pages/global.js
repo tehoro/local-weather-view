@@ -97,11 +97,10 @@ export function picker(pin,saved,build) {
   $("go").onclick=()=>{
     const p=pin(), step=Math.floor(offset/60), minute=offset%60;
     sessionStorage.setItem("viewpointglobal",JSON.stringify({...p,step,minute}));
-    const q=new URLSearchParams({global:1,start,step,minute,lat:p.lat,lon:p.lon,name:p.name,axis:p.bearing,height:300,pitch:-18,photo:1});
-    if(+p.lat===46.204 && +p.lon===6.152){ q.set("height","95"); q.set("pitch","-3"); }
-    if(+p.lat===-36.8413 && +p.lon===174.7654){ q.set("height","210"); q.set("pitch","-2"); }
-    if(+p.lat===29.9747 && +p.lon===31.1445){ q.set("height","165"); q.set("pitch","-6"); q.set("fov","75"); }
-    if(+p.lat===29.97572 && +p.lon===31.13824){ q.set("height","22"); q.set("pitch","-16"); q.set("fov","75"); }
+    const q=new URLSearchParams({global:1,start,step,minute,lat:p.lat,lon:p.lon,name:p.name,axis:p.bearing,height:30,pitch:-3,photo:1});
+    if(+p.lat===-36.8413 && +p.lon===174.7654){ q.set("pitch","-2"); }
+    if(+p.lat===29.9747 && +p.lon===31.1445){ q.set("pitch","-6"); q.set("fov","75"); }
+    if(+p.lat===29.97572 && +p.lon===31.13824){ q.set("pitch","-16"); q.set("fov","75"); }
     if(build)q.set("v",build);
     location.href="view.html?"+q;
   };
@@ -152,7 +151,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
   globalThis.localPack={
     id:"pages",global:true,cover,light,request:p,place:p.name,target:"Initial view",lat:p.lat,lon:p.lon,
     model:"global",minutes:60,km:0,zone:zone(p.lat,p.lon),run:iso(0),times:[iso(p.step)],defaultHour:0,
-    steps:Array.from({length:37},(_,i)=>i),bearing:p.bearing,pitch:-18,fov:66,
+    steps:Array.from({length:37},(_,i)=>i),bearing:p.bearing,pitch:-3,fov:66,
     base:land.base,eye:land.base+4,modelHeights:[],patch:land.patch,
     streamTerrain:(publish,unavailable)=>streamTerrain({...p,detail},publish,unavailable),preparedTerrain:!!land.preset,
   };

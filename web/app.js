@@ -78,7 +78,7 @@ const params = new URL(location.href).searchParams;
 const requestedHeight = Number(params.get("height"));
 
 let comparison;
-const homeHeight = scene.webcam ? Math.max(2,scene.webcam.camera.msl-scene.base) : 4;
+const homeHeight = scene.webcam ? Math.max(2,scene.webcam.camera.msl-scene.base) : hosted ? 30 : 4;
 let altitude =
   camera &&
   params.get("height")?.trim() &&
@@ -2511,9 +2511,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     drone.disabled = false;
     if (scene.study) {
       const saved = scene.study.meta.settings;
-      for (const key of ["pace", "hold"]) {
-        if ([...$(key).options].some(o => o.value === saved[key]))
-          $(key).value = saved[key];
+      if (["agl","msl"].includes(saved.hold)) $("hold").value = saved.hold;
+      const speed = saved.cruiseSpeed ?? ({cine:18,normal:72,explore:360})[saved.pace];
+      if (Number.isFinite(speed)) {
+        $("cruiseSpeed").value = speed;
+        $("cruiseSpeed").dispatchEvent(new Event("input"));
       }
       if (saved.drone === true) setPilot(true);
     } else if (scene.global) setPilot(true);

@@ -732,11 +732,9 @@ if(!world) $("go").onclick = async () => {
     }
     if (nz === 5 && pin.lat === -45.87416 && pin.lng === 170.50362) {
       url.searchParams.set("pitch", "-10");
-      url.searchParams.set("height", "120");
     }
     if (pin.lat === 48.86255 && pin.lng === 2.288) {
       url.searchParams.set("pitch", "8");
-      url.searchParams.set("height", "32");
       url.searchParams.set("fov", "72");
     }
     // A new map release should also open a fresh viewer document.
