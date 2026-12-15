@@ -577,6 +577,11 @@ export function studyControls(scene, readCamera, preview) {
           return { runs: [], jobs: [] };
         },
       );
+      meta.credits = [
+        "Local Weather View by Neil Gordon · https://localweatherview.neilgordon.me/about.html#sources",
+        ...(meta.model === "icon-ch1" ? ["Source: MeteoSwiss · adapted ICON-CH1-EPS · https://opendatadocs.meteoswiss.ch/general/terms-of-use · https://creativecommons.org/licenses/by/4.0/"] : []),
+        ...(cams.runs.length ? ["Modified Copernicus CAMS · https://doi.org/10.24381/04a0b097 · https://creativecommons.org/licenses/by/4.0/"] : []),
+      ];
       meta.cams = cams.runs;
       meta.camsProfiles = cams.profiles ?? [];
       await collect(

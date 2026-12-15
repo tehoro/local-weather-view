@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {forecastFor,frameAge,cameras,openingFov,archiveFrame,matchFrame,gorn,project} from "../pages/webcam.js";
+import {cameras,openingFov,gorn,cameraURL} from "../pages/webcam.js";
+import {forecastFor,frameAge,archiveFrame,matchFrame,project} from "../pages/webcam-comparison.js";
 
 function item(date,hm="09-20") {
   const base="https://storage2.roundshot.com/654a1a9541a1f0.15183569/";
@@ -76,4 +77,17 @@ test("Live reports elapsed time even across midnight and daylight saving",()=>{
   assert.equal(frameAge(0,55000),"Just now");
   assert.equal(frameAge(0,60000),"1 min ago");
   assert.equal(frameAge(Date.parse("2026-10-25T00:45Z"),Date.parse("2026-10-25T02:05Z")),"1 h 20 min ago");
+});
+
+test("official webcam links centre the calibrated panorama in a new tab", () => {
+  for (const camera of cameras) {
+    for (const aspect of [393/690, 1000/700, 16/9]) {
+      const url = new URL(cameraURL(camera, aspect));
+      assert.equal(url.origin + url.pathname, camera.site);
+      const query = new URLSearchParams(url.hash.slice(3));
+      assert.equal(query.get("zoom"), "0");
+      const centre = aspect * 512 / camera.width - Number(query.get("x")) / 1000;
+      assert.ok(Math.abs(centre - camera.centre) <= 0.00051);
+    }
+  }
 });

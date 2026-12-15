@@ -218,12 +218,10 @@ function closeSuggestions() {
   list.replaceChildren();
   list.hidden = note.hidden = true;
 }
-let webcam, archiveRequest = 0;
+let webcam;
 if (hosted && !world && !nz && !eu && !paired) {
   $("shortcuts").insertAdjacentHTML("afterend",
-    '<label for="webcam">Swiss webcams</label><select id="webcam"><option value="">Choose a camera…</option></select>');
-  $("step").insertAdjacentHTML("afterend",
-    '<div id="archivePicker" hidden><label for="archiveFrame">Webcam archive · sets exact local time</label><select id="archiveFrame"></select></div>');
+    '<label for="webcam">Swiss webcam viewpoints</label><select id="webcam"><option value="">Choose a camera…</option></select>');
   const catalog = import("./webcam.js");
   catalog.then(({cameras})=>{
     for (const camera of cameras) $("webcam").add(new Option(camera.title,camera.id));
@@ -234,48 +232,25 @@ if (hosted && !world && !nz && !eu && !paired) {
     if (!$("webcam").value) return;
     const c = module.cameras.find(item=>item.id===$("webcam").value);
     choose(c.title,c.lat,c.lon,c.bearing);
-    webcam = {...module,camera:c};
+    webcam = c;
+    const link = module.cameraLink(c);
+    link.id = "officialWebcam";
+    $("webcam").after(link);
     $("webcam").value = c.id;
     $("bearing").step = "0.1";
     $("bearing").value = c.bearing;
     $("coords").textContent += " · " + (c.estimated ? "≈" : "") + c.msl + " m MSL";
     draw();
-    loadArchive();
   };
-  $("archiveFrame").onchange = () => {
-    const t = +$("archiveFrame").value;
-    if (t) $("step").value = Math.floor((t-time($("run").value))/3600000);
-  };
-  $("step").onchange = () => { $("archiveFrame").value = ""; };
 }
 function clearCamera() {
   if (!$("webcam")) return;
-  archiveRequest++;
+  $("officialWebcam")?.remove();
   webcam = null;
   $("webcam").value = "";
   $("bearing").step = "1";
-  $("archivePicker").hidden = true;
   $("coords").textContent = $("coords").textContent.split(" · ")[0];
   draw();
-}
-async function loadArchive() {
-  const r = runs.find(r=>r.run===$("run").value);
-  if (!webcam || !r) return;
-  const id = ++archiveRequest, select = $("archiveFrame");
-  $("archivePicker").hidden = false;
-  select.replaceChildren(new Option("Checking Roundshot…",""));
-  const step = $("step").value;
-  try {
-    const frames = await webcam.archive(time(r.run,r.steps[0]),time(r.run,r.steps.at(-1)),webcam.camera);
-    if (id!==archiveRequest) return;
-    webcam.fillFrames(select,frames);
-    select.prepend(new Option(frames.length ? "Follow forecast time" : "No images during this run",""));
-    const light = frames.filter(f=>new Date(f.t).getUTCHours()>=8 && new Date(f.t).getUTCHours()<15);
-    select.value = step===$("step").value ? (light.at(-1) ?? frames.at(-1))?.t ?? "" : "";
-    select.onchange();
-  } catch {
-    if (id===archiveRequest) select.replaceChildren(new Option("Archive unavailable",""));
-  }
 }
 function choose(name, lat, lon, br, zoom = true) {
   closeSuggestions();
@@ -653,7 +628,6 @@ function hours() {
     const step=Math.floor(saved.step*(saved.spacing || (nz===1?20:60))/(r.minutes || 60));
     if(r.steps.includes(step)) $("step").value=step;
   }
-  loadArchive();
 }
 $("run").onchange = hours;
 async function refresh() {
@@ -723,12 +697,10 @@ if(!world) $("go").onclick = async () => {
       name: p.name,
     });
     if (webcam) {
-      url.searchParams.set("webcam",webcam.camera.id);
+      url.searchParams.set("webcam",webcam.id);
       // Keep full precision even though map pins round to five decimals.
-      url.searchParams.set("lat",webcam.camera.lat);
-      url.searchParams.set("lon",webcam.camera.lon);
-      const t = +$("archiveFrame").value;
-      if (t) url.searchParams.set("minute",(t-time(p.run,p.step))/60000);
+      url.searchParams.set("lat",webcam.lat);
+      url.searchParams.set("lon",webcam.lon);
     }
     if (nz === 5 && pin.lat === -45.87416 && pin.lng === 170.50362) {
       url.searchParams.set("pitch", "-10");

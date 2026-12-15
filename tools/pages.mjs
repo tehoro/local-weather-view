@@ -134,6 +134,7 @@ put(
       "https://localweatherview.neilgordon.me/about.html",
       "./about.html",
     )
+    .replace("13 Dec 2026 00 UTC control", "adapted control forecast")
     .replace("Zermatt village", "Camera")
     .replaceAll("Zermatt", "Selected location")
     .replaceAll("Matterhorn", "Initial view")

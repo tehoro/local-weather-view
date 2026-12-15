@@ -77,7 +77,6 @@ const grindelwald =
 const params = new URL(location.href).searchParams;
 const requestedHeight = Number(params.get("height"));
 
-let comparison;
 const homeHeight = scene.webcam ? Math.max(2,scene.webcam.camera.msl-scene.base) : hosted ? 30 : 4;
 let altitude =
   camera &&
@@ -779,7 +778,6 @@ function showTime() {
         ($("smooth").checked ? "Smooth transitions" : "Forecast steps")) +
     localWarning;
   globalThis.viewerUI?.time(t, heightText(altitude), heightText(cameraMSL()));
-  comparison?.(t,{az,pitch,fov,away:Math.hypot(flight.x,flight.y)>1 || Math.abs(cameraMSL()-scene.webcam.camera.msl)>1});
   chart.mark((live ? steps.indexOf(current()) : h) + f, true);
   bar.disabled = !ready || busy || loadingHour || failed;
   bar.step = $("smooth").checked ? 1 : intervalMinutes;
@@ -1188,8 +1186,7 @@ async function stepView(n) {
 }
 // Show cached pairs immediately. Avoid fetching every crossed hour while
 // dragging, especially in the local viewer where a new hour can start a job.
-function seekTime(value, commit = false, fromLive = false) {
-  if (!fromLive) comparison?.stopLive();
+function seekTime(value, commit = false) {
   if (!ready || busy || loadingHour || failed) return;
   const step = first + Math.floor(value / intervalMinutes),
     minute = value % intervalMinutes;
@@ -1243,7 +1240,6 @@ async function bufferAhead(step, id, limit = lastHour) {
   }
 }
 async function play() {
-  comparison?.stopLive();
   const id = ++generation;
   const clock = playbackClock(intervalMinutes, elapsed);
   let started = false;
@@ -1325,7 +1321,6 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 function hour(n) {
-  comparison?.stopLive();
   if (busy || loadingHour) return;
   if (playing || elapsed || seeking !== null) {
     stopPlay(true);
@@ -2515,16 +2510,6 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   ready = true;
   if (scene.nextForecast) followWeather();
   if ($("snapshot")) $("snapshot").disabled = false;
-  if (scene.webcam) {
-    const start = Date.parse(scene.run) + first*stepMs;
-    comparison = scene.webcam.compare(start,Date.parse(scene.run)+lastHour*stepMs,
-      (t,fromLive) => {
-        if (busy || loadingHour || failed) return false;
-        $("smooth").checked = true;
-        seekTime(Math.round((t-start)/60000),true,fromLive);
-        return true;
-      }, () => $("reset").click(),scene.webcam.camera);
-  }
   if (models) installComparison();
   scene.refreshStudy?.();
   if (drone) {
@@ -3094,14 +3079,15 @@ function viewCredits() {
       "Local Weather View by Neil Gordon  ·  " +
       (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
-        : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "MeteoSwiss CC BY 4.0") +
+        : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
       (scene.preparedTerrain
         ? " · ©swisstopo / COP-DEM"
         : " · Terrain © Mapterhorn") +
       (lakeCredit ? " · " + lakeCredit : "") +
       (photo && movieCredit ? "  ·  " + movieCredit : "") +
       (city && $("buildings").checked ? " · " + cityCredit : "") +
-      ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026" : "")
+      ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026 · CC BY 4.0" : "") +
+      " · localweatherview.neilgordon.me/about.html"
   );
 }
 

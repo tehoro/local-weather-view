@@ -76,6 +76,13 @@ figure [role="status"] {
   flex: 1;
   min-width: 0;
 }
+#titleBlock a {
+  display:inline-block;
+  padding:5px 0;
+  font-size:13px;
+  color:var(--ice);
+  pointer-events:auto;
+}
 #placeTitle,
 #model {
   display: block;

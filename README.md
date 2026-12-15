@@ -12,7 +12,7 @@ Open the map in a WebGPU-capable browser with an internet connection. There is n
 
 | View | What you can explore |
 | --- | --- |
-| [ICON-CH1](https://localweatherview.neilgordon.me/) | Swiss Alps and surrounding areas. Compare the forecast with available Swiss webcam images or revisit the 13 December 2026 demonstration forecast. |
+| [ICON-CH1](https://localweatherview.neilgordon.me/) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate tab or revisit the 13 December 2026 demonstration forecast. |
 | [Cook Strait](https://localweatherview.neilgordon.me/?nz=1) | New Zealand WRF at 1 km resolution, with 20-minute forecast steps. |
 | [New Zealand](https://localweatherview.neilgordon.me/?nz=5) | Nationwide WRF at 5 km resolution, also at 20-minute steps. |
 | [Global](https://localweatherview.neilgordon.me/?global=1) | Explore terrain, sunlight, shadows and the Moon under clear skies. Snow and sea ice use IFS data where available. This mode has no regional cloud forecast. |
@@ -47,6 +47,10 @@ A fork gives you the code. A working deployment also needs the static assets, fo
 ## Sharing photos and videos
 
 Please keep **Local Weather View by Neil Gordon** in the credits when sharing a capture. If you write a caption, include the forecast run and local time and link to [Local Weather View](https://localweatherview.neilgordon.me/). Identify the image as a simulation so viewers can distinguish it from an observation.
+
+### Swiss webcam viewpoints
+
+The selector and viewer link to each operator’s official Roundshot site. The link aims the panorama towards the preset using the current window shape. Framing and automatic panning are controlled by the operator. Select the matching time on the official site. The site does not retrieve or include those photographs in exports. The experimental comparison module is kept outside the Pages build pending permission.
 
 ## Software acknowledgements
 
