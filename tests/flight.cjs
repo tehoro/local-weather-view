@@ -95,7 +95,7 @@ const { chromium } = require("playwright-core"),
       slider.dispatchEvent(new Event("input"));
     },kph);
     await p.tap("#cruise");
-    assert.equal(await p.inputValue("#cruiseSpeed"), "72");
+    assert.equal(await p.inputValue("#cruiseSpeed"), "100");
     await p.locator("#cruiseSpeed").press("End");
     await p.waitForTimeout(600);
     assert.equal(await p.inputValue("#cruiseSpeed"), "2000");

@@ -138,7 +138,7 @@ export function pilotControls({
   const slider = $("cruiseSpeed");
   // Keep the physical speed when preferences change. Map rounded slider
   // endpoints to the exact flight limits in every unit.
-  let kph = 72, limit = 2000;
+  let kph = 100, limit = 2000;
   const setSpeed = () => {
     const label = formatSpeed(kph / 3.6);
     $("cruiseValue").textContent = label;
