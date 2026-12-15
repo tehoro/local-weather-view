@@ -170,13 +170,12 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
    rgb=mix(rgb,sample.rgb,opacity/max(.00001,sum));
    weight=sum;
  }
- // Treat the photograph as surface colour. Reduce baked-in contrast and
- // preserve the darker tones of wooded areas when the model reports snow.
+ // Keep the original channel colours for terrain lighting. Luminance and
+ // vegetation affect the simulated snow overlay only.
  let luma=dot(rgb,vec3f(.25,.65,.10));
  let green=smoothstep(.005,.075,rgb.g-.5*(rgb.r+rgb.b));
  let forest=(1.-smoothstep(.16,.39,luma))*(.5+.5*green);
- let bare=mix(rgb,vec3f(luma),.36);
- let base=vec3f(.022)+.61*pow(bare,vec3f(1.65));
+ let base=vec3f(.004)+.72*pow(rgb,vec3f(1.65));
  let snowLight=(.31+.69*smoothstep(.08,.64,luma))*(1.-.63*forest);
  let whitened=vec3f(.89,.94,.98)*snowLight;
  let snowMix=clamp(cover,0.,1.)*retention(normal)*(.96-.38*forest);
