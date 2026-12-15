@@ -363,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
                 "/meteogram.js",
                 "/border.js",
                 "/about.html",
-                "/view.mjs",
+                "/view.mjs", "/moon.mjs", "/moon-data.mjs",
                 "/noise.gz",
             ]:
                 base = (
@@ -373,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
                     if path
                     in (
                         "/app.js",
-                        "/view.mjs",
+                        "/view.mjs", "/moon.mjs", "/moon-data.mjs",
                         "/aerial.js",
                         "/border.js",
                         "/meteogram.js",

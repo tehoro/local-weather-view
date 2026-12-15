@@ -10,6 +10,8 @@ function archive() {
     modelHeights: [1737, 3670],
     defaultHour: 1,
     id: "zermatt",
+    base: 1605,
+    eye: 1609,
     lat: 46.0195,
     lon: 7.7484,
     bearing: 235.37672,

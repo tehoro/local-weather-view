@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32 }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -319,6 +319,64 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
    let ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);
    return mix(c,ice,smoothstep(6.4,8.6,p.z))*27.;
 }
+// NASA LROC equirectangular map, east positive and centred at longitude zero.
+@group(0) @binding(21) var<storage,read> lunarMap:array<u32>;
+fn lunarAlbedo(p:vec2i)->f32{
+ let offset=u32(clamp(p.y,0,255)*512+(p.x&511));
+ return f32((lunarMap[offset>>2u]>>((offset&3u)*8u))&255u)/255.;
+}
+fn lunarSurface(n:vec3f)->f32{
+ let east=cross(s.pole.xyz,s.prime.xyz);
+ let lon=atan2(dot(n,east),dot(n,s.prime.xyz));
+ let lat=asin(clamp(dot(n,s.pole.xyz),-1.,1.));
+ let uv=vec2f(lon,-lat)*(256./3.14159265)+vec2f(255.5,127.5);
+ let p=vec2i(floor(uv));let f=fract(uv);
+ let a=mix(lunarAlbedo(p),lunarAlbedo(p+vec2i(1,0)),f.x);
+ let b=mix(lunarAlbedo(p+vec2i(0,1)),lunarAlbedo(p+vec2i(1,1)),f.x);
+ let albedo=mix(a,b,f.y);
+ return albedo*albedo;
+}
+fn moonDisc(d:vec3f)->vec3f{
+ let pixel=s.cam.z/s.screen.x;
+ let delta=d-s.moon.xyz;
+ let limit=s.moon.w+pixel;
+ if(dot(delta,delta)>limit*limit || s.lunarSun.w<.0001){return vec3f(0.);}
+ // Tangent-plane offsets avoid cancellation in the small angular disc.
+ let p=delta/s.moon.w;
+ // Subpixel coverage of the limb and terminator together. Softening
+ // them separately would leave a bright ring even at new Moon.
+ let step=pixel/(4.*s.moon.w);
+ let dx=normalize(cross(d,select(vec3f(0.,0.,1.),vec3f(1.,0.,0.),abs(d.z)>.95)));
+ let dy=cross(dx,d);
+ var radiance=0.;
+ for(var i=0;i<16;i++){
+  let q=p+step*((f32(i%4)-1.5)*dx+(f32(i/4)-1.5)*dy);
+  let r2=dot(q,q);
+  if(r2>=1.){continue;}
+  let normal=normalize(q-s.moon.xyz*sqrt(1.-r2));
+  let incidence=dot(normal,s.lunarSun.xyz);
+  if(incidence>0.){radiance+=(.65+.35*incidence)*lunarSurface(normal);}
+ }
+ let tint=mix(vec3f(1.,.49,.21),vec3f(1.,.97,.91),smoothstep(0.,.18,d.z));
+ return tint*(radiance/16.*mix(3.,1.3,smoothstep(-.08,.15,s.sun.z)));
+}
+// Modest fill on moon-facing slopes. Keep the existing ambient floor and
+// suppress the added light under cloud without a second terrain shadow pass.
+fn moonlight(hit:vec3f,n:vec3f)->vec3f{
+ let night=1.-smoothstep(-.16,-.025,s.sun.z);
+ let elevation=smoothstep(0.,.38,s.moon.z);
+ var strength=night*elevation*pow(s.lunarSun.w,4.)*max(0.,dot(n,s.moon.xyz));
+ if(strength<.0001){return vec3f(0.);}
+ if(s.sun.w>0.){
+  for(var i=0;i<12;i++){
+   let k=f32(i);
+   let p=hit+s.moon.xyz*(.15+.36*k+.075*k*k);
+   if(p.z>16. || max(abs(p.x),abs(p.y))>31.5){break;}
+   strength*=exp(-cloud(p)*(.36+.15*k));
+  }
+ }
+ return strength*vec3f(.026,.033,.042);
+}
 @fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
@@ -332,7 +390,7 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
  let low=s.cam.w>0.;
  // Above the boundary layer the blue deepens closer to the horizon.
  let highClear=smoothstep(.5,3.5,eye.z)*(1.-smoothstep(.02,.10,hazeExt(eye.z,warm)))*smoothstep(.03,.22,sun.z);
- var bg=sky(d,day,warm,false,max(0.,d.z)*(1.+.85*highClear));
+ var bg=sky(d,day,warm,false,max(0.,d.z)*(1.+.85*highClear))+moonDisc(d);
  // The spectral beam already includes the full aerosol and molecular path.
  // Only solid surfaces, spray and forecast hydrometeors should mask it again.
  var disc=s.aerosol.w*smoothstep(.999979,.999993,mu);
@@ -405,7 +463,7 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
      albedo=mix(photographed,albedo,lake*.85*smoothstep(.6,2.3,stop));
    }
    let directSun=bright*exp(-shade*10.);
-   bg=albedo*(day*skylight(hit,directSun)*(.38+.72*n.z)+light*directSun*1.42);
+   bg=albedo*(day*skylight(hit,directSun)*(.38+.72*n.z)+light*directSun*1.42+moonlight(hit,n));
    break;
   }
   last=t;

@@ -1,3 +1,4 @@
+import { lunarSky, lunarPixels } from "./moon.mjs";
 import { localClock } from "./time.mjs";
 import { movie, movieSize } from "./movie.js";
 import { meteogram, windFrom, speedText, tempText, unit } from "./meteogram.js";
@@ -1904,8 +1905,14 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       addressModeV: "repeat",
       addressModeW: "repeat",
     });
+  const pixels = lunarPixels();
+  const lunarBuffer = dev.createBuffer({
+    size: pixels.byteLength,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  q.writeBuffer(lunarBuffer, 0, pixels);
   const buf = dev.createBuffer({
-    size: (8 + 3 + 33 + 5) * 16,
+    size: (8 + 3 + 33 + 5 + 4) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -2086,6 +2093,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       cityView === noCity ? noShadow : city.shadow,
       compare,
     ].map((resource, binding) => ({ binding, resource }));
+    entries.push({ binding: 21, resource: { buffer: lunarBuffer } });
     return (bound = dev.createBindGroup({layout: pipe.getBindGroupLayout(0), entries}));
   }
   const groups = await Promise.all(
@@ -2230,6 +2238,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
           ? [aerosol.ground,aerosol.scale,aerosol.tau[1]/aerosol.scale,1] : [0,0,0,0]),
         ...(aerosol ? sunlight((scene.base+groundOffset+altitude)/1000,mu,aerosol) : [0,0,0]),
         +!showHaze,
+        ...lunarSky(Date.parse(scene.times[h]) + f * stepMs,
+          cameraCoordinates(scene,flight), cameraMSL(), home),
       ]),
     );
     const cmd = dev.createCommandEncoder();

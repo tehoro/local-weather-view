@@ -13,5 +13,9 @@
     "leaflet": "1.9.4",
     "mp4-muxer": "5.2.2",
     "tz-lookup": "^6.1.25"
+  },
+  "devDependencies": {
+    "astronomy-engine": "^2.1.19",
+    "esbuild": "^0.28.2"
   }
 }

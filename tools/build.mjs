@@ -45,6 +45,8 @@ if (input) {
 const js = [
   read((input ? input + "/" : root) + "data.js", "utf8"),
   "const bundle=" + JSON.stringify(bundle) + ";",
+  text("moon-data.mjs").replace("export { lunarAstro };", "").replace(/^export /gm, ""),
+  text("moon.mjs").replace(/^import .*;/gm, "").replace(/^export /gm, ""),
   text("time.mjs").replace(/^export /gm, ""),
   text("view.mjs").replace(/^export /gm, ""),
   text("meteogram.js").replace(/^export /gm, ""),
