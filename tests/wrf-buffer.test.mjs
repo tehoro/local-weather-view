@@ -73,3 +73,30 @@ test("regional peak catalogues include landmark summits", () => {
     );
   }
 });
+
+test("a distant seek restores its left frame after smoothing neighbours evict it", async () => {
+  const src = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
+  const frames = new Map(), live = { step: 0 };
+  const exercise = new Function("frames", "live", `
+    const hosted=true, models=null, scene={km:5}, wrfBuffer=true, aheadSteps=()=>7;
+    const history={replaceState(){}}, captureFrame=true, timeline={}, viewLink=()=>"",
+          sun=[], weather=[], snow=[], swath={}, buttons=[{}], formatTime=()=>"",
+          stepMs=1200000, first=0, lastHour=129, $=()=>({checked:true});
+    scene.run="2026-12-14T18:00Z"; scene.times=[];
+    let following, elapsed;
+    ${src.slice(src.indexOf("function remember("),src.indexOf("// Only one playback task"))}
+    ${src.slice(src.indexOf("function transitionSteps("),src.indexOf("async function stepView("))}
+    async function getFrame(k) {
+      return frames.get(k) ?? remember(k,{sun:[k],weather:[k],snow:[k]}, {vol:k});
+    }
+    return async () => {
+      for(let k=0;k<11;k++) await getFrame(k);
+      const [left,right]=await Promise.all([getFrame(57),transition(58)]);
+      selectFrame(57,left);
+      return [right.before,right.after];
+    };
+  `)(frames,live);
+  assert.deepEqual(await exercise(),[56,59]);
+  assert.equal(frames.get(live.step)?.group.vol,57);
+  assert.ok(frames.size<=11);
+});

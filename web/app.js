@@ -599,6 +599,11 @@ function remember(step, data, group, path, cache = frames) {
     group,
     path,
   };
+  if (!models && !hosted) chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
+  cacheFrame(cache, step, frame);
+  return frame;
+}
+function cacheFrame(cache, step, frame) {
   cache.set(step, frame);
   // Keep each comparison grid independent, including late prefetch replies.
   if (models) {
@@ -607,20 +612,18 @@ function remember(step, data, group, path, cache = frames) {
       if (key !== step && key !== live.step && key !== live.step + 1)
         cache.delete(key);
     }
-    return frame;
+    return;
   }
-  if (!hosted) chart.add([[steps.indexOf(step), pointValues(frame.weather)]]);
   const lead = wrfBuffer ? aheadSteps() : 1;
   while (
-    frames.size > (hosted && !scene.km ? steps.length : Math.max(11, lead + 4))
+    cache.size > (hosted && !scene.km ? steps.length : Math.max(11, lead + 4))
   ) {
-    const stale = [...frames.keys()].find(
+    const stale = [...cache.keys()].find(
       (k) => k !== step && (k < live.step - 1 || k > live.step + Math.max(lead, 2)),
     );
     if (stale === undefined) break;
-    frames.delete(stale);
+    cache.delete(stale);
   }
-  return frame;
 }
 // Only one playback task may commit an hour. Stale downloads still populate
 // the cache when the user pauses or picks a different time during buffering.
@@ -1013,6 +1016,12 @@ function selectFrame(step, frame) {
       new URLSearchParams({ bearing: az, pitch, fov, ...cameraSettings() });
   if (!captureFrame) history.replaceState(null, "", url);
   live.step = step;
+  // A parallel neighbour or late prefetch can evict the selected frame
+  // while the previous step is still on screen. Pin it before drawing.
+  if (!frames.has(step)) {
+    const { before, after, ...base } = frame;
+    cacheFrame(frames, step, base);
+  }
   timeline.value = step;
   scene.times[0] = new Date(Date.parse(scene.run) + stepMs * step)
     .toISOString()
