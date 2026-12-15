@@ -28,10 +28,10 @@ export async function renderer(device, uniforms, eye, tiles, streamed, shadowCod
 struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,5>,options:vec4f}
 @group(0) @binding(0) var<uniform> s:Camera;
 ${shadowCode}
-@vertex fn shadowVS(@location(0) point:${streamed ? "vec4f" : "vec4i"})->@builtin(position) vec4f {
+@vertex fn shadowVS(@builtin(instance_index) cascade:u32,@location(0) point:${streamed ? "vec4f" : "vec4i"})->@builtin(position) vec4f {
  let world=vec3f(point.xyz)*${streamed ? ".001" : ".000125"};
  let en=world.xy-s.options.zw;
- return sunClip(vec3f(dot(en,s.geo.xy),dot(en,vec2f(-s.geo.y,s.geo.x)),world.z));
+ return sunClip(vec3f(dot(en,s.geo.xy),dot(en,vec2f(-s.geo.y,s.geo.x)),world.z),cascade==1u);
 }
 struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @interpolate(flat) kind:f32 }
 @vertex fn vs(@location(0) point:${streamed ? "vec4f" : "vec4i"})->V{
@@ -148,7 +148,7 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
     entries: [{ binding: 0, resource: { buffer: uniforms } }],
   });
   const shadow = device.createTexture({
-    size: [2048, 2048], format: "depth24plus",
+    size: [2048, 3584], format: "depth24plus",
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
   }).createView();
   const pipe = await device.createRenderPipelineAsync({
@@ -178,7 +178,7 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
     ],
   });
   let depth, texture, view;
-  function draw(pass, pipe, bindings) {
+  function draw(pass, pipe, bindings, cascade=0) {
     pass.setPipeline(pipe);
     pass.setBindGroup(0, bindings);
     for (const { buffer, count, ranges } of tiles.values()) {
@@ -187,13 +187,12 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
       if (ranges) {
         for (const part of ranges) {
           if (!tiles.has(part.key)) continue;
-          if (part.first > start) pass.draw(part.first-start, 1, start);
+          if (part.first > start) pass.draw(part.first-start, 1, start, cascade);
           start = part.first + part.count;
         }
       }
-      if (start < count) pass.draw(count-start, 1, start);
+      if (start < count) pass.draw(count-start, 1, start, cascade);
     }
-    pass.end();
   }
   function render(cmd, w, h, daylight) {
     if (daylight) {
@@ -203,7 +202,12 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
           view: shadow, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store",
         },
       });
+      // firstInstance selects the matching projection in shadowVS.
+      pass.setViewport(0,0,2048,2048,0,1);
       draw(pass, shadowPipe, shadowGroup);
+      pass.setViewport(0,2048,1536,1536,0,1);
+      draw(pass, shadowPipe, shadowGroup, 1);
+      pass.end();
     }
     if (texture?.width !== w || texture?.height !== h) {
       texture?.destroy();
@@ -234,6 +238,7 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
       },
     });
     draw(pass, pipe, group);
+    pass.end();
     return view;
   }
   return Object.assign(render, { shadow });

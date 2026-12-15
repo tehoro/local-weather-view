@@ -1800,32 +1800,53 @@ async function start() {
       : bundle.shader;
   // All three passes use the same sun projection. Coordinates are in km
   // along/across the launch bearing, with z above mean sea level.
+  const parisView = hosted && scene.lat >= 48.838 && scene.lat <= 48.88 &&
+    scene.lon >= 2.263 && scene.lon <= 2.326;
+  const cityOrigin = parisView ? [(scene.lon - 2.2945) * 73.24, (scene.lat - 48.85826) * 111.16] : [0,0];
   const shadowCode = `
 @group(0) @binding(18) var cityDepth:texture_depth_2d;
 @group(0) @binding(19) var cityCompare:sampler_comparison;
-fn sunClip(p:vec3f)->vec4f {
+fn sunClip(p:vec3f,detail:bool)->vec4f {
  let light=s.sun.xyz;
  let right=normalize(select(vec3f(-light.y,light.x,0.),vec3f(1.,0.,0.),length(light.xy)<.00001));
  let up=cross(light,right);
  // Snap the moving projection to whole texels so that flight does not
  // make fixed shadows shimmer. Narrow the vertical span for low sun.
- let span=vec2f(5.6,1.45+4.15*max(0.,light.z));
- let origin=vec3f(dot(s.options.zw,s.geo.xy),dot(s.options.zw,vec2f(-s.geo.y,s.geo.x)),.34);
- let grid=vec2f(dot(origin,right),dot(origin,up))*2048./span;
- let q=p-vec3f(0.,0.,.34);
- let uv=vec2f(dot(q,right),dot(q,up))/span+(grid-round(grid))/2048.;
+ let h=max(0.,light.z);
+ let span=select(vec2f(5.6,1.45+4.15*h),vec2f(.4,.068+.34*h),detail);
+ let size=select(2048.,1536.,detail);
+ let center=select(.34,${((scene.base+12)/1000).toFixed(7)},detail);
+ // Anchor the near grid to launch, not a remote city datum. Otherwise
+ // the moving sun rotates the entire street past the texel centres.
+ let en=s.options.zw-select(vec2f(0.),vec2f(${cityOrigin.map(v=>v.toFixed(7)).join(",")}),detail);
+ let origin=vec3f(dot(en,s.geo.xy),dot(en,vec2f(-s.geo.y,s.geo.x)),select(.34,0.,detail));
+ let grid=vec2f(dot(origin,right),dot(origin,up))*size/span;
+ let q=p-vec3f(0.,0.,center);
+ let uv=vec2f(dot(q,right),dot(q,up))/span+(grid-round(grid))/size;
  return vec4f(2.*uv,.5-dot(q,light)/16.,1.);
 }
 fn citySun(p:vec3f,n:vec3f)->f32 {
  if(s.sun.z<=0. || textureDimensions(cityDepth).x==1u){return 1.;}
  // Offset the receiver along its normal, especially at grazing angles.
  let bias=.00055+.0017*(1.-clamp(dot(n,s.sun.xyz),0.,1.));
- let clip=sunClip(p+n*bias);
+ // Two viewports in one depth atlas. Blend before reaching either edge.
+ let local=sunClip(p+n*bias*.095,true);
+ let margin=max(abs(local.x),abs(local.y));
+ var nearVis=1.;
+ if(margin<.99){
+   let uv=(vec2f(768.,2816.)+local.xy*vec2f(768.,-768.))/vec2f(2048.,3584.);
+   nearVis=textureSampleCompareLevel(cityDepth,cityCompare,uv,local.z-.000002);
+   if(margin<=.74){return nearVis;}
+ }
+ let clip=sunClip(p+n*bias,false);
  let edge=max(abs(clip.x),abs(clip.y));
- if(edge>=1. || clip.z<=0. || clip.z>=1.){return 1.;}
- let uv=clip.xy*vec2f(.5,-.5)+.5;
- let visible=textureSampleCompareLevel(cityDepth,cityCompare,uv,clip.z-.00002);
- return mix(visible,1.,smoothstep(.95,1.,edge));
+ var farVis=1.;
+ if(edge<1. && clip.z>0. && clip.z<1.){
+   let uv=(clip.xy*vec2f(.5,-.5)+.5)*vec2f(1.,2048./3584.);
+   let visible=textureSampleCompareLevel(cityDepth,cityCompare,uv,clip.z-.00002);
+   farVis=mix(visible,1.,smoothstep(.95,1.,edge));
+ }
+ return mix(nearVis,farVis,smoothstep(.74,.99,margin));
 }
 `;
   const module = dev.createShaderModule({ code: code + shadowCode });
@@ -2147,13 +2168,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     compare: "less-equal", minFilter: "linear", magFilter: "linear",
   });
   let cityView = noCity;
-  if (
-    hosted &&
-    scene.lat >= 48.838 &&
-    scene.lat <= 48.88 &&
-    scene.lon >= 2.263 &&
-    scene.lon <= 2.326
-  ) {
+  if (parisView) {
     $("cityOption").hidden = false;
     try {
       const { paris } = await import("./paris.js");
@@ -2416,10 +2431,10 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         +($("rain").checked && show),
         +spectral,
         // The Paris mesh uses east/north km relative to the Eiffel Tower.
-        (blocks ? 0 : (scene.lon - 2.2945) * 73.24) +
+        cityOrigin[0] +
           (flight.x * Math.sin(home * deg) - flight.y * Math.cos(home * deg)) /
             1000,
-        (blocks ? 0 : (scene.lat - 48.85826) * 111.16) +
+        cityOrigin[1] +
           (flight.x * Math.cos(home * deg) + flight.y * Math.sin(home * deg)) /
             1000,
         ...drift,
