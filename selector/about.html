@@ -200,6 +200,8 @@
       </p>
       <p>
         Global mode follows the sun over 36 hours from the start of a session.
+        New viewpoints open in drone mode at the next sunrise over a level horizon.
+        Mountains can delay direct sunlight. If there is no sunrise, we use local midday.
         The sky is cloud-free. Switch IFS snow and sea ice on in Settings to show
         <a href="https://weatherexplorer.neilgordon.me/explore/">Weather Explorer</a> surface cover.
         We interpolate three-hourly 0.1° IFS fields. Snow water equivalent controls
@@ -213,7 +215,7 @@
         France, Austria, Spain and New Zealand. In Europe it loads finer tiles
         near the ground and uses a 2016 satellite mosaic for gaps.
         The photographs were taken on different dates and can contain old snow
-        and shadows. Trees are flat. The 3D building trial covers parts of Geneva, Wellington, Auckland, New York City, London, Rome and Paris.
+        and shadows. Trees are flat. The 3D building trial covers parts of Geneva, Wellington, Auckland, New York City, London, Rome, Cairo, Giza and Paris.
         The Paris model covers the area around the Eiffel Tower. Its buildings use simplified roof heights and
         illustrative walls. The tower is a separate approximation. Turn off
         <strong>Aerial imagery</strong> to compare the underlying terrain.
@@ -309,6 +311,8 @@
           Building shadows follow the sun near the camera. Old shadows in aerial photographs remain visible.
           Geneva’s <a href="https://www.geneve.com/en/see-do/attractions/the-jet-deau">140 m Jet d’Eau</a>
           runs continuously in the simulation. Spray follows the local forecast surface wind where available.
+          The Giza pyramids and Great Sphinx use illustrative models aligned to mapped footprints.
+          The stone courses and carved details are approximations.
           Auckland’s Sky Tower uses a custom model based on
           <a href="https://www.engineeringnz.org/documents/897/Sky_Tower_-_Dale_Turkington.pdf">Dale Turkington’s engineering drawings</a>
           and <a href="https://skycityauckland.co.nz/sky-tower/">SkyCity’s deck heights</a>.
@@ -362,7 +366,7 @@
           filtered, prioritised <a href="https://www.geonames.org/export/">GeoNames</a>
           data (CC BY), with local name adjustments and the Taranaki Maunga position
           from <a href="https://climbnz.org.nz/nz/ni/taranaki/taranaki-maunga">ClimbNZ</a>.
-          Locations are approximate. The optional viewer labels use GeoNames cities1000 for selected towns worldwide and the picker’s peak catalogues for New Zealand and the Alps. Zoom in to see more names.
+          Locations are approximate. The optional viewer labels use GeoNames cities1000 and allCountries for towns and summits worldwide, with curated peak catalogues for New Zealand and the Alps. Zoom in to see more names.
           <a href="https://leafletjs.com/">Leaflet</a> powers the map under its
           <a href="https://github.com/Leaflet/Leaflet/blob/v1.9.4/LICENSE"
             >BSD 2-Clause licence</a

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { position, project, layout } from "../pages/landmarks.js";
+import { position, project, layout, shortlist, labelTiles } from "../pages/landmarks.js";
 
 const view = {
   x: 0,
@@ -44,4 +44,21 @@ test("names share six slots, avoid controls and keep existing labels on small tu
   assert(!rest.has(points[0]));
   assert([...rest.values()].every((p) => p.x > 735));
   assert(layout(points, { ...view, w: 390 }, first, []).size <= 2);
+});
+
+test("Global names load nearby tiles across boundaries and the date line",()=>{
+  const keys=labelTiles({lat:40.37721,lon:-105.52167});
+  for(const id of ["25_14","26_14","25_15","26_15"])assert.ok(keys.includes(id));
+  const seam=labelTiles({lat:1,lon:179.9});
+  assert.ok(seam.includes("18_0")&&seam.includes("18_71"));
+});
+test("a crowded eastern skyline cannot exhaust western candidates",()=>{
+  const points=Array.from({length:1200},()=>({x:0,y:-40,d:40}));
+  const west={x:0,y:40,d:40,z:1,width:50,visible:true,name:"West",peak:true,rank:1200};
+  const selected=shortlist([...points,west],true);
+  assert.ok(selected.includes(west));
+  const turn=Math.PI/2;
+  const first=layout(selected,{...view,turn},new Map(),[]);
+  assert.ok(first.has(west));
+  assert.equal(layout(selected,{...view,turn:-turn},first,[]).size,0);
 });

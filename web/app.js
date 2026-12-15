@@ -1913,7 +1913,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   }
   let jet, sprayTimer, sprayTime=0, lastSpray=0;
   if (hosted && !city && drone &&
-      ((scene.lat > 51.18 && scene.lat < 51.84 && scene.lon > -.62 && scene.lon < .41) ||
+      ((scene.lat > 29.71 && scene.lat < 30.33 && scene.lon > 30.84 && scene.lon < 31.55) ||
+       (scene.lat > 51.18 && scene.lat < 51.84 && scene.lon > -.62 && scene.lon < .41) ||
        (scene.lat > 41.59 && scene.lat < 42.20 && scene.lon > 12.08 && scene.lon < 12.90) ||
        (scene.lat > 40.37 && scene.lat < 41.08 && scene.lon > -74.45 && scene.lon < -73.48) ||
        (scene.lat > 45.9 && scene.lat < 46.5 && scene.lon > 5.7 && scene.lon < 6.6) ||
@@ -2226,7 +2227,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
           $(key).value = saved[key];
       }
       if (saved.drone === true) setPilot(true);
-    }
+    } else if (scene.global) setPilot(true);
   }
   update();
   const initialMinute = Number(params.get("minute"));

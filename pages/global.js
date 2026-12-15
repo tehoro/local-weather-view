@@ -1,3 +1,4 @@
+import { solar } from "./weather.js";
 import { replayCover } from "./study.js";
 import { localClock } from "./time.mjs";
 export { localClock };
@@ -25,10 +26,23 @@ export function midday(start,timeZone) {
   return 0;
 }
 
+// Match the renderer's solar elevation. Look for an upward crossing over
+// the full timeline, including at the date line and during polar seasons.
+export function sunrise(start,lat,lon) {
+  const above = minute => solar(new Date(start+minute*60000),lat,lon,0,1)[2]>=0;
+  let up=above(-1);
+  for(let minute=0;minute<=duration;minute++){
+    const next=above(minute);
+    if(next&&!up)return minute;
+    up=next;
+  }
+  return null;
+}
+
 export function picker(pin,saved,build) {
   const $=id=>document.getElementById(id);
   const start=startMinute();
-  let offset=Math.min(duration,Math.max(0,Number(saved?.step||0)*60+Number(saved?.minute||0)));
+  let offset, dawn;
   $("extent").textContent="World map";
   $("query").placeholder="New York or 40.71, -74.01";
   document.querySelector("h1+p").textContent="Pick a launch point to explore the terrain and watch the sun and shadows move.";
@@ -59,7 +73,7 @@ export function picker(pin,saved,build) {
     }
     $("step").value=minutes;
   }
-  for(const [text,at] of [["Now",()=>0],["Next midday",()=>midday(start,timeZone)]]) {
+  for(const [text,at] of [["Now",()=>0],["Sunrise",()=>dawn],["Midday",()=>midday(start,timeZone)]]) {
     const button=document.createElement("button");
     button.textContent=text;button.type="button";button.onclick=()=>select(at());
     buttons.append(button);
@@ -70,7 +84,10 @@ export function picker(pin,saved,build) {
     optionLabel=localClock(timeZone).option;
     $("step").replaceChildren();
     for(let i=0;i<=duration;i+=60) $("step").add(new Option(optionLabel(start+i*60000),i));
-    select(offset);
+    dawn=sunrise(start,p.lat,p.lon);
+    buttons.children[1].disabled=dawn===null;
+    label.textContent=dawn===null?"Local time · No sunrise in these 36 hours":"Time at viewpoint";
+    select(dawn ?? midday(start,timeZone));
   }
   refresh();
   $("step").onchange=()=>select(+$("step").value);
@@ -83,6 +100,8 @@ export function picker(pin,saved,build) {
     const q=new URLSearchParams({global:1,start,step,minute,lat:p.lat,lon:p.lon,name:p.name,axis:p.bearing,height:300,pitch:-18,photo:1});
     if(+p.lat===46.204 && +p.lon===6.152){ q.set("height","95"); q.set("pitch","-3"); }
     if(+p.lat===-36.8413 && +p.lon===174.7654){ q.set("height","210"); q.set("pitch","-2"); }
+    if(+p.lat===29.9747 && +p.lon===31.1445){ q.set("height","165"); q.set("pitch","-6"); q.set("fov","75"); }
+    if(+p.lat===29.97572 && +p.lon===31.13824){ q.set("height","22"); q.set("pitch","-16"); q.set("fov","75"); }
     if(build)q.set("v",build);
     location.href="view.html?"+q;
   };
@@ -96,8 +115,8 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
     throw Error("Choose a point on the world map.");
   const start=+q.get("start")||startMinute();
   if(!Number.isSafeInteger(start)||start<0||start>8640000000000000-36*3600000)throw Error("Invalid start time");
-  if(q.get("noon")==="1"){
-    const offset=midday(start,zone(p.lat,p.lon));
+  if(q.get("noon")==="1" || (!q.has("step") && !q.has("minute"))){
+    const offset=(q.get("noon")==="1"?null:sunrise(start,p.lat,p.lon)) ?? midday(start,zone(p.lat,p.lon));
     p.step=Math.floor(offset/60);
     q.set("minute",offset%60);
     q.set("step",p.step);

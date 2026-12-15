@@ -330,6 +330,72 @@ export function harbourBridge(scene, ground) {
   return new Float32Array(out);
 }
 
+// Approximate present-day silhouettes. Coordinates in east/north metres.
+// Sample the perimeter because the DEM already contains parts of the pyramids.
+export function giza(scene,ground) {
+  const out=[];
+  const east=lon=>(lon-scene.lon)*111320*Math.cos(scene.lat*rad);
+  const north=lat=>(lat-scene.lat)*111160;
+  function join(a,b,k){
+    for(let i=0;i<a.length;i++){
+      const j=(i+1)%a.length;
+      out.push(...a[i],k,...a[j],k,...b[i],k,...b[i],k,...a[j],k,...b[j],k);
+    }
+  }
+  function pyramid(lon,lat,width,h,original,cap=2,granite=0){
+    const x=east(lon), y=north(lat);
+    const ring=(r,z)=>[[x-r,y-r,z],[x+r,y-r,z],[x+r,y+r,z],[x-r,y+r,z]];
+    const levels=ring(.55*width,0).map(([a,b])=>ground(a,b)).sort((a,b)=>a-b);
+    const z=(levels[1]+levels[2])/2+2;
+    let edge=ring(width/2,z);
+    join(ring(width/2,z-14),edge,50);
+    // Keep distant faces continuous. The shader resolves individual courses
+    // only when close enough to avoid shimmer at sub-pixel spacing.
+    for (const fraction of [granite,cap,1].filter(t=>t>0&&t<=1)){
+      const next=ring(width/2*(1-fraction*h/original),z+fraction*h);
+      join(edge,next,fraction<=granite?52:fraction>cap?51:50);
+      edge=next;
+    }
+    out.push(...edge[0],50,...edge[1],50,...edge[2],50,...edge[0],50,...edge[2],50,...edge[3],50);
+  }
+  pyramid(31.134212,29.97917,230.3,138.5,146.6);
+  pyramid(31.130736,29.975992,215.3,136.4,143.5,.82);
+  pyramid(31.128262,29.97251,104.6,61,65,2,.18);
+  for(let i=0;i<3;i++) pyramid(31.13621-i*.00001,29.97835-i*.00049,46,27,31);
+
+  // Great Sphinx facing east. Each cross-section gives height, centre
+  // along the body, half-length and half-width.
+  const x=east(31.13760), y=north(29.97528), z=ground(x,y);
+  function loft(rows,offset=0,k=53){
+    let last;
+    for(const [h,c,a,b] of rows){
+      const ring=Array.from({length:32},(_,i)=>{
+        const t=i*Math.PI/16;
+        return [x+c+a*Math.cos(t),y+offset+b*Math.sin(t),z+h];
+      });
+      if(last)join(last,ring,k);
+      last=ring;
+    }
+  }
+  loft([[-5,-8,28,9],[2,-8,28,8.8],[5,-7,26,7],[7,-6,24,6.5],[8,-4,20,5],[8.5,0,0,0]]);
+  for(const sign of [-1,1]){
+    loft([[-4,-24,12,4],[2,-24,12,4],[5,-24,10,3.8],[7,-25,7,3],[8,-25,0,0]],sign*5.5);
+    loft([[-4,21,15,2.7],[1,21,15,2.7],[2.6,20,14,2.4],[4,14,6,2],[5,12,0,0]],sign*5);
+    for(let i=-1;i<=1;i++)loft([[-2,34,2.5,.88],[1,34,2.5,.88],[2.3,34,1,.7],[2.6,33,0,0]],sign*5+i*1.65);
+  }
+  loft([[-3,11,9,7],[6,11,8,7],[10,12,6,5],[12,12,4.2,3.5],[15,12,3.5,3]]);
+  loft([[9,11,4,5],[11,11,4,4],[15,11,4,6.7],[18,11,4.5,5.8],[20,11,3,3.3],[20.2,11,0,0]]);
+  loft([[12,15,1,1],[12.5,15,2.4,1.8],[14,15,2.7,2.5],[16,15,2.9,3],[17,15,2.7,3],[18.5,14,3.4,3],[19,14,0,0]],0,54);
+  for(const sign of [-1,1]){
+    loft([[7,15,2,2],[10,15,1.7,1.8],[15.5,14,1.7,2.6],[17,13,0,0]],sign*4);
+    loft([[15.6,17.5,0,0],[15.9,17.5,.45,.76],[16.1,17.5,0,0]],sign*1.15,52);
+    loft([[16.1,17.5,0,0],[16.45,17.5,.66,1.15],[16.8,17.5,0,0]],sign*1.15,54);
+  }
+  loft([[14.6,17.6,.35,.55],[15,17.6,.85,.48],[16.5,17.6,.32,.28]],0,54);
+  loft([[13.35,17.4,0,0],[13.7,17.4,.6,1.1],[14,17.4,0,0]],0,54);
+  return new Float32Array(out);
+}
+
 export function stream(device, area, scene, ground, redraw, status) {
   const loaded = new Map(),
     pending = new Map(),
@@ -344,7 +410,7 @@ export function stream(device, area, scene, ground, redraw, status) {
   } : undefined;
   function upload(tile, data) {
     tile.tower = tower;
-    const { vertices, ranges } = tile.key === "bridge"
+    const { vertices, ranges } = tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
@@ -436,6 +502,11 @@ export function stream(device, area, scene, ground, redraw, status) {
         const bridge = { key: "bridge" };
         if (!loaded.has(bridge.key)) upload(bridge);
         tiles.push(bridge);
+      }
+      if (skyline && area.name === "cairo") {
+        const tile={key:"giza"};
+        if(!loaded.has(tile.key)) upload(tile);
+        tiles.push(tile);
       }
       const wanted = new Set(tiles.map((t) => t.key));
       for (const [key, ctl] of pending) if (!wanted.has(key)) ctl.abort();

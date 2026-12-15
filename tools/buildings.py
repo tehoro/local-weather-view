@@ -22,6 +22,7 @@ cities = [
     ("auckland", -36.864, 174.766, 8),
     ("geneva", 46.203, 6.145, 6),
     ("london", 51.51, -0.105, 9),
+    ("cairo", 30.02, 31.195, 9),
     ("rome", 41.895, 12.49, 8),
 ]
 cache = Path(".cache/cities")
@@ -74,6 +75,8 @@ def height(row, area, name):
         return 8, 0
     if kind in ("apartments", "hotel", "office"):
         return 10, 0
+    if name == "cairo":
+        return (14 if area > 130 else 8), 0
     if name in ("geneva", "nyc"):
         return (12 if area > 250 else 6.5), 0
     return 3.8, 0
@@ -120,6 +123,18 @@ def build(name, lat, lon, radius):
     table = extract(name, lat, lon, radius)
     for batch in table.to_batches(4096):
         rows = batch.to_pylist()
+        if name == "cairo":
+            # Replace Giza landmark footprints with purpose-built geometry.
+            excluded = [(31.13421,29.97917),(31.13074,29.97599),(31.12826,29.97251),
+                        (31.13760,29.97528),(31.13621,29.97835),(31.13620,29.97786),
+                        (31.13619,29.97737),
+                        # Temple ruins beside the Sphinx are not modern buildings.
+                        (31.1382,29.9748),(31.1382,29.9752),(31.1381,29.9756),
+                        (31.13844,29.9752)]
+            def monument(box):
+                return any(box["xmin"] <= x <= box["xmax"] and box["ymin"] <= y <= box["ymax"]
+                           for x,y in excluded)
+            rows = [row for row in rows if not monument(row["bbox"])]
         shapes = shapely.from_wkb([r["geometry"] for r in rows])
         shapes = shapely.transform(shapes, lambda a: (a - [lon, lat]) * scale)
         for row, shape in zip(rows, shapely.simplify(shapes, 0.45)):

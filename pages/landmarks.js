@@ -64,13 +64,58 @@ fn sight(@builtin(global_invocation_id) id:vec3u) {
  sites[i].w=depth;
 }`;
 
+// Fetch only the cells intersecting the flight area plus the distant horizon.
+export function labelTiles({lat,lon}) {
+  const reach = 1.7;
+  const span = Math.asin(Math.sin(reach*rad)/Math.cos(lat*rad))/rad;
+  const keys = [];
+  for(let y=Math.floor((lat+90-reach)/5);y<=Math.floor((lat+90+reach)/5);y++)
+    for(let x=Math.floor((lon+180-span)/5);x<=Math.floor((lon+180+span)/5);x++)
+      keys.push(y+"_"+((x+72)%72));
+  return keys;
+}
+
+async function world(scene) {
+  const root="world-labels/";
+  const index=new Set(await (await fetch(root+"index.json")).json());
+  const tiles=await Promise.all(labelTiles(scene).filter(k=>index.has(k)).map(async key=>{
+    const res=await fetch(root+key+".bin");
+    if(!res.ok) throw Error("Missing label tile "+key);
+    return new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).json();
+  }));
+  const points=[];
+  for(const rows of tiles) for(const [name,lat,lon,kind,score] of rows){
+    const {x,y}=position(scene,lat,lon);
+    const d=Math.hypot(x,y), peak=!!kind;
+    if(d<=(peak?183:85)) points.push({name,x,y,d,peak,score});
+  }
+  return [true,false].flatMap(peak=>{
+    const sorted=points.filter(p=>p.peak===peak).sort((a,b)=>b.score-a.score);
+    return shortlist(sorted.map((p,rank)=>({...p,rank:rank+7})),peak);
+  });
+}
+
+// Reserve candidates around the full compass even when most high peaks
+// or populous places lie in just one direction.
+export function shortlist(points,peak) {
+  const counts=new Uint32Array(24);
+  return points.filter(p=>{
+    const sector=Math.floor((Math.atan2(p.y,p.x)/Math.PI+1)*12)%24;
+    return counts[sector]++ < (peak?46:15) || p.d<25;
+  });
+}
+
 async function candidates(scene) {
   const region =
-    scene.lat < -30 && scene.lon > 160
+    scene.lat >= -49 && scene.lat <= -33 && scene.lon >= 165
       ? "nz"
-      : scene.lat > 40 && scene.lat < 53 && scene.lon > -4 && scene.lon < 21
+      : scene.lat >= 42 && scene.lat <= 50.52 && scene.lon >= -.84 && scene.lon <= 17.72
         ? "eu"
         : null;
+  if(!region) {
+    try { return await world(scene); }
+    catch(error) { console.warn("Using town catalogue", error); }
+  }
   async function nearby(file, peak) {
     const response = await fetch(file);
     if (!response.ok) throw Error("Cannot load " + file);
@@ -86,9 +131,7 @@ async function candidates(scene) {
       if (d > (peak ? 183 : 85)) continue;
       points.push({ name, x, y, peak, rank, d });
     }
-    // Retain nearby minor summits as well as prominent distant landmarks.
-    const close = points.filter((p) => p.d < 25);
-    return [...new Set([...points.slice(0, peak ? 1100 : 350), ...close])];
+    return shortlist(points,peak);
   }
   const [peaks, towns] = await Promise.all([
     region ? nearby("peaks-" + region + ".json", true) : [],
@@ -141,6 +184,13 @@ export function layout(points, view, previous, exclusions) {
     choices.push({ p, x, y, priority, half, retained });
   }
   choices.sort((a, b) => b.priority - a.priority);
+  // Give one visible settlement a chance in mountain country. Keep the
+  // collision, occlusion and retention rules for both kinds of label.
+  const town = choices.find(item=>!item.p.peak);
+  if (town && town.p.score !== undefined) {
+    town.priority += 2.8;
+    choices.sort((a,b)=>b.priority-a.priority);
+  }
   const result = new Map();
   for (const item of choices) {
     const { x, y, p, half, retained } = item;

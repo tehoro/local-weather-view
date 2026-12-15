@@ -53,10 +53,18 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
  let pos=vec3f(v.delta.xy,v.delta.z+${eye.toFixed(7)}+s.screen.w);
  let sun=max(0.,dot(n,s.sun.xyz))*smoothstep(0.,.16,s.sun.z)*citySun(pos,n);
  let k=v.kind;
+ let courseWidth=fwidth(pos.z*1389.);
  let shade=fract(k*.618);
  var color=mix(vec3f(.43,.39,.34),vec3f(.82,.78,.69),shade);
  var reflection=vec3f(0.);
- if(k>=40.){
+ if(k>=49.){
+  let course=pos.z*1389.;
+  let seams=1.-smoothstep(.015,.11,fract(course));
+  color=vec3f(.75,.52,.29)*(1.-.18*seams*(1.-smoothstep(.15,.65,courseWidth)));
+  if(k==51.){color=vec3f(.96,.85,.65);}
+  if(k==52.){color=vec3f(.36,.17,.09);}
+  if(k>=53.){color=vec3f(.69,.46,.24)*(1.+.055*sin(pos.z*7300.));}
+ }else if(k>=40.){
   // Sky Tower concrete, anodised aluminium, glazing and mast.
   color=vec3f(.67,.65,.60);
   if(k==41. || k==42.){

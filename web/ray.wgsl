@@ -27,25 +27,35 @@ fn horizonRange()->f32 {
  let size=textureDimensions(distant);
  return select(17.8,select(75.,160.,size.y>size.x),size.x>1u);
 }
-fn regional(p:vec2f)->f32 {
+// Differencing filtered half floats on high terrain amplifies rounding into
+// contour bands. Interpolate in f32 for shading, keeping fast ray traversal.
+fn elevation(grid:texture_2d<f32>,uv:vec2f,accurate:bool)->f32 {
+ if(!accurate){return textureSampleLevel(grid,lin,uv,0.).x;}
+ let size=vec2f(textureDimensions(grid));
+ let p=uv*size-.5;
+ let f=fract(p);
+ let v=textureGather(0,grid,lin,(floor(p)+1.)/size);
+ return mix(mix(v.w,v.z,f.x),mix(v.x,v.y,f.x),f.y);
+}
+fn regionalSample(p:vec2f, accurate:bool)->f32 {
  let edge=max(abs(p.x),abs(p.y));
  if(edge>16. && textureDimensions(distant).x>1u){
   let size=vec2f(textureDimensions(distant));
   if(edge>70. && size.y>size.x){
-   let outer=textureSampleLevel(distant,lin,(p/.288+vec2f(640.5,1920.5))/size,0.).x;
+   let outer=elevation(distant,(p/.288+vec2f(640.5,1920.5))/size,accurate);
    if(edge>=75.){return outer;}
-   let inner=textureSampleLevel(distant,lin,(p/.12+640.5)/size,0.).x;
+   let inner=elevation(distant,(p/.12+640.5)/size,accurate);
    return mix(inner,outer,smoothstep(70.,75.,edge));
   }
-  let h=textureSampleLevel(distant,lin,(p/.12+640.5)/size,0.).x;
+  let h=elevation(distant,(p/.12+640.5)/size,accurate);
   if(edge>=18.){return h;}
-  let nearH=textureSampleLevel(alps,lin,(p/.018+1024.5)/2048.,0.).x;
+  let nearH=elevation(alps,(p/.018+1024.5)/2048.,accurate);
   return mix(nearH,h,smoothstep(16.,18.,edge));
  }
- return textureSampleLevel(alps,lin,(p/.018+1024.5)/2048.,0.).x;
+ return elevation(alps,(p/.018+1024.5)/2048.,accurate);
 }
-fn height(p:vec2f)->f32 {
- var v=regional(p);
+fn terrainSample(p:vec2f, accurate:bool)->f32 {
+ var v=regionalSample(p,accurate);
  let size=vec2f(textureDimensions(peak));
  let pos=p/spacing+vec2f(originX,originY);
  let edge=min(pos,size-1.-pos);
@@ -55,14 +65,17 @@ fn height(p:vec2f)->f32 {
    let margin=min(cell,1023.-cell);
    let m=min(margin.x,margin.y)*.002;
    if(m>0.){
-     let h=textureSampleLevel(moving,lin,(cell+.5)/1024.,0.).x+baseHeight;
+     let h=elevation(moving,(cell+.5)/1024.,accurate)+baseHeight;
      v=mix(v,h,smoothstep(0.,.15,m));
    }
  }
  if(a<0.){return v;}
- let h=textureSampleLevel(peak,lin,(pos+.5)/size,0.).x+baseHeight;
+ let h=elevation(peak,(pos+.5)/size,accurate)+baseHeight;
  return mix(v,h,smoothstep(0.,.15,a));
 }
+fn regional(p:vec2f)->f32 {return regionalSample(p,false);}
+fn height(p:vec2f)->f32 {return terrainSample(p,false);}
+fn relief(p:vec2f)->f32 {return terrainSample(p,true);}
 fn coverage(p:vec3f, field:texture_3d<f32>)->f32 {
  let layers=f32(textureDimensions(field).z);
  let uv=select((p.xy+32.5)/64.,(p.xy/3.+64.5)/129.,layers==7.);
@@ -316,9 +329,9 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
    // as the horizon on flat sea-level DEM samples, including near the eye.
    // Limit the mask to sea level so inland depressions retain their imagery.
    let shore=1.-smoothstep(.00015,.00065,abs(height(x)));
-   let delta=select(.009,.0027,x.x> -5. && x.x<10. && abs(x.y)<5.)+.051*smoothstep(16.,18.,max(abs(x.x),abs(x.y)));
+   let delta=mix(.005,.016,smoothstep(.25,2.,t))+.06*smoothstep(16.,18.,max(abs(x.x),abs(x.y)));
    let e=vec2f(delta,0.);
-   let n=normalize(vec3f(height(x-e)-height(x+e),height(x-e.yx)-height(x+e.yx),2.*delta));
+   let n=normalize(vec3f(relief(x-e)-relief(x+e),relief(x-e.yx)-relief(x+e.yx),2.*delta));
    surface=shore*smoothstep(.985,.9999,n.z);
    var bright=max(0.,dot(n,sun));
    var shade=0.;

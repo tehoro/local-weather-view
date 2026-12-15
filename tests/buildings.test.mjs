@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { district, nearby, mesh, skylineMesh, skyTower, harbourBridge, stream } from "../pages/buildings.js";
+import { giza, district, nearby, mesh, skylineMesh, skyTower, harbourBridge, stream } from "../pages/buildings.js";
 import { gzipSync } from "node:zlib";
 const area = {
   lat: -40.755,
@@ -136,4 +136,17 @@ test("Auckland Sky Tower replaces the same footprint in both detail levels", () 
   assert.deepEqual(skylineMesh(packed, tile, ground).vertices, model);
   assert.equal(mesh(tall, { ...tile, x: 100 }, ground).length, 30 * 4);
   assert.equal(mesh(tall, { ...tile, tower: undefined }, ground).length, 30 * 4);
+});
+
+test("Giza uses surrounding ground and the Sphinx faces east",()=>{
+  const v=giza({lat:29.97528,lon:31.1376},()=>25);
+  assert.equal(v.length%12,0);
+  assert.ok(v.every(Number.isFinite));
+  let summit=-Infinity, face=-Infinity;
+  for(let i=0;i<v.length;i+=4){
+    summit=Math.max(summit,v[i+2]);
+    if(v[i+3]===54)face=Math.max(face,v[i]);
+  }
+  assert.equal(summit,165.5);
+  assert.ok(face>17&&face<20);
 });

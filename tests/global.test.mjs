@@ -5,6 +5,7 @@ import { solar } from "../pages/weather.js";
 
 // Load the same browser time zone data as tools/pages.mjs.
 const code = readFileSync("pages/global.js","utf8")
+.replace('"./weather.js"',JSON.stringify(new URL("../pages/weather.js",import.meta.url).href))
 .replace('"./study.js"',JSON.stringify(new URL("../pages/study.js",import.meta.url).href))
 .replace('"./time.mjs"',JSON.stringify(new URL("../web/time.mjs",import.meta.url).href))
 .replace('"./terrain.js"',JSON.stringify(new URL("../pages/terrain.js",import.meta.url).href))
@@ -12,7 +13,7 @@ const code = readFileSync("pages/global.js","utf8")
   'import tzlookup from "./zones.js";',
   () => readFileSync("node_modules/tz-lookup/tz.js","utf8")
 );
-const { zone, midday, duration, coverGrid, fillCover, globalCover } = await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
+const { zone, midday, sunrise, duration, coverGrid, fillCover, globalCover } = await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
 
 test("Global midday uses the launch point and handles clock changes", () => {
   assert.equal(duration, 2160);
@@ -116,4 +117,15 @@ test("fixed offsets use UTC and never append an offset to local abbreviations", 
   assert.equal(localClock("Etc/GMT+7").zoneAt(instant), "UTC-7");
   assert.equal(localClock("Europe/Dublin").zoneAt(instant), "UTC");
   assert.equal(localClock("America/Phoenix").zoneAt(instant), "MST");
+});
+
+test("Global arrival follows the next rising sun, including across the date line",()=>{
+  const start=Date.parse("2026-12-15T08:00Z");
+  for (const [lat,lon] of [[40.37721,-105.52167],[29.975,31.137],[-17.7,179.97]]) {
+    const minute=sunrise(start,lat,lon);
+    const elevation=i=>solar(new Date(start+i*60000),lat,lon,0,1)[2];
+    assert.ok(minute>0&&minute<duration);
+    assert.ok(elevation(minute-1)<0&&elevation(minute)>=0);
+  }
+  for(const lat of [-83,83]) assert.equal(sunrise(start,lat,0),null);
 });
