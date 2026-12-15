@@ -243,6 +243,7 @@ fn seaDistance(h:f32, dz:f32)->f32 {
      if(q.z>4.8 || max(abs(q.x),abs(q.y))>horizonRange()){break;}
      if(q.z<height(q.xy)-.007){bright*=.025;break;}
     }
+    bright*=citySun(vec3f(hit.xy-eye.xy,height(hit.xy)),n);
     for(var k=.2;k<19.;k+=.48){shade+=cloud(hit+sun*k);}
    }
    seaLight=mix(bright*exp(-shade*10.),seaLight,smoothstep(.25,.7,t/horizonRange()));
@@ -289,7 +290,8 @@ fn seaDistance(h:f32, dz:f32)->f32 {
    if(city.w<0. && s.geo.z>0.){
     let roofPoint=eye+d*stop;
     let roof=photograph(roofPoint.xy,stop,vec3f(0.,0.,1.),snow(roofPoint),vec3f(.24));
-    let lighting=day*vec3f(.20,.28,.44)+light*max(0.,sun.z)*1.42;
+    let roofSun=citySun(vec3f(roofPoint.xy-eye.xy,roofPoint.z),vec3f(0.,0.,1.));
+    let lighting=day*vec3f(.20,.28,.44)+light*max(0.,sun.z)*1.42*roofSun;
     bg=mix(bg,roof*lighting,.76);
    }
   }

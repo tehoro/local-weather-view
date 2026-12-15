@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { district, nearby, mesh, stream } from "../pages/buildings.js";
+import { district, nearby, mesh, skylineMesh, stream } from "../pages/buildings.js";
 import { gzipSync } from "node:zlib";
 const area = {
   lat: -40.755,
@@ -58,4 +58,38 @@ test("stream unloads GPU buffers on travel and toggle", async (t) => {
   assert.equal(freed, 3);
   assert.equal(layer.loaded.size, 0);
   delete globalThis.GPUBufferUsage;
+});
+
+test("New York skyline and close tiles share geometry and façade codes", () => {
+  const tile = { x: 12, y: 44, scale: 0.98 };
+  const tower = house.slice();
+  tower[3] = 1350;
+  tower[4] = 0xabc0 | (3 << 2) | 1;
+  const data = Int16Array.of(-1, 2, tower.length, 0, ...tower, 3, -2, house.length, 0, ...house);
+  const { vertices, ranges } = skylineMesh(data, tile, () => 2);
+  assert.deepEqual(ranges, [
+    {key: "-1_2", first: 0, count: 30},
+    {key: "3_-2", first: 30, count: 30},
+  ]);
+  assert.deepEqual(vertices.slice(0, 120), mesh(tower, { x: -968, y: 2044, scale: .98 }, () => 2));
+  const bits = -vertices[3] - 1;
+  assert.equal(bits >>> 11, 0xabc);
+  assert.equal((bits >>> 9) & 3, 3);
+  assert.equal((bits >>> 7) & 3, 3);
+  assert.throws(() => skylineMesh(data.slice(0, -1), tile, () => 0));
+});
+
+test("New York retains the skyline above the near building ceiling", async (t) => {
+  const pack = Int16Array.of(0, 0, house.length, 0, ...house);
+  t.mock.method(globalThis, "fetch", async url => new Response(gzipSync(url.endsWith("skyline.bin") ? pack : house)));
+  globalThis.GPUBufferUsage = { VERTEX: 1, COPY_DST: 2 };
+  t.after(() => { delete globalThis.GPUBufferUsage; });
+  const dev = { createBuffer: () => ({ destroy() {} }), queue: { writeBuffer() {} } };
+  const layer = stream(dev, {...area, name: "nyc"}, area, () => 0, () => {}, () => {});
+  layer.follow(0, 0, 400, true);
+  await t.waitFor(() => assert.equal(layer.loaded.size, 3));
+  layer.follow(0, 0, 2500, true);
+  assert.deepEqual([...layer.loaded.keys()], ["skyline"]);
+  layer.follow(0, 0, 2500, false);
+  assert.equal(layer.loaded.size, 0);
 });

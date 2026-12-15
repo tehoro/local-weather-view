@@ -1640,7 +1640,37 @@ async function start() {
     typeof bundle === "undefined"
       ? await (await fetch("ray.wgsl")).text()
       : bundle.shader;
-  const module = dev.createShaderModule({ code });
+  // All three passes use the same sun projection. Coordinates are in km
+  // along/across the launch bearing, with z above mean sea level.
+  const shadowCode = `
+@group(0) @binding(18) var cityDepth:texture_depth_2d;
+@group(0) @binding(19) var cityCompare:sampler_comparison;
+fn sunClip(p:vec3f)->vec4f {
+ let light=s.sun.xyz;
+ let right=normalize(select(vec3f(-light.y,light.x,0.),vec3f(1.,0.,0.),length(light.xy)<.00001));
+ let up=cross(light,right);
+ // Snap the moving projection to whole texels so that flight does not
+ // make fixed shadows shimmer. Narrow the vertical span for low sun.
+ let span=vec2f(5.6,1.45+4.15*max(0.,light.z));
+ let origin=vec3f(dot(s.options.zw,s.geo.xy),dot(s.options.zw,vec2f(-s.geo.y,s.geo.x)),.34);
+ let grid=vec2f(dot(origin,right),dot(origin,up))*2048./span;
+ let q=p-vec3f(0.,0.,.34);
+ let uv=vec2f(dot(q,right),dot(q,up))/span+(grid-round(grid))/2048.;
+ return vec4f(2.*uv,.5-dot(q,light)/16.,1.);
+}
+fn citySun(p:vec3f,n:vec3f)->f32 {
+ if(s.sun.z<=0. || textureDimensions(cityDepth).x==1u){return 1.;}
+ // Offset the receiver along its normal, especially at grazing angles.
+ let bias=.00055+.0017*(1.-clamp(dot(n,s.sun.xyz),0.,1.));
+ let clip=sunClip(p+n*bias);
+ let edge=max(abs(clip.x),abs(clip.y));
+ if(edge>=1. || clip.z<=0. || clip.z>=1.){return 1.;}
+ let uv=clip.xy*vec2f(.5,-.5)+.5;
+ let visible=textureSampleCompareLevel(cityDepth,cityCompare,uv,clip.z-.00002);
+ return mix(visible,1.,smoothstep(.95,1.,edge));
+}
+`;
+  const module = dev.createShaderModule({ code: code + shadowCode });
   const errs = (await module.getCompilationInfo()).messages.filter(
     (m) => m.type === "error",
   );
@@ -1865,6 +1895,12 @@ async function start() {
       usage: GPUTextureUsage.TEXTURE_BINDING,
     })
     .createView();
+  const noShadow = dev.createTexture({
+    size: [1, 1], format: "depth24plus", usage: GPUTextureUsage.TEXTURE_BINDING,
+  }).createView();
+  const compare = dev.createSampler({
+    compare: "less-equal", minFilter: "linear", magFilter: "linear",
+  });
   let cityView = noCity;
   if (
     hosted &&
@@ -1876,7 +1912,7 @@ async function start() {
     $("cityOption").hidden = false;
     try {
       const { paris } = await import("./paris.js");
-      city = await paris(dev, buf, scene.eye / 1000);
+      city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
     } catch (e) {
@@ -1920,7 +1956,7 @@ async function start() {
           (!toggle.checked ? "" : failed ? " · Partial coverage" : pending ? " · Loading…" :
            !count ? (altitude > 1800 ? " · Above trial height" : " · Outside coverage") : "");
       });
-      city = await renderer(dev, buf, scene.eye / 1000, streamData.loaded, true);
+      city = await renderer(dev, buf, scene.eye / 1000, streamData.loaded, true, shadowCode, compare);
       blocks = streamData;
       cityCredit = attribution;
       cv.parentElement.append(badge);
@@ -1960,6 +1996,8 @@ async function start() {
         movingView,
         before,
         after,
+        cityView === noCity ? noShadow : city.shadow,
+        compare,
       ].map((resource, binding) => ({ binding, resource })),
     }));
   }
@@ -2048,7 +2086,7 @@ async function start() {
         altitude, $("buildings").checked, detail);
     }
     const surface =
-      city && (!blocks || blocks.loaded.size) && $("buildings").checked ? city(cmd, w, height) : noCity;
+      city && (!blocks || blocks.loaded.size) && $("buildings").checked ? city(cmd, w, height, light[2] > 0) : noCity;
     if (surface !== cityView) {
       left = null;
       cityView = surface;

@@ -1,6 +1,6 @@
 // IGN BD TOPO, December 2026. Rasterize the nearest city surface into
 // linear colour and ray distance. The weather pass integrates up to it.
-export async function paris(device, uniforms, eye) {
+export async function paris(device, uniforms, eye, shadowCode, compare) {
   const res = await fetch("./paris.bin");
   if (!res.ok) throw Error("Paris buildings unavailable");
   const bytes = await new Response(
@@ -16,17 +16,23 @@ export async function paris(device, uniforms, eye) {
     uniforms,
     eye,
     [{ buffer: vertices, count: bytes.byteLength / 8 }],
-    false,
+    false, shadowCode, compare,
   );
 }
 
 // The original Paris pack is in eighths of metres. Streamed meshes use
 // floating point metres relative to the launch with the same camera axes.
-export async function renderer(device, uniforms, eye, tiles, streamed) {
+export async function renderer(device, uniforms, eye, tiles, streamed, shadowCode, compare) {
   const module = device.createShaderModule({
     code: `
 struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,3>,options:vec4f}
 @group(0) @binding(0) var<uniform> s:Camera;
+${shadowCode}
+@vertex fn shadowVS(@location(0) point:${streamed ? "vec4f" : "vec4i"})->@builtin(position) vec4f {
+ let world=vec3f(point.xyz)*${streamed ? ".001" : ".000125"};
+ let en=world.xy-s.options.zw;
+ return sunClip(vec3f(dot(en,s.geo.xy),dot(en,vec2f(-s.geo.y,s.geo.x)),world.z));
+}
 struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @interpolate(flat) kind:f32 }
 @vertex fn vs(@location(0) point:${streamed ? "vec4f" : "vec4i"})->V{
  let world=vec3f(point.xyz)*${streamed ? ".001" : ".000125"};
@@ -44,10 +50,12 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
  var n=normalize(cross(dpdx(v.delta),dpdy(v.delta)));
  if(dot(n,v.delta)>0.){n=-n;}
  let day=.065+.935*smoothstep(-.105,.135,s.sun.z);
- let sun=max(0.,dot(n,s.sun.xyz))*smoothstep(0.,.16,s.sun.z);
+ let pos=vec3f(v.delta.xy,v.delta.z+${eye.toFixed(7)}+s.screen.w);
+ let sun=max(0.,dot(n,s.sun.xyz))*smoothstep(0.,.16,s.sun.z)*citySun(pos,n);
  let k=v.kind;
  let shade=fract(k*.618);
- var color=mix(vec3f(.43,.35,.26),vec3f(.82,.72,.58),shade);
+ var color=mix(vec3f(.43,.39,.34),vec3f(.82,.78,.69),shade);
+ var reflection=vec3f(0.);
  if(k>=20.){
   color=select(vec3f(.13,.086,.052),vec3f(.24,.17,.10),k>20.);
  }else if(k>=10.){
@@ -56,30 +64,71 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
   let z=v.delta.z+${eye.toFixed(7)}+s.screen.w;
   let axis=normalize(vec2f(n.y,-n.x));
   let line=dot(axis,v.delta.xy+vec2f(dot(s.options.zw,s.geo.xy),dot(s.options.zw,vec2f(-s.geo.y,s.geo.x))));
-  let win=abs(fract(vec2f(line,z)*vec2f(305.,310.))-.5);
-  let window=(1.-smoothstep(.16,.24,win.x))*(1.-smoothstep(.21,.33,win.y));
-  color*=1.-mix(.74*window,.19,smoothstep(.38,1.1,length(v.delta)));
+  // Paris uses its own nonnegative material codes.
+  let bits=u32(max(0.,-1.-k));
+  let seed=f32(bits&127u);
+  let tier=f32((bits>>7u)&3u);
+  let finish=(bits>>9u)&3u;
+  let rgb=bits>>11u;
+  let roll=fract(seed*.618034);
+  let tone=fract(seed*.39173);
+  let glass=finish==3u || (k<0. && finish==0u && rgb==0u && roll<.055+.18*tier);
+  let brick=finish==2u || (k<0. && finish==0u && rgb==0u && roll>.68+.075*tier);
+  if(k<0.){
+   color=mix(vec3f(.21,.215,.23),vec3f(.82,.81,.76),tone);
+   if(roll>.55){color*=vec3f(1.,.87,.69);}
+   if(brick){color=mix(vec3f(.21,.072,.053),vec3f(.58,.29,.17),tone);}
+   if(glass){color=mix(vec3f(.038,.068,.096),vec3f(.26,.44,.53),tone);}
+   if(rgb!=0u){
+    let srgb=vec3f(f32(rgb>>8u),f32((rgb>>4u)&15u),f32(rgb&15u))/15.;
+    color=clamp(srgb*srgb,vec3f(.028),vec3f(.88));
+   }
+  }
+  let win=abs(fract(vec2f(line,z)*vec2f(280.+100.*roll,258.+58.*tone))-.5);
+  let fade=smoothstep(.35,1.25,length(v.delta));
+  if(glass){
+   let pane=(1.-smoothstep(.40,.49,win.x))*(1.-smoothstep(.34,.47,win.y));
+   let facing=clamp(dot(n,-normalize(v.delta)),0.,1.);
+   let reflected=reflect(normalize(v.delta),n);
+   let sky=mix(vec3f(.061,.085,.12),vec3f(.34,.52,.74),smoothstep(-.25,.32,reflected.z));
+   let glint=pow(max(0.,dot(reflected,s.sun.xyz)),80.)*sun;
+   reflection=(day*sky*(.33+.54*pow(1.-facing,3.))+vec3f(.72,.62,.46)*glint)*mix(pane,.68,fade);
+   color*=mix(.48,1.,mix(pane,.68,fade));
+  }else{
+   let window=(1.-smoothstep(.14,.22,win.x))*(1.-smoothstep(.19,.31,win.y));
+   color*=1.-mix(.74*window,.17,fade);
+  }
  }
- return vec4f(color*(day*vec3f(.24,.28,.36)*(.66+.34*n.z)+sun*vec3f(.8,.68,.5)),length(v.delta)*select(1.,-1.,${streamed} && k>=10. && k<20.));
+ return vec4f(reflection+color*(day*vec3f(.24,.28,.36)*(.66+.34*n.z)+sun*vec3f(.8,.68,.5)),length(v.delta)*select(1.,-1.,${streamed} && k>=10. && k<20.));
 }`,
   });
+  const buffers = [{
+    arrayStride: streamed ? 16 : 8,
+    attributes: [{
+      shaderLocation: 0,
+      offset: 0,
+      format: streamed ? "float32x4" : "sint16x4",
+    }],
+  }];
+  const shadowPipe = await device.createRenderPipelineAsync({
+    layout: "auto",
+    vertex: { module, entryPoint: "shadowVS", buffers },
+    depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+  });
+  const shadowGroup = device.createBindGroup({
+    layout: shadowPipe.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: uniforms } }],
+  });
+  const shadow = device.createTexture({
+    size: [2048, 2048], format: "depth24plus",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  }).createView();
   const pipe = await device.createRenderPipelineAsync({
     layout: "auto",
     vertex: {
       module,
       entryPoint: "vs",
-      buffers: [
-        {
-          arrayStride: streamed ? 16 : 8,
-          attributes: [
-            {
-              shaderLocation: 0,
-              offset: 0,
-              format: streamed ? "float32x4" : "sint16x4",
-            },
-          ],
-        },
-      ],
+      buffers,
     },
     fragment: {
       module,
@@ -94,10 +143,40 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
   });
   const group = device.createBindGroup({
     layout: pipe.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniforms } }],
+    entries: [
+      { binding: 0, resource: { buffer: uniforms } },
+      { binding: 18, resource: shadow },
+      { binding: 19, resource: compare },
+    ],
   });
   let depth, texture, view;
-  return (cmd, w, h) => {
+  function draw(pass, pipe, bindings) {
+    pass.setPipeline(pipe);
+    pass.setBindGroup(0, bindings);
+    for (const { buffer, count, ranges } of tiles.values()) {
+      pass.setVertexBuffer(0, buffer);
+      let start = 0;
+      if (ranges) {
+        for (const part of ranges) {
+          if (!tiles.has(part.key)) continue;
+          if (part.first > start) pass.draw(part.first-start, 1, start);
+          start = part.first + part.count;
+        }
+      }
+      if (start < count) pass.draw(count-start, 1, start);
+    }
+    pass.end();
+  }
+  function render(cmd, w, h, daylight) {
+    if (daylight) {
+      const pass = cmd.beginRenderPass({
+        colorAttachments: [],
+        depthStencilAttachment: {
+          view: shadow, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store",
+        },
+      });
+      draw(pass, shadowPipe, shadowGroup);
+    }
     if (texture?.width !== w || texture?.height !== h) {
       texture?.destroy();
       depth?.destroy();
@@ -126,13 +205,8 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
         depthStoreOp: "discard",
       },
     });
-    pass.setPipeline(pipe);
-    pass.setBindGroup(0, group);
-    for (const { buffer, count } of tiles.values()) {
-      pass.setVertexBuffer(0, buffer);
-      pass.draw(count);
-    }
-    pass.end();
+    draw(pass, pipe, group);
     return view;
-  };
+  }
+  return Object.assign(render, { shadow });
 }

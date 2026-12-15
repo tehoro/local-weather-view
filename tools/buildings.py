@@ -29,7 +29,7 @@ out.mkdir(exist_ok=True)
 
 
 def extract(name, lat, lon, radius):
-    path = cache / (name + ".parquet")
+    path = cache / (name + "-colors.parquet")
     if not path.exists():
         index = cache / "index.parquet"
         if not index.exists():
@@ -52,7 +52,7 @@ def extract(name, lat, lon, radius):
         table = pq.read_table(
             files,
             filesystem=fs.S3FileSystem(anonymous=True, region="us-west-2"),
-            columns=["geometry", "height", "num_floors", "class", "subtype", "bbox"],
+            columns=["geometry", "height", "num_floors", "class", "subtype", "bbox", "facade_color", "facade_material"],
             filters=(x >= lon - dx) & (x < lon + dx) & (y >= lat - dy) & (y < lat + dy),
         )
         pq.write_table(table, path)
@@ -75,6 +75,41 @@ def height(row, area, name):
     if name in ("geneva", "nyc"):
         return (12 if area > 250 else 6.5), 0
     return 3.8, 0
+
+
+def wall(row):
+    # Bits 0..1 of the tile attribute retain the height source, 2..3
+    # classify the wall finish and 4..15 store RGB444 (0 = unspecified).
+    material = row["facade_material"]
+    finish = {"brick": 2, "glass": 3}.get(material, int(bool(material)))
+    color = (row["facade_color"] or "").lstrip("#")
+    if len(color) == 6:
+        color = color[::2]
+    try:
+        rgb = max(1, int(color, 16)) if len(color) == 3 else 0
+    except ValueError:
+        rgb = 0
+    return (rgb << 4) | (finish << 2)
+
+
+def skyline(folder, keys):
+    # Each section is an existing tile with only the taller footprints.
+    output = bytearray()
+    for key in sorted(keys):
+        data = gzip.decompress((folder / (key + ".bin")).read_bytes())
+        i = 0
+        section = bytearray()
+        while i < len(data):
+            rings, n, indices, decimetres, _ = struct.unpack_from("<5H", data, i)
+            end = i + 2 * (5 + rings + 2 * n + indices)
+            if decimetres >= 220:
+                section.extend(data[i:end])
+            i = end
+        if section:
+            x, y = map(int, key.split("_"))
+            output.extend(struct.pack("<hhI", x, y, len(section) // 2))
+            output.extend(section)
+    (folder / "skyline.bin").write_bytes(gzip.compress(output, mtime=0))
 
 
 def build(name, lat, lon, radius):
@@ -108,7 +143,7 @@ def build(name, lat, lon, radius):
                 # Little-endian header, ring ends, decimetre vertices, roof indices.
                 data.extend(
                     struct.pack(
-                        "<5H", len(ends), len(xy), len(triangles), round(h * 10), source
+                        "<5H", len(ends), len(xy), len(triangles), round(h * 10), source | wall(row)
                     )
                 )
                 for array in (ends, xy, triangles):
@@ -117,6 +152,8 @@ def build(name, lat, lon, radius):
     folder.mkdir(exist_ok=True)
     for tile, data in tiles.items():
         (folder / (tile + ".bin")).write_bytes(gzip.compress(data, mtime=0))
+    if name == "nyc":
+        skyline(folder, tiles)
     print(name, len(tiles), stats, flush=True)
     return dict(name=name, lat=lat, lon=lon, radius=radius, tiles=sorted(tiles))
 

@@ -77,7 +77,11 @@ export function mesh(data, tile, ground) {
     }
     const top = Math.max(sum / n + height, high + Math.min(1.5, height * 0.4));
     const bottom = low - 3;
-    const shade = Math.abs(data[xy] + data[xy + 1]) % 7;
+    // Identical seed for skyline and detailed meshes. Negative kinds encode
+    // facade RGB, material, height class and seed exactly in a float32.
+    const seed = (data[xy]*31 + data[xy+1]*17 + data[i+3]*13) & 127;
+    const tier = height >= 100 ? 3 : height >= 50 ? 2 : height >= 22 ? 1 : 0;
+    const shade = -1 - (((data[i+4] & 65535) >>> 2)*512 + tier*128 + seed);
     function vertex(k, z, kind) {
       out[offset++] = x(k);
       out[offset++] = y(k);
@@ -98,10 +102,33 @@ export function mesh(data, tile, ground) {
       }
       a = end;
     }
-    for (let k = 0; k < indices; k++) vertex(data[roof + k], top, 10 + shade);
+    for (let k = 0; k < indices; k++) vertex(data[roof + k], top, 10 + seed % 7);
     i = roof + indices;
   }
   return out;
+}
+
+// A single skyline buffer spans the survey. Skip whole ranges when a
+// detailed replacement arrives, and restore them as soon as it leaves.
+export function skylineMesh(data, tile, ground) {
+  const ranges = [], parts = [];
+  let count = 0;
+  for (let i = 0; i < data.length;) {
+    const x = data[i], y = data[i+1];
+    const words = (data[i+2] & 65535) + (data[i+3] & 65535) * 65536;
+    i += 4;
+    if (!words || i + words > data.length) throw Error("Invalid skyline section");
+    const part = mesh(data.subarray(i, i+words), {
+      x: tile.x + x * 1000 * tile.scale, y: tile.y + y * 1000, scale: tile.scale,
+    }, ground);
+    parts.push(part);
+    ranges.push({ key: x+"_"+y, first: count, count: part.length/4 });
+    count += part.length/4;
+    i += words;
+  }
+  const vertices = new Float32Array(count*4);
+  parts.forEach((part, i) => vertices.set(part, ranges[i].first*4));
+  return { vertices, ranges };
 }
 
 export function stream(device, area, scene, ground, redraw, status) {
@@ -113,7 +140,8 @@ export function stream(device, area, scene, ground, redraw, status) {
     epoch = 0,
     terrainVersion = 0;
   function upload(tile, data) {
-    const vertices = mesh(data, tile, ground);
+    const { vertices, ranges } = tile.key === "skyline"
+      ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
     const buffer = device.createBuffer({
       size: vertices.byteLength,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -123,6 +151,7 @@ export function stream(device, area, scene, ground, redraw, status) {
     loaded.set(tile.key, {
       buffer,
       count: vertices.length / 4,
+      ranges,
       data,
       tile,
       terrainVersion,
@@ -179,14 +208,24 @@ export function stream(device, area, scene, ground, redraw, status) {
     loaded,
     follow(east, north, height, enabled, detail) {
       const active = enabled && height <= 1800;
+      const skyline = enabled && area.name === "nyc" && height <= 10000;
       if (
         last &&
-        last.active === active &&
+        last.active === active && last.skyline === skyline &&
         last.detail === detail &&
         Math.hypot(east - last.east, north - last.north) < 150
       )
         return;
       const tiles = active ? nearby(area, scene, east, north, height) : [];
+      if (skyline) {
+        const cos = Math.cos(scene.lat * rad);
+        tiles.unshift({
+          key: "skyline",
+          x: (area.lon - scene.lon) * 111320 * cos,
+          y: (area.lat - scene.lat) * 111160,
+          scale: cos / Math.cos(area.lat * rad),
+        });
+      }
       const wanted = new Set(tiles.map((t) => t.key));
       for (const [key, ctl] of pending) if (!wanted.has(key)) ctl.abort();
       if (last?.detail !== detail) terrainVersion++;
@@ -196,9 +235,9 @@ export function stream(device, area, scene, ground, redraw, status) {
         if (!wanted.has(key)) {
           entry.buffer.destroy();
           loaded.delete(key);
-        } else if (entry.terrainVersion !== terrainVersion) refresh.push(entry);
+        } else if (!entry.ranges && entry.terrainVersion !== terrainVersion) refresh.push(entry);
       }
-      last = { east, north, active, detail, tiles };
+      last = { east, north, active, skyline, detail, tiles };
       // Spread re-grounding work over frames when flight terrain changes.
       function adjust() {
         if (epoch !== version || !refresh.length) return;
