@@ -156,7 +156,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
     base:land.base,eye:land.base+4,modelHeights:[],patch:land.patch,
     streamTerrain:(publish,unavailable)=>streamTerrain({...p,detail},publish,unavailable),preparedTerrain:!!land.preset,
   };
-  $("eye").textContent=land.base+4+" m";
+  $("eye").textContent=Math.round(land.base+4)+" m";
   document.querySelector("header .muted").textContent="Global · "+(detail?"Detailed terrain":"Regional terrain");
   // The renderer binds a single empty volume throughout playback.
   Object.assign(globalThis,{viewerAdapter:adapter,sun:[light(p.step)],weather:[[0,0,0,0,0]],snow:[[]],

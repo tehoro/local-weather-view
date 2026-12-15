@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   flightDelta,
+  encodeDetail,
   flightGround,
   flightPosition,
   surfaceOffset,
@@ -42,4 +43,15 @@ test("terrain fallback, streamed ground, and the original patch follow the same 
   assert.equal(z(-925, extra), 375);
   assert.equal(z(-700, extra), 250);
   assert.equal(z(-4000, extra), 100);
+});
+
+test("Grand Canyon slopes retain fractions on both sides of launch altitude", () => {
+  // Four neighbouring Mapterhorn samples at the South Rim.
+  const samples = new Float32Array([2097.8125, 2097.875, 2097.9375, 2098]);
+  const base = 2097.86767578125;
+  const bits = encodeDetail(samples, base);
+  for (const col of [0, 0.5, 0.99]) {
+    const actual = base + flightGround(bits, { col, row: 0.5, width: 2 });
+    assert.ok(Math.abs(actual - (2097.875 + col / 16)) < 0.0001);
+  }
 });

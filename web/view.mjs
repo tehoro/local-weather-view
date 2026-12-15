@@ -216,6 +216,26 @@ export function flightDelta(angle, right, forward) {
   ];
 }
 
+// Convert metres and cloud samples to positive IEEE half floats.
+const halfFloat = new Float32Array(1),
+  halfWord = new Uint32Array(halfFloat.buffer);
+export function half(v) {
+  if (v < 0.00006103515625) return Math.round(v * 16777216);
+  halfFloat[0] = v;
+  return ((halfWord[0] + 4096) >>> 13) - 114688;
+}
+
+// The initial patch and streamed tiles must use the same origin and scale.
+// Subtract the launch elevation before encoding, so sub-metre slopes survive.
+export function encodeDetail(samples, base) {
+  const bits = new Uint16Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i] - base;
+    bits[i] = half(Math.abs(v) / 1000) | (v < 0 ? 32768 : 0);
+  }
+  return bits;
+}
+
 // Match the GPU's filtered r16float elevation, including Zermatt's finer centre.
 export function flightGround(bits, { col, row, width }) {
   const i = Math.floor(row) * width + Math.floor(col);

@@ -3,6 +3,7 @@ import { movie, movieSize } from "./movie.js";
 import { meteogram, windFrom, speedText, tempText, unit } from "./meteogram.js";
 import {
   surfaceOffset,
+  half, encodeDetail,
   surfaceCell,
   particleField,
   sampleParticles,
@@ -1699,21 +1700,19 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     );
     return t.createView();
   }
-  // Convert metres and cloud samples to positive IEEE half floats.
-  const f = new Float32Array(1),
-    u = new Uint32Array(f.buffer);
-  function half(v) {
-    if (v < 0.00006103515625) return Math.round(v * 16777216);
-    f[0] = v;
-    return ((u[0] + 4096) >>> 13) - 114688;
-  }
   const relative = Uint16Array.from({ length: 65536 }, (_, i) => {
     const v = (i << 16) >> 16;
     return half(Math.abs(v) / 1000) | (v < 0 ? 32768 : 0);
   });
   const heights = Uint16Array.from({ length: 9001 }, (_, i) => half(i / 1000));
   async function land(name, w, height) {
-    const delta = new Int16Array(await raw(name)),
+    const source = await raw(name);
+    if (name === "peak" && source instanceof Float32Array) {
+      groundBits = encodeDetail(source, scene.base);
+      if (drone) moveEye(flight.x, flight.y);
+      return texture(groundBits, w, height);
+    }
+    const delta = new Int16Array(source),
       bits = new Uint16Array(delta.buffer);
     for (let i = 0; i < bits.length;) {
       let z = 0;
@@ -1760,9 +1759,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (drone) {
     followTerrain = scene.streamTerrain(
       ({ patch, bits }) => {
-        const encoded = new Uint16Array(bits.buffer);
-        for (let i = 0; i < bits.length; i++)
-          encoded[i] = relative[(bits[i] - scene.base) & 65535];
+        const encoded = encodeDetail(bits, scene.base);
         q.writeTexture(
           { texture: moving },
           encoded,

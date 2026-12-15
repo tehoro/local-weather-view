@@ -423,7 +423,7 @@ async function start() {
         : "Regional terrain (detail unavailable)") +
     (land.far ? "" : " · Distant terrain unavailable") +
     (air.partial ? " · Partial model coverage" : "");
-  document.getElementById("eye").textContent = land.base + 4 + " m";
+  document.getElementById("eye").textContent = Math.round(land.base + 4) + " m";
   Object.assign(globalThis, {
     sun: air.sun,
     swath: air.swath,

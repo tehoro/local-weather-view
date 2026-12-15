@@ -146,7 +146,9 @@ async function raster(p, z, patch, progress) {
   if (error) throw error;
   const sample = (xx, yy) =>
     data.get((xx >> 9) * 65536 + (yy >> 9))[(yy & 511) * 512 + (xx & 511)];
-  const out = new Int16Array(width * height);
+  // Whole metres create false contour lines on the two-metre grid.
+  // Keep these samples fractional until conversion to camera-relative GPU heights.
+  const out = dx < .01 ? new Float32Array(width * height) : new Int16Array(width * height);
   for (let i = 0; i < height; i++) {
     const v = (i - y) * dx;
     for (let j = 0; j < width; j++) {
@@ -160,7 +162,8 @@ async function raster(p, z, patch, progress) {
       const h =
         (1 - fy) * ((1 - fx) * sample(ix, iy) + fx * sample(ix + 1, iy)) +
         fy * ((1 - fx) * sample(ix, iy + 1) + fx * sample(ix + 1, iy + 1));
-      out[i * width + j] = Math.round(Math.min(9000, Math.max(0, h)));
+      const metres = Math.min(9000, Math.max(0, h));
+      out[i * width + j] = dx < .01 ? metres : Math.round(metres);
     }
   }
   return out;
@@ -258,7 +261,7 @@ async function nearby(p, progress) {
   const pitch = Math.max(3, Math.min(48, horizon - 5));
   return {
     alps: deltas(coarse, 2048),
-    peak: deltas(fine, patch.width, base),
+    peak: detail ? fine : deltas(fine, patch.width, base),
     patch,
     base,
     pitch,
