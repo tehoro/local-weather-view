@@ -215,7 +215,9 @@ fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool,h:f32)->vec3f {
 // Project the terrain intersection back into the north-up SWISSIMAGE mosaics.
 // Correct Mercator scale with latitude and feather the boundaries of each layer.
 fn retention(normal:vec3f)->f32 {
- return .23+.77*smoothstep(.22,.78,normal.z);
+ // A DEM slope averages over shelves and gullies. Retain more snow on
+ // broken faces around 45–65 degrees, tapering back to rock on cliffs.
+ return .23+.77*smoothstep(.14,.68,normal.z);
 }
 // A separate lake mask supplies water where photographs fade or are
 // unavailable. Lake colour follows the same lighting as surrounding land.
@@ -257,9 +259,13 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  // vegetation affect the simulated snow overlay only.
  let luma=dot(rgb,vec3f(.25,.65,.10));
  let green=smoothstep(.005,.075,rgb.g-.5*(rgb.r+rgb.b));
- let forest=(1.-smoothstep(.16,.39,luma))*(.5+.5*green);
+ // Dark summer imagery can be shaded rock. On steep faces rely more
+ // on greenness for trees and let the current sky supply the shading.
+ let steep=1.-smoothstep(.60,.91,normal.z);
+ let forest=(1.-smoothstep(.16,.39,luma))*mix(.5+.5*green,green,steep);
  let base=vec3f(.004)+.72*pow(rgb,vec3f(1.65));
- let snowLight=(.31+.69*smoothstep(.08,.64,luma))*(1.-.63*forest);
+ let snowFloor=mix(.31,.77,steep);
+ let snowLight=mix(snowFloor,1.,smoothstep(.08,.64,luma))*(1.-.63*forest);
  let whitened=vec3f(.89,.94,.98)*snowLight;
  let snowMix=clamp(cover,0.,1.)*retention(normal)*(.96-.38*forest);
  return mix(original,mix(base,whitened,snowMix),weight);
