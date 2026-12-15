@@ -18,7 +18,7 @@ const localAbbreviations = {
   "Western European Summer Time": "WEST",
   "Eastern European Standard Time": "EET",
   "Eastern European Summer Time": "EEST",
-  "Greenwich Mean Time": "UTC",
+  "Greenwich Mean Time": "GMT",
   "Irish Standard Time": "IST",
   "British Summer Time": "BST",
   "Coordinated Universal Time": "UTC",
@@ -95,14 +95,24 @@ export function localClock(timeZone, locale = "en-GB") {
     timeZone,
     timeZoneName: "long",
   });
+  // A named region can use GMT locally. Keep UTC for the reference
+  // clock and for fixed offsets, even when Intl calls them GMT.
+  const zone = long.resolvedOptions().timeZone;
+  const reference = /^(?:UTC|GMT|Etc\/)/.test(zone);
+  const british = /^Europe\/(London|Guernsey|Jersey|Isle_of_Man)$/.test(zone);
   const part = (fmt, instant) =>
     fmt.formatToParts(instant).find((p) => p.type === "timeZoneName").value;
   function zoneAt(t) {
     const instant = new Date(t);
     const full = part(long, instant);
     if (names.has(full)) return names.get(full);
-    // Some browsers report GMT+00:00 for British and Irish winter time.
-    let name = /^GMT(?:[+−-]00?:00)?$/.test(full) ? "UTC" : localAbbreviations[full];
+    let name = localAbbreviations[full];
+    // Some browsers return numeric designations even for named zones.
+    if (/^GMT(?:[+−-]00?(?::00)?)?$/.test(full)) name = "GMT";
+    if (/^GMT\+0?1(?::00)?$/.test(full)) {
+      if (british) name = "BST";
+      if (zone === "Europe/Dublin") name = "IST";
+    }
     if (!name) {
       for (const lang of [
         "en-GB",
@@ -119,13 +129,14 @@ export function localClock(timeZone, locale = "en-GB") {
           instant,
         );
         if (/^[A-Z]{2,6}$/.test(short)) {
-          name = short === "GMT" ? "UTC" : short;
+          name = short;
           break;
         }
       }
     }
     // Preserve fractional offsets when only a numeric designation exists.
     name ||= full.replace(/^GMT/, "UTC").replace(/^UTC([+−-])0?(\d+):00$/, "UTC$1$2");
+    if (reference && name === "GMT") name = "UTC";
     names.set(full, name);
     return name;
   }

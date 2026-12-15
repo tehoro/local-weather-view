@@ -89,7 +89,7 @@ test("viewpoint time labels distinguish Arizona, Nevada and seasonal local time"
     [36.17, -115.14, "04:00 PST", "05:00 PDT"],
     [39.74, -104.99, "05:00 MST", "06:00 MDT"],
     [40.71, -74.01, "07:00 EST", "08:00 EDT"],
-    [51.51, -0.1, "12:00 UTC", "13:00 BST"],
+    [51.51, -0.1, "12:00 GMT", "13:00 BST"],
     [46.2, 6.15, "13:00 CET", "14:00 CEST"],
     [-36.85, 174.764, "01:00 NZDT", "00:00 NZST"],
     [-43.95, -176.55, "01:45 CHADT", "00:45 CHAST"],
@@ -106,6 +106,11 @@ test("viewpoint time labels distinguish Arizona, Nevada and seasonal local time"
 });
 
 test("the repeated hour retains its separate daylight and standard names", () => {
+  const london = localClock("Europe/London");
+  assert.match(london.option("2026-10-25T00:30Z"), /01:30 BST$/);
+  assert.match(london.option("2026-10-25T01:30Z"), /01:30 GMT$/);
+  assert.match(london.option("2026-03-29T00:59Z"), /00:59 GMT$/);
+  assert.match(london.option("2026-03-29T01:00Z"), /02:00 BST$/);
   const {option} = localClock("America/New_York");
   assert.match(option("2026-11-01T05:30Z"), /01:30 EDT$/);
   assert.match(option("2026-11-01T06:30Z"), /01:30 EST$/);
@@ -115,7 +120,9 @@ test("the repeated hour retains its separate daylight and standard names", () =>
 test("fixed offsets use UTC and never append an offset to local abbreviations", () => {
   const instant = Date.UTC(2026, 0, 15, 12);
   assert.equal(localClock("Etc/GMT+7").zoneAt(instant), "UTC-7");
-  assert.equal(localClock("Europe/Dublin").zoneAt(instant), "UTC");
+  assert.equal(localClock("UTC").zoneAt(instant), "UTC");
+  assert.equal(localClock("Etc/GMT").zoneAt(instant), "UTC");
+  assert.equal(localClock("Europe/Dublin").zoneAt(instant), "GMT");
   assert.equal(localClock("America/Phoenix").zoneAt(instant), "MST");
 });
 
