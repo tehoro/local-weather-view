@@ -102,8 +102,9 @@ export async function wrf(p, m, a, b, bins, halves) {
     for (let id = 0; id < count; id++) {
       const e = (((grid[count + id] - p.lon + 540) % 360) - 180) * scale,
         v = (grid[id] - p.lat) * 111.16;
-      const x = e * a + v * b,
-        y = -e * b + v * a;
+      // Keep the launch projection so the overlap samples identical columns.
+      const x = e * a + v * b - (p.center?.x ?? 0) / 1000,
+        y = -e * b + v * a - (p.center?.y ?? 0) / 1000;
       if (Math.max(Math.abs(x), Math.abs(y)) > 32 + 1.5 * km) continue;
       const col = id % nx,
         row = Math.floor(id / nx),

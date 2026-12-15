@@ -1,13 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  flightDelta,
+  flightDelta, weatherTarget, weatherDistance, forecastRadius, surfaceCell,
   encodeDetail,
   flightGround,
   flightPosition,
   photoPlace,
   surfaceOffset,
 } from "../web/view.mjs";
+
+test("rolling WRF leaves overlap in both directions and respects native coverage", () => {
+  const home = {x:0,y:0};
+  assert.equal(weatherTarget({x:13999,y:0},home),null);
+  const north = weatherTarget({x:14050,y:-350},home);
+  assert.deepEqual(north,{x:14000,y:0});
+  const edge = {x:forecastRadius*1000,y:0};
+  assert.equal(weatherDistance(edge,north),14000);
+  const next = weatherTarget(edge,north);
+  assert.deepEqual(weatherTarget(north,next),north);
+  assert.deepEqual(weatherTarget(home,north),home);
+  const beyond = {x:31000,y:-500};
+  for (const km of [1,5]) {
+    const cell = {x:next.x/1000+3,y:0};
+    assert.equal(surfaceCell([cell],beyond,km),cell);
+    assert.equal(surfaceCell([cell],{...beyond,x:40000},km),null);
+  }
+});
 
 test("flight axes follow heading and ignore pitch", () => {
   assert.deepEqual(flightDelta(0, 20, 100), [100, -20]);

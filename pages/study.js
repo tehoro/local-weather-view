@@ -164,6 +164,9 @@ function validate(meta, files) {
   check(
     Number.isSafeInteger(meta.start) && meta.start > 0 && meta.start < 8e15,
   );
+  if (meta.center !== undefined)
+    check(model === "wrf" && ["x","y"].every(k =>
+      Number.isInteger(meta.center?.[k]) && Math.abs(meta.center[k]) <= 144000));
   check(files.has("preview.jpg"));
   check(
     ["now", "six", "all"].includes(meta.mode) &&
@@ -503,6 +506,7 @@ export function studyControls(scene, readCamera, preview) {
       model: scene.model,
       mode,
       camera,
+      center: scene.center,
       start,
       settings: { ...prefs, show, drone, pace: $("pace").value, hold: $("hold").value },
       visible,

@@ -275,16 +275,17 @@ export function pilotControls({
     const edge = move(delta, $("hold").value === "agl");
     // A slow download can exhaust the overlap. Keep Cruise armed while
     // paused without accumulating distance, and honour Brake immediately.
-    if (edge === "loading" && cruise && (!waitingSince || now-waitingSince < 30000)) {
+    const waiting = edge === "forecast" ? "forecast" : edge === "loading" ? "terrain" : null;
+    if (waiting && cruise && (!waitingSince || now-waitingSince < 30000)) {
       waitingSince ||= now;
-      $("flightSpeed").textContent = "Loading terrain…";
+      $("flightSpeed").textContent = "Loading " + waiting + "…";
       handle = requestAnimationFrame(step);
       return;
     }
     waitingSince = 0;
     if (edge) {
       brake();
-      feedback((edge === "loading" ? "Terrain unavailable" : edge) + " · Hovering");
+      feedback((waiting ? "Unable to load " + waiting : edge) + " · Hovering");
       return;
     }
     display(speed);

@@ -126,4 +126,7 @@ Cine, Normal and Explore start at 5, 20 and 100 m/s respectively. Hold a movemen
 
 The viewer starts loading the next regional terrain grid 8 km from the current grid centre on either axis. Each shift is a multiple of 9 km, aligned to the 18 m elevation samples. The original viewpoint remains the reference for Home, shared links and weather. If loading falls behind, Cruise waits at the last safe point for up to 30 seconds before braking.
 
-With both horizon bands available, Global flight extends 144 km along either launch axis. With only the inner band it extends 54 km. Regional forecasts allow 28 km to keep the drone inside the weather volume. With neither horizon band the original 16 km limit applies. Flight does not expand building surveys or forecast coverage.
+With both horizon bands available, Global flight extends 144 km along either launch axis. With only the inner band it extends 54 km. Live WRF 1 km and 5 km flights have the same terrain limits and stop at the edge of the selected model. ICON forecasts retain the 28 km limit. With neither horizon band the original 16 km limit applies. Flight does not expand building surveys or forecast coverage.
+
+
+On live WRF flights, the next weather volume starts loading after 14 km along either axis from the current centre. If the drone reaches 28 km before it is ready, Cruise waits up to 30 seconds and resumes when the forecast arrives. The forecast run and selected time carry across. When the timeline is paused, full forecast preloading resumes three seconds after you stop moving. Case studies stay within the saved weather volume.

@@ -295,6 +295,16 @@ export function surfaceCell(cells, flight, km) {
 
 // Keep the two precipitation channels across the forecast flight area.
 export const forecastRadius = 28;
+// Distances in metres on the same axes as the launch DEM. Integer km
+// translations preserve the 1 km sample lattice across overlapping volumes.
+export function weatherDistance(pos, center) {
+  return Math.max(Math.abs(pos.x-center.x), Math.abs(pos.y-center.y));
+}
+export function weatherTarget(pos, center) {
+  if (weatherDistance(pos,center) < 14000) return null;
+  const snap = n => Math.round(n/1000)*1000 || 0;
+  return {x:snap(pos.x), y:snap(pos.y)};
+}
 const side = 2 * forecastRadius + 1;
 // The same log encoding and vertical coordinates are used by ray.wgsl.
 const densityTable = Float32Array.from(

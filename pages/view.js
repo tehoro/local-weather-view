@@ -8,13 +8,15 @@ import "./shell.js";
 const sources = {};
 let study;
 function forecastLoader(p, manifest, run, model) {
-  const source = sources[model] = {manifest};
+  const source = {manifest};
+  if (!p.center) sources[model] = source;
   const worker = new Worker("./forecast-worker.js", { type: "module" });
   if (study) worker.postMessage({files:study.files});
   const pending = new Map();
   let failure;
+  let buffer;
   if (manifest.km)
-    globalThis.wrfBuffer = {
+    buffer = {
       interval: manifest.interval,
       loaded: new Set(),
       fetch(chunk) {
@@ -31,8 +33,8 @@ function forecastLoader(p, manifest, run, model) {
     };
   worker.onmessage = ({ data: { step, result, error, packed } }) => {
     if (packed) {
-      globalThis.wrfBuffer.loaded = new Set(packed);
-      globalThis.wrfBuffer.changed?.();
+      buffer.loaded = new Set(packed);
+      buffer.changed?.();
       return;
     }
     if (result?.fieldSizes) source.sizes=result.fieldSizes;
@@ -47,14 +49,14 @@ function forecastLoader(p, manifest, run, model) {
     pending.clear();
   };
   let sequence = 0;
-  globalThis.readWRFSurface = (surface) =>
+  const readSurface = (surface) =>
     new Promise((resolve, reject) => {
       if (failure) return reject(failure);
       const id = "surface" + sequence++;
       pending.set(id, { resolve, reject });
       worker.postMessage({ surface, id, manifest });
     });
-  return (step, indexSurface = false) =>
+  const load = (step, indexSurface = false) =>
     new Promise((resolve, reject) => {
       if (failure) return reject(failure);
       pending.set(step, { resolve, reject });
@@ -64,6 +66,20 @@ function forecastLoader(p, manifest, run, model) {
         time: new Date(+run + step * (manifest.minutes || 60) * 60000),
       });
     });
+  load.activate = () => {
+    sources[model] = source;
+    globalThis.loadForecast = load;
+    globalThis.readWRFSurface = readSurface;
+    globalThis.wrfBuffer = buffer;
+    return buffer;
+  };
+  load.dispose = () => {
+    worker.terminate();
+    failure = Error("Forecast area replaced");
+    for (const task of pending.values()) task.reject(failure);
+    pending.clear();
+  };
+  return load;
 }
 import { terrain, streamTerrain } from "./terrain.js";
 const status = (text) => (document.querySelector("#msg").textContent = text);
@@ -322,7 +338,8 @@ async function start() {
       ? "Loading nearby WRF columns…"
       : "Reading nearby " + label + " columns…",
   );
-  globalThis.loadForecast = forecastLoader(p, manifest, run,nz?"wrf":eu?"icon-eu":"icon-ch1");
+  const center = study?.meta.center;
+  forecastLoader(center ? {...p,center} : p, manifest, run,nz?"wrf":eu?"icon-eu":"icon-ch1").activate();
   const air = await globalThis.loadForecast(p.step, true);
   async function surfaceAt(cell, m = manifest) {
     if (nz) return trimSeries(await globalThis.readWRFSurface(cell));
@@ -380,6 +397,8 @@ async function start() {
   globalThis.localPack = {
     id: "pages",
     models,
+    center,
+    nextWRF: nz && !study ? center => forecastLoader({...p,center},manifest,run,"wrf") : null,
     driftOffset:offset,
     windProfile,
     surfaceAt,

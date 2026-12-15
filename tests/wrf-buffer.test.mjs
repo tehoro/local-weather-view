@@ -122,3 +122,26 @@ test("ICON prepares both smooth intervals before play and can preload the whole 
   assert.equal(frames.size, 15);
   assert.ok(frames.has(5) && frames.has(19));
 });
+
+test("a shifted WRF volume reads new tiles in the original flight projection", async t => {
+  const { wrf } = await import("../pages/wrf.js?shifted");
+  const m = { nx:2, ny:1, size:1, km:1, interval:1, steps:[0], base:"https://example.org/" };
+  globalThis.self = { postMessage() {} };
+  t.after(() => delete globalThis.self);
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async url => {
+    requests.push(url);
+    const bytes = url.endsWith("grid.bin")
+      ? new Float32Array([-41, -41 + 42/111.16, 175, 175, 10, 450])
+      : Buffer.alloc(url.includes("s-") ? 40 : 245);
+    return new Response(gzipSync(bytes));
+  });
+  const bins = new Map();
+  await wrf({lat:-41,lon:175,step:0,center:{x:42000,y:0}},m,0,1,bins,new Float32Array(65536));
+  const [point] = [...bins.values()].flat();
+  assert.equal(point.key,"1_0");
+  assert.ok(Math.abs(point.x)<.001);
+  assert.equal(point.y,0);
+  assert.equal(point.z,450);
+  assert.deepEqual(requests.map(url=>new URL(url).pathname),["/grid.bin","/s-1_0.bin","/0-1_0.bin"]);
+});

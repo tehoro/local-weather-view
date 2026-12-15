@@ -326,8 +326,8 @@ export async function atmosphere(p, manifest, time) {
     locations: p.indexSurface
       ? local.map((c, slot) => ({
           slot,
-          x: c.x,
-          y: c.y,
+          x: c.x + (p.center?.x ?? 0) / 1000,
+          y: c.y + (p.center?.y ?? 0) / 1000,
           z: c.z,
           tile: nz ? c.key : c.name,
           index: c.i,

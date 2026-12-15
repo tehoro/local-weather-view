@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f, forecast:vec4f }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -75,9 +75,13 @@ fn terrainSample(p:vec2f, accurate:bool)->f32 {
 fn regional(p:vec2f)->f32 {return regionalSample(p,false);}
 fn height(p:vec2f)->f32 {return terrainSample(p,false);}
 fn relief(p:vec2f)->f32 {return terrainSample(p,true);}
+fn weatherEdge(p:vec3f)->f32{
+ let d=abs(p.xy-s.forecast.xy);
+ return max(d.x,d.y);
+}
 fn coverage(p:vec3f, field:texture_3d<f32>)->f32 {
  let layers=f32(textureDimensions(field).z);
- let uv=select((p.xy+32.5)/64.,(p.xy/3.+64.5)/129.,layers==7.);
+ let uv=select((p.xy-s.forecast.xy+32.5)/64.,(p.xy/3.+64.5)/129.,layers==7.);
  let base=textureSampleLevel(field,lin,vec3f(uv,.5/layers),0.).x;
  let line=textureSampleLevel(field,lin,vec3f(uv,1.5/layers),0.).x;
  let w=textureSampleLevel(field,lin,vec3f(uv,2.5/layers),0.).x;
@@ -122,7 +126,7 @@ fn cloudLight(z:f32,original:vec3f)->vec3f{
 }
 fn coordinates(p:vec3f)->vec3f{
  let z=min(p.z,8.)*10.+max(0.,p.z-8.)*5.;
- return vec3f((p.xy+32.5)/64.,(z+.5)/121.);
+ return vec3f((p.xy-s.forecast.xy+32.5)/64.,(z+.5)/121.);
 }
 // Rainwater content in g/m³. Extinction in km^-1 using the
 // Stoelinga and Warner (1999) rain parameterisation.
@@ -182,7 +186,7 @@ fn skylight(hit:vec3f,direct:f32)->vec3f{
  if(exposure==0.){return base;}
  var overcast=0.;
  if(s.sun.w>0.){
-  let edge=max(abs(hit.x),abs(hit.y));
+  let edge=weatherEdge(hit);
   var cloudWater=0.;
   for(var i=0;i<18;i++){
    let k=f32(i);
@@ -370,7 +374,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   for(var i=0;i<12;i++){
    let k=f32(i);
    let p=hit+s.moon.xyz*(.15+.36*k+.075*k*k);
-   if(p.z>16. || max(abs(p.x),abs(p.y))>31.5){break;}
+   if(p.z>16. || weatherEdge(p)>31.5){break;}
    strength*=exp(-cloud(p)*(.36+.15*k));
   }
  }
@@ -441,10 +445,10 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
     }
     bright*=citySun(vec3f(hit.xy-eye.xy,height(hit.xy)),n);
     // Do not project the last forecast cell over distant ranges.
-    if(max(abs(hit.x),abs(hit.y))<51.){
+    if(weatherEdge(hit)<51.){
      for(var k=.2;k<19.;k+=.48){
       let sample=hit+sun*k;
-      if(max(abs(sample.x),abs(sample.y))<31.5){shade+=cloud(sample);}
+      if(weatherEdge(sample)<31.5){shade+=cloud(sample);}
      }
     }
    }
@@ -561,7 +565,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   let spacing=min(.185,min(.009+dist*.027,.029+dist*.007));
   let step=min(stop-dist,spacing*select(1.,2.3,low));
   let p=eye+d*(dist+step*jitter);
-  if(p.z>16. || (s.sun.w>0. && max(abs(p.x),abs(p.y))>31.5)){break;}
+  if(p.z>16. || (s.sun.w>0. && weatherEdge(p)>31.5)){break;}
   let sampleAir=volume(p);let q=sampleAir.x;
   var ext=0.;var scatter=vec3f(0.);
   if(q>.00001){
@@ -586,7 +590,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
     if(!low && sun.z>.02 && depth<6.){
      for(var k=max(6.,(7.5-p.z)/sun.z);k<29.;k+=1.75){
       let a=p+sun*k;
-      if(a.z>16. || max(abs(a.x),abs(a.y))>31.){break;}
+      if(a.z>16. || weatherEdge(a)>31.){break;}
       depth+=cloud(a)*12.*(1.-grazing)*smoothstep(7.5,8.5,a.z);
      }
     }
@@ -595,7 +599,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
     if(grazing>0. && depth<6. && direct.x>.001){
      for(var k=6.;k<29.;k+=3.5){
       let a=p+sun*k;
-      if(a.z>16. || max(abs(a.x),abs(a.y))>31.){break;}
+      if(a.z>16. || weatherEdge(a)>31.){break;}
       if(a.z<4.9){clearance=min(clearance,ridgeClearance(a));}
       depth+=cloud(a)*3.5*grazing;
      }

@@ -51,7 +51,7 @@ fn sight(@builtin(global_invocation_id) id:vec3u) {
    // Allow for DEM rounding at the summit and subpixel ridgelines.
    if(gap < -.002-allowance*t){depth=100.;break;}
    let step=min(distance-t,min(.2,.008+t*.006));
-   if(s.sun.w>0. && t<30. && p.z<16. && max(abs(p.x),abs(p.y))<31.5){
+   if(s.sun.w>0. && t<30. && p.z<16. && weatherEdge(p)<31.5){
      let samplePoint=p+.5*step*dir;
      let q=volume(samplePoint).x;
      if(q>.00001){
