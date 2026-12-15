@@ -100,6 +100,7 @@ let flight = flightPosition(
 const region = {x:0, y:0, limit:16000};
 let followRegion, resetRegion, studyHome;
 const launchCenter = {x:0,y:0};
+const cellKm = scene.km || scene.spacingKm || 1;
 let weatherCenter = scene.center ?? launchCenter, weatherStop;
 
 let regionalBits,
@@ -133,7 +134,7 @@ function flightMode() {
 function moveEye(x, y, holdMSL = false) {
   // During sustained travel prioritise the current weather over downloading
   // every hour of a section we will leave in seconds.
-  if (ready && scene.nextWRF && (x !== flight.x || y !== flight.y)) {
+  if (ready && scene.nextForecast && (x !== flight.x || y !== flight.y)) {
     clearTimeout(settle);
     settle = setTimeout(() => {
       settle = null;
@@ -141,12 +142,12 @@ function moveEye(x, y, holdMSL = false) {
     }, 3000);
   }
   weatherStop = null;
-  if (ready && scene.km && (x !== flight.x || y !== flight.y)) {
+  if (ready && (scene.nextForecast || scene.km || scene.center) && (x !== flight.x || y !== flight.y)) {
     const pos = flightPosition(scene.patch,x,y,region);
     if (weatherDistance(pos,weatherCenter) > forecastRadius*1000)
-      weatherStop = scene.nextWRF ? "forecast" : "Edge of saved forecast";
-    else if (!surfaceCell(scene.locations,pos,scene.km))
-      weatherStop = "Edge of WRF " + scene.km + " km coverage";
+      weatherStop = scene.nextForecast ? "forecast" : "Edge of saved forecast";
+    else if (!surfaceCell(scene.locations,pos,cellKm))
+      weatherStop = !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
     if (weatherStop) {
       followWeather();
       return;
@@ -162,7 +163,7 @@ function moveEye(x, y, holdMSL = false) {
   if (hosted) followSurface();
   followTerrain?.(flight);
   followRegion?.();
-  if (ready && scene.nextWRF) followWeather();
+  if (ready && scene.nextForecast) followWeather();
 }
 function flyBy(right, forward) {
   const [dx, dy] = flightDelta((home - az) * deg, right, forward);
@@ -953,14 +954,14 @@ function stopPlay(reset = false) {
 // builds the next volume. Only commit complete, still relevant results.
 let preparing, retryWeather = 0;
 async function followWeather(destination) {
-  if (!scene.nextWRF || busy || loadingHour || seeking !== null) return false;
+  if (!scene.nextForecast || busy || loadingHour || seeking !== null) return false;
   if (!destination && (preparing || performance.now() < retryWeather)) return false;
   const center = destination ? weatherTarget(destination,launchCenter) ?? launchCenter
                              : weatherTarget(flight,weatherCenter);
   if (!center || !weatherDistance(center,weatherCenter)) return true;
   preparing?.dispose();
-  const load = preparing = scene.nextWRF(center);
-  const area = {load,frames:new Map(),pending:new Map(),wind:point=>point.windProfile};
+  const load = preparing = scene.nextForecast(center);
+  const area = {load,frames:new Map(),pending:new Map(),wind:point=>scene.forecastWind(point,center)};
   try {
     for (;;) {
       const step = current();
@@ -971,19 +972,20 @@ async function followWeather(destination) {
       if (step !== current() || (elapsed && !next && step < lastHour)) continue;
       if (!destination && weatherDistance(flight,center) >= weatherDistance(flight,weatherCenter))
         return false;
-      if (!surfaceCell(area.locations,destination ?? flight,scene.km)) return false;
+      if (!surfaceCell(area.locations,destination ?? flight,cellKm)) return false;
       const resume = playing;
       generation++;
       playing = false;
-      const refresh = wrfBuffer.changed;
-      wrfBuffer.changed = null;
+      const refresh = wrfBuffer?.changed;
+      if (wrfBuffer) wrfBuffer.changed = null;
       globalThis.loadForecast.dispose();
       wrfBuffer = load.activate();
-      wrfBuffer.changed = refresh;
+      if (wrfBuffer) wrfBuffer.changed = refresh;
       refresh?.();
       preparing = null;
       weatherCenter = scene.center = center;
       frames = area.frames;
+      showIconBuffer?.();
       pendingFrames = area.pending;
       scene.locations = area.locations;
       scene.windProfile = area.windProfile;
@@ -1001,7 +1003,7 @@ async function followWeather(destination) {
     }
   } catch (error) {
     if (preparing === load) {
-      console.warn("WRF area unavailable",error);
+      console.warn("Forecast area unavailable",error);
       retryWeather = performance.now()+3000;
     }
     return false;
@@ -1336,7 +1338,7 @@ $("prev").onclick = () => hour(h - 1);
 $("next").onclick = () => hour(h + 1);
 $("reset").onclick = async () => {
   if (!busy) {
-    if (scene.nextWRF) {
+    if (scene.nextForecast) {
       pilot?.brake();
       preparing?.dispose();
       preparing = null;
@@ -1482,7 +1484,7 @@ if (drone) {
       if ((dx || dy) && weatherStop) return weatherStop;
       if (!(dx || dy) || !flight.edge) return false;
       if (Math.max(Math.abs(flight.x),Math.abs(flight.y)) >= region.limit)
-        return scene.global || scene.nextWRF ? "Edge of mapped area" : "Edge of forecast area";
+        return scene.global || scene.nextForecast ? "Edge of mapped area" : "Edge of forecast area";
       return "loading";
     },
   });
@@ -1932,8 +1934,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (drone && globalThis.localData?.far) {
     const { regionalLoader, nextRegion } = await import("./terrain.js");
     const load = regionalLoader(scene);
-    // The DEM and live WRF volumes roll independently on the launch projection.
-    region.limit = scene.global || scene.nextWRF || scene.center
+    // The DEM and live forecast volumes roll independently on the launch projection.
+    region.limit = scene.global || scene.nextForecast || scene.center
       ? (globalThis.localData.far.byteLength > 1280*1280*2 ? 144000 : 54000)
       : forecastRadius * 1000;
     function install(center, samples, fallback = launchBits) {
@@ -1957,7 +1959,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       }
     }
     if (scene.study?.meta.center) {
-      if (!surfaceCell(scene.locations,flight,scene.km))
+      if (!surfaceCell(scene.locations,flight,cellKm))
         throw Error("Saved terrain unavailable for this forecast area.");
       studyHome = flight;
       const {x,y} = region, savedBits = regionalBits;
@@ -2325,7 +2327,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         console.warn(error);
       });
     }
-    if (scene.nextWRF && weatherTarget(flight,launchCenter) &&
+    if (scene.nextForecast && weatherTarget(flight,launchCenter) &&
         !await followWeather(flight)) {
       resetRegion?.();
       moveEye(0,0);
@@ -2493,7 +2495,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   document.body.classList.add("rendered");
   animate = makeFlakes(dev, fmt);
   ready = true;
-  if (scene.nextWRF) followWeather();
+  if (scene.nextForecast) followWeather();
   if ($("snapshot")) $("snapshot").disabled = false;
   if (scene.webcam) {
     const start = Date.parse(scene.run) + first*stepMs;

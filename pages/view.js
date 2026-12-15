@@ -341,18 +341,21 @@ async function start() {
   const center = study?.meta.center;
   forecastLoader(center ? {...p,center} : p, manifest, run,nz?"wrf":eu?"icon-eu":"icon-ch1").activate();
   const air = await globalThis.loadForecast(p.step, true);
-  async function surfaceAt(cell, m = manifest) {
-    if (nz) return trimSeries(await globalThis.readWRFSurface(cell));
+  function locationAt(cell) {
     const angle = (p.bearing * Math.PI) / 180;
     const a = Math.sin(angle),
       b = Math.cos(angle);
-    const location = {
+    return {
       lat: p.lat + (cell.x * b + cell.y * a) / 111.16,
       lon:
         p.lon +
         (cell.x * a - cell.y * b) /
           (111.32 * Math.cos((p.lat * Math.PI) / 180)),
     };
+  }
+  async function surfaceAt(cell, m = manifest) {
+    if (nz) return trimSeries(await globalThis.readWRFSurface(cell));
+    const location = locationAt(cell);
     const [rows, windProfile] = await Promise.all([
       pointSeries(cell, m),
       cloudWind(cell, location, m).catch(() => null),
@@ -365,12 +368,15 @@ async function start() {
     return {rows:rows.slice(offset,end), heights:heights?.slice(offset,end),
       windProfile:windProfile && [...windProfile.slice(0,3),...windProfile.slice(3+6*offset,3+6*end)]};
   }
+  function forecastWind(point, origin) {
+    if (nz) return point.windProfile;
+    const location = origin ? locationAt({x:origin.x/1000,y:origin.y/1000}) : p;
+    return cloudWind(point, location, manifest).catch(() => null);
+  }
   status("Building the terrain…");
   const [land, windProfile] = await Promise.all([
     terrain(p, status),
-    nz
-      ? air.point.windProfile
-      : cloudWind(air.point, p, manifest).catch(() => null),
+    forecastWind(air.point, center),
   ]);
   const detail = land.detail;
   const models =
@@ -402,7 +408,10 @@ async function start() {
     id: "pages",
     models,
     center,
-    nextWRF: nz && !study ? center => forecastLoader({...p,center},manifest,run,"wrf") : null,
+    forecastWind,
+    nextForecast: !study && !pair && !eu
+      ? center => forecastLoader({...p,center},manifest,run,nz ? "wrf" : "icon-ch1")
+      : null,
     driftOffset:offset,
     windProfile,
     surfaceAt,

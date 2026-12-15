@@ -68,13 +68,18 @@ export async function atmosphere(p, manifest, time) {
   const km = manifest.km || manifest.spacingKm || 1,
     nz = !!manifest.km;
   const degrees = manifest.tileDegrees ?? 1;
+  // Select tiles around the moving volume, keeping the launch projection
+  // fixed so that overlapping samples stay on the same lattice.
+  const dx = (p.center?.x ?? 0) / 1000, dy = (p.center?.y ?? 0) / 1000;
+  const tileLon = lon + (dx * a - dy * b) / scale;
+  const tileLat = lat + (dx * b + dy * a) / 111.16;
   const tiles = (manifest.tiles || []).filter((name) => {
     const [x, y] = name.split("_").map(Number);
     return (
-      x <= lon + reach / scale &&
-      x + degrees >= lon - reach / scale &&
-      y <= lat + reach / 111 &&
-      y + degrees >= lat - reach / 111
+      x <= tileLon + reach / scale &&
+      x + degrees >= tileLon - reach / scale &&
+      y <= tileLat + reach / 111 &&
+      y + degrees >= tileLat - reach / 111
     );
   });
   const bins = new Map();
@@ -111,8 +116,8 @@ export async function atmosphere(p, manifest, time) {
         for (let i = 0; i < n; i++) {
           const e = (coords[i + n] - lon) * scale,
             v = (coords[i] - lat) * 111.16,
-            x = e * a + v * b,
-            y = -e * b + v * a;
+            x = e * a + v * b - dx,
+            y = -e * b + v * a - dy;
           if (Math.abs(x) > extent || Math.abs(y) > extent) continue;
           const key = Math.floor(x / km) * 100 + Math.floor(y / km);
           if (!bins.has(key)) bins.set(key, []);
@@ -326,8 +331,8 @@ export async function atmosphere(p, manifest, time) {
     locations: p.indexSurface
       ? local.map((c, slot) => ({
           slot,
-          x: c.x + (p.center?.x ?? 0) / 1000,
-          y: c.y + (p.center?.y ?? 0) / 1000,
+          x: c.x + dx,
+          y: c.y + dy,
           z: c.z,
           tile: nz ? c.key : c.name,
           index: c.i,

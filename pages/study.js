@@ -165,7 +165,7 @@ function validate(meta, files) {
     Number.isSafeInteger(meta.start) && meta.start > 0 && meta.start < 8e15,
   );
   if (meta.center !== undefined)
-    check(model === "wrf" && ["x","y"].every(k =>
+    check(["wrf","icon-ch1"].includes(model) && ["x","y"].every(k =>
       Number.isInteger(meta.center?.[k]) && Math.abs(meta.center[k]) <= 144000));
   check(files.has("preview.jpg"));
   check(
