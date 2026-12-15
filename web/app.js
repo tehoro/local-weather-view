@@ -27,6 +27,7 @@ const $ = (id) => document.getElementById(id),
 let city = null, blocks = null, cityCredit = "IGN BD TOPO® Dec 2026";
 let movieDelta = null,
   captureFrame = null,
+  lakeCredit = "",
   movieCredit = "",
   movieURL;
 let animate = () => {},
@@ -208,6 +209,14 @@ function showAltitude(rescale = true) {
   $("heightReadout").textContent = Math.round(altitude) + " m";
   if ($("eye")) $("eye").textContent = cameraMSL() + " m";
 }
+function showLinzCredit() {
+  const badge = $("linzCredit");
+  if (!badge) return;
+  const photographs = photo && movieCredit.startsWith("© LINZ");
+  badge.hidden = !photographs && !lakeCredit;
+  badge.querySelector("span").hidden = !photographs;
+  badge.querySelector("small").hidden = !lakeCredit;
+}
 if (camera) {
   $("trial").hidden = false;
   $("photo").checked = photo;
@@ -218,8 +227,7 @@ if (camera) {
   $("photo").onchange = () => {
     photo = $("photo").checked;
     if ($("aerialCredit")) $("aerialCredit").hidden = !photo || !movieCredit;
-    if ($("linzCredit"))
-      $("linzCredit").hidden = !photo || !movieCredit.startsWith("© LINZ");
+    showLinzCredit();
     if (photo) loadPhoto?.();
     else controller?.abort();
     update();
@@ -1789,7 +1797,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         credit.style.cssText =
           "position:absolute;bottom:4px;right:6px;background:#091923df;color:white;padding:3px 7px;font-size:12px;border-radius:5px;z-index:2";
         credit.innerHTML =
-          '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/linz-copyright">© LINZ CC BY 4.0</a> © <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a>';
+          '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/linz-copyright">© LINZ CC BY 4.0</a><small hidden> · Topo50 lakes (adapted)</small><span> © <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a></span>';
         cv.parentElement.append(credit);
       } else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
       else if (hosted || module.inSwitzerland(scene)) {
@@ -1814,9 +1822,10 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       : grindelwald || scene.imagery === "LINZ"
         ? 2048
         : 1536;
+  const nzLakes = scene.imagery === "Basemaps";
   const aerial = dev.createTexture({
     label: "Aerial imagery",
-    size: imagery ? [size, size, 3] : [1, 1, 1],
+    size: imagery ? [size, size, nzLakes ? 4 : 3] : [1, 1, 1],
     format: "rgba8unorm",
     mipLevelCount: imagery ? 5 : 1,
     usage:
@@ -1824,6 +1833,17 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.COPY_DST |
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
+  if (nzLakes) {
+    import("./lakes.js")
+      .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
+      .then(loaded => {
+        if (!loaded) return;
+        lakeCredit = "Lake outlines adapted from LINZ Topo50 CC BY 4.0";
+        showLinzCredit();
+        update();
+      })
+      .catch(error => console.warn("Lake outlines unavailable", error));
+  }
   const photoView = aerial.createView({ dimension: "2d-array" });
   const lin = dev.createSampler({
       magFilter: "linear",
@@ -2319,12 +2339,12 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
               credit = labels.join(" · ");
               badge.hidden = !photo || !credit;
             }
+            movieCredit = credit;
             if (scene.imagery === "Basemaps") {
-              $("linzCredit").hidden = !photo;
+              showLinzCredit();
               $("eox").hidden = true;
             }
             usingFallback = false;
-            movieCredit = credit;
             maps = layers;
             note.textContent =
               credit +
@@ -2367,13 +2387,13 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
               (layers, i, survey) => {
                 usingFallback = true;
                 maps = layers;
-                $("linzCredit").hidden = true;
                 $("eox").hidden = false;
                 credit = movieCredit =
                   (survey
                     ? "Otago 2023–24 aerial imagery © Otago Regional Council via LINZ · CC BY 4.0 · "
                     : "") +
                   "EOxCloudless by EOX IT Services GmbH · modified Copernicus Sentinel data 2016 · CC BY 4.0";
+                showLinzCredit();
                 update();
               },
               signal,
@@ -2775,6 +2795,7 @@ function viewCredits() {
       (scene.preparedTerrain
         ? " · ©swisstopo / COP-DEM"
         : " · Terrain © Mapterhorn") +
+      (lakeCredit ? " · " + lakeCredit : "") +
       (photo && movieCredit ? "  ·  " + movieCredit : "") +
       (city && $("buildings").checked ? " · " + cityCredit : "") +
       ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026" : "")

@@ -185,6 +185,16 @@ fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool,h:f32)->vec3f {
 fn retention(normal:vec3f)->f32 {
  return .23+.77*smoothstep(.22,.78,normal.z);
 }
+// A separate lake mask supplies water where photographs fade or are
+// unavailable. Lake colour follows the same lighting as surrounding land.
+fn lakeCoverage(p:vec2f)->f32 {
+ if(textureNumLayers(aerial)<4u){return 0.;}
+ let edge=max(abs(p.x),abs(p.y));
+ if(edge<2.99){return textureSampleLevel(aerial,lin,.5+p/6.,3,0.).r;}
+ if(edge<19.95){return textureSampleLevel(aerial,lin,.5+p/40.,3,0.).g;}
+ if(edge<79.8){return textureSampleLevel(aerial,lin,.5+p/160.,3,0.).b;}
+ return textureSampleLevel(aerial,lin,.5+p/360.,3,0.).a;
+}
 fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let east=dot(p,vec2f(s.geo.x,-s.geo.y));
  let north=dot(p,vec2f(s.geo.y,s.geo.x));
@@ -355,7 +365,14 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
    let rock=mix(vec3f(.066,.078,.062),vec3f(.22,.20,.18),smoothstep(2.,2.6,hit.z+rough*.25));
    let cover=snow(hit);
    var albedo=mix(rock*(.88+.63*rough),vec3f(.86,.91,.94)*(.93+.12*rough),.92*cover*retention(n));
-   if(s.geo.z>0.){albedo=photograph(x,stop,n,cover,albedo);}
+   let lake=lakeCoverage(x);
+   let lakeColour=vec3f(.015,.055,.088);
+   albedo=mix(albedo,lakeColour,lake);
+   if(s.geo.z>0.){
+     let photographed=photograph(x,stop,n,cover*(1.-lake),albedo);
+     // Retain nearby boats and shoreline detail, soften distant tile seams.
+     albedo=mix(photographed,albedo,lake*.85*smoothstep(.6,2.3,stop));
+   }
    bg=albedo*(day*vec3f(.18,.26,.41)*(.38+.72*n.z)+light*bright*exp(-shade*10.)*1.42);
    break;
   }
