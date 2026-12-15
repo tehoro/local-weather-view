@@ -83,6 +83,7 @@ let altitude =
   Number.isSafeInteger(Math.round(requestedHeight))
     ? Math.round(requestedHeight)
     : 4;
+let showHaze = !hosted || params.get("haze") !== "0";
 let photo = camera && params.get("photo") !== "0",
   maps = null,
   controller,
@@ -301,6 +302,8 @@ function viewLink(step, minute = 0) {
     if (activeModel.model === "icon-eu") url.searchParams.set("icon", "eu");
     else url.searchParams.delete("icon");
   }
+  if (showHaze) url.searchParams.delete("haze");
+  else url.searchParams.set("haze", "0");
   if (minute) url.searchParams.set("minute", minute);
   else url.searchParams.delete("minute");
   for (const [key, value] of Object.entries({
@@ -470,7 +473,7 @@ function sync() {
   $("bearing").textContent = az.toFixed(1) + "°";
   $("zoom").value = fov;
   $("fov").textContent = Math.round(fov) + "°";
-  globalThis.viewerUI?.sky(show);
+  globalThis.viewerUI?.sky(show, showHaze);
   $("clouds").textContent = show ? "Hide clouds" : "Show clouds";
   $("snow").textContent =
     "Nearest model cells · Snow cover and depth · " +
@@ -1210,7 +1213,15 @@ $("reset").onclick = () => {
     update();
   }
 };
-if (hosted)
+if (hosted) {
+  $("hazeSwitch").onclick = () => {
+    if (busy || !ready) return;
+    showHaze = !showHaze;
+    update();
+    $("hazeSwitch").blur();
+    globalThis.viewerUI.feedback(showHaze ? "Haze on" : "Haze off");
+    history.replaceState(null, "", viewLink(current(), Math.floor(fraction() * intervalMinutes + 1e-8)));
+  };
   $("skySwitch").onclick = () => {
     if (busy || !ready) return;
     $("clouds").click();
@@ -1219,6 +1230,7 @@ if (hosted)
       show ? "Forecast weather" : "Clear sky · Weather readings retained",
     );
   };
+}
 $("clouds").onclick = () => {
   if (!busy) {
     show = !show;
@@ -1485,6 +1497,7 @@ globalThis.viewerUI?.init(
           "flyY",
           "fov",
           "photo",
+          "haze",
           "buildings",
         ].includes(key),
       ),
@@ -2177,7 +2190,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         detail ? (512 - detail.patch.y) * 0.002 : 100,
         ...spray,
         ...(aerosol ? [aerosol.ground,aerosol.scale,aerosol.tau[1]/aerosol.scale,1,
-          ...sunlight((scene.base+groundOffset+altitude)/1000,mu,aerosol),0] : Array(8).fill(0)),
+          ...sunlight((scene.base+groundOffset+altitude)/1000,mu,aerosol)] : Array(7).fill(0)),
+        +!showHaze,
       ]),
     );
     const cmd = dev.createCommandEncoder();

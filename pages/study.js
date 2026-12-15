@@ -109,7 +109,7 @@ function check(ok) {
   if (!ok) throw Error("Invalid or incomplete .lwv case study.");
 }
 const allowed =
-  "lat lon axis step minute height flyX flyY bearing pitch fov photo buildings".split(
+  "lat lon axis step minute height flyX flyY bearing pitch fov photo haze buildings".split(
     " ",
   );
 export function cameraParams(url) {

@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32 }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -435,7 +435,7 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
  let haze=sky(d,day,warm,true,.055);
  // Keep the forecast march within its original 30 km volume. Beyond it
  // attenuate distant terrain with clear-air haze only.
- if(stop>airEnd){
+ if(stop>airEnd && s.hideHaze==0.){
   let meanZ=eye.z+d.z*(airEnd+stop)*.5;
   var density=hazeExt(meanZ,warm);
   if(surface>0. || hitTerrain){
@@ -457,8 +457,10 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
    let distantHaze=sky(d,day,warm,true,0.);
    bg=mix(bg,distantHaze,surface*.9*smoothstep(.35,1.,stop/max(.001,limb))*smoothstep(30.,85.,stop));
   }
-  stop=airEnd;
  }
+ // Keep the weather volume bounded even with clear-air scattering off.
+ stop=min(stop,airEnd);
+ if(s.hideHaze>0. && s.sun.w==0.){stop=0.;}
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
  // Sample the entire interval. Restricting jitter to the middle third
  // leaves coherent gaps where shallow cloud crosses the view ray.
@@ -514,13 +516,15 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
       +direct*mix(1.,clearance,grazing)*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
    }
   }
-  let fog=hazeExt(p.z,warm);
+  let fog=select(hazeExt(p.z,warm),0.,s.hideHaze>0.);
   // Approximate scattering by falling snow in g/m3, integrated over distance in km.
   let snowExt=sampleAir.y*s.screen.z*3.0;
   let snowLight=day*vec3f(.37,.43,.52)+light*.18;
   let rainExt=rainExtinction(p);
   let rainLight=day*vec3f(.24,.29,.35)+light*.12;
   let total=ext+fog+snowExt+rainExt;
+  // Without haze a cloud-free sample has no extinction.
+  if(total<=0.){dist+=step;continue;}
   cloudPath+=(ext+snowExt+rainExt)*step;
   let op=1.-exp(-total*step);
   col+=tr*op*(ext*scatter+fog*haze+snowExt*snowLight+rainExt*rainLight)/total;

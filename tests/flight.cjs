@@ -88,7 +88,17 @@ const { chromium } = require("playwright-core"),
     assert.equal(+(await state()).get("flyX"), 0);
     await p.click("#fly");
     assert(await p.isVisible("#pilot"));
+    const haze = () => p.getAttribute("#hazeSwitch", "aria-pressed");
+    assert.equal(await haze(), "true");
+    await p.tap("#hazeSwitch");
+    assert.equal(await haze(), "false");
+    assert.equal((await state()).get("haze"), "0");
+    assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "true");
     await p.click("#skySwitch");
+    assert.equal(await haze(), "false");
+    await p.click("#hazeSwitch");
+    assert.equal(await haze(), "true");
+    assert.equal((await state()).has("haze"), false);
     assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "false");
     await p.waitForFunction(() => document.querySelector("#flakes").hidden);
     const hold = async (key, ms = 650) => {

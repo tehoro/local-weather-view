@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id);
 const path = {
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
   cloud: "M6 19a5 5 0 1 1 1-10 6 6 0 0 1 11.8 1A4.5 4.5 0 0 1 18 19Z",
+  haze: "M3 9h18M6 13h12M3 17h18M8 9a4 4 0 0 1 8 0",
   tag: "M3 4h9l10 10-8 8L3 11z M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
   drone:
     "M8 10h8v5H8z M8 11H4V7m12 4h4V7M1 6h6m10 0h6M10 15l-2 4m6-4 2 4M12 12.5h.1",
@@ -48,6 +49,7 @@ intro.id = "top";
 intro.innerHTML =
   '<div id="titleBlock"><strong id="placeTitle">Local Weather View</strong><span id="model"></span></div>' +
   button("skySwitch", "cloud", "Clouds and precipitation") +
+  button("hazeSwitch", "haze", "Atmospheric haze") +
   button("nameSwitch", "tag", "Peak and place names") +
   button("fly", "drone", "Drone mode") +
   button("snapshot", "camera", "Save photo of current view") +
@@ -265,7 +267,12 @@ globalThis.viewerUI = {
     } else if (this.restoreGraph && pref("graph") === "1")
       showGraph(true, false);
   },
-  sky(show) {
+  sky(show, haze) {
+    const mist = $("hazeSwitch");
+    if (mist.getAttribute("aria-pressed") !== String(haze)) {
+      mist.setAttribute("aria-pressed", String(haze));
+      mist.title = haze ? "Hide atmospheric haze" : "Show atmospheric haze";
+    }
     const btn = $("skySwitch");
     if (btn.getAttribute("aria-pressed") === String(show)) return;
     btn.setAttribute("aria-pressed", String(show));
