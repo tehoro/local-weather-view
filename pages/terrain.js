@@ -19,7 +19,7 @@ async function tile(z, x, y) {
   );
   // Offshore Mapterhorn tiles may be absent. Keep the rest of the horizon.
   if (r.status === 404 && z<=11) return new Float32Array(512 * 512);
-  if (!r.ok) throw Error("Elevation unavailable");
+  if (!r.ok) throw Object.assign(Error("Elevation unavailable"), {status:r.status});
   const img = await createImageBitmap(await r.blob(), {
     colorSpaceConversion: "none",
   });
@@ -103,6 +103,9 @@ async function raster(p, z, patch, progress) {
       }
     }),
   );
+  // Some regions (including Rome) end at zoom 13. Retain the same
+  // patch coordinates for the initial terrain and subsequent flight tiles.
+  if (error?.status === 404 && z > 13) return raster(p, 13, patch, progress);
   if (error) throw error;
   const sample = (xx, yy) =>
     data.get((xx >> 9) * 65536 + (yy >> 9))[(yy & 511) * 512 + (xx & 511)];

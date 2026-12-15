@@ -72,7 +72,14 @@ if (hosted) {
   if(world) {
     sites.splice(0,sites.length,
       ["New York City",40.705,-74.013,25],["Geneva",46.2053,6.147,199],
-      ["Wellington",-41.284,174.782,250],["Auckland",-36.842,174.765,188]);
+      ["Wellington",-41.284,174.782,250],["Auckland",-36.842,174.765,188],
+      ["London",51.5068,-.078,320],["Rome",41.890,12.493,305],
+      ["Harbour Bridge",-36.8357,174.760,298]);
+    while ($("shortcuts").children.length < sites.length) {
+      const button=document.createElement("button");
+      button.dataset.site=String($("shortcuts").children.length);
+      $("shortcuts").append(button);
+    }
     for(const b of document.querySelectorAll("[data-site]")) b.textContent=sites[b.dataset.site][0];
     const first=document.createElement("a");
     first.href="./";first.textContent=nav.firstChild.textContent;nav.firstChild.replaceWith(first);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { district, nearby, mesh, skylineMesh, stream } from "../pages/buildings.js";
+import { district, nearby, mesh, skylineMesh, harbourBridge, stream } from "../pages/buildings.js";
 import { gzipSync } from "node:zlib";
 const area = {
   lat: -40.755,
@@ -79,17 +79,36 @@ test("New York skyline and close tiles share geometry and façade codes", () => 
   assert.throws(() => skylineMesh(data.slice(0, -1), tile, () => 0));
 });
 
-test("New York retains the skyline above the near building ceiling", async (t) => {
+for (const name of ["nyc", "geneva", "auckland", "wellington", "london", "rome"])
+test(name+" retains the skyline above the near building ceiling", async (t) => {
   const pack = Int16Array.of(0, 0, house.length, 0, ...house);
   t.mock.method(globalThis, "fetch", async url => new Response(gzipSync(url.endsWith("skyline.bin") ? pack : house)));
   globalThis.GPUBufferUsage = { VERTEX: 1, COPY_DST: 2 };
   t.after(() => { delete globalThis.GPUBufferUsage; });
   const dev = { createBuffer: () => ({ destroy() {} }), queue: { writeBuffer() {} } };
-  const layer = stream(dev, {...area, name: "nyc"}, area, () => 0, () => {}, () => {});
+  const layer = stream(dev, {...area, name, skyline: true}, area, () => 0, () => {}, () => {});
   layer.follow(0, 0, 400, true);
-  await t.waitFor(() => assert.equal(layer.loaded.size, 3));
+  await t.waitFor(() => assert.equal(layer.loaded.size, name==="auckland" ? 4 : 3));
   layer.follow(0, 0, 2500, true);
-  assert.deepEqual([...layer.loaded.keys()], ["skyline"]);
+  assert.deepEqual([...layer.loaded.keys()].sort(), name==="auckland" ? ["bridge","skyline"] : ["skyline"]);
   layer.follow(0, 0, 2500, false);
   assert.equal(layer.loaded.size, 0);
+});
+
+test("Harbour Bridge spans the channel and stays fixed across launches", () => {
+  const anchor = {lat:-36.835646,lon:174.74235};
+  const a = harbourBridge(anchor, () => 6);
+  const b = harbourBridge({...anchor,lon:anchor.lon+.01}, () => 6);
+  assert.equal(a.length % 12,0);
+  assert.ok(a.every(Number.isFinite));
+  const shift = 1113.2*Math.cos(anchor.lat*Math.PI/180);
+  let peak=0, north=0;
+  for(let i=0;i<a.length;i+=4){
+    assert.ok(Math.abs(a[i]-b[i]-shift)<.001);
+    peak=Math.max(peak,a[i+2]);
+    north=Math.max(north,a[i+1]);
+    assert.ok(a[i+3]>=30 && a[i+3]<=33);
+  }
+  assert.ok(peak>80 && peak<90);
+  assert.ok(north>1400 && north<1450);
 });

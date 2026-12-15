@@ -21,6 +21,8 @@ cities = [
     ("wellington", -41.298, 174.78, 6),
     ("auckland", -36.864, 174.766, 8),
     ("geneva", 46.203, 6.145, 6),
+    ("london", 51.51, -0.105, 9),
+    ("rome", 41.895, 12.49, 8),
 ]
 cache = Path(".cache/cities")
 cache.mkdir(parents=True, exist_ok=True)
@@ -152,10 +154,9 @@ def build(name, lat, lon, radius):
     folder.mkdir(exist_ok=True)
     for tile, data in tiles.items():
         (folder / (tile + ".bin")).write_bytes(gzip.compress(data, mtime=0))
-    if name == "nyc":
-        skyline(folder, tiles)
+    skyline(folder, tiles)
     print(name, len(tiles), stats, flush=True)
-    return dict(name=name, lat=lat, lon=lon, radius=radius, tiles=sorted(tiles))
+    return dict(name=name, lat=lat, lon=lon, radius=radius, skyline=True, tiles=sorted(tiles))
 
 
 if __name__ == "__main__":

@@ -56,7 +56,12 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
  let shade=fract(k*.618);
  var color=mix(vec3f(.43,.39,.34),vec3f(.82,.78,.69),shade);
  var reflection=vec3f(0.);
- if(k>=20.){
+ if(k>=30.){
+  color=vec3f(.13,.14,.15);
+  if(k==31.){color=vec3f(.38,.44,.49);}
+  if(k==32.){color=vec3f(.52,.51,.47);}
+  if(k==33.){color=vec3f(.88);}
+ }else if(k>=20.){
   color=select(vec3f(.13,.086,.052),vec3f(.24,.17,.10),k>20.);
  }else if(k>=10.){
   color=mix(vec3f(.13,.16,.19),vec3f(.39,.40,.42),shade);

@@ -131,6 +131,100 @@ export function skylineMesh(data, tile, ground) {
   return { vertices, ranges };
 }
 
+// Approximate Auckland Harbour Bridge in metres MSL. The motorway centreline
+// follows Overture transportation. Span layout follows NZTA's 2025 assessment,
+// figure 1-1. The deck profile and truss details are illustrative.
+export function harbourBridge(scene, ground) {
+  const scale = 111320 * Math.cos(scene.lat * rad);
+  const route = [
+    [174.74235,-36.835646],[174.74972,-36.82449],[174.75007,-36.82383],
+    [174.75027,-36.82332],[174.750345,-36.822766],
+  ].map(([lon,lat]) => [(lon-scene.lon)*scale,(lat-scene.lat)*111160]);
+  const stations = [0];
+  for (let i=1; i<route.length; i++) {
+    stations.push(stations[i-1]+Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]));
+  }
+  const length=stations.at(-1);
+  const south=ground(...route[0]), north=ground(...route.at(-1));
+  function point(d, offset, z) {
+    let i=1;
+    while (i<stations.length-1 && stations[i]<d) i++;
+    const [x,y]=route[i-1], span=stations[i]-stations[i-1];
+    const dx=(route[i][0]-x)/span, dy=(route[i][1]-y)/span;
+    return [x+dx*(d-stations[i-1])+dy*offset,y+dy*(d-stations[i-1])-dx*offset,z];
+  }
+  function deck(d) {
+    return 51 - (51-(d<820?south:north)) * ((d-820)/(d<820?820:length-820))**2;
+  }
+  const out=[];
+  // Closed rectangular beams with horizontal transverse and vertical axes.
+  function beam(a,b,width,depth,kind) {
+    const [x,y,z]=a, dx=b[0]-x, dy=b[1]-y, dz=b[2]-z;
+    const len=Math.hypot(dx,dy,dz), flat=Math.hypot(dx,dy);
+    const u=flat ? -dy/flat : 1, v=flat ? dx/flat : 0;
+    const corners=[];
+    for (const c of [a,b]) for(const i of [-width/2,width/2]) for(const j of [-depth/2,depth/2])
+      corners.push([c[0]+u*i-v*dz*j/len,c[1]+v*i+u*dz*j/len,c[2]+flat*j/len,kind]);
+    function quad(i,j,k,l) {
+      for (const q of [i,j,k,i,k,l]) out.push(...corners[q]);
+    }
+    quad(0,1,3,2);quad(4,5,7,6);quad(0,4,5,1);quad(2,6,7,3);quad(0,4,6,2);quad(1,5,7,3);
+  }
+  // 30 asphalt, 31 steel, 32 concrete, 33 road markings.
+  for(let d=0;d<length;d+=12){
+    const e=Math.min(length,d+12);
+    function strip(y,h,w,t,k){
+      beam(point(d-.15,y,deck(d)+h),point(e+.15,y,deck(e)+h),w,t,k);
+    }
+    strip(0,-.6,33,1.2,30);
+    for(const side of [-1,1]){
+      strip(side*12,-2.1,8,2.1,31);
+      strip(side*16,.45,.48,1,32);
+      strip(side*7.9,.48,.48,1,32);
+      for(const lane of [4,12])
+        beam(point(d,side*lane,deck(d)+.035),point(d+4,side*lane,deck(d+4)+.035),.16,.05,33);
+    }
+    strip(0,.35,.44,.85,32);
+  }
+  const supports=[108,208,308,408,508,696,939.8,1128];
+  function pier(d,main){
+    const h=deck(d)-3;
+    if(h<1)return;
+    for (const side of [-1,1]){
+      const y=side*(main?6:9);
+      beam(point(d,y,-4),point(d,y,h),main?7:3,main?8:3,32);
+    }
+    beam(point(d,-15,h-.8),point(d,15,h-.8),main?7:3,2.4,32);
+    if(main)beam(point(d,-11,.4),point(d,11,.4),10,3.6,32);
+  }
+  for(const d of supports)pier(d,true);
+  for(let d=25;d<108;d+=24)pier(d,false);
+  for(let d=1158;d<length;d+=30)pier(d,false);
+  for(let i=1;i<supports.length;i++){
+    const a=supports[i-1], b=supports[i], panels=Math.ceil((b-a)/12);
+    function chord(j,side,top){
+      const d=a+(b-a)*j/panels;
+      const arch=Math.max(0,1-((d-818)/288)**2);
+      const z=top ? deck(d)-1+34*arch : deck(d)-9+5*arch-5*Math.abs(2*j/panels-1)**3;
+      return point(d,side*7.9,z);
+    }
+    for(let j=0;j<panels;j++){
+      for(const side of [-1,1]){
+        const lo=chord(j,side,false),hi=chord(j,side,true);
+        beam(hi,chord(j+1,side,true),1.15,1.28,31);
+        beam(lo,chord(j+1,side,false),1.05,1.1,31);
+        beam(lo,hi,.73,.8,31);
+        beam(j%2?hi:lo,chord(j+1,side,!(j%2)),.76,.86,31);
+      }
+      if(chord(j,1,true)[2]>deck(a+(b-a)*j/panels)+7){
+        beam(chord(j,-1,true),chord(j,1,true),.7,.8,31);
+        beam(chord(j,-1,true),chord(j+1,1,true),.46,.5,31);
+      }
+    }
+  }
+  return new Float32Array(out);
+}
+
 export function stream(device, area, scene, ground, redraw, status) {
   const loaded = new Map(),
     pending = new Map(),
@@ -140,7 +234,9 @@ export function stream(device, area, scene, ground, redraw, status) {
     epoch = 0,
     terrainVersion = 0;
   function upload(tile, data) {
-    const { vertices, ranges } = tile.key === "skyline"
+    const { vertices, ranges } = tile.key === "bridge"
+      ? { vertices: harbourBridge(scene, ground) }
+      : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
     const buffer = device.createBuffer({
       size: vertices.byteLength,
@@ -208,7 +304,7 @@ export function stream(device, area, scene, ground, redraw, status) {
     loaded,
     follow(east, north, height, enabled, detail) {
       const active = enabled && height <= 1800;
-      const skyline = enabled && area.name === "nyc" && height <= 10000;
+      const skyline = enabled && area.skyline && height <= 10000;
       if (
         last &&
         last.active === active && last.skyline === skyline &&
@@ -225,6 +321,11 @@ export function stream(device, area, scene, ground, redraw, status) {
           y: (area.lat - scene.lat) * 111160,
           scale: cos / Math.cos(area.lat * rad),
         });
+      }
+      if (skyline && area.name === "auckland") {
+        const bridge = { key: "bridge" };
+        if (!loaded.has(bridge.key)) upload(bridge);
+        tiles.push(bridge);
       }
       const wanted = new Set(tiles.map((t) => t.key));
       for (const [key, ctl] of pending) if (!wanted.has(key)) ctl.abort();

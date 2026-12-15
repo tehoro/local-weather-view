@@ -1921,7 +1921,9 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     }
   }
   if (hosted && !city && drone &&
-      ((scene.lat > 40.37 && scene.lat < 41.08 && scene.lon > -74.45 && scene.lon < -73.48) ||
+      ((scene.lat > 51.18 && scene.lat < 51.84 && scene.lon > -.62 && scene.lon < .41) ||
+       (scene.lat > 41.59 && scene.lat < 42.20 && scene.lon > 12.08 && scene.lon < 12.90) ||
+       (scene.lat > 40.37 && scene.lat < 41.08 && scene.lon > -74.45 && scene.lon < -73.48) ||
        (scene.lat > 45.9 && scene.lat < 46.5 && scene.lon > 5.7 && scene.lon < 6.6) ||
        (scene.lat > -41.6 && scene.lat < -36.5 && scene.lon > 174.3 && scene.lon < 175.6))) {
     // Keep the weather view usable even if the optional survey is offline.
@@ -1954,7 +1956,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         badge.hidden = !count || !toggle.checked;
         text.data = " 3D buildings · heights estimated where missing" +
           (!toggle.checked ? "" : failed ? " · Partial coverage" : pending ? " · Loading…" :
-           !count ? (altitude > 1800 ? " · Above trial height" : " · Outside coverage") : "");
+           !count ? (altitude > (area.skyline ? 10000 : 1800) ? " · Above trial height" : " · Outside coverage") : "");
       });
       city = await renderer(dev, buf, scene.eye / 1000, streamData.loaded, true, shadowCode, compare);
       blocks = streamData;
