@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { district, nearby, mesh, skylineMesh, harbourBridge, stream } from "../pages/buildings.js";
+import { district, nearby, mesh, skylineMesh, skyTower, harbourBridge, stream } from "../pages/buildings.js";
 import { gzipSync } from "node:zlib";
 const area = {
   lat: -40.755,
@@ -111,4 +111,29 @@ test("Harbour Bridge spans the channel and stays fixed across launches", () => {
   }
   assert.ok(peak>80 && peak<90);
   assert.ok(north>1400 && north<1450);
+});
+
+test("Auckland Sky Tower replaces the same footprint in both detail levels", () => {
+  const tall = house.slice();
+  tall[3] = 3280;
+  const tile = { x: 0, y: 0, scale: 1, tower: { x: 0, y: 0 } };
+  const ground = () => 10;
+  const model = skyTower(0, 0, 10);
+  assert.equal(model.length % 12, 0);
+  assert.ok(model.every(Number.isFinite));
+  let top = 0, radius = 0;
+  const materials = new Set();
+  for (let i = 0; i < model.length; i += 4) {
+    top = Math.max(top, model[i+2]);
+    radius = Math.max(radius, Math.hypot(model[i], model[i+1]));
+    materials.add(model[i+3]);
+  }
+  assert.equal(top, 338);
+  assert.ok(Math.abs(radius - 20.1) < 0.01);
+  assert.deepEqual(materials, new Set([40, 41, 42, 43, 44, 45]));
+  assert.deepEqual(mesh(tall, tile, ground), model);
+  const packed = Int16Array.of(0, 0, tall.length, 0, ...tall);
+  assert.deepEqual(skylineMesh(packed, tile, ground).vertices, model);
+  assert.equal(mesh(tall, { ...tile, x: 100 }, ground).length, 30 * 4);
+  assert.equal(mesh(tall, { ...tile, tower: undefined }, ground).length, 30 * 4);
 });

@@ -36,10 +36,98 @@ export function nearby(area, scene, east, north, height) {
   return tiles.sort((a, b) => a.distance - b.distance);
 }
 
+// SkyCity heights above street level and the pod section in D. Turkington,
+// Sky Tower (Engineering NZ). Cladding, bracing and antenna details are
+// illustrative. Keep the same centre in the survey and the rotating view.
+export function skyTower(x, y, base) {
+  const out = [];
+  const concrete=40, silver=41, glass=42, dark=43, white=44, red=45;
+  const tau = 2*Math.PI;
+  const polar = (r,a,z) => [r*Math.cos(a),r*Math.sin(a),z];
+  function face(a,b,c,d,material) {
+    for(const p of [a,b,c,a,c,d]) out.push(x+p[0],y+p[1],base+p[2],material);
+  }
+  // Each row gives the upper rim height, radius and finish of a band.
+  function turn(profile, sides=64) {
+    for(let j=1;j<profile.length;j++) {
+      const [z,r]=profile[j-1], [h,s,m]=profile[j];
+      for(let i=0;i<sides;i++) {
+        const a=tau*i/sides, b=tau*(i+1)/sides;
+        face(polar(r,a,z),polar(r,b,z),polar(s,b,h),polar(s,a,h),m);
+      }
+    }
+  }
+  // Round sloping members between horizontal cross sections.
+  function rod(a,b,r,m,sides=6) {
+    const rim=(p,i)=>[p[0]+r*Math.cos(tau*i/sides),p[1]+r*Math.sin(tau*i/sides),p[2]];
+    for(let i=0;i<sides;i++) face(rim(a,i),rim(a,i+1),rim(b,i+1),rim(b,i),m);
+  }
+  turn([[-6,6],[140,6,concrete]]);
+  for(let i=0;i<8;i++) {
+    const a=(i+.5)*tau/8;
+    rod(polar(11,a,-5),polar(6.55,a,42),1.22,concrete,12);
+    rod(polar(5.86,a,44),polar(5.86,a,138),.32,silver);
+  }
+  turn([[36,6],[38,8.15,concrete],[42,8.15,concrete],[45,6,concrete]]);
+  // Vertical lift glazing and fins beneath the equipment floors.
+  for(let i=0;i<3;i++) {
+    const a=tau*i/3;
+    face(polar(6.12,a-.13,45),polar(6.12,a+.13,45),
+         polar(6.12,a+.13,140),polar(6.12,a-.13,140),glass);
+  }
+  for(let i=0;i<16;i++) {
+    const a=tau*i/16;
+    for(const side of [-.02,.02])
+      face(polar(5.94,a+side,108),polar(6.1,a+side,108),
+           polar(9.5,a+side,140),polar(5.94,a+side,140),concrete);
+    face(polar(6.1,a-.02,108),polar(6.1,a+.02,108),
+         polar(9.5,a+.02,140),polar(9.5,a-.02,140),silver);
+  }
+  turn([[139,6],[140,9.55,dark],[141,9.6,silver],[157,10.35,silver],
+    [157,10.45,dark],[165,10.65,dark],[165,10.7,silver],[176,11.2,silver],
+    [180,12.5,dark],[181,13.2,white],[185.7,15.3,glass],[186,16.2,silver],
+    [186.4,16.25,white],[187,15.5,dark],[191,17.2,glass],[191.45,18,silver],
+    [192,17.35,dark],[195.2,18.9,glass],[195.55,20.1,white],[196,20.1,silver],
+    [196,13.1,dark],[199,11.4,dark],[201,9.1,silver],[215.5,7.65,silver],
+    [216,9.4,dark],[217,9.5,white],[221.8,10.8,glass],[222,11.9,white],
+    [222.6,11.9,silver],[223,7.3,dark],[233.8,5.45,silver],[234,7.2,dark],
+    [235.4,7.2,white],[235.4,2,silver]]);
+  // Mullions and the external observation ring.
+  for(const [z,r,h,s,count] of [[181,13.2,185.7,15.3,48],[187,15.5,191,17.2,56],
+      [192,17.35,195.2,18.9,64],[217,9.5,221.8,10.8,40]]) {
+    for(let i=0;i<count;i++) {
+      const a=tau*i/count;
+      rod(polar(r,a,z),polar(s,a,h),.11,silver,4);
+    }
+  }
+  for(let i=0;i<32;i++) {
+    const a=tau*i/32;
+    rod(polar(17.8,a,191.4),polar(20,a,195.5),.105,white);
+    rod(polar(19.8,a,196),polar(19.8,a,197.2),.065,silver,4);
+  }
+  turn([[197.1,19.8],[197.25,19.8,silver]]);
+  // Five mast sections, service platforms and warning lights.
+  turn([[235.4,2],[251,2,white],[251,1.7,silver],[273,1.7,dark],
+    [273,1.4,silver],[288,1.4,silver],[288,1,white],[303,1,white],
+    [303,.45,silver],[327.5,.25,white],[327.5,.45,red],[328,.45,red],[328,0,red]],24);
+  for(const [z,r] of [[251,3.5],[273,4.7],[288,3.5],[303,2.4]]) {
+    turn([[z-.6,.4],[z,r,dark],[z+.5,r,silver],[z+.5,.4,silver]],24);
+    for(let i=0;i<6;i++) {
+      const a=tau*i/6;
+      rod(polar(r-.25,a,z),polar(r-.25,a,z+2.3),.13,white);
+    }
+  }
+  for(let i=0;i<8;i++) {
+    const a=tau*i/8;
+    rod(polar(1.82,a,252),polar(1.82,a,273),.22,silver);
+  }
+  return new Float32Array(out);
+}
+
 export function mesh(data, tile, ground) {
   // Coordinates are in metres relative to the launch, heights in metres MSL.
   // Each wall meets the lowest sampled ground, including on steep streets.
-  let size = 0;
+  let size = 0, landmark = -1, tower;
   for (let i = 0; i < data.length;) {
     const rings = data[i],
       n = data[i + 1],
@@ -51,7 +139,18 @@ export function mesh(data, tile, ground) {
       i + 5 + rings + n * 2 + indices > data.length
     )
       throw Error("Invalid building tile");
-    size += 4 * (6 * n + indices);
+    // Replace only the Auckland footprint whose first point falls on
+    // the pod rim. Do so before allocating either level of detail.
+    if (tile.tower && data[i+3] === 3280) {
+      const {x,y} = tile.tower;
+      const first = i + 5 + rings;
+      if (Math.hypot(tile.x + data[first]*.1*tile.scale - x,
+                     tile.y + data[first+1]*.1 - y) < 24) {
+        landmark = i;
+        tower = skyTower(x,y,ground(x,y));
+      }
+    }
+    size += i === landmark ? tower.length : 4 * (6 * n + indices);
     i += 5 + rings + 2 * n + indices;
   }
   const out = new Float32Array(size);
@@ -64,6 +163,12 @@ export function mesh(data, tile, ground) {
     const ends = i + 5,
       xy = ends + rings,
       roof = xy + 2 * n;
+    if (i === landmark) {
+      out.set(tower,offset);
+      offset += tower.length;
+      i = roof + indices;
+      continue;
+    }
     const x = (k) => tile.x + data[xy + 2 * k] * 0.1 * tile.scale;
     const y = (k) => tile.y + data[xy + 2 * k + 1] * 0.1;
     let low = Infinity,
@@ -119,7 +224,7 @@ export function skylineMesh(data, tile, ground) {
     i += 4;
     if (!words || i + words > data.length) throw Error("Invalid skyline section");
     const part = mesh(data.subarray(i, i+words), {
-      x: tile.x + x * 1000 * tile.scale, y: tile.y + y * 1000, scale: tile.scale,
+      x: tile.x + x * 1000 * tile.scale, y: tile.y + y * 1000, scale: tile.scale, tower: tile.tower,
     }, ground);
     parts.push(part);
     ranges.push({ key: x+"_"+y, first: count, count: part.length/4 });
@@ -233,7 +338,12 @@ export function stream(device, area, scene, ground, redraw, status) {
     last,
     epoch = 0,
     terrainVersion = 0;
+  const tower = area.name === "auckland" ? {
+    x: (174.762184 - scene.lon) * 111320 * Math.cos(scene.lat * rad),
+    y: (-36.848466 - scene.lat) * 111160,
+  } : undefined;
   function upload(tile, data) {
+    tile.tower = tower;
     const { vertices, ranges } = tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"

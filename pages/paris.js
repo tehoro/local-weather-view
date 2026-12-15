@@ -56,7 +56,22 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
  let shade=fract(k*.618);
  var color=mix(vec3f(.43,.39,.34),vec3f(.82,.78,.69),shade);
  var reflection=vec3f(0.);
- if(k>=30.){
+ if(k>=40.){
+  // Sky Tower concrete, anodised aluminium, glazing and mast.
+  color=vec3f(.67,.65,.60);
+  if(k==41. || k==42.){
+   let view=normalize(v.delta);
+   let reflected=reflect(view,n);
+   let sky=mix(vec3f(.035,.074,.086),vec3f(.39,.62,.83),smoothstep(-.16,.28,reflected.z));
+   let glint=pow(clamp(dot(reflected,s.sun.xyz),0.,1.),64.)*sun;
+   let glazing=k==42.;
+   color=select(vec3f(.62,.66,.69),vec3f(.026,.085,.105),glazing);
+   reflection=day*sky*select(.14,.57,glazing)+glint*vec3f(.85,.77,.63);
+  }
+  if(k==43.){color=vec3f(.073,.085,.098);}
+  if(k==44.){color=vec3f(.92);}
+  if(k==45.){color=vec3f(.88,.01,.008);reflection=vec3f(.7,.005,.002);}
+ }else if(k>=30.){
   color=vec3f(.13,.14,.15);
   if(k==31.){color=vec3f(.38,.44,.49);}
   if(k==32.){color=vec3f(.52,.51,.47);}
