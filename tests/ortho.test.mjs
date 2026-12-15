@@ -16,13 +16,26 @@ test("near photography changes on vertical flight without bouncing at thresholds
   assert.equal(refresh(70, 0.1), true);
   assert.equal(refresh(500), true);
   assert.equal(
-    needsAerial({ imagery: "Basemaps" }, [...maps], {
+    needsAerial({ imagery: "Basemaps" }, [...maps, ...maps.slice(0,8)], {
       height: 500,
       east: 0,
       north: 0,
     }),
     false,
   );
+});
+
+test("NZ loads two distant mosaics and refreshes when detail moves out of range", () => {
+  const scene = { imagery:"Basemaps" };
+  const maps = [10,12,14,16,18].flatMap(z => {
+    const scale = 2**z / (4*360*111.32*Math.cos(41*Math.PI/180));
+    return [.5,.5,scale,scale];
+  });
+  const target = {east:0,north:0};
+  assert.equal(needsAerial(scene,maps.slice(0,12),target),true);
+  assert.equal(needsAerial(scene,maps,target),false);
+  assert.equal(needsAerial(scene,maps,{...target,east:.2}),true);
+  assert.ok(1/maps[2]>115 && 1/maps[6]>29);
 });
 
 test("imagery addresses respect each grid and row order", () => {

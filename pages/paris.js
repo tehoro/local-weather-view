@@ -25,7 +25,7 @@ export async function paris(device, uniforms, eye, shadowCode, compare) {
 export async function renderer(device, uniforms, eye, tiles, streamed, shadowCode, compare) {
   const module = device.createShaderModule({
     code: `
-struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,3>,options:vec4f}
+struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,5>,options:vec4f}
 @group(0) @binding(0) var<uniform> s:Camera;
 ${shadowCode}
 @vertex fn shadowVS(@location(0) point:${streamed ? "vec4f" : "vec4i"})->@builtin(position) vec4f {

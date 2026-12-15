@@ -2022,6 +2022,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
           "position:absolute;bottom:4px;right:6px;background:#091923df;color:white;padding:3px 7px;font-size:12px;border-radius:5px;z-index:2";
         credit.innerHTML =
           '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/linz-copyright">© LINZ CC BY 4.0</a><small hidden> · Topo50 lakes (adapted)</small><span> © <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a></span>';
+        const satellite = document.createElement("a");
+        [satellite.textContent, satellite.href] = module.credits.EOX;
+        satellite.target = "_blank";
+        satellite.rel = "noopener";
+        credit.querySelector("span").append(" · ", satellite);
         cv.parentElement.append(credit);
       } else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
       else if (hosted || module.inSwitzerland(scene)) {
@@ -2049,7 +2054,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   const nzLakes = scene.imagery === "Basemaps";
   const aerial = dev.createTexture({
     label: "Aerial imagery",
-    size: imagery ? [size, size, nzLakes ? 4 : 3] : [1, 1, 1],
+    size: imagery ? [size, size, nzLakes ? 6 : 3] : [1, 1, 1],
     format: "rgba8unorm",
     mipLevelCount: imagery ? 5 : 1,
     usage:
@@ -2088,7 +2093,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   });
   q.writeBuffer(lunarBuffer, 0, pixels);
   const buf = dev.createBuffer({
-    size: (8 + 3 + 33 + 5 + 6) * 16,
+    size: (10 + 3 + 33 + 5 + 6) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -2400,7 +2405,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         Math.cos(home * deg),
         +(photo && !!maps),
         f,
-        ...(maps ?? Array(12).fill(0)),
+        ...(maps ?? []), ...Array(20 - (maps?.length ?? 0)).fill(0),
         +($("rain").checked && show),
         +spectral,
         // The Paris mesh uses east/north km relative to the Eiffel Tower.
@@ -2511,7 +2516,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     const note = $("photoNote");
     const baseCredit =
       scene.imagery === "Basemaps"
-        ? "© LINZ CC BY 4.0 © Imagery Basemap contributors"
+        ? "© LINZ CC BY 4.0 © Imagery Basemap contributors · " + imagery.credits.EOX.join(" ")
         : scene.imagery === "Europe" ? "" : imagery.credits.EOX[0];
     let credit = baseCredit;
     if (scene.imagery === "EOX" || scene.imagery === "LINZ")
@@ -2598,7 +2603,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
               credit +
               " · Loading detail " +
               (i + 1) +
-              (scene.imagery === "EOX" ? "/1…" : "/3…");
+              (scene.imagery === "EOX" ? "/1…" : nzLakes ? "/5…" : "/3…");
             update();
           },
           signal,

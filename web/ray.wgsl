@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f, forecast:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,5>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f, forecast:vec4f }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -220,12 +220,13 @@ fn retention(normal:vec3f)->f32 {
 // A separate lake mask supplies water where photographs fade or are
 // unavailable. Lake colour follows the same lighting as surrounding land.
 fn lakeCoverage(p:vec2f)->f32 {
- if(textureNumLayers(aerial)<4u){return 0.;}
+ let mask=textureNumLayers(aerial)-1u;
+ if(mask<5u){return 0.;}
  let edge=max(abs(p.x),abs(p.y));
- if(edge<2.99){return textureSampleLevel(aerial,lin,.5+p/6.,3,0.).r;}
- if(edge<19.95){return textureSampleLevel(aerial,lin,.5+p/40.,3,0.).g;}
- if(edge<79.8){return textureSampleLevel(aerial,lin,.5+p/160.,3,0.).b;}
- return textureSampleLevel(aerial,lin,.5+p/360.,3,0.).a;
+ if(edge<2.99){return textureSampleLevel(aerial,lin,.5+p/6.,mask,0.).r;}
+ if(edge<19.95){return textureSampleLevel(aerial,lin,.5+p/40.,mask,0.).g;}
+ if(edge<79.8){return textureSampleLevel(aerial,lin,.5+p/160.,mask,0.).b;}
+ return textureSampleLevel(aerial,lin,.5+p/360.,mask,0.).a;
 }
 fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let east=dot(p,vec2f(s.geo.x,-s.geo.y));
@@ -233,12 +234,18 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let en=vec2f(east,-north*(1.+north*.000083));
  var rgb=vec3f(0.);
  var weight=0.;
- for(var i=0;i<3;i++){
+ let nz=textureNumLayers(aerial)==6u;
+ let layers=select(3,5,nz);
+ for(var i=0;i<layers;i++){
    let m=s.maps[i];
+   if(m.z==0.){continue;}
    let uv=m.xy+en*m.zw;
    let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
    if(edge<=0.){continue;}
-   let blend=smoothstep(0.,.07,edge);
+   // A rounded, broad fade on the outer LINZ layer avoids a straight
+   // boundary across the hills. Finer layers blend into the one below.
+   var blend=smoothstep(0.,select(.07,.14,nz),edge);
+   if(nz && i==0){blend=1.-smoothstep(.30,.50,length(uv-.5));}
    let footprint=dist*s.cam.z/s.screen.x*f32(textureDimensions(aerial,0).x)*m.z;
    let sample=textureSampleLevel(aerial,lin,uv,i,clamp(log2(max(1.,footprint)),0.,4.));
    let opacity=blend*sample.a;

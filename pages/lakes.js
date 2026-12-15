@@ -58,6 +58,6 @@ export async function loadLakes(dev,texture,scene) {
   const size = texture.width;
   const mask = lakeMask(scene,lakes,size);
   if (!mask) return false;
-  dev.queue.writeTexture({texture,origin:[0,0,3]},mask,{bytesPerRow:size*4},[size,size]);
+  dev.queue.writeTexture({texture,origin:[0,0,texture.depthOrArrayLayers-1]},mask,{bytesPerRow:size*4},[size,size]);
   return true;
 }

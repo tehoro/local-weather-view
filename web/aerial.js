@@ -273,6 +273,9 @@ export function detailZoom(height, last) {
 }
 function levels(scene, target, previous) {
   if (scene.imagery === "EOX") return [13];
+  // Load the distant landscape first. Each finer mosaic can then move
+  // independently without uncovering bare terrain during flight.
+  if (scene.imagery === "Basemaps") return [10, 12, 14, 16, 18];
   if (scene.imagery !== "Europe") return [14, 16, 18];
   const z = detailZoom(target.height, previous?.info?.[2]?.z);
   return [13, z === 16 ? 15 : 16, z];
@@ -406,9 +409,10 @@ export async function loadAerial(
   const europe = scene.imagery === "Europe";
   const info = [...(previous?.info || [])];
   const basemaps = scene.imagery === "Basemaps";
+  let wideMissing = 0;
   const side = texture.width / 256,
     width = side * 256;
-  const maps = previous ? [...previous] : Array(12).fill(0);
+  const maps = previous ? [...previous] : Array(basemaps ? 20 : 12).fill(0);
   let next = 0,
     total = 0,
     failures = 0;
@@ -426,7 +430,7 @@ export async function loadAerial(
     const r = await fetch(tileURL(source, z, x, y), {
       signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
     });
-    if (basemaps && [400, 401, 403, 429].includes(r.status)) failures = 10;
+    if (source === "Basemaps" && [400, 401, 403, 429].includes(r.status)) failures = 10;
     if (!r.ok) throw Error("Imagery " + r.status);
     return remember(key, await r.blob());
   }
@@ -486,6 +490,7 @@ export async function loadAerial(
       progress(Object.assign([...maps], { info: [...info] }), layer);
       continue;
     }
+    const wide = basemaps && z < 14;
     const canvas = new OffscreenCanvas(width, width),
       ctx = canvas.getContext("2d");
     const queue = Array.from({ length: side * side }, (_, i) => ({
@@ -498,7 +503,7 @@ export async function loadAerial(
         while (queue.length && failures < 10 && !signal.aborted) {
           const { col, row } = queue.shift();
           try {
-            const blob = await tile(z, west + col, north + row);
+            const blob = await tile(z, west + col, north + row, wide ? "EOX" : scene.imagery);
             const image = await createImageBitmap(blob);
             ctx.drawImage(image, col * 256, row * 256);
             image.close();
@@ -524,9 +529,13 @@ export async function loadAerial(
       total += count;
       progress([...maps], layer);
     }
-    if (failures >= 10) break;
+    // A satellite outage must not suppress the local aerial survey.
+    if (wide) {
+      wideMissing += failures;
+      failures = 0;
+    } else if (failures >= 10) break;
   }
   if (!total && !info.some((layer) => layer.sources.length))
     throw Error("No imagery available");
-  return failures;
+  return failures + wideMissing;
 }
