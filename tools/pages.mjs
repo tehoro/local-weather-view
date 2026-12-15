@@ -115,7 +115,7 @@ put(
     .replace("Terrain ©swisstopo and Copernicus GLO-30", "Terrain " + credit)
     .replace(
       /<small>Only the selected[\s\S]*?<\/small>/,
-      "<small>Archived forecast for 13 December 2026, 06:00–20:00 CET. The browser loads nearby tiles for the selected hour. Requires WebGPU.</small>",
+      "<small>Requires WebGPU.</small>",
     ),
 );
 put(

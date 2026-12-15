@@ -98,7 +98,7 @@ if (hosted) {
   }
   if (eu) {
     $("extent").textContent = "ICON-EU coverage ↗";
-    document.querySelector("section small").textContent = "DWD ICON-EU · 6.5 km · Hourly forecasts. Rain and snow rates are for the surface only.";
+    document.querySelector("section > small:last-child").textContent = "DWD ICON-EU · 6.5 km · Hourly forecasts. Rain and snow rates are for the surface only.";
     document.querySelector("footer").textContent = "Modified DWD ICON-EU · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames and geo.admin.ch";
   }
 }
@@ -114,7 +114,7 @@ if (nz) {
   $("query").placeholder = nz === 1 ? "Ōtaki or −40.756, 175.15" : "Queenstown";
   document.querySelector('label[for="step"]').textContent =
     "Forecast · New Zealand time";
-  document.querySelector("section small").textContent =
+  document.querySelector("section > small:last-child").textContent =
     "WRF · up to 54 hours · 20-minute steps · WebGPU required. Terrain and forecast load on demand.";
   document.querySelector("footer").innerHTML =
     "WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames";
@@ -634,6 +634,10 @@ function hourLabel() {
 function hours() {
   const format = hourLabel();
   const r = runs.find((r) => r.run === $("run").value);
+  if (hosted && !nz && !eu && !paired) {
+    document.querySelector("section > small:last-child").textContent =
+      r.run === "2026121300" ? "Archived forecast for 13 December 2026, 06:00–20:00 CET. Requires WebGPU." : "Requires WebGPU.";
+  }
   $("step").replaceChildren();
   for (const k of r.steps)
     $("step").add(new Option(format(time(r.run, k)), k));
@@ -677,13 +681,9 @@ async function refresh() {
       const requested = new URLSearchParams(location.search).get("cycle");
       if (runs.some(m=>m.run===requested)) $("run").value=requested;
       if (paired) {
-        document.querySelector("section small").textContent = runs[0].preview
+        document.querySelector("section > small:last-child").textContent = runs[0].preview
           ? "Preview while the full runs load. Reopen this map later for the full comparison."
           : "Only shared forecast hours are shown. Times are local to the viewpoint.";
-      } else if (!eu && (await sources).roots.ch) {
-        document.querySelector("section small").textContent = runs[0].run === "2026121300"
-          ? "Showing the demonstration archive. No recent run is available."
-          : "Choose a recent forecast or the 13 December 2026 demonstration archive.";
       }
     }
     hours();
