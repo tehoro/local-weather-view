@@ -18,7 +18,8 @@ const localAbbreviations = {
   "Western European Summer Time": "WEST",
   "Eastern European Standard Time": "EET",
   "Eastern European Summer Time": "EEST",
-  "Greenwich Mean Time": "GMT",
+  "Greenwich Mean Time": "UTC",
+  "Irish Standard Time": "IST",
   "British Summer Time": "BST",
   "Coordinated Universal Time": "UTC",
   "Japan Standard Time": "JST",
@@ -100,7 +101,8 @@ export function localClock(timeZone, locale = "en-GB") {
     const instant = new Date(t);
     const full = part(long, instant);
     if (names.has(full)) return names.get(full);
-    let name = localAbbreviations[full];
+    // Some browsers report GMT+00:00 for British and Irish winter time.
+    let name = /^GMT(?:[+−-]00?:00)?$/.test(full) ? "UTC" : localAbbreviations[full];
     if (!name) {
       for (const lang of [
         "en-GB",
@@ -117,24 +119,13 @@ export function localClock(timeZone, locale = "en-GB") {
           instant,
         );
         if (/^[A-Z]{2,6}$/.test(short)) {
-          name = short;
+          name = short === "GMT" ? "UTC" : short;
           break;
         }
       }
     }
-    // Use the actual civil name if no conventional abbreviation is available.
-    // Fixed-offset ocean zones have no local civil name.
-    if (!name && /^GMT[+−-]/.test(full) && !timeZone.startsWith("Etc/")) {
-      const generic = part(
-        new Intl.DateTimeFormat("en-GB", {
-          timeZone,
-          timeZoneName: "longGeneric",
-        }),
-        instant,
-      );
-      if (!/^GMT[+−-]/.test(generic)) name = generic;
-    }
-    name ||= full.replace(/^GMT([+−-])0?(\d+)(:00)?$/, "UTC$1$2");
+    // Preserve fractional offsets when only a numeric designation exists.
+    name ||= full.replace(/^GMT/, "UTC").replace(/^UTC([+−-])0?(\d+):00$/, "UTC$1$2");
     names.set(full, name);
     return name;
   }
