@@ -1,10 +1,16 @@
+import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js";
+import { field, mountFields } from "./fields.js";
 import { launch, zone } from "./global.js";
 import { iconRun, pairedRun, archive } from "./icon.js";
 import { dataset } from "./nz.js";
 import "./shell.js";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
-function forecastLoader(p, manifest, run) {
+const sources = {};
+let study;
+function forecastLoader(p, manifest, run, model) {
+  const source = sources[model] = {manifest};
   const worker = new Worker("./forecast-worker.js", { type: "module" });
+  if (study) worker.postMessage({files:study.files});
   const pending = new Map();
   let failure;
   if (manifest.km)
@@ -29,6 +35,7 @@ function forecastLoader(p, manifest, run) {
       globalThis.wrfBuffer.changed?.();
       return;
     }
+    if (result?.fieldSizes) source.sizes=result.fieldSizes;
     const task = pending.get(step);
     pending.delete(step);
     if (error) task.reject(Error(error));
@@ -75,7 +82,7 @@ function cachedTile(key, load) {
 }
 async function pointSeries({ tile, index, count }, { steps, base: iconBase }) {
   const view = await cachedTile(iconBase + "series" + tile, async () => {
-    const r = await fetch(
+    const r = await field(
       iconBase + "series/" + tile + ".bin?hours=" + steps.join("-"),
     );
     if (!r.ok) throw Error("Meteogram unavailable");
@@ -103,7 +110,7 @@ async function cloudWind(
 ) {
   const windColumns = tileDegrees * 10;
   const data = await cachedTile(iconBase + "wind" + tile, async () => {
-    const response = await fetch(
+    const response = await field(
       iconBase + "wind/" + tile + ".bin?hours=" + steps.join("-"),
     );
     if (!response.ok) throw Error("Cloud winds unavailable");
@@ -173,30 +180,44 @@ async function start() {
     );
     return;
   }
-  const url = new URL(location.href),
-    q = url.searchParams;
+  let url = new URL(location.href);
+  const id=url.searchParams.get("study");
+  if(id){
+    status("Opening saved weather…");
+    study=await resumeStudy(id);
+    mountFields(study.files);
+    url=studyURL(study.meta,id,location.href);
+    history.replaceState(null,"",url);
+  }
+  const q=url.searchParams;
+  function finish(){
+    const scene=globalThis.localPack;
+    if(study)restoreStudy(scene,study);
+    Object.assign(scene,{sources,studyControls});
+    return import("./app.js");
+  }
   if(q.get("global")==="1"){
     const {solar} = await import("./weather.js");
-    await launch(url,adapter,status,terrain,streamTerrain,solar);
-    await import("./app.js");
+    await launch(url,adapter,status,terrain,streamTerrain,solar,study);
+    await finish();
     return;
   }
   const nz = ["1", "5"].includes(q.get("nz")) ? Number(q.get("nz")) : 0;
   const requested = q.get("cycle");
   status("Checking the forecast…");
-  const source = nz ? await dataset(requested) : null;
+  const source = nz ? (study ? {cycle:requested,base:"https://archive.invalid/run/grid/"} : await dataset(requested)) : null;
   const base = nz ? source.base + nz + "/" : "";
   const eu = !nz && q.get("icon") === "eu";
   const pair =
     !nz && q.get("pair") === "1"
       ? await pairedRun(requested, q.has("preview"))
       : null;
-  const manifest = pair
+  const manifest = study?.meta.manifest ?? (pair
     ? pair[eu ? "eu" : "ch"]
     : nz
       ? await (await fetch(base + "manifest.json")).json()
-      : await iconRun(eu ? "eu" : "ch", requested || archive);
-  const steps = pair?.steps ?? manifest.steps;
+      : await iconRun(eu ? "eu" : "ch", requested || archive));
+  const steps = study?.meta.visible ?? pair?.steps ?? manifest.steps;
   const label = eu
     ? "ICON-EU"
     : manifest.run === archive
@@ -301,10 +322,10 @@ async function start() {
       ? "Loading nearby WRF columns…"
       : "Reading nearby " + label + " columns…",
   );
-  globalThis.loadForecast = forecastLoader(p, manifest, run);
+  globalThis.loadForecast = forecastLoader(p, manifest, run,nz?"wrf":eu?"icon-eu":"icon-ch1");
   const air = await globalThis.loadForecast(p.step, true);
   async function surfaceAt(cell, m = manifest) {
-    if (nz) return globalThis.readWRFSurface(cell);
+    if (nz) return trimSeries(await globalThis.readWRFSurface(cell));
     const angle = (p.bearing * Math.PI) / 180;
     const a = Math.sin(angle),
       b = Math.cos(angle);
@@ -319,7 +340,13 @@ async function start() {
       pointSeries(cell, m),
       cloudWind(cell, location, m).catch(() => null),
     ]);
-    return { rows: rows.slice(0, steps.length), windProfile };
+    return trimSeries({rows,windProfile});
+  }
+  const offset=manifest.steps.indexOf(steps[0]);
+  function trimSeries({rows,windProfile,heights}){
+    const end=offset+steps.length;
+    return {rows:rows.slice(offset,end), heights:heights?.slice(offset,end),
+      windProfile:windProfile && [...windProfile.slice(0,3),...windProfile.slice(3+6*offset,3+6*end)]};
   }
   status("Building the terrain…");
   const [land, windProfile] = await Promise.all([
@@ -338,7 +365,7 @@ async function start() {
         label: key === "ch" ? "ICON-CH1" : "ICON-EU",
         spacingKm: m.spacingKm || 1,
         load:
-          m === manifest ? globalThis.loadForecast : forecastLoader(p, m, run),
+          m === manifest ? globalThis.loadForecast : forecastLoader(p, m, run,key==="ch"?"icon-ch1":"icon-eu"),
         surfaceAt: (cell) => surfaceAt(cell, m),
         wind: (point) => cloudWind(point, p, m).catch(() => null),
         ...(m === manifest
@@ -353,6 +380,7 @@ async function start() {
   globalThis.localPack = {
     id: "pages",
     models,
+    driftOffset:offset,
     windProfile,
     surfaceAt,
     locations: air.locations,
@@ -410,7 +438,7 @@ async function start() {
   });
   status("Drawing the view…");
   globalThis.viewerAdapter = adapter;
-  await import("./app.js");
+  await finish();
 }
 start().catch((e) =>
   status(e.message + " Return to the map to try another view."),

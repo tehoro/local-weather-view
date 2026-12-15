@@ -405,7 +405,7 @@ export function aerosolProfile([red,green,blue,ext],ground){
   const scale=Math.min(4,Math.max(.15,green/Math.max(.0001,ext)));
   return {tau:[red,green,blue],ground,scale};
 }
-export function camsSampler(refresh){
+export function camsSampler(refresh, replay, remember){
   const root="https://lwv-fields.neilgordon.workers.dev/cams/";
   const cache=new Map();
   function read(path){
@@ -414,12 +414,17 @@ export function camsSampler(refresh){
     entry={expires:Infinity,status:"Loading CAMS…"};
     cache.set(path,entry);
     if(cache.size>12)cache.delete([...cache.keys()].find(k=>k!=="latest.json"));
-    fetch(root+path,{signal:AbortSignal.timeout(15000)}).then(async r=>{
+    const response=replay ? Promise.resolve(path==="latest.json" ?
+      Response.json({version:1,runs:replay.meta.cams}) :
+      replay.files.has(path)?new Response(replay.files.get(path)):Response.error()) :
+      fetch(root+path,{signal:AbortSignal.timeout(15000)});
+    response.then(async r=>{
       if(!r.ok)throw Error("CAMS unavailable");
       if(path==="latest.json"){
         const meta=await r.json();
         if(meta.version!==1 || !Array.isArray(meta.runs))throw Error("CAMS version");
         entry.value=meta.runs;
+        remember?.(meta.runs);
         entry.expires=Date.now()+1800000;
       }else{
         const data=new Uint16Array(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());

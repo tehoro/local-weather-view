@@ -1,3 +1,4 @@
+import { replayCover } from "./study.js";
 import { localClock } from "./time.mjs";
 export { localClock };
 import {destination} from "./terrain.js";
@@ -88,7 +89,7 @@ export function picker(pin,saved,build) {
   return refresh;
 }
 
-export async function launch(url,adapter,status,terrain,streamTerrain,solar) {
+export async function launch(url,adapter,status,terrain,streamTerrain,solar,study) {
   const q=url.searchParams;
   const p={lat:+q.get("lat"),lon:+q.get("lon"),bearing:+q.get("axis"),step:+q.get("step"),name:(q.get("name")||"Map point").slice(0,76),fine:true,global:true};
   if (!(q.has("lat") && q.has("lon") && Math.abs(p.lat)<=85 && Math.abs(p.lon)<=180 && p.bearing>=0 && p.bearing<=360 && Number.isInteger(p.step) && p.step>=0 && p.step<=36))
@@ -123,7 +124,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar) {
   document.querySelector("footer").textContent="Global · Terrain © Mapterhorn";
   const a=Math.sin(p.bearing*Math.PI/180), b=Math.cos(p.bearing*Math.PI/180);
   status("Building the terrain…");
-  const cover=globalCover(p,start).catch(error=>{console.warn(error);return null;});
+  const cover=study?replayCover(study):globalCover(p,start).catch(error=>{console.warn(error);return null;});
   const land=await terrain(p,status);
   const detail=land.detail;
   const iso=step=>new Date(start+step*3600000).toISOString();

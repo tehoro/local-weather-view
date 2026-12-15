@@ -103,7 +103,7 @@ document.body.append(intro, bottom, panel, toast);
 const options = $("options"),
   quick = $("quick");
 $("when").prepend($("clock"));
-quick.insertAdjacentHTML("afterbegin", '<button id="book">Saved views</button>');
+quick.insertAdjacentHTML("afterbegin", '<button id="book">Saved views &amp; case studies</button>');
 quick.append($("share"), $("reset"));
 quick.insertAdjacentHTML("afterend", '<label><input type="checkbox" id="names"> Show mountain peaks and place names</label>');
 $("view").insertAdjacentHTML("afterend", '<div id="landmarks" hidden aria-hidden="true"></div>');
@@ -156,7 +156,7 @@ $("lastMovie").addEventListener("click", () => panel.close());
 function openPanel(book) {
   panel.querySelector(".saved").hidden = !book;
   options.hidden = book;
-  $("panelTitle").textContent = book ? "Saved views" : "Settings";
+  $("panelTitle").textContent = book ? "Saved views & cases" : "Settings";
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
 }
@@ -257,6 +257,7 @@ $("nameSwitch").onclick = () => {
 $("book").disabled = true;
 globalThis.viewerUI = {
   pilotControls,
+  showNamesState,
   graphForFlight(active) {
     if (active) {
       this.restoreGraph = met.open;

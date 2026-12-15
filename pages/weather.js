@@ -1,3 +1,4 @@
+import { field } from "./fields.js";
 import { wrf, readings } from "./wrf.js";
 // Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
@@ -10,7 +11,7 @@ async function gridTile(base, name) {
   return gridTiles.get(base + name);
 }
 async function unpack(file) {
-  const response = await fetch(file + ".bin");
+  const response = await field(file + ".bin");
   if (!response.ok) throw Error("Forecast tile unavailable. Please reload.");
   return new Response(
     response.body.pipeThrough(new DecompressionStream("gzip")),

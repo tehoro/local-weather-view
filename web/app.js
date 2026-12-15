@@ -16,7 +16,7 @@ import {
   readView,
   shareURL,
   sunlight,
-  camsSampler, aerosolProfile,
+  camsSampler, camsPoint, aerosolProfile,
   textureDrift,
 } from "./view.mjs";
 const $ = (id) => document.getElementById(id),
@@ -35,7 +35,7 @@ let az = home,
   pitch = scene.pitch,
   fov = scene.fov,
   h = scene.defaultHour,
-  show = !scene.global,
+  show = !scene.global && (scene.study?.meta.settings.show ?? true),
   ready = false,
   busy = false,
   drag = false,
@@ -723,7 +723,7 @@ function showTime() {
   const t = Date.parse(scene.times[h]) + minutes * 60000;
   $("clock").textContent =
     (minutes ? formatTime(t) : buttons[h].textContent) + " " + zoneAt(t);
-  $("playNote").textContent = scene.global ? "Sun and shadows · 36 hours" :
+  $("playNote").textContent = scene.global ? "Sun and shadows · "+(lastHour-first)+" hours" :
     (f
       ? "Interpolated view · Readings at " + buttons[h].textContent
       : playbackSpeed() +
@@ -961,7 +961,8 @@ function installComparison() {
 // A missing neighbour flattens just that endpoint's slope.
 function transitionSteps(right) {
   if (!live || !$("smooth").checked) return [];
-  return [right - 2, right + 1].filter(k => k >= first && k <= lastHour);
+  const original=scene.study?.meta.manifest?.steps;
+  return [right - 2, right + 1].filter(k => original ? original.includes(k) : k >= first && k <= lastHour);
 }
 async function transition(right, load = getFrame) {
   const outer = transitionSteps(right);
@@ -1568,7 +1569,7 @@ async function start() {
     $("msg").append(link);
     return;
   }
-  $("share").hidden = location.protocol === "file:";
+  $("share").hidden = !!scene.study || location.protocol === "file:";
   $("share").onclick = async () => {
     const link = new URL(
       hosted
@@ -1905,7 +1906,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       console.warn(e);
     }
   }
-  const sampleCams=hosted ? camsSampler(()=>update()) : null;
+  const sampleCams=hosted ? camsSampler(()=>update(),scene.study,runs=>scene.camsRuns=runs) : null;
   if(hosted){
     $("camsOption").hidden=$("camsNote").hidden=false;
     $("cams").onchange=()=>update();
@@ -2043,6 +2044,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       scene.coverReady=scene.cover.then(cover=>{
         if(!cover)throw Error("IFS cover unavailable for this timeline");
         const textures=steps.map(k=>texture(cover.at(k,half),cover.side,cover.side,7));
+        scene.coverFrames={run:cover.run,at:k=>cover.at(k,half)};
         const run=cover.run;
         note.textContent="0.1° · "+run.slice(0,4)+"-"+run.slice(4,6)+"-"+run.slice(6,8)+" "+run.slice(8)+" UTC · © ECMWF CC BY 4.0";
         toggle.disabled=false;
@@ -2116,7 +2118,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     const drift = textureDrift(
       $("drift").checked ? scene.windProfile : null,
       home,
-      steps.indexOf(current()),
+      steps.indexOf(current())+(scene.driftOffset||0),
       f,
       intervalMinutes / 60,
     );
@@ -2214,7 +2216,18 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   ready = true;
   if ($("snapshot")) $("snapshot").disabled = false;
   if (models) installComparison();
-  if (drone) drone.disabled = false;
+  scene.refreshStudy?.();
+  if (drone) {
+    drone.disabled = false;
+    if (scene.study) {
+      const saved = scene.study.meta.settings;
+      for (const key of ["pace", "hold"]) {
+        if ([...$(key).options].some(o => o.value === saved[key]))
+          $(key).value = saved[key];
+      }
+      if (saved.drone === true) setPilot(true);
+    }
+  }
   update();
   const initialMinute = Number(params.get("minute"));
   if (
@@ -2770,6 +2783,32 @@ function viewCredits() {
   );
 }
 
+if(scene.studyControls){
+  $("book").addEventListener("click", () => {
+    if (playing) stopPlay();
+  });
+  scene.camsPoint=camsPoint;
+  scene.caseLabel=localOption;
+  scene.studyControls(scene,()=>{
+    if (!ready || busy || failed || loadingHour || seeking !== null)
+      throw Error("Wait for the view to load.");
+    return {show,drone:latched,url:viewLink(current(),Math.floor(fraction()*intervalMinutes+1e-8))};
+  },async()=>{
+    stopPlay();
+    const canvas=document.createElement("canvas");
+    canvas.width=480;
+    canvas.height=Math.round(480*cv.clientHeight/cv.clientWidth);
+    await render(canvas.width,canvas.height,false,()=>{
+      const ctx=canvas.getContext("2d");
+      ctx.drawImage(cv,0,0);
+      ctx.drawImage($("flakes"),0,0);
+    });
+    update();
+    const image=await new Promise(ok=>canvas.toBlob(ok,"image/jpeg",0.8));
+    if(!image)throw Error("Could not capture the view.");
+    return image;
+  });
+}
 const snapshot = $("snapshot");
 if (snapshot) snapshot.onclick = async () => {
   if (!ready || busy || failed || loadingHour || seeking !== null)

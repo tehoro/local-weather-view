@@ -1,3 +1,4 @@
+import { openStudies } from "./study.js";
 import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js";
 import { dataset } from "./nz.js";
 const key = "lwv.views.1";
@@ -86,7 +87,7 @@ async function resolve(view) {
 }
 export function saved(root, snapshot) {
   root.innerHTML =
-    '<p>Saved in this browser. Global views reopen at the same offset from now. Forecast views use the highest resolution available.</p><div class="entries"></div><small role="status"></small>';
+    '<p>Bookmarks stay in this browser and use available forecasts. Global bookmarks reopen at the same offset from now.</p><div class="entries"></div><small role="status"></small>';
   const note = root.querySelector("small"),
     list = root.querySelector(".entries");
   function store(items) {
@@ -150,6 +151,7 @@ export function saved(root, snapshot) {
     }
   }
   draw();
+  if(snapshot)openStudies(root);
 }
 if (document.querySelector("#lookup")) {
   const d = document.createElement("details");
@@ -157,4 +159,7 @@ if (document.querySelector("#lookup")) {
     '<summary style="cursor:pointer;color:#9fe2ff;padding:8px 0">Saved views</summary><div class="saved"></div>';
   document.querySelector("#lookup").before(d);
   saved(d.lastChild);
+  const slot = document.createElement("div");
+  d.after(slot);
+  openStudies(slot);
 }

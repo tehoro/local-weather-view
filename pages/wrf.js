@@ -1,3 +1,4 @@
+import { field, volumeRoot, surfaceRoot } from "./fields.js";
 // One worker per camera. Keep the time series and only two chunks of volumes.
 let grid, series, geometry;
 const chunks = new Map();
@@ -8,7 +9,7 @@ let bytes = 0;
 async function download(base, name) {
   for (let attempt=0; attempt<3; attempt++) {
     try {
-      const r = await fetch(base + name + ".bin", {signal:AbortSignal.timeout(20000)});
+      const r = await field(base + name + ".bin", true, {signal:AbortSignal.timeout(20000)});
       if (r.ok) return await r.blob();
       if (r.status===404) break;
     } catch {}
@@ -63,10 +64,7 @@ export function pack(m, chunk) {
     packed.set(chunk, hit);
     return hit;
   }
-  const dir =
-    m.rolling && (chunk + 1) * m.interval <= m.steps.length
-      ? new URL("../../chunks/" + m.km + "/", m.base).href
-      : m.base;
+  const dir = volumeRoot(m, chunk);
   const task = Promise.all(
     [...geometry.keys()].map(async (key) => [
       key,
@@ -133,7 +131,7 @@ export async function wrf(p, m, a, b, bins, halves) {
         m.surfaceHours
           ? surfaceBytes(
               await read(
-                new URL("../../h" + m.surfaceHours + "/" + km + "/", base).href,
+                surfaceRoot(m),
                 "s-" + key,
               ),
               geometry.get(key)[0].n,

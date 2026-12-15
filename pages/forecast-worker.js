@@ -1,8 +1,10 @@
+import { fieldSizes, mountFields } from "./fields.js";
 import { pack, wrfSurface } from "./wrf.js";
 import { atmosphere, halves } from "./weather.js";
 self.onmessage = async ({
-  data: { request, manifest, time, warm, surface, id },
+  data: { request, manifest, time, warm, surface, id, files },
 }) => {
+  if (files) return mountFields(files);
   if (surface) {
     try {
       self.postMessage({
@@ -26,6 +28,7 @@ self.onmessage = async ({
   const { step } = request;
   try {
     const result = await atmosphere(request, manifest, time);
+    if (request.indexSurface) result.fieldSizes = fieldSizes();
     const { heights, codes, surface } = result.thermal;
     self.postMessage({ step, result }, [
       result.raw.buffer,

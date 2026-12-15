@@ -24,6 +24,14 @@ Open the saved HTML in a WebGPU-capable browser with hardware acceleration. The 
 
 **Archived forecast** for Sunday 13 December 2026, 08:00–18:00 CET. Each file has a fixed camera location and eleven hours from the 00 UTC ICON-CH1-EPS control run. The forecast does not update. Close flakes illustrate village snowfall over the preceding hour. Clouds and distant snow use instantaneous fields along each ray. Terrain detail is highest around the summit. The 1 km model cannot resolve snow on individual rock faces. This simulation omits buildings, trees, rain shafts and graupel.
 
+## Weather case studies
+
+Open **Settings → Saved views & case studies** in the hosted viewer. Choose the current time, six hours or the entire available timeline, optionally enter a title and download the `.lwv` file. The six-hour window starts at the selected model step and shifts earlier near the end of a run. The estimate uses compressed sample sizes. Case files include camera coordinates and a preview, so share them only with people you want to see the location.
+
+Choose **Open case study** on the map or drop the file onto the map or viewer. The browser checks the archive locally and uses temporary IndexedDB storage to transfer it to the viewer. Keep the downloaded file for later visits. The viewer still needs internet access for the application, terrain, buildings, labels and imagery. The 32 km square is centred on the original launch point. A bookmark continues to use available forecasts.
+
+LWV1 stores a JSON index with SHA-256 checksums and binary data. Regional cases retain the original model grid, compressed volumes, surface series and winds. Smooth interpolation needs adjacent times, and WRF volume chunks can span several steps. Global cases store the dated solar timeline and available IFS surface cover. All cases retain applicable CAMS tiles when available. A missing archive field cannot trigger a replacement from the latest forecast.
+
 ## Run the original Zermatt example locally
 
 Use Node 24 and Python 3. The viewer has no package dependencies.

@@ -20,6 +20,8 @@ const text = (f) => readFileSync(f, "utf8"),
 put("zones.js",text("node_modules/tz-lookup/tz.js")+"\nexport default tzlookup;\n");
 for (const path of [
   "pages/global.js",
+  "pages/fields.js",
+  "pages/study.js",
   "web/favicon.svg",
   "web/favicon.ico",
   "web/apple-touch-icon.png",
@@ -178,6 +180,7 @@ for (const file of entryPoints) {
   );
 }
 const code = [
+  "fields.js", "study.js",
   "icon.js",
   "nz.js",
   "shell.js",
