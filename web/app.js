@@ -77,13 +77,15 @@ const grindelwald =
 const params = new URL(location.href).searchParams;
 const requestedHeight = Number(params.get("height"));
 
+let comparison;
+const homeHeight = scene.webcam ? Math.max(2,scene.webcam.gorn.msl-scene.base) : 4;
 let altitude =
   camera &&
   params.get("height")?.trim() &&
   requestedHeight >= 0 &&
   Number.isSafeInteger(Math.round(requestedHeight))
     ? Math.round(requestedHeight)
-    : 4;
+    : homeHeight;
 let showHaze = !hosted || params.get("haze") !== "0";
 let photo = camera && params.get("photo") !== "0",
   maps = null,
@@ -773,6 +775,7 @@ function showTime() {
         ($("smooth").checked ? "Smooth transitions" : "Forecast steps")) +
     localWarning;
   globalThis.viewerUI?.time(t, Math.round(altitude), cameraMSL());
+  comparison?.(t,{az,pitch,fov,away:Math.hypot(flight.x,flight.y)>1 || Math.abs(cameraMSL()-scene.webcam.gorn.msl)>1});
   chart.mark((live ? steps.indexOf(current()) : h) + f, true);
   bar.disabled = !ready || busy || loadingHour || failed;
   bar.step = $("smooth").checked ? 1 : intervalMinutes;
@@ -1343,7 +1346,7 @@ $("reset").onclick = async () => {
     pitch = scene.pitch;
     fov = scene.fov;
     if (camera) {
-      altitude = 4;
+      altitude = homeHeight;
       pilot?.brake();
       flightMode();
       resetRegion?.();
@@ -2489,6 +2492,15 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   ready = true;
   if (scene.nextWRF) followWeather();
   if ($("snapshot")) $("snapshot").disabled = false;
+  if (scene.webcam) {
+    const start = Date.parse(scene.run) + first*stepMs;
+    comparison = scene.webcam.compare(start,Date.parse(scene.run)+lastHour*stepMs,
+      t => {
+        if (busy || loadingHour) return;
+        $("smooth").checked = true;
+        seekTime(Math.round((t-start)/60000),true);
+      }, () => $("reset").click());
+  }
   if (models) installComparison();
   scene.refreshStudy?.();
   if (drone) {

@@ -1114,3 +1114,47 @@ body:has(#met[open]) .flightDeck { display: none; }
 @media (prefers-reduced-motion: reduce) {
   #landmarks span { animation: none; }
 }
+
+#webcamBox {
+  position:absolute; z-index:2; top:78px; right:var(--side);
+  background:rgba(9,28,44,.9); color:white; border-radius:14px;
+  font: 600 12px system-ui; padding:6px; width:min(356px,90vw,58vh);
+}
+#webcamBox div {display:flex;align-items:center;justify-content:space-between;gap:5px;padding:2px}
+#webcamBox :is(select,button) {
+  background:#274355; color:white; font:inherit; min-height:32px; margin:0;
+  border:0; border-radius:8px; padding:4px 8px; min-width:32px;
+}
+#webcamBox button:disabled {opacity:.48}
+#webcamBox select {flex:1; width:0}
+#webcamBox a {color:var(--ice); font-size:11px}
+#webcamBox.closed {width:auto}
+#webcamBox.closed :is(div:not(:first-child),#wcMode,#wcHome) {display:none}
+#wcPhoto {height:auto;max-height:none;pointer-events:none;background:#101f2a}
+#wcPhoto.inset {border-radius:9px;margin:4px auto 0;width:min(100%,37vw)}
+#wcPhoto:is(.pair,.swipe) {position:fixed;z-index:-1;inset:0;width:100vw;height:100vh}
+#wcPhoto.swipe {clip-path:inset(0 0 0 var(--split,50%))}
+#wcPhoto.pair {transform:translateX(25%) scale(.5)}
+figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
+#wcSplit {position:fixed;left:0;top:54%;width:100vw;margin:0;appearance:none;background:transparent;padding:0;border:0;touch-action:none;height:40px;cursor:ew-resize}
+.clearView #webcamBox,.wcPair #landmarks {visibility:hidden}
+@media(max-height:550px){
+  #webcamBox {top:54px;min-width:265px}
+  #wcPhoto.inset {max-height:28vh;object-fit:contain}
+}
+
+#wcSplit::-webkit-slider-thumb {appearance:none;border:2px solid white;background:#163d57;border-radius:50%;width:30px;height:30px}
+#wcSplit::-moz-range-thumb {border:2px solid white;background:#163d57;border-radius:50%;width:28px;height:28px}
+#wcSplit::-moz-range-track {background:transparent}
+.wcSwipe #webcamBox div {background:#132b3f}
+.wcSwipe #webcamBox div:first-child {border-radius:10px 10px 0 0}
+.wcSwipe #webcamBox div:nth-child(3) {border-radius:0 0 10px 10px;padding:4px 8px}
+.wcPair #webcamBox div,.wcSwipe #webcamBox div {position:relative}
+.wcPair #wcStatus::before,.wcSwipe #wcStatus::before {content:"Forecast | Webcam";display:block; color:var(--ice)}
+@media(max-width:700px), (max-height:620px){
+ .wcPair #wcStatus::before,.wcSwipe #wcStatus::before {content:""}
+}
+@media(orientation:portrait){
+  #webcamBox {width:min(356px,86vw)}
+  #wcPhoto.inset {width:32vw}
+}
