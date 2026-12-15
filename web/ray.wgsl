@@ -167,7 +167,36 @@ fn cloud(p:vec3f)->f32{
 fn hazeExt(z:f32,warm:f32)->f32{
  if(s.aerosol.w==0.){return (.014+.019*warm)*exp(-z*.57);}
  let air=.009*exp(-max(0.,z)/8.);
+ // A zero scale marks an MSL profile in the spare beam channel.
+ if(s.aerosol.y==0.){
+  let h=clamp(z*2.,0.,32.);
+  let i=min(31u,u32(h));
+  return air+mix(s.beam[i].w,s.beam[i+1u].w,h-f32(i))*exp(-max(0.,z-16.));
+ }
  return air+s.aerosol.z*exp(-max(0.,z-s.aerosol.x)/s.aerosol.y);
+}
+// Diffuse skylight remains in terrain shadows. Probe overhead independently
+// of the path to the sun, which may be behind a mountain.
+fn skylight(hit:vec3f,direct:f32)->vec3f{
+ let exposure=smoothstep(.015,.18,s.sun.z)*(1.-smoothstep(.04,.35,direct));
+ let base=vec3f(.18,.26,.41);
+ if(exposure==0.){return base;}
+ var overcast=0.;
+ if(s.sun.w>0.){
+  let edge=max(abs(hit.x),abs(hit.y));
+  var cloudWater=0.;
+  for(var i=0;i<18;i++){
+   let k=f32(i);
+   let dz=.12+.24*k+.026*k*k;
+   if(hit.z+dz>15.9){break;}
+   cloudWater+=cloud(hit+vec3f(0.,0.,dz))*(.24+.052*k);
+  }
+  overcast=(1.-exp(-cloudWater*15.))*(1.-smoothstep(27.,31.5,edge));
+ }
+ let clear=(1.-smoothstep(.02,.16,hazeExt(hit.z,0.)));
+ let alpine=smoothstep(.3,3.5,hit.z);
+ let blue=mix(base,vec3f(.078,.147,.32),clear*(.48+.52*alpine));
+ return mix(base,mix(blue,vec3f(.235,.263,.315),overcast),exposure);
 }
 fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool,h:f32)->vec3f {
  let mu=clamp(dot(d,s.sun.xyz),0.,1.);
@@ -301,7 +330,9 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
  let light=mix(vec3f(1.,.976,.92),vec3f(1.35,.57,.23),warm)*smoothstep(-.035,.16,sun.z);
  let mu=max(0.,dot(sun,d));
  let low=s.cam.w>0.;
- var bg=sky(d,day,warm,false,max(0.,d.z));
+ // Above the boundary layer the blue deepens closer to the horizon.
+ let highClear=smoothstep(.5,3.5,eye.z)*(1.-smoothstep(.02,.10,hazeExt(eye.z,warm)))*smoothstep(.03,.22,sun.z);
+ var bg=sky(d,day,warm,false,max(0.,d.z)*(1.+.85*highClear));
  // The spectral beam already includes the full aerosol and molecular path.
  // Only solid surfaces, spray and forecast hydrometeors should mask it again.
  var disc=s.aerosol.w*smoothstep(.999979,.999993,mu);
@@ -373,7 +404,8 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
      // Retain nearby boats and shoreline detail, soften distant tile seams.
      albedo=mix(photographed,albedo,lake*.85*smoothstep(.6,2.3,stop));
    }
-   bg=albedo*(day*vec3f(.18,.26,.41)*(.38+.72*n.z)+light*bright*exp(-shade*10.)*1.42);
+   let directSun=bright*exp(-shade*10.);
+   bg=albedo*(day*skylight(hit,directSun)*(.38+.72*n.z)+light*directSun*1.42);
    break;
   }
   last=t;
@@ -516,7 +548,7 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
       +direct*mix(1.,clearance,grazing)*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
    }
   }
-  let fog=select(hazeExt(p.z,warm),0.,s.hideHaze>0.);
+  let fog=select(hazeExt(p.z+dot(d.xy,d.xy)*dist*dist/12742.,warm),0.,s.hideHaze>0.);
   // Approximate scattering by falling snow in g/m3, integrated over distance in km.
   let snowExt=sampleAir.y*s.screen.z*3.0;
   let snowLight=day*vec3f(.37,.43,.52)+light*.18;

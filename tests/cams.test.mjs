@@ -46,3 +46,31 @@ test("zero initial CAMS extinction uses hour three without shifting optical dept
   assert.ok(Math.abs(v[3]-.2)<.001);
   assert.ok(Math.abs(v[1]-.1)<.001);
 });
+
+test("CAMS profiles preserve elevated layers at fixed sea-level heights in saved studies",async()=>{
+  const run="2026121412", origin=Date.UTC(2026,11,14,12);
+  const fields=new Uint16Array(21*26*26*4).fill(encode(.1));
+  const profiles=new Uint8Array(21*26*26*33);
+  const code=x=>Math.round(Math.log1p(1000*x)*20);
+  for(let i=0;i<profiles.length;i+=33){
+    profiles[i]=code(.2);
+    profiles[i+8]=code(i<26*26*33 ? .05 : .15);
+  }
+  const replay={meta:{cams:[run],camsProfiles:[run]},files:new Map([
+    [run+"/tiles/0_4.bin",gzipSync(fields)],
+    [run+"/2/0_4.bin",gzipSync(profiles)],
+  ])};
+  const {profileExtinction}=await import("../web/view.mjs");
+  let refresh;
+  const sample=camsSampler(()=>refresh(),replay);
+  const get=()=>sample(46,7,origin+5400000,origin);
+  for(let i=0;i<3 && !get().levels;i++)await new Promise(resolve=>{refresh=resolve});
+  const {levels,values}=get();
+  assert.equal(levels.length,33);
+  assert.ok(Math.abs(profileExtinction(levels,4)-.1)<.003);
+  assert.ok(Math.abs(profileExtinction(levels,3.75)-.05)<.002);
+  assert.equal(profileExtinction(levels,3),0);
+  const a=aerosolProfile(values,0,levels), b=aerosolProfile(values,3,levels);
+  assert.deepEqual(sunlight(3,.2,a),sunlight(3,.2,b));
+  assert.ok(sunlight(5,.2,b)[1]>sunlight(3,.2,b)[1]);
+});

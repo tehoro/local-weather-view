@@ -152,8 +152,13 @@
         In Settings, switch CAMS aerosols on to use the
         <a href="https://ads.atmosphere.copernicus.eu/datasets/cams-global-atmospheric-composition-forecasts">Copernicus Atmosphere Monitoring Service global forecast</a>
         for haze, the solar disc and low-angle sunlight on clouds. We interpolate three-hourly
-        optical depths at 645, 550 and 440 nm and near-surface extinction at 532 nm.
-        The 0.4° grid cannot resolve local valleys. The vertical profile is an estimate.
+        optical depths at 645, 550 and 440 nm. Where available, 532 nm extinction at
+        the surface and 15 pressure levels gives a vertical profile of haze above sea level.
+        The viewer uses the column at the camera for all directions. The 0.4° grid
+        cannot resolve individual valleys. Older runs may use a profile estimated from
+        near-surface extinction and optical depth. The haze button hides the veil over
+        distant scenery while retaining sunlight and weather. Clear skies give shaded
+        slopes a cooler blue tint that weakens under cloud.
         Switch CAMS off to compare with fixed haze and lighting. Fixed profiles also apply
         when data are unavailable. Contains modified Copernicus Atmosphere Monitoring Service
         information (2026), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.

@@ -17,10 +17,23 @@ import fields
 
 
 class Aerosols(unittest.TestCase):
+    def test_profile_msl(self):
+        ground = np.array([[0.0, 2.0]])
+        surface = np.array([[0.15, 0.05]])
+        heights = np.array([[[1.0, 1.0]], [[3.0, 3.0]], [[5.0, 5.0]]])
+        ext = np.array([[[0.1, 9.0]], [[0.01, 0.01]], [[0.08, 0.08]]])
+        layers = cams.height_grid(ground, surface, heights, ext)
+        # The 1 km level is underground only in the second column.
+        np.testing.assert_allclose(layers[2], [[0.1, 0.05]])
+        np.testing.assert_allclose(layers[5], [[0.0325, 0.03]])
+        np.testing.assert_allclose(layers[6], [[0.01, 0.01]])
+        np.testing.assert_allclose(layers[10], [[0.08, 0.08]])
+
     def test_grid(self):
         run = "2026121412"
-        with tempfile.TemporaryDirectory() as tmp, patch.object(
-            cams, "ROOT", Path(tmp)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(cams, "ROOT", Path(tmp)),
         ):
             for kind, ids in [("aod", [210221, 210207, 210224]), ("ext", [215181])]:
                 with (Path(tmp) / (run + kind + ".grib")).open("wb") as f:

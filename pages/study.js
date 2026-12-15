@@ -171,6 +171,10 @@ function validate(meta, files) {
       typeof meta.settings === "object",
   );
   check(Array.isArray(meta.cams) && meta.cams.length <= 1);
+  if (meta.camsProfiles !== undefined)
+    check(Array.isArray(meta.camsProfiles) && meta.camsProfiles.length <= 1 &&
+      meta.camsProfiles.every(run => meta.cams.includes(run) &&
+        [...files.keys()].some(k => k.startsWith(run + "/2/"))));
   for (const run of meta.cams)
     check(
       /^\d{10}$/.test(run) &&
@@ -376,9 +380,7 @@ const camsRoot = "https://lwv-fields.neilgordon.workers.dev/cams/";
 async function aerosolJobs(scene, visible, signal) {
   const start = Date.parse(scene.run),
     from = start + visible[0] * scene.minutes * 60000;
-  const { runs } = scene.camsRuns
-    ? { runs: scene.camsRuns }
-    : await (await fetch(camsRoot + "latest.json", { signal })).json();
+  const { runs, profiles = [] } = scene.camsIndex ?? await (await fetch(camsRoot + "latest.json", { signal })).json();
   for (const run of runs) {
     const stamp = Date.UTC(
       +run.slice(0, 4),
@@ -398,9 +400,11 @@ async function aerosolJobs(scene, visible, signal) {
           scene.lon + x * dx,
         );
         keys.add(run + "/tiles/" + tile + ".bin");
+        if (profiles.includes(run)) keys.add(run + "/2/" + tile + ".bin");
       }
     return {
       runs: [run],
+      profiles: profiles.includes(run) ? [run] : [],
       jobs: [...keys].map((key) => ({ key, url: camsRoot + key })),
     };
   }
@@ -568,6 +572,7 @@ export function studyControls(scene, readCamera, preview) {
         },
       );
       meta.cams = cams.runs;
+      meta.camsProfiles = cams.profiles ?? [];
       await collect(
         [...jobs, ...cams.jobs],
         files,

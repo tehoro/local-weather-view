@@ -1968,7 +1968,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       console.warn(e);
     }
   }
-  const sampleCams=hosted ? camsSampler(()=>update(),scene.study,runs=>scene.camsRuns=runs) : null;
+  const sampleCams=hosted ? camsSampler(()=>update(),scene.study,(runs,profiles)=>scene.camsIndex={runs,profiles}) : null;
   if(hosted){
     $("camsOption").hidden=$("camsNote").hidden=false;
     $("cams").onchange=()=>update();
@@ -2146,13 +2146,16 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         lat,lon,
         origin+(current()+f)*stepMs,origin
       ) : {status:"Fixed haze and sunlight"};
-      if(sample.values)aerosol=aerosolProfile(sample.values,(scene.base+groundOffset)/1000);
+      if(sample.values)aerosol=aerosolProfile(sample.values,(scene.base+groundOffset)/1000,sample.levels);
       if($("camsNote").textContent!==sample.status)$("camsNote").textContent=sample.status;
     }
     const spectral = $("spectral").checked && mu < 0.32 && mu > -0.07;
     const beam = new Float32Array(33 * 4);
     if (spectral)
       for (let j = 0; j <= 32; j++) beam.set(sunlight(j * 0.5, mu, aerosol), 4 * j);
+    // The fourth beam component carries extinction at the same MSL heights.
+    if (aerosol?.levels)
+      aerosol.levels.forEach((value,j) => beam[4*j+3]=value);
     // Sample the fountain's own surface cell, independently of drone height and position.
     let spray=[0,0,0,0,0,0,0,0];
     clearTimeout(sprayTimer);
@@ -2221,8 +2224,9 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         detail ? (512 - detail.patch.x) * 0.002 : 100,
         detail ? (512 - detail.patch.y) * 0.002 : 100,
         ...spray,
-        ...(aerosol ? [aerosol.ground,aerosol.scale,aerosol.tau[1]/aerosol.scale,1,
-          ...sunlight((scene.base+groundOffset+altitude)/1000,mu,aerosol)] : Array(7).fill(0)),
+        ...(aerosol?.levels ? [0,0,0,1] : aerosol
+          ? [aerosol.ground,aerosol.scale,aerosol.tau[1]/aerosol.scale,1] : [0,0,0,0]),
+        ...(aerosol ? sunlight((scene.base+groundOffset+altitude)/1000,mu,aerosol) : [0,0,0]),
         +!showHaze,
       ]),
     );

@@ -85,13 +85,17 @@ export function sunlight(z, mu, aerosol=null) {
   let airColumn = 0,
     aerosolColumn = 0;
   for (let i = 0; i < 48; i++) {
-    const t = (i + 0.5) * ds;
+    // Shorter intervals near the observer resolve shallow aerosol layers.
+    const width = aerosol?.levels ? ds * (2*i+1) / 48 : ds;
+    const t = aerosol?.levels ? ds * (i*i+i+.5)/48 : (i + 0.5) * ds;
     const height = Math.max(
       0,
       Math.sqrt(r * r + t * (2 * projection + t)) - radius,
     );
-    airColumn += Math.exp(-height / 8) * ds;
-    aerosolColumn += aerosol
+    airColumn += Math.exp(-height / 8) * width;
+    aerosolColumn += aerosol?.levels
+      ? profileExtinction(aerosol.levels, height) * width / Math.max(.0001, aerosol.tau[1])
+      : aerosol
       ? Math.exp(-Math.max(0,height-aerosol.ground)/aerosol.scale)*ds/aerosol.scale
       : Math.exp(-height / 1.3) * ds;
   }
@@ -423,22 +427,34 @@ export function camsPoint(lat,lon){
   const x=((lon%360+360)%360)/.4, y=Math.max(0,Math.min(449.999999,(90-lat)/.4));
   return {tile:Math.floor(x/25)+"_"+Math.floor(y/25),x:x%25,y:y%25};
 }
-export function camsValues(data,{x,y},hour){
-  if(data.length!==21*26*26*4 || !(hour>=0 && hour<=60))return null;
+// Profiles use 33 half-kilometre samples from sea level through 16 km.
+export function profileExtinction(levels, height) {
+  const h = Math.max(0,height*2);
+  if (h>=32) return levels[32]*Math.exp((32-h)*.5);
+  const i = Math.floor(h);
+  return levels[i]+(levels[i+1]-levels[i])*(h-i);
+}
+export function camsValues(data,{x,y},hour,profile=false){
+  const count=profile ? 33 : 4;
+  if(data.length!==21*26*26*count || !(hour>=0 && hour<=60))return null;
   const t=hour/3,k=Math.min(19,Math.floor(t)),i=Math.floor(x),j=Math.floor(y);
   const mix=(a,b,f)=>a+(b-a)*f;
-  return Array.from({length:4},(_,c)=>{
-    const point=(h,r,col)=>Math.expm1(data[((h*26+r)*26+col)*4+c]/8192);
+  return Array.from({length:count},(_,c)=>{
+    const point=(h,r,col)=>{
+      const v=data[((h*26+r)*26+col)*count+c];
+      return profile ? Math.expm1(v/20)*.001 : Math.expm1(v/8192);
+    };
     const row=(h,r)=>mix(point(h,r,i),point(h,r,i+1),x-i);
     const plane=h=>mix(row(h,j),row(h,j+1),y-j);
     // Some CAMS runs initialise extinction to zero across the whole globe.
     // Hold the first valid estimate for those first three hours only.
     const left=plane(k),right=plane(k+1);
-    if(c===3 && k===0 && left===0)return right;
+    if(!profile && c===3 && k===0 && left===0)return right;
     return mix(left,right,t-k);
   });
 }
-export function aerosolProfile([red,green,blue,ext],ground){
+export function aerosolProfile([red,green,blue,ext],ground,levels){
+  if(levels) return {tau:[red,green,blue], levels};
   // A single exponential conserves column optical depth. Bound the inferred
   // depth where smoke aloft or sharp inversions make the ratio extreme.
   const scale=Math.min(4,Math.max(.15,green/Math.max(.0001,ext)));
@@ -454,7 +470,7 @@ export function camsSampler(refresh, replay, remember){
     cache.set(path,entry);
     if(cache.size>12)cache.delete([...cache.keys()].find(k=>k!=="latest.json"));
     const response=replay ? Promise.resolve(path==="latest.json" ?
-      Response.json({version:1,runs:replay.meta.cams}) :
+      Response.json({version:1,runs:replay.meta.cams,profiles:replay.meta.camsProfiles}) :
       replay.files.has(path)?new Response(replay.files.get(path)):Response.error()) :
       fetch(root+path,{signal:AbortSignal.timeout(15000)});
     response.then(async r=>{
@@ -463,11 +479,14 @@ export function camsSampler(refresh, replay, remember){
         const meta=await r.json();
         if(meta.version!==1 || !Array.isArray(meta.runs))throw Error("CAMS version");
         entry.value=meta.runs;
-        remember?.(meta.runs);
+        entry.profiles=meta.profiles ?? [];
+        remember?.(meta.runs,entry.profiles);
         entry.expires=Date.now()+1800000;
       }else{
-        const data=new Uint16Array(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
-        if(data.length!==21*26*26*4)throw Error("CAMS tile length");
+        const bytes=await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+        const profile=path.includes("/2/");
+        const data=profile ? new Uint8Array(bytes) : new Uint16Array(bytes);
+        if(data.length!==21*26*26*(profile ? 33 : 4))throw Error("CAMS tile length");
         entry.value=data;
       }
     }).catch(()=>{entry.expires=Date.now()+60000;entry.status="CAMS unavailable · fixed haze";}).finally(refresh);
@@ -482,9 +501,11 @@ export function camsSampler(refresh, replay, remember){
       const hour=(when-start)/3600000;
       if(start>origin || hour<0 || hour>60)continue;
       const entry=read(run+"/tiles/"+point.tile+".bin");
+      const profile=index.profiles.includes(run) ? read(run+"/2/"+point.tile+".bin") : null;
       if(!entry.value)return entry;
+      const levels=profile?.value ? camsValues(profile.value,point,hour,true) : null;
       const values=camsValues(entry.value,point,hour);
-      return {values,status:"AOD 550 nm "+values[1].toFixed(3)+" · "+new Date(start).toISOString().slice(5,13).replace("T"," ")+" UTC"};
+      return {values,levels,status:"AOD 550 nm "+values[1].toFixed(3)+(levels?" · vertical profile":" · estimated profile")+" · "+new Date(start).toISOString().slice(5,13).replace("T"," ")+" UTC"};
     }
     return {status:"Outside CAMS forecast · fixed haze"};
   };
