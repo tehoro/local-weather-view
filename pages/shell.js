@@ -103,7 +103,7 @@ const options = $("options"),
   quick = $("quick");
 $("when").prepend($("clock"));
 quick.prepend($("share"), $("reset"));
-quick.after($("camsOption"), $("camsNote"));
+quick.after($("camsOption"), $("camsNote"), $("ifsOption"), $("ifsNote"));
 $("camera").append(direction, $("trial"));
 $("camera").prepend(quality.firstElementChild);
 $("camera").append($("camera").firstElementChild);
@@ -224,6 +224,7 @@ for (const key of [
   "smooth",
   "spectral",
   "cams",
+  "ifsCover",
   "drift",
 ]) {
   const el = $(key),

@@ -2036,7 +2036,28 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     );
     if(scene.global) {
       for(const step of steps) frames.set(step, {
-        ...frames.get(live.step), sun:scene.light(step), group:groups[0],
+        ...frames.get(live.step), sun:scene.light(step), group:{...groups[0]},
+      });
+      const toggle=$("ifsCover"), note=$("ifsNote");
+      $("ifsOption").hidden=note.hidden=false;
+      note.textContent="Loading IFS surface cover…";
+      toggle.disabled=true;
+      scene.coverReady=scene.cover.then(cover=>{
+        if(!cover)throw Error("IFS cover unavailable for this timeline");
+        const textures=steps.map(k=>texture(cover.at(k,half),cover.side,cover.side,7));
+        const run=cover.run;
+        note.textContent="0.1° · "+run.slice(0,4)+"-"+run.slice(4,6)+"-"+run.slice(6,8)+" "+run.slice(8)+" UTC · © ECMWF CC BY 4.0";
+        toggle.disabled=false;
+        toggle.onchange=()=>{
+          steps.forEach((k,i)=>{frames.get(k).group.snowtex=toggle.checked?textures[i]:groups[0].snowtex;});
+          left=null;
+          $("model").textContent=toggle.checked?"Global · IFS snow and sea ice":"Global · Sun and shadows";
+          update();
+        };
+        toggle.onchange();
+      }).catch(error=>{
+        note.textContent="IFS cover unavailable · terrain only";
+        console.warn(error);
       });
     }
     if (hosted) delete globalThis.localData;
@@ -2837,9 +2858,10 @@ $("record").onclick = async () => {
       "  ·  " +
       Math.round(altitude) +
       " m AGL";
+    if(scene.global) await scene.coverReady;
     const credits =
       "Local Weather View  ·  " +
-      (scene.global ? "Global · Clear sky" : scene.km
+      (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
         : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "MeteoSwiss CC BY 4.0") +
       (scene.preparedTerrain

@@ -28,7 +28,7 @@ export function picker(pin,saved,build) {
   $("extent").textContent="World map";
   $("query").placeholder="New York or 40.71, -74.01";
   document.querySelector("h1+p").textContent="Pick a launch point to explore the terrain and watch the sun and shadows move.";
-  document.querySelector("section > small:last-child").textContent="36 hours from now · Clear sky without forecast data · WebGPU required";
+  document.querySelector("section > small:last-child").textContent="36 hours from now · Clear sky · IFS snow and sea ice · WebGPU required";
   document.querySelector("footer").textContent="Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames";
   $("run").hidden=true;
   document.querySelector('[for="run"]').style.display='none';
@@ -120,13 +120,14 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar) {
   document.querySelector("footer").textContent="Global · Terrain © Mapterhorn";
   const a=Math.sin(p.bearing*Math.PI/180), b=Math.cos(p.bearing*Math.PI/180);
   status("Building the terrain…");
+  const cover=globalCover(p,start).catch(error=>{console.warn(error);return null;});
   const land=await terrain(p,status);
   const detail=land.detail;
   const iso=step=>new Date(start+step*3600000).toISOString();
   const light=(step,east=0,north=0)=>solar(new Date(start+step*3600000),p.lat+north/111160,
     p.lon+east/(111320*Math.cos(p.lat*Math.PI/180)),a,b);
   globalThis.localPack={
-    id:"pages",global:true,light,request:p,place:p.name,target:"Initial view",lat:p.lat,lon:p.lon,
+    id:"pages",global:true,cover,light,request:p,place:p.name,target:"Initial view",lat:p.lat,lon:p.lon,
     model:"global",minutes:60,km:0,zone:zone(p.lat,p.lon),run:iso(0),times:[iso(p.step)],defaultHour:0,
     steps:Array.from({length:37},(_,i)=>i),bearing:p.bearing,pitch:-18,fov:66,
     base:land.base,eye:land.base+4,modelHeights:[],patch:land.patch,
@@ -138,4 +139,86 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar) {
   Object.assign(globalThis,{viewerAdapter:adapter,sun:[light(p.step)],weather:[[0,0,0,0,0]],snow:[[]],
     swath:{cells:[],z:[],amount:[[],[]]},localData:{far:land.far,peak:land.peak,alps:land.alps,h0:new ArrayBuffer(4096*254)}});
   status("Drawing the view…");
+}
+
+// Resample the same 0.1° IFS fields as Weather Explorer into the viewer's
+// rotated terrain coordinates. A two-km mesh spans the entire distant DEM.
+const side=65, cells=side*side, points=101*101;
+const root="https://lwv-fields.neilgordon.workers.dev/ifs/";
+export function coverGrid({lat,lon,bearing}){
+  const a=Math.sin(bearing*Math.PI/180), b=Math.cos(bearing*Math.PI/180);
+  const east=111.32*Math.cos(lat*Math.PI/180), tiles=new Map();
+  for(let i=0;i<cells;i++){
+    const u=(i%side-32)*2,v=(Math.floor(i/side)-32)*2;
+    const x=((lon+(u*a-v*b)/east+360)%360)*10;
+    const y=(90-lat-(u*b+v*a)/111.16)*10;
+    const name=[x,y].map(t=>String(Math.floor(t/100)).padStart(2,"0")).join("-")+".bin.gz";
+    if(!tiles.has(name))tiles.set(name,[]);
+    const dx=x%1,dy=y%1;
+    tiles.get(name).push([i,Math.floor(x%100)+101*Math.floor(y%100),
+      [(1-dx)*(1-dy),dx*(1-dy),(1-dx)*dy,dx*dy]]);
+  }
+  return tiles;
+}
+
+export function fillCover(out, data, samples){
+  if(data.length!==points*7)throw Error("Incomplete IFS cover");
+  const offsets=[0,1,101,102];
+  // Keep six existing ground layers in renderer order, then add sea ice.
+  const order=[0,2,3,4,5,6,1];
+  for(const [i,index,w] of samples){
+    for(let j=0;j<7;j++){
+      const c=order[j],base=index+c*points;
+      let sum=0,weight=0;
+      for(let k=0;k<4;k++){
+        const value=data[base+offsets[k]];
+        if(value===65535)continue;
+        sum+=value*w[k]; weight+=w[k];
+      }
+      out[j*cells+i]=weight?sum/weight/([2,4,6].includes(c)?5000:65534):0;
+    }
+  }
+}
+
+async function readCover(path,binary=false){
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const r=await fetch(root+path,{signal:AbortSignal.timeout(10000)});
+      if(!r.ok)throw Error("IFS cover unavailable");
+      if(!binary)return await r.json();
+      const raw=await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+      return new Uint16Array(raw);
+    }catch(e){if(attempt)throw e;}
+  }
+}
+
+export async function globalCover(p,start){
+  const latest=await readCover("latest.json");
+  const end=start+duration*60000;
+  for(const run of [latest.run,latest.previous_run]){
+    if(!/^\d{10}$/.test(run))continue;
+    const meta=await readCover(run+"/manifest.json");
+    const times=meta.times.map(Date.parse);
+    if(meta.run!==run || meta.surface_cover?.path!=="surface-cover-v6" ||
+       meta.surface_cover.format!==3 || times[0]>start || times.at(-1)<end)continue;
+    const grid=coverGrid(p), maps=new Map(), jobs=[];
+    for(let i=0;i<times.length;i++){
+      if(times[i+1]<=start || times[i-1]>=end)continue;
+      const map=new Float32Array(cells*7);
+      maps.set(times[i],map);
+      const path=run+"/surface-cover-v6/"+String(meta.steps[i]).padStart(3,"0")+"/";
+      for(const [name,samples] of grid)
+        jobs.push(async()=>fillCover(map,await readCover(path+name,true),samples));
+    }
+    async function lane(){while(jobs.length)await jobs.shift()();}
+    await Promise.all(Array.from({length:5},lane));
+    return {run,side,at(step,half){
+      const t=start+step*3600000, i=times.findIndex(v=>v>=t);
+      if(times[i]===t)return Uint16Array.from(maps.get(t),half);
+      const a=maps.get(times[i-1]),b=maps.get(times[i]);
+      const f=(t-times[i-1])/(times[i]-times[i-1]);
+      return Uint16Array.from(a,(v,k)=>half(v+(b[k]-v)*f));
+    }};
+  }
+  throw Error("No IFS cover for these dates");
 }

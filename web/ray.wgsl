@@ -56,17 +56,24 @@ fn height(p:vec2f)->f32 {
  return mix(v,h,smoothstep(0.,.15,a));
 }
 fn coverage(p:vec3f, field:texture_3d<f32>)->f32 {
- let uv=(p.xy+32.5)/64.;
- let base=textureSampleLevel(field,lin,vec3f(uv,.5/6.),0.).x;
- let line=textureSampleLevel(field,lin,vec3f(uv,1.5/6.),0.).x;
- let w=textureSampleLevel(field,lin,vec3f(uv,2.5/6.),0.).x;
+ let layers=f32(textureDimensions(field).z);
+ let uv=select((p.xy+32.5)/64.,(p.xy*.5+32.5)/65.,layers==7.);
+ let base=textureSampleLevel(field,lin,vec3f(uv,.5/layers),0.).x;
+ let line=textureSampleLevel(field,lin,vec3f(uv,1.5/layers),0.).x;
+ let w=textureSampleLevel(field,lin,vec3f(uv,2.5/layers),0.).x;
  let local=line/max(.0001,w);
  let cover=mix(base,smoothstep(local-.15,local+.15,p.z)*max(base,.65),w);
- let c=textureSampleLevel(field,lin,vec3f(uv,4.5/6.),0.).x;
- let reg=textureSampleLevel(field,lin,vec3f(uv,3.5/6.),0.).x/max(.0001,c);
- let z=textureSampleLevel(field,lin,vec3f(uv,5.5/6.),0.).x;
+ let c=textureSampleLevel(field,lin,vec3f(uv,4.5/layers),0.).x;
+ let reg=textureSampleLevel(field,lin,vec3f(uv,3.5/layers),0.).x/max(.0001,c);
+ let z=textureSampleLevel(field,lin,vec3f(uv,5.5/layers),0.).x;
  let e=.15+.2*(1.-c);
  return mix(cover,max(cover,smoothstep(reg-e,reg+e,p.z)),smoothstep(.3,.6,p.z-z)*smoothstep(0.,.3,c)*(1.-w));
+}
+fn seaIce(p:vec2f)->f32 {
+ if(textureDimensions(ground).z!=7u){return 0.;}
+ let uv=vec3f((p*.5+32.5)/65.,6.5/7.);
+ let a=textureSampleLevel(ground,lin,uv,0.).x;
+ return mix(a,textureSampleLevel(nextGround,lin,uv,0.).x,s.geo.w);
 }
 fn snow(p:vec3f)->f32 {
  let a=coverage(p,ground);
@@ -324,7 +331,15 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
   }
  }
  if(surface>0.){
-  let water=day*vec3f(.015,.036,.057)+light*seaLight*vec3f(.014,.026,.032);
+  var water=day*vec3f(.015,.036,.057)+light*seaLight*vec3f(.014,.026,.032);
+  let pos=eye.xy+d.xy*stop;
+  // Beyond the terrain, carry the edge tint into the existing horizon
+  // haze instead of drawing an artificial ice boundary at the grid edge.
+  let ice=seaIce(pos*(64./max(64.,max(abs(pos.x),abs(pos.y)))));
+  if(ice>0.){
+   let white=vec3f(.72,.84,.89)*(1.+.12*noise(vec3f(pos*1.8,0.)));
+   water=mix(water,white*(day*vec3f(.20,.29,.45)+light*seaLight*1.42),ice*.92);
+  }
   let land=day*vec3f(.028,.038,.043)+light*max(0.,sun.z)*vec3f(.045,.052,.039);
   bg=mix(bg,mix(water,land,landTint),surface);
  }
