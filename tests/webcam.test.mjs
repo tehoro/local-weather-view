@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {archiveFrame,matchFrame,gorn,project} from "../pages/webcam.js";
+import {cameras,openingFov,archiveFrame,matchFrame,gorn,project} from "../pages/webcam.js";
 
 function item(date,hm="09-20") {
   const base="https://storage2.roundshot.com/654a1a9541a1f0.15183569/";
@@ -39,4 +39,27 @@ test("Matterhorn centre ray maps to calibrated panorama column and horizon",()=>
   project({width,height:1024,data},canvas,{az:gorn.bearing,pitch:0,fov:66},1);
   assert.ok(Math.abs(pixel[0]-2269.3)<.01);
   assert.ok(Math.abs(pixel[1]-426.1)<.01);
+});
+
+test("Swiss cameras accept only their own Roundshot archive",()=>{
+  const date="2026-12-15";
+  assert.equal(new Set(cameras.map(c=>c.id)).size,cameras.length);
+  for (const camera of cameras) {
+    const frame=item(date);
+    const path=frame.structure.archiveprev;
+    path.url_full=path.url_full.replace(gorn.folder,camera.folder);
+    for (const other of cameras)
+      assert.equal(!!archiveFrame(frame,date,other),other===camera);
+  }
+});
+test("opening views stay inside each panorama on tablets and widescreens",()=>{
+  for (const camera of cameras) for (const aspect of [.75,4/3,1.6,2]) {
+    const fov=openingFov(camera,aspect);
+    assert.ok(fov>=16 && fov<=camera.fov);
+    const half=Math.atan(Math.tan(fov*Math.PI/360)/aspect);
+    for (const edge of [-half,half]) {
+      const row=camera.horizon-camera.width/(2*Math.PI)*Math.tan(camera.pitch*Math.PI/180+edge);
+      assert.ok(row>Math.abs(camera.roll) && row<1024-Math.abs(camera.roll));
+    }
+  }
 });

@@ -221,20 +221,24 @@ function closeSuggestions() {
 let webcam, archiveRequest = 0;
 if (hosted && !world && !nz && !eu && !paired) {
   $("shortcuts").insertAdjacentHTML("afterend",
-    '<label for="webcam">Swiss webcams</label><select id="webcam"><option value="">Choose a camera…</option><option value="gornergrat">Gornergrat · Matterhorn</option></select>');
+    '<label for="webcam">Swiss webcams</label><select id="webcam"><option value="">Choose a camera…</option></select>');
   $("step").insertAdjacentHTML("afterend",
     '<div id="archivePicker" hidden><label for="archiveFrame">Webcam archive · sets exact local time</label><select id="archiveFrame"></select></div>');
+  const catalog = import("./webcam.js");
+  catalog.then(({cameras})=>{
+    for (const camera of cameras) $("webcam").add(new Option(camera.title,camera.id));
+  });
   $("webcam").onchange = async () => {
     if (!$("webcam").value) return clearCamera();
-    const module = await import("./webcam.js");
+    const module = await catalog;
     if (!$("webcam").value) return;
-    const c = module.gorn;
+    const c = module.cameras.find(item=>item.id===$("webcam").value);
     choose(c.title,c.lat,c.lon,c.bearing);
-    webcam = module;
-    $("webcam").value = "gornergrat";
+    webcam = {...module,camera:c};
+    $("webcam").value = c.id;
     $("bearing").step = "0.1";
     $("bearing").value = c.bearing;
-    $("coords").textContent += " · " + c.msl + " m MSL";
+    $("coords").textContent += " · " + (c.estimated ? "≈" : "") + c.msl + " m MSL";
     draw();
     loadArchive();
   };
@@ -262,7 +266,7 @@ async function loadArchive() {
   select.replaceChildren(new Option("Checking Roundshot…",""));
   const step = $("step").value;
   try {
-    const frames = await webcam.archive(time(r.run,r.steps[0]),time(r.run,r.steps.at(-1)));
+    const frames = await webcam.archive(time(r.run,r.steps[0]),time(r.run,r.steps.at(-1)),webcam.camera);
     if (id!==archiveRequest) return;
     webcam.fillFrames(select,frames);
     select.prepend(new Option(frames.length ? "Follow forecast time" : "No images during this run",""));
@@ -719,7 +723,10 @@ if(!world) $("go").onclick = async () => {
       name: p.name,
     });
     if (webcam) {
-      url.searchParams.set("webcam","gornergrat");
+      url.searchParams.set("webcam",webcam.camera.id);
+      // Keep full precision even though map pins round to five decimals.
+      url.searchParams.set("lat",webcam.camera.lat);
+      url.searchParams.set("lon",webcam.camera.lon);
       const t = +$("archiveFrame").value;
       if (t) url.searchParams.set("minute",(t-time(p.run,p.step))/60000);
     }

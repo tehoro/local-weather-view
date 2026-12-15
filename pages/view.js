@@ -394,8 +394,9 @@ async function start() {
           : {}),
       };
     });
-  const cam = !nz && !eu && !pair && q.get("webcam")==="gornergrat" ? await import("./webcam.js") : null;
-  const webcam = cam && p.lat===cam.gorn.lat && p.lon===cam.gorn.lon ? cam : null;
+  const cam = !nz && !eu && !pair && q.has("webcam") ? await import("./webcam.js") : null;
+  const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
+  const webcam = camera ? {camera,compare:cam.compare} : null;
   globalThis.localPack = {
     webcam,
     id: "pages",
@@ -422,8 +423,8 @@ async function start() {
     defaultHour: 0,
     steps,
     bearing: p.bearing,
-    pitch: webcam?.gorn.pitch ?? land.pitch,
-    fov: webcam ? webcam.gorn.fov : land.preset ? (land.patch ? 49 : 43) : 66,
+    pitch: webcam?.camera.pitch ?? land.pitch,
+    fov: webcam ? cam.openingFov(camera,innerWidth/innerHeight) : land.preset ? (land.patch ? 49 : 43) : 66,
     base: land.base,
     eye: land.base + 4,
     modelHeights: air.modelHeights,

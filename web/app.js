@@ -78,7 +78,7 @@ const params = new URL(location.href).searchParams;
 const requestedHeight = Number(params.get("height"));
 
 let comparison;
-const homeHeight = scene.webcam ? Math.max(2,scene.webcam.gorn.msl-scene.base) : 4;
+const homeHeight = scene.webcam ? Math.max(2,scene.webcam.camera.msl-scene.base) : 4;
 let altitude =
   camera &&
   params.get("height")?.trim() &&
@@ -775,7 +775,7 @@ function showTime() {
         ($("smooth").checked ? "Smooth transitions" : "Forecast steps")) +
     localWarning;
   globalThis.viewerUI?.time(t, Math.round(altitude), cameraMSL());
-  comparison?.(t,{az,pitch,fov,away:Math.hypot(flight.x,flight.y)>1 || Math.abs(cameraMSL()-scene.webcam.gorn.msl)>1});
+  comparison?.(t,{az,pitch,fov,away:Math.hypot(flight.x,flight.y)>1 || Math.abs(cameraMSL()-scene.webcam.camera.msl)>1});
   chart.mark((live ? steps.indexOf(current()) : h) + f, true);
   bar.disabled = !ready || busy || loadingHour || failed;
   bar.step = $("smooth").checked ? 1 : intervalMinutes;
@@ -2499,7 +2499,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         if (busy || loadingHour) return;
         $("smooth").checked = true;
         seekTime(Math.round((t-start)/60000),true);
-      }, () => $("reset").click());
+      }, () => $("reset").click(),scene.webcam.camera);
   }
   if (models) installComparison();
   scene.refreshStudy?.();

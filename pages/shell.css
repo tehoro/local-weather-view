@@ -1158,3 +1158,20 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
   #webcamBox {width:min(356px,86vw)}
   #wcPhoto.inset {width:32vw}
 }
+
+#top #qualitySwitch {font:700 13px system-ui;font-variant-numeric:tabular-nums}
+#top #qualitySwitch.adaptive {font-size:19px}
+@media(max-width:600px){
+  #top #qualitySwitch {font-size:11px}
+}
+@media(max-width:490px){
+  #top {justify-content:space-between;gap:2px}
+  #top .orb {width:min(36px,10.5vw);height:min(36px,10.5vw)}
+  #top #titleBlock {
+    position:absolute;top:calc(54px + env(safe-area-inset-top));
+    left:var(--side);right:var(--side)
+  }
+  #top #placeTitle {font-size:16px}
+  #webcamBox {top:calc(94px + env(safe-area-inset-top))}
+  #modelPair {top:calc(94px + env(safe-area-inset-top))}
+}

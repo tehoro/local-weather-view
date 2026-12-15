@@ -52,6 +52,7 @@ intro.innerHTML =
   button("hazeSwitch", "haze", "Atmospheric haze") +
   button("nameSwitch", "tag", "Peak and place names") +
   button("fly", "drone", "Drone mode") +
+  '<button type="button" class="orb" id="qualitySwitch">A</button>' +
   button("snapshot", "camera", "Save photo of current view") +
   button("gear", "gear", "Settings");
 intro.querySelector("#snapshot").disabled = true;
@@ -247,6 +248,26 @@ for (const key of [
 ]) {
   rememberSetting(key, $(key));
 }
+// Keep 640 and 960 available in Settings and for older saved studies.
+const qualitySteps = ["auto","720","1440","1920"];
+const qualityMenu = $("quality"), qualitySwitch = $("qualitySwitch");
+function nextQuality() {
+  return qualitySteps[(qualitySteps.indexOf(qualityMenu.value)+1)%qualitySteps.length];
+}
+function showQuality() {
+  const value = qualityMenu.value, next = nextQuality();
+  const label = v => v==="auto" ? "Adaptive" : v+" px";
+  qualitySwitch.textContent = value==="auto" ? "A" : value;
+  qualitySwitch.title = "Quality · "+label(value)+" · Tap for "+label(next);
+  qualitySwitch.setAttribute("aria-label",qualitySwitch.title);
+  qualitySwitch.classList.toggle("adaptive",value==="auto");
+}
+qualitySwitch.onclick = () => {
+  qualityMenu.value = nextQuality();
+  qualityMenu.dispatchEvent(new Event("change",{bubbles:true}));
+};
+qualityMenu.addEventListener("change",showQuality);
+showQuality();
 function showNamesState() {
   const enabled = $("names").checked;
   $("nameSwitch").setAttribute("aria-pressed", String(enabled));
@@ -284,6 +305,7 @@ globalThis.viewerUI = {
       : "Restore forecast weather";
   },
   init(scene, snapshot, rotate) {
+    showQuality();
     $("book").disabled = false;
     saved(panel.querySelector(".saved"), snapshot);
     motion(rotate);
