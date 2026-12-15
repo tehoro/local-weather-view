@@ -64,3 +64,21 @@ test("map point photos identify the camera position and preserve place names", (
   assert.equal(photoPlace({ ...point, lat: 0, lon: 179.995 }, moved), "0.01000° N, 179.99500° W");
   assert.equal(photoPlace({ ...point, place: "Queenstown" }, moved), "Queenstown");
 });
+
+test("regional handoffs preserve grid alignment, return travel and forecast bounds", async () => {
+  const { nextRegion } = await import("../pages/terrain.js");
+  const region = {x:0,y:0,limit:28000};
+  assert.equal(nextRegion({x:7999,y:-7000},region),null);
+  const next = nextRegion({x:8000,y:-8100},region);
+  assert.deepEqual(next,{x:9000,y:-9000});
+  Object.assign(region,next);
+  assert.equal(flightPosition(null,18000,-18000,region).edge,false);
+  assert.equal(flightPosition(null,26000,0,region).x,25000);
+  Object.assign(region,nextRegion({x:17000,y:0},region));
+  assert.equal(flightPosition(null,30000,0,region).x,28000);
+  assert.deepEqual(nextRegion({x:10000,y:0},region),{x:9000,y:0});
+  const bits = new Uint16Array(2048**2);
+  bits[1024*2048+1024] = 0x3c00;
+  const pos = flightPosition(null,18000,0,region);
+  assert.equal(surfaceOffset(pos,100,bits,null,null,region),900);
+});

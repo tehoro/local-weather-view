@@ -391,10 +391,12 @@ async function aerosolJobs(scene, visible, signal) {
     if (stamp > start || from - stamp > 60 * 3600000) continue;
     // Include every 10 degree tile touching the rotated flight square.
     const keys = new Set();
-    const r = 16 * Math.SQRT2,
-      dx = r / (111.32 * Math.cos((scene.lat * Math.PI) / 180));
+    const r = (scene.global ? 144 : 28) * Math.SQRT2,
+      dx = r / (111.32 * Math.cos((scene.lat * Math.PI) / 180)),
+      segments = Math.max(1,Math.ceil(2*dx/10));
     for (const y of [-1, 1])
-      for (const x of [-1, 1]) {
+      for (let i=0; i<=segments; i++) {
+        const x = 2*i/segments - 1;
         const { tile } = scene.camsPoint(
           scene.lat + (y * r) / 111.16,
           scene.lon + x * dx,

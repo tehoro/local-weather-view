@@ -88,6 +88,15 @@ const { chromium } = require("playwright-core"),
     assert.equal(+(await state()).get("flyX"), 0);
     await p.click("#fly");
     assert(await p.isVisible("#pilot"));
+    await p.tap("#cruise");
+    assert.equal(await p.inputValue("#cruiseSpeed"), "72");
+    await p.locator("#cruiseSpeed").press("End");
+    await p.waitForTimeout(600);
+    assert.equal(await p.inputValue("#cruiseSpeed"), "1800");
+    assert(+(await state()).get("flyX") > 50);
+    await p.keyboard.press("Space");
+    assert.equal(await p.innerText("#flightSpeed"), "Hover");
+    await p.click("#pilotHome");
     const haze = () => p.getAttribute("#hazeSwitch", "aria-pressed");
     assert.equal(await haze(), "true");
     await p.tap("#hazeSwitch");

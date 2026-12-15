@@ -318,7 +318,7 @@ export async function atmosphere(p, manifest, time) {
   // column across frames, even when a different set of requests wins a race.
   const local = [...bins.values()]
     .flat()
-    .filter((c) => Math.max(Math.abs(c.x), Math.abs(c.y)) <= 16 + km)
+    .filter((c) => Math.max(Math.abs(c.x), Math.abs(c.y)) <= 28 + km)
     .sort((a, b) => a.x - b.x || a.y - b.y);
   return {
     raw,

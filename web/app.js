@@ -11,7 +11,7 @@ import {
   particleWind,
   flightTemperature,
   snowAppearance,
-  flightPosition,
+  flightPosition, forecastRadius,
   cameraCoordinates, photoPlace,
   flightDelta,
   playbackClock,
@@ -95,6 +95,8 @@ let flight = flightPosition(
   drone ? +params.get("flyX") : 0,
   drone ? +params.get("flyY") : 0,
 );
+const region = {x:0, y:0, limit:16000};
+let followRegion, resetRegion;
 let regionalBits,
   detail,
   followTerrain,
@@ -125,14 +127,15 @@ function flightMode() {
 }
 function moveEye(x, y, holdMSL = false) {
   const previous = groundOffset;
-  flight = flightPosition(scene.patch, x, y);
+  flight = flightPosition(scene.patch, x, y, region);
   groundOffset = groundBits
-    ? surfaceOffset(flight, scene.base, regionalBits, groundBits, detail)
+    ? surfaceOffset(flight, scene.base, regionalBits, groundBits, detail, region)
     : 0;
   if (holdMSL) altitude = Math.max(2, altitude + previous - groundOffset);
   showAltitude();
   if (hosted) followSurface();
   followTerrain?.(flight);
+  followRegion?.();
 }
 function flyBy(right, forward) {
   const [dx, dy] = flightDelta((home - az) * deg, right, forward);
@@ -1242,6 +1245,7 @@ $("reset").onclick = () => {
       altitude = 4;
       pilot?.brake();
       flightMode();
+      resetRegion?.();
       moveEye(0, 0);
     }
     update();
@@ -1347,6 +1351,7 @@ if (drone) {
               scene.patch,
               x + (dx * i) / steps,
               y + (dy * i) / steps,
+              region,
             );
             const terrain = surfaceOffset(
               pos,
@@ -1354,6 +1359,7 @@ if (drone) {
               regionalBits,
               groundBits,
               detail,
+              region,
             );
             altitude = Math.max(altitude, terrain - groundOffset + 2);
           }
@@ -1365,7 +1371,10 @@ if (drone) {
         showAltitude();
       }
       update(true);
-      return !!((dx || dy) && flight.edge);
+      if (!(dx || dy) || !flight.edge) return false;
+      if (Math.max(Math.abs(flight.x),Math.abs(flight.y)) >= region.limit)
+        return scene.global ? "Edge of mapped area" : "Edge of forecast area";
+      return "loading";
     },
   });
   // Never keep moving behind settings, the chart or the movie dialog.
@@ -1737,6 +1746,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       targets: [{ format: fmt }],
     },
   });
+  let regionalTexture;
   function texture(data, w, h, d = 1, fmt = "r16float") {
     const size = [w, h, d],
       t = dev.createTexture({
@@ -1754,6 +1764,10 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       },
       size,
     );
+    if (data === regionalBits) {
+      regionalTexture = t;
+      t.label = "Regional terrain";
+    }
     return t.createView();
   }
   const relative = Uint16Array.from({ length: 65536 }, (_, i) => {
@@ -1805,6 +1819,59 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       scene.patch?.height ?? 4096,
     ),
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
+  const launchBits = regionalBits;
+  if (drone && globalThis.localData?.far) {
+    const { regionalLoader, nextRegion } = await import("./terrain.js");
+    const load = regionalLoader(scene);
+    // Preserve the launch projection and the outer horizon, snow and model
+    // grids. Only the 18 m DEM moves. Its old pixels stay live until upload.
+    region.limit = scene.global
+      ? (globalThis.localData.far.byteLength > 1280*1280*2 ? 144000 : 54000)
+      : forecastRadius * 1000;
+    function install(center, samples) {
+      regionalBits = samples ? Uint16Array.from(samples, z => heights[z]) : launchBits;
+      q.writeTexture({ texture: regionalTexture }, regionalBits, { bytesPerRow:4096 }, [2048,2048]);
+      Object.assign(region, center);
+    }
+    resetRegion = () => {
+      if (region.x || region.y) install({x:0,y:0});
+    };
+    const restored = {x:+params.get("flyX"), y:+params.get("flyY")};
+    if (Math.max(Math.abs(restored.x), Math.abs(restored.y)) > 16000 &&
+        Math.max(Math.abs(restored.x), Math.abs(restored.y)) <= region.limit) {
+      const target = nextRegion(restored,region);
+      try {
+        install(target, await load(target));
+        moveEye(restored.x,restored.y);
+      } catch {
+        moveEye(0,0);
+        globalThis.viewerUI.feedback("Terrain unavailable at saved position · Returned to start");
+      }
+    }
+    let loading = false, retryAt = 0;
+    followRegion = async () => {
+      if (loading || performance.now() < retryAt) return;
+      const target = nextRegion(flight,region);
+      if (!target) return;
+      loading = true;
+      try {
+        const samples = target.x || target.y ? await load(target) : null;
+        const distance = c => Math.max(Math.abs(flight.x-c.x), Math.abs(flight.y-c.y));
+        if (distance(target) < distance(region) && distance(target) <= 16000) {
+          install(target,samples);
+          moveEye(flight.x,flight.y,latched && !pilot.follow());
+          update();
+        }
+      } catch (error) {
+        console.warn(error);
+        retryAt = performance.now()+3000;
+        globalThis.viewerUI.feedback("Regional terrain unavailable · Retrying");
+      } finally {
+        loading = false;
+      }
+    };
+    followRegion();
+  }
   const moving = dev.createTexture({
     label: "Flight terrain",
     size: drone ? [1024, 1024] : [1, 1],
@@ -1912,7 +1979,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   });
   q.writeBuffer(lunarBuffer, 0, pixels);
   const buf = dev.createBuffer({
-    size: (8 + 3 + 33 + 5 + 4) * 16,
+    size: (8 + 3 + 33 + 5 + 5) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -2004,7 +2071,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         const pos = flightPosition(scene.patch, e*a+n*b, -e*b+n*a);
-        return scene.base + surfaceOffset(pos, scene.base, regionalBits, groundBits, detail);
+        return scene.base + surfaceOffset(pos, scene.base, launchBits, groundBits, detail);
       }
       const badge = document.createElement("a");
       badge.href = "./about.html#building-data";
@@ -2241,6 +2308,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         +!showHaze,
         ...lunarSky(Date.parse(scene.times[h]) + f * stepMs,
           cameraCoordinates(scene,flight), cameraMSL(), home),
+        region.x/1000, region.y/1000, +!!detail, 0,
       ]),
     );
     const cmd = dev.createCommandEncoder();

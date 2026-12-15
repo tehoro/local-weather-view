@@ -866,6 +866,22 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
 .flightBar select {
   padding-right: 4px;
 }
+#cruiseControl:not([hidden]) {
+  display: grid;
+  text-align: center;
+  width: min(150px, 25vw);
+  color: #9ce4ff;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 14px;
+}
+#pilot #cruiseSpeed {
+  width: 100%;
+  height: 23px;
+  accent-color: #9ce4ff;
+  margin: 0;
+  cursor: ew-resize;
+}
 .flightBar option {
   background: #132b40;
 }

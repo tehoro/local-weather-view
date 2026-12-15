@@ -328,9 +328,39 @@ export function streamTerrain(p, publish, unavailable) {
   };
 }
 
+// 9 km steps align with the 18 m DEM. Request at 8 km, leaving at
+// least 16 seconds of download time at the fastest cruise speed.
+export function nextRegion(pos, center) {
+  const snap = (v, c) => Math.abs(v - c) < 8000 ? c : 9000 * Math.round(v / 9000);
+  const x = snap(pos.x, center.x), y = snap(pos.y, center.y);
+  return x === center.x && y === center.y ? null : { x, y };
+}
+
+// Independent of the much more frequent 2 m detail requests. Keep one
+// download in flight and discard obsolete replies after a turn or Home.
+export function regionalLoader({lat, lon, bearing, global}) {
+  let worker, pending;
+  return (center) => {
+    if (pending) return pending;
+    worker ??= new Worker("./terrain.js", { type: "module" });
+    pending = new Promise((resolve, reject) => {
+      worker.onerror = () => {
+        worker.terminate();
+        worker = null;
+        reject(Error("Regional terrain worker failed"));
+      };
+      worker.onmessage = ({data}) => data.bits ? resolve(data.bits) : reject(Error("Regional terrain unavailable"));
+      worker.postMessage({p:{lat,lon,bearing,global}, ...center, regional:true});
+    }).finally(() => { pending = null; });
+    return pending;
+  };
+}
+
 if (typeof document === "undefined" && typeof self !== "undefined") {
-  self.onmessage = async ({ data: { p, x, y } }) => {
-    const patch = {
+  self.onmessage = async ({ data: { p, x, y, regional } }) => {
+    const patch = regional ? {
+      width: 2048, height: 2048, x: 1024 - x / 18, y: 1024 - y / 18, dx: .018,
+    } : {
       width: 1024,
       height: 1024,
       x: 512 - x / 2,
@@ -338,7 +368,7 @@ if (typeof document === "undefined" && typeof self !== "undefined") {
       dx: 0.002,
     };
     try {
-      const bits = await raster(p, 15, patch, () => {});
+      const bits = await raster(p, regional ? 11 : 15, patch, () => {});
       self.postMessage({ patch, bits }, [bits.buffer]);
     } catch {
       self.postMessage({ error: true });

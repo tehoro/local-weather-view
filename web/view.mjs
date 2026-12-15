@@ -186,11 +186,10 @@ export function photoPlace(scene, flight) {
 
 // Grid axes point along and left of the starting bearing. Keep the eye
 // inside the full-resolution part of the regional fallback on every flight.
-export function flightPosition(patch, x, y) {
-  const bound = (v) =>
-    Number.isFinite(v) ? Math.max(-16000, Math.min(16000, v)) : 0;
-  const a = bound(x),
-    b = bound(y);
+export function flightPosition(patch, x, y, region = {x:0, y:0, limit:16000}) {
+  const bound = (v,c) => Number.isFinite(v)
+    ? Math.max(-region.limit, c-16000, Math.min(region.limit, c+16000, v)) : 0;
+  const a = bound(x,region.x), b = bound(y,region.y);
   const grid = gridPoint(patch, a, b);
   if (patch?.dx > 0.01) grid.margin = -1;
   return { x: a, y: b, edge: a !== x || b !== y, ...grid };
@@ -216,7 +215,7 @@ function gridPoint(patch, x, y) {
 
 // Match the order and 150 m smoothstep in ray.wgsl to keep the eye above
 // the same surface during a download, at seams and after a texture swap.
-export function surfaceOffset(pos, base, regional, original, detail) {
+export function surfaceOffset(pos, base, regional, original, detail, center = {x:0,y:0}) {
   if (!pos.x && !pos.y && pos.margin > 0) return 0;
   if (pos.margin >= 150) return flightGround(original, pos);
   const blend = (grid, bits, below) => {
@@ -227,8 +226,8 @@ export function surfaceOffset(pos, base, regional, original, detail) {
   let z =
     flightGround(regional, {
       width: 2048,
-      col: 1024 + pos.x / 18,
-      row: 1024 + pos.y / 18,
+      col: 1024 + (pos.x-center.x) / 18,
+      row: 1024 + (pos.y-center.y) / 18,
     }) - base;
   if (detail) z = blend(gridPoint(detail.patch, pos.x, pos.y), detail.bits, z);
   return blend(pos, original, z);
@@ -294,19 +293,21 @@ export function surfaceCell(cells, flight, km) {
   return best;
 }
 
-// Keep only the two precipitation channels within the +/-16 km flight area.
+// Keep the two precipitation channels across the forecast flight area.
+export const forecastRadius = 28;
+const side = 2 * forecastRadius + 1;
 // The same log encoding and vertical coordinates are used by ray.wgsl.
 const densityTable = Float32Array.from(
   { length: 256 },
   (_, n) => Math.expm1(n / 20) / 1e4,
 );
 export function particleField(raw) {
-  const data = new Uint8Array(33 * 33 * 121 * 2);
+  const data = new Uint8Array(side * side * 121 * 2);
   let j = 0;
   for (let z = 0; z <= 120; z++)
-    for (let y = 16; y <= 48; y++) {
-      let i = (z * 64 + y) * 64 + 16;
-      for (let x = 0; x < 33; x++, i++) {
+    for (let y = 32 - forecastRadius; y <= 32 + forecastRadius; y++) {
+      let i = (z * 64 + y) * 64 + 32 - forecastRadius;
+      for (let x = 0; x < side; x++, i++) {
         data[j++] = raw[i * 2 + 1];
         data[j++] = raw[254 * 4096 + i];
       }
@@ -319,20 +320,20 @@ export function sampleParticles(field, x, y, z) {
     !field ||
     z < 0 ||
     z >= 16000 ||
-    Math.max(Math.abs(x), Math.abs(y)) > 16000
+    Math.max(Math.abs(x), Math.abs(y)) > forecastRadius * 1000
   )
     return [0, 0];
-  const u = 16 + x / 1000,
-    v = 16 + y / 1000,
+  const u = forecastRadius + x / 1000,
+    v = forecastRadius + y / 1000,
     w = z <= 8000 ? z / 100 : 80 + (z - 8000) / 200;
-  const a = Math.min(31, Math.floor(u)),
-    b = Math.min(31, Math.floor(v)),
+  const a = Math.min(side-2, Math.floor(u)),
+    b = Math.min(side-2, Math.floor(v)),
     c = Math.floor(w);
   const result = [0, 0];
   for (let k = 0; k < 2; k++)
     for (let j = 0; j < 2; j++)
       for (let i = 0; i < 2; i++) {
-        const idx = 2 * ((c + k) * 1089 + (b + j) * 33 + a + i);
+        const idx = 2 * ((c + k) * side * side + (b + j) * side + a + i);
         const weight =
           (i ? u - a : 1 - u + a) *
           (j ? v - b : 1 - v + b) *

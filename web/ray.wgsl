@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -38,33 +38,32 @@ fn elevation(grid:texture_2d<f32>,uv:vec2f,accurate:bool)->f32 {
  return mix(mix(v.w,v.z,f.x),mix(v.x,v.y,f.x),f.y);
 }
 fn regionalSample(p:vec2f, accurate:bool)->f32 {
+ let local=p-s.region.xy;
+ let margin=max(abs(local.x),abs(local.y));
+ let size=vec2f(textureDimensions(distant));
+ let uv=(local/.018+1024.5)/2048.;
+ if(margin<=16. || size.x<=1.){return elevation(alps,uv,accurate);}
+ // Both horizon bands stay registered to the original viewpoint.
  let edge=max(abs(p.x),abs(p.y));
- if(edge>16. && textureDimensions(distant).x>1u){
-  let size=vec2f(textureDimensions(distant));
-  if(edge>70. && size.y>size.x){
-   let outer=elevation(distant,(p/.288+vec2f(640.5,1920.5))/size,accurate);
-   if(edge>=75.){return outer;}
-   let inner=elevation(distant,(p/.12+640.5)/size,accurate);
-   return mix(inner,outer,smoothstep(70.,75.,edge));
-  }
-  let h=elevation(distant,(p/.12+640.5)/size,accurate);
-  if(edge>=18.){return h;}
-  let nearH=elevation(alps,(p/.018+1024.5)/2048.,accurate);
-  return mix(nearH,h,smoothstep(16.,18.,edge));
+ var h=elevation(distant,(p/.12+640.5)/size,accurate);
+ if(edge>70. && size.y>size.x){
+  let outer=elevation(distant,(p/.288+vec2f(640.5,1920.5))/size,accurate);
+  h=mix(h,outer,smoothstep(70.,75.,edge));
  }
- return elevation(alps,(p/.018+1024.5)/2048.,accurate);
+ if(margin>=18.){return h;}
+ return mix(elevation(alps,uv,accurate),h,smoothstep(16.,18.,margin));
 }
 fn terrainSample(p:vec2f, accurate:bool)->f32 {
  var v=regionalSample(p,accurate);
  let size=vec2f(textureDimensions(peak));
  let pos=p/spacing+vec2f(originX,originY);
  let edge=min(pos,size-1.-pos);
- let a=select(min(edge.x,edge.y)*spacing,-1.,spacing>.01 && s.flight.z<50.);
+ let a=select(min(edge.x,edge.y)*spacing,-1.,spacing>.01);
  if(a<.15){
    let cell=(p-s.flight.zw)/.002+512.;
    let margin=min(cell,1023.-cell);
    let m=min(margin.x,margin.y)*.002;
-   if(m>0.){
+   if(m>0. && s.region.z>0.){
      let h=elevation(moving,(cell+.5)/1024.,accurate)+baseHeight;
      v=mix(v,h,smoothstep(0.,.15,m));
    }
@@ -428,7 +427,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
    // as the horizon on flat sea-level DEM samples, including near the eye.
    // Limit the mask to sea level so inland depressions retain their imagery.
    let shore=1.-smoothstep(.00015,.00065,abs(height(x)));
-   let delta=mix(.005,.016,smoothstep(.25,2.,t))+.06*smoothstep(16.,18.,max(abs(x.x),abs(x.y)));
+   let delta=mix(.005,.016,smoothstep(.25,2.,t))+.06*smoothstep(16.,18.,max(abs(x.x-s.region.x),abs(x.y-s.region.y)));
    let e=vec2f(delta,0.);
    let n=normalize(vec3f(relief(x-e)-relief(x+e),relief(x-e.yx)-relief(x+e.yx),2.*delta));
    surface=shore*smoothstep(.985,.9999,n.z);
@@ -562,7 +561,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   let spacing=min(.185,min(.009+dist*.027,.029+dist*.007));
   let step=min(stop-dist,spacing*select(1.,2.3,low));
   let p=eye+d*(dist+step*jitter);
-  if(p.z>16. || max(abs(p.x),abs(p.y))>31.5){break;}
+  if(p.z>16. || (s.sun.w>0. && max(abs(p.x),abs(p.y))>31.5)){break;}
   let sampleAir=volume(p);let q=sampleAir.x;
   var ext=0.;var scatter=vec3f(0.);
   if(q>.00001){

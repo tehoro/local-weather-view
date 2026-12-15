@@ -97,9 +97,13 @@ export function pilotControls({
  <div class="flightBar" role="group" aria-label="Flight controls">
  <select id="pace" aria-label="Flight speed" title="Base speed · Hold at the edge to accelerate">
  <option value="cine">Cine · 5 m/s</option><option value="normal" selected>Normal · 20 m/s</option><option value="explore">Explore · 100 m/s</option></select>
+ <label id="cruiseControl" hidden>
+   <output for="cruiseSpeed" id="cruiseValue"></output>
+   <input id="cruiseSpeed" type="range" min="1" max="1800" step="1" aria-label="Cruise speed in kilometres per hour">
+ </label>
  <select id="hold" aria-label="Altitude mode" title="Altitude mode">
  <option value="msl">Hold MSL</option><option value="agl">Follow terrain</option></select>
- <button id="cruise" aria-pressed="false" title="Keep moving at your current speed (C)">Cruise</button>
+ <button id="cruise" aria-pressed="false" title="Cruise ahead or hold current movement (C)">Cruise</button>
  <button id="brake" title="Brake and hover (Space)" aria-label="Brake and hover"><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12"/></svg></button>
  <button id="pilotHome" title="Back to starting view (Home)" aria-label="Back to starting view"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/></svg></button>
  </div>
@@ -154,10 +158,27 @@ export function pilotControls({
   let handle = 0,
     last = 0,
     cruise = null,
+    waitingSince = 0,
     lastTravel = null;
   const open = () => !panel.hidden;
   const button = $("cruise");
+  const slider = $("cruiseSpeed");
+  const setSpeed = () => {
+    const kph = +slider.value;
+    $("cruiseValue").textContent = kph + " km/h";
+    slider.setAttribute("aria-valuetext", kph + " km/h");
+    if (cruise) {
+      const scale = kph / (3.6 * Math.hypot(cruise.right, cruise.forward));
+      cruise.right *= scale;
+      cruise.forward *= scale;
+    }
+  };
+  slider.oninput = setSpeed;
+  const preset = () => { slider.value = limits[$("pace").value][0] * 3.6; };
+  preset();
   const cruising = (value) => {
+    $("pace").hidden = !!value;
+    $("cruiseControl").hidden = !value;
     cruise = value;
     button.setAttribute("aria-pressed", String(!!value));
   };
@@ -177,7 +198,7 @@ export function pilotControls({
   function brake() {
     cancelAnimationFrame(handle);
     handle = 0;
-    last = 0;
+    last = waitingSince = 0;
     cruising(null);
     lastTravel = null;
     keys.clear();
@@ -197,15 +218,13 @@ export function pilotControls({
       brake();
       return;
     }
-    const travel =
-      lastTravel && performance.now() - lastTravel.time < 1800
-        ? lastTravel
-        : null;
-    if (!travel) {
-      feedback("Move first, then tap Cruise");
-      return;
-    }
-    cruising({ right: travel.right, forward: travel.forward });
+    // Only lock a sideways or reverse vector while it is commanded.
+    // Once hovering, Cruise always starts along the current view bearing.
+    const cmd = input();
+    const travel = (cmd.forward || cmd.right) && lastTravel;
+    if (travel) slider.value = Math.round(Math.hypot(travel.right, travel.forward)*3.6);
+    cruising(travel ? {right:travel.right, forward:travel.forward} : {right:0, forward:1});
+    setSpeed();
     wake();
   }
   function input() {
@@ -251,10 +270,21 @@ export function pilotControls({
       (command.right || command.forward) &&
       (speed.forward || speed.right)
     )
-      lastTravel = { ...speed, time: now };
-    if (move(delta, $("hold").value === "agl")) {
+      lastTravel = speed;
+    else lastTravel = null;
+    const edge = move(delta, $("hold").value === "agl");
+    // A slow download can exhaust the overlap. Keep Cruise armed while
+    // paused without accumulating distance, and honour Brake immediately.
+    if (edge === "loading" && cruise && (!waitingSince || now-waitingSince < 30000)) {
+      waitingSince ||= now;
+      $("flightSpeed").textContent = "Loading terrain…";
+      handle = requestAnimationFrame(step);
+      return;
+    }
+    waitingSince = 0;
+    if (edge) {
       brake();
-      feedback("Edge of regional terrain · Hovering");
+      feedback((edge === "loading" ? "Terrain unavailable" : edge) + " · Hovering");
       return;
     }
     display(speed);
@@ -307,7 +337,7 @@ export function pilotControls({
         };
   }
   $("tilt").oninput = () => tilt(+$("tilt").value);
-  $("pace").onchange = brake;
+  $("pace").onchange = () => { brake(); preset(); };
   $("brake").onclick = brake;
   $("cruise").onclick = toggleCruise;
   $("pilotHome").onclick = () => {

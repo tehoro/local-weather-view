@@ -45,3 +45,11 @@ test("surface station follows the nearest covered native cell", () => {
   assert.equal(surfaceCell(cells, { x: -2600, y: 0 }, 5), cells[1]);
   assert.equal(surfaceCell(cells, { x: -2600, y: 0 }, 1), null);
 });
+
+test("the extended forecast grid retains precipitation at its far corners", () => {
+  const raw = new Uint8Array(375*4096);
+  raw[2*(4*64+60)+1]=120;
+  const field=particleField(raw);
+  assert(sampleParticles(field,28000,-28000,0)[0]>0);
+  assert.deepEqual(sampleParticles(field,28001,-28000,0),[0,0]);
+});
