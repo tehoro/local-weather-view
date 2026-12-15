@@ -1,6 +1,8 @@
 # From a fixed viewpoint to a map selection
 
-## What runs today
+## Original prototype
+
+For the current deployment see the [project overview](../README.md) and [forecast publication notes](forecast-fields.md). The on-demand proposal below describes an earlier experiment.
 
 See [the map selector](selector.md) for the deployed GitHub Pages archive and the local server for current forecasts. Both share the WebGPU renderer with the standalone files. The original fixed-view experiments and proposed cloud service are described below.
 
@@ -21,7 +23,7 @@ Coordinates are decimal degrees. Bearing is clockwise from north. Pitch and fiel
 3. A Cloudflare Worker reads an immutable key such as `/v1/icon-ch1/2026121300/08/2608-1088.bin`. The last pair is the southwest corner in Swiss LV95 kilometres on a 16 km grid. Nearby cameras share tiles. R2 stores only requested output with a retention policy.
 4. On a miss, a private compute service would decode GRIB, regrid and pack the requested fields. Benchmark Python and ecCodes in a container before choosing hosting. Group overlapping requests and cache source indexes by asset version. Do not accept user-supplied upstream URLs.
 
-Only the **cache interface** in `worker/index.mjs` exists today. Its tests use mocks. It expects an R2 binding named TILES and returns 503 on a miss without a PACKER service. The static demo never calls it. Before deployment, implement the packer and tile assembly, check active runs, enforce request and spending limits, coalesce concurrent misses and test seams, latency and memory on mobile. No cloud resources are provisioned by this repository.
+This proposal reached the **cache interface** in `worker/index.mjs`. The production Worker is `worker/fields.mjs`. Its tests use mocks. It expects an R2 binding named TILES and returns 503 on a miss without a PACKER service. The static demo never calls it. Before deployment, implement the packer and tile assembly, check active runs, enforce request and spending limits, coalesce concurrent misses and test seams, latency and memory on mobile. No cloud resources are provisioned by this repository.
 
 ## Grindelwald extraction experiment
 

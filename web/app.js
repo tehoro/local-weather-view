@@ -3091,7 +3091,7 @@ function cameraCaption() {
 }
 function viewCredits() {
   return (
-      "Local Weather View  ·  " +
+      "Local Weather View by Neil Gordon  ·  " +
       (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
         : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "MeteoSwiss CC BY 4.0") +

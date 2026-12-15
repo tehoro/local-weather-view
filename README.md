@@ -1,65 +1,71 @@
 # Local Weather View
 
-**[Explore the public map](https://localweatherview.neilgordon.me/)** · [About & credits](https://localweatherview.neilgordon.me/about.html) · [How it works and how to run the current forecast selector](docs/selector.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.3.0](https://github.com/tehoro/local-weather-view/releases/tag/v0.3.0)
 
-[Look across Grindelwald from 260 m above the village](https://localweatherview.neilgordon.me/view.html?lat=46.624&lon=8.041&axis=208&step=8&name=Grindelwald&fine=1&height=260&photo=1&bearing=278&pitch=-4&fov=68) with SWISSIMAGE aerial photography ©swisstopo. Aerial imagery loads on demand across Switzerland. Switch it off to compare.
+What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-[Paris from the Trocadéro](https://localweatherview.neilgordon.me/view.html?lat=48.86255&lon=2.288&axis=135&pitch=8&height=32&fov=72&step=11&name=Paris) uses simplified building volumes and a model of the Eiffel Tower. Choose **Record video** in Settings and set the start and end times. The video fills the frame with the current view and overlays the forecast readings. High quality renders a 30 fps MP4 frame by frame where supported. Choose Quick for real-time capture. Keep the tab visible, then select **Save video**.
+![Simulated cloud drifting across the Eiger from Grindelwald](docs/grindelwald.jpg)
 
-[New Zealand WRF forecasts and automatic publication](docs/new-zealand.md) start at 30 hours and extend to 54 hours at 20-minute intervals for Cook Strait and hourly nationwide.
+## Try it
 
-The scene fills the window. Tap or click the image to hide and restore controls. Drag to look around and pinch or scroll to zoom. Slide two fingers down to rise or up to descend. Shift-drag does the same. Reverse this under Camera & imagery. Slide two fingers horizontally to scrub time. Open the chart for the meteogram and the gear for units, playback and optional motion controls. Bookmarks stay in this browser and select the finest available grid when reopened.
+Open the map in a WebGPU-capable browser with an internet connection. There is no installer or account. On a phone or tablet you can use **Add to Home Screen** where available. You still need a connection for maps, terrain and forecasts.
 
-Search by name, enter coordinates or click anywhere in the ICON-CH1 domain. Aim with a second map click. Press Play for smooth transitions at three seconds per hour or choose an hour on the meteogram. Drag the timeline to pause, then use the arrow keys to find an exact minute. Playback settings control speed, hourly stepping, gentle wind-driven cloud texture and dawn and dusk lighting. Copy a link to share the camera position and selected minute. The public map uses the archived forecast for 13 December 2026 from 06:00 to 20:00 CET.
+| View | What you can explore |
+| --- | --- |
+| [ICON-CH1](https://localweatherview.neilgordon.me/) | Swiss Alps and surrounding areas. Compare the forecast with available Swiss webcam images or revisit the 13 December 2026 demonstration forecast. |
+| [Cook Strait](https://localweatherview.neilgordon.me/?nz=1) | New Zealand WRF at 1 km resolution, with 20-minute forecast steps. |
+| [New Zealand](https://localweatherview.neilgordon.me/?nz=5) | Nationwide WRF at 5 km resolution, also at 20-minute steps. |
+| [Global](https://localweatherview.neilgordon.me/?global=1) | Explore terrain, sunlight, shadows and the Moon under clear skies. Snow and sea ice use IFS data where available. This mode has no regional cloud forecast. |
 
-Look towards the Eiger from Grindelwald or the Matterhorn from Zermatt and watch how forecast cloud and falling snow change the view. The browser traces rays through a 3D forecast volume over real terrain.
+1. Search for a place or select a point on the map. Drag the shaded cone to aim the camera.
+2. Choose a model run and local forecast time. Open the view, drag to look around and pinch or scroll to zoom.
+3. Press **Play** to watch the forecast evolve. Use the drone button to fly, the camera to save a photo, or **Settings → Record video** to capture a sequence. Tap **?** for the controls.
+4. Save a bookmark to return to the viewpoint. To keep the weather after a run expires, use **Settings → Saved views & case studies** and download a `.lwv` file. Reopen it with **Open case study** on the map. The file includes the camera location and a limited area of weather data. Scenery still loads online.
 
-[Download Grindelwald · Eiger](https://github.com/tehoro/local-weather-view/releases/download/v0.2.1/local-weather-view-grindelwald.html) · [Download Zermatt · Matterhorn](https://github.com/tehoro/local-weather-view/releases/download/v0.2.1/local-weather-view-zermatt.html) · [Architecture and experiments](docs/architecture.md)
+The views are simulations. A model grid cannot resolve every cloud, ridge or patch of snow. Clear-looking terrain outside forecast coverage can mean missing data. Check the run and valid time, and use official forecasts and observations for safety decisions.
 
-![Cloud drifting across the Eiger at 09:00 CET](docs/grindelwald.jpg)
+## How the hosted app works
 
-![Morning light on the Matterhorn as rendered from Zermatt at 09:00 CET](docs/preview.jpg)
+| Component | Role |
+| --- | --- |
+| **GitHub** | The `main` branch contains the viewer, data preparation tools, Worker source and tests. Release tags identify versions of the software. |
+| **GitHub Pages** | The [gh-pages branch](https://github.com/tehoro/local-weather-view/tree/gh-pages) serves the generated website, static scenery assets and the fixed Swiss demonstration forecast at `localweatherview.neilgordon.me`. |
+| **Forecast publishers** | Scheduled jobs on the publisher’s computer prepare and check MeteoSwiss ICON-CH1, New Zealand WRF and Copernicus CAMS data. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
+| **Cloudflare R2 and Workers** | R2 stores the changing forecast files. The [forecast Worker](worker/fields.mjs) serves manifests and individual tiles to browsers. It also retrieves IFS surface data from Weather Explorer. A [separate Worker](worker/linz.mjs) handles LINZ aerial imagery. |
+| **Your browser** | Downloads data for the selected area, obtains terrain and imagery from the relevant providers, renders the scene and creates photos and videos on your device. |
 
-Open the saved HTML in a WebGPU-capable browser with hardware acceleration. The file works offline. Drag to turn, scroll or pinch to zoom, use the arrow keys to step by one hour and press **R** to face the summit again. Try **09:00 CET** then **13:00 CET** in Grindelwald, or **16:00 CET** in Zermatt.
+## Hosting another instance
 
-**Archived forecast** for Sunday 13 December 2026, 08:00–18:00 CET. Each file has a fixed camera location and eleven hours from the 00 UTC ICON-CH1-EPS control run. The forecast does not update. Close flakes illustrate village snowfall over the preceding hour. Clouds and distant snow use instantaneous fields along each ray. Terrain detail is highest around the summit. The 1 km model cannot resolve snow on individual rock faces. This simulation omits buildings, trees, rain shafts and graupel.
+A fork gives you the code. A working deployment also needs the static assets, forecast feeds and permission to use the external services. The following describes the setup used here.
 
-## Weather case studies
+1. Use Node.js 24. In a fresh source checkout run `npm ci`, `npm test` and `npm run build`. For the hosted site, seed `dist/site` with the generated assets from the [Pages build instructions](docs/selector.md), including `weather/manifest.json` and its tiles. Check the data licences before republishing.
+2. Create an R2 bucket and configure the `DATA` binding in [worker/fields.toml](worker/fields.toml). Deploy the Worker and set its `WRITE` secret. Keep the matching publishing credential outside the repository and browser. Set up the [forecast publishers](docs/forecast-fields.md) for the feeds you intend to serve. New Zealand requires [WRF model output](docs/new-zealand.md).
+3. Set `LWV_CH1_ROOT` to your Worker’s HTTPS URL ending in `/ch1/`. Replace the deployment-specific Worker URLs in the publisher and viewer code for New Zealand, CAMS and IFS. For LINZ imagery configure your own allowed origin, Worker URL and `LINZ_API_KEY` secret. Review the hostname checks in [aerial.js](web/aerial.js).
+4. Change the custom domain written by [tools/pages.mjs](tools/pages.mjs) to your own, or omit the CNAME for a standard Pages address. Run `node tools/pages.mjs` and publish the contents of `dist/site` to your own `gh-pages` branch. Configure GitHub Pages to serve that branch from its root over HTTPS.
+5. Test the archived example and a current run separately. Check that the map lists the expected times and the viewer can fetch the selected tiles. The website can remain available while a publisher is offline.
 
-Open **Settings → Saved views & case studies** in the hosted viewer. Choose the current time, six hours or the entire available timeline, optionally enter a title and download the `.lwv` file. The six-hour window starts at the selected model step and shifts earlier near the end of a run. The estimate uses compressed sample sizes. Case files include camera coordinates and a preview, so share them only with people you want to see the location.
+## Sharing photos and videos
 
-Choose **Open case study** on the map or drop the file onto the map or viewer. The browser checks the archive locally and uses temporary IndexedDB storage to transfer it to the viewer. Keep the downloaded file for later visits. The viewer still needs internet access for the application, terrain, buildings, labels and imagery. For live WRF 1 km and 5 km flights, the viewer starts loading the next forecast section 14 km from the current centre. Cruise waits up to 30 seconds at the local boundary and stops at the model or terrain limit. A saved WRF case uses the active section at save time and cannot fetch adjacent forecasts. A bookmark continues to use available forecasts.
+Please keep **Local Weather View by Neil Gordon** in the credits when sharing a capture. If you write a caption, include the forecast run and local time and link to [Local Weather View](https://localweatherview.neilgordon.me/). Identify the image as a simulation so viewers can distinguish it from an observation.
 
-LWV1 stores a JSON index with SHA-256 checksums and binary data. Regional cases retain the original model grid, compressed volumes, surface series and winds. Smooth interpolation needs adjacent times, and WRF volume chunks can span several steps. Global cases store the dated solar timeline and available IFS surface cover. All cases retain applicable CAMS tiles when available. A missing archive field cannot trigger a replacement from the latest forecast.
+## Software acknowledgements
 
-## Run the original Zermatt example locally
+The browser and the forecast preparation jobs use different software. You do not need the Python tools to view a forecast.
 
-Use Node 24 and Python 3. The viewer has no package dependencies.
+| Where | Software and purpose |
+| --- | --- |
+| Map and viewer | [Leaflet](https://github.com/Leaflet/Leaflet) (BSD-2-Clause) draws the map. [tz-lookup](https://github.com/darkskyapp/tz-lookup) (CC0) estimates the local time zone. [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) by Vanilagy (MIT) packages encoded video into MP4. |
+| Moon | The [lunar module](web/moon-data.mjs) includes code from Don Cross’s [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), bundled using esbuild. The lunar surface image comes from NASA GSFC / ASU LROC. |
+| CAMS | The [aerosol publisher](tools/cams.py) uses ECMWF’s [cdsapi](https://github.com/ecmwf/cdsapi) to retrieve forecasts from the Copernicus Atmosphere Data Store. |
+| ICON-CH1 | The [Swiss publisher](tools/publish_ch1.py) uses Python Requests to query the [Swiss federal STAC API](https://data.geo.admin.ch/api/stac/v1) for MeteoSwiss forecasts and download the data. |
+| GRIB decoding | Both pipelines use ECMWF’s [ecCodes](https://github.com/ecmwf/eccodes) through its [Python bindings](https://github.com/ecmwf/eccodes-python). These ECMWF libraries and cdsapi use Apache-2.0. |
+| Preparation and rendering | [Python dependencies](tools/requirements.txt) include NumPy, SciPy, Rasterio and pyproj. The WRF exporter reads NetCDF with netCDF4. Snow shading and unit display build on Neil Gordon’s [Weather Explorer](https://weatherexplorer.neilgordon.me/). |
 
-```sh
-npm test
-npm run build
-npm run serve
-```
+See the [JavaScript dependency lockfile](package-lock.json) for exact versions. The deployed site includes the [Leaflet](https://localweatherview.neilgordon.me/leaflet-license.txt) and [mp4-muxer](https://localweatherview.neilgordon.me/mp4-muxer-license.txt) notices. The Astronomy Engine notice is in the lunar module.
 
-Visit [the local site](http://127.0.0.1:18746/) or open `dist/local-weather-view-zermatt.html`. The hosted version can copy a link with the current camera and time. Serve the contents of `web/` over HTTPS for remote use. Keep the gzip files as raw binary assets without HTTP Content-Encoding. The app decompresses them itself.
+## Licence and data
 
-For the optional browser test, install playwright-core locally with `npm install --no-save --no-package-lock playwright-core`. With Chrome installed, the server running and the offline build ready, run `node tests/browser.cjs` in another terminal.
-
-## On-demand forecasts
-
-The [local map selector](docs/selector.md#current-forecasts-on-your-own-machine) loads recent forecast hours on request. The optional [Grindelwald generator](docs/architecture.md#local-grindelwald-trial) can retrieve a selected run and build a standalone view on the first local browser request. A fresh run can require hundreds of megabytes per hour on the server. No background downloader runs.
-
-## Roadmap
-
-1. Reduce cold-start transfers and evaluate versioned public forecast updates.
-2. Open a Local View from a [Weather Explorer](https://weatherexplorer.neilgordon.me/) map selection. Keep the viewer usable independently.
-3. Add optional movie export with forecast timestamps.
-4. Add regional providers as suitable open model and terrain data become available.
-
-## Code and data
-
-[MIT](LICENSE) covers the code, including snow shading adapted from Neil Gordon’s Weather Explorer. The data retain their own terms. Keep the following credits with derived views.
+The [MIT licence](LICENSE) covers Neil Gordon’s software. The credit request above is voluntary. Third-party libraries, forecasts, imagery, terrain, building data and webcam images have their own terms. Retain applicable source acknowledgements and check the [full source list and reuse conditions](https://localweatherview.neilgordon.me/about.html#sources) before redistributing material.
 
 * [EOxCloudless](https://cloudless.eox.at/) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0 via [EOX Maps](https://maps.eox.at/).
 * © IGN France, December 2026. [BD ORTHO®](https://www.data.gouv.fr/datasets/bd-ortho-r) and [BD TOPO®](https://www.data.gouv.fr/datasets/bd-topo-r), Licence Ouverte 2.0. Photographs are reprojected and shaded. Buildings are simplified.

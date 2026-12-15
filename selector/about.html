@@ -75,6 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.3.0">Version 0.3.0</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -253,7 +254,8 @@
         an MP4 or WebM file.</p>
       <h2 id="sources">Sources &amp; reuse</h2>
       <p>
-        Keep source credits with shared images and derived data. The software
+        Please keep “Local Weather View by Neil Gordon” on shared photos and videos.
+        Retain the required source credits for imagery and data. The software
         and each dataset have separate terms. When sharing a view, include its
         run, valid time and a link to this page.
       </p>
@@ -398,6 +400,16 @@
             >MIT licence</a
           >. Snow shading builds on
           <a href="https://weatherexplorer.neilgordon.me/">Weather Explorer</a>.
+        </dd>
+        <dt>Viewer and forecast software</dt>
+        <dd>
+          The viewer uses <a href="./mp4-muxer-license.txt">mp4-muxer by Vanilagy</a>
+          for MP4 output and <a href="https://github.com/darkskyapp/tz-lookup">tz-lookup</a>
+          for time zones. The forecast tools use ECMWF’s
+          <a href="https://github.com/ecmwf/cdsapi">cdsapi</a> for CAMS downloads and
+          <a href="https://github.com/ecmwf/eccodes">ecCodes</a> to read CAMS and ICON GRIB data.
+          Python Requests accesses the Swiss federal STAC catalogue for MeteoSwiss forecasts.
+          See the <a href="https://github.com/tehoro/local-weather-view#software-acknowledgements">software acknowledgements</a>.
         </dd>
       </dl>
       <h2>What gets sent to other services?</h2>
