@@ -8,6 +8,16 @@ test("sticks centre cleanly and preserve diagonal direction at the rim", () => {
   assert(Math.abs(x - 0.6) < 1e-9 && Math.abs(y + 0.8) < 1e-9);
   assert(deflection(0.5, 0)[0] < 0.5);
 });
+test("gentle turns scale equally left and right across flight modes", () => {
+  for (const [mode, rate] of Object.entries({ cine: 9, normal: 19, explore: 31 })) {
+    for (const turn of [-1, -0.5, 0.5, 1]) {
+      const v = rest();
+      advance(v, { ...rest(), turn }, mode, 3);
+      assert(Math.abs(v.turn - rate * turn) < 1e-6);
+      assert.equal(v.right, 0);
+    }
+  }
+});
 test("flight integrates consistently at different frame rates", () => {
   function run(fps) {
     const v = rest(),
@@ -67,7 +77,7 @@ test("rim acceleration is independent for lift and travel, with no boost on yaw"
     assert(
       Math.abs(fast.up + 120) < 0.001 &&
         fast.turn === undefined &&
-        v.turn <= 52,
+        v.turn <= 19,
     );
     const eased = run({ forward: 0.7 }, 0.2).speed;
     assert(eased.forward <= 20 && eased.up === 0);

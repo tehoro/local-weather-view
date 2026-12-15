@@ -1,9 +1,10 @@
 // Camera drone. Stick values are centred commands in the aircraft's frame.
 // Flight time is wall time and is independent of the forecast clock.
+// Travel (m/s), climb (m/s), turn (degrees/s). Drag the view for large turns.
 const limits = {
-  cine: [5, 2, 24],
-  normal: [20, 6, 52],
-  explore: [100, 25, 85],
+  cine: [5, 2, 9],
+  normal: [20, 6, 19],
+  explore: [100, 25, 31],
 };
 const axes = ["right", "forward", "up", "turn"];
 const zero = () => ({ right: 0, forward: 0, up: 0, turn: 0 });
