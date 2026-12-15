@@ -5,6 +5,7 @@ import { solar } from "../pages/weather.js";
 
 // Load the same browser time zone data as tools/pages.mjs.
 const code = readFileSync("pages/global.js","utf8")
+.replace('"./time.mjs"',JSON.stringify(new URL("../web/time.mjs",import.meta.url).href))
 .replace('"./terrain.js"',JSON.stringify(new URL("../pages/terrain.js",import.meta.url).href))
 .replace(
   'import tzlookup from "./zones.js";',
@@ -76,4 +77,35 @@ test("distant terrain follows the Geneva bearing to Mont Blanc and wraps the dat
   assert.ok(destination(0,179.9,100,0)[1]>180);
   assert.ok(destination(0,-179.9,-100,0)[1]<-180);
   assert.deepEqual(destination(44,5,0,0),[44,5]);
+});
+
+import { localClock } from "../web/time.mjs";
+test("viewpoint time labels distinguish Arizona, Nevada and seasonal local time", () => {
+  for (const [lat, lon, winter, summer] of [
+    [36.057, -112.14, "05:00 MST", "05:00 MST"],
+    [36.197, -112.05, "05:00 MST", "05:00 MST"],
+    [36.17, -115.14, "04:00 PST", "05:00 PDT"],
+    [39.74, -104.99, "05:00 MST", "06:00 MDT"],
+    [40.71, -74.01, "07:00 EST", "08:00 EDT"],
+    [51.51, -0.1, "12:00 GMT", "13:00 BST"],
+    [46.2, 6.15, "13:00 CET", "14:00 CEST"],
+    [-36.85, 174.764, "01:00 NZDT", "00:00 NZST"],
+    [-43.95, -176.55, "01:45 CHADT", "00:45 CHAST"],
+    [-33.86, 151.21, "23:00 AEDT", "22:00 AEST"],
+    [27.72, 85.32, "17:45 NPT", "17:45 NPT"],
+    [35.68, 139.7, "21:00 JST", "21:00 JST"],
+  ]) {
+    const clock = localClock(zone(lat, lon));
+    for (const [month, expected] of [[0, winter], [6, summer]]) {
+      const label = clock.option(Date.UTC(2026, month, 15, 12));
+      assert.ok(label.endsWith(expected), label + " should end in " + expected);
+    }
+  }
+});
+
+test("the repeated hour retains its separate daylight and standard names", () => {
+  const {option} = localClock("America/New_York");
+  assert.match(option("2026-11-01T05:30Z"), /01:30 EDT$/);
+  assert.match(option("2026-11-01T06:30Z"), /01:30 EST$/);
+  assert.match(option("2026-11-01T05:30Z"), /01:30 EDT$/);
 });

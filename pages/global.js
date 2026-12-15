@@ -1,3 +1,5 @@
+import { localClock } from "./time.mjs";
+export { localClock };
 import {destination} from "./terrain.js";
 // Local civil time at the launch point. No geolocation or time service required.
 import tzlookup from "./zones.js";
@@ -42,11 +44,11 @@ export function picker(pin,saved,build) {
   const buttons=document.createElement("div");
   buttons.className="flex";
   $("step").after(range,buttons);
-  let fmt, timeZone;
+  let optionLabel, timeZone;
   function select(minutes) {
     offset=minutes;
     range.value=offset;
-    const time=fmt.format(start+offset*60000);
+    const time=optionLabel(start+offset*60000);
     range.setAttribute("aria-valuetext",time);
     if($("step").lastElementChild?.dataset.custom) $("step").lastElementChild.remove();
     if(minutes%60) {
@@ -64,9 +66,9 @@ export function picker(pin,saved,build) {
   function refresh(){
     const p=pin();
     timeZone=zone(p.lat,p.lon);
-    fmt=new Intl.DateTimeFormat("en-GB",{timeZone,weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZoneName:"short"});
+    optionLabel=localClock(timeZone).option;
     $("step").replaceChildren();
-    for(let i=0;i<=duration;i+=60) $("step").add(new Option(fmt.format(start+i*60000),i));
+    for(let i=0;i<=duration;i+=60) $("step").add(new Option(optionLabel(start+i*60000),i));
     select(offset);
   }
   refresh();

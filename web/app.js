@@ -1,3 +1,4 @@
+import { localClock } from "./time.mjs";
 import { movie, movieSize } from "./movie.js";
 import { meteogram, windFrom, speedText, tempText, unit } from "./meteogram.js";
 import {
@@ -62,19 +63,7 @@ function viewerError(error, file) {
 }
 addEventListener("unhandledrejection", (e) => viewerError(e.reason));
 addEventListener("error", (e) => viewerError(e.error || e.message, e.filename));
-const formatTime = (t) =>
-  new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: scene.zone,
-  }).format(new Date(t));
-const zoneAt = (t) =>
-  new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
-    timeZone: scene.zone,
-    timeZoneName: "short",
-  })
-    .formatToParts(new Date(t))
-    .find((p) => p.type === "timeZoneName").value;
+const { formatTime, zoneAt, option: localOption } = localClock(scene.zone, scene.km ? "en-NZ" : "en-GB");
 const live = scene.request;
 const hosted = scene.id === "pages";
 const camera = !!live && typeof bundle === "undefined";
@@ -320,20 +309,7 @@ if (live) {
   timeline.style.cssText = "flex:1;min-width:0;max-width:320px";
   for (const k of steps) {
     const date = new Date(Date.parse(scene.run) + stepMs * k);
-    timeline.add(
-      new Option(
-        new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
-          weekday: "short",
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-          timeZone: scene.zone,
-          timeZoneName: "short",
-        }).format(date),
-        k,
-      ),
-    );
+    timeline.add(new Option(localOption(date), k));
   }
   timeline.value = live.step;
   timeline.onchange = () => hour(+timeline.value - live.step);
@@ -350,11 +326,7 @@ if (live) {
 }
 const buttons = sun.map((_, i) => {
   const b = document.createElement("button");
-  b.textContent = new Intl.DateTimeFormat(scene.km ? "en-NZ" : "en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: scene.zone,
-  }).format(new Date(scene.times[i]));
+  b.textContent = formatTime(scene.times[i]);
   if (weather[i][0] > 0) b.className = "wet";
   b.onclick = () => hour(i);
   $("hours").append(b);
@@ -651,6 +623,7 @@ const chart = meteogram(
   scene.zone,
   (i) => chooseChart(i),
   (i) => chooseChart(i, true),
+  zoneAt,
 );
 function pointValues([amount, temp, x, y, , rain]) {
   const a = Math.sin(home * deg),
@@ -930,7 +903,7 @@ function showModel() {
   $("driftOption").hidden = !scene.windProfile;
   document.querySelector("#met summary b").textContent = label + " meteogram";
   document.querySelector("#met small").textContent =
-    "Central European time · Nearest " + label + " cell" +
+    "Local time · Nearest " + label + " cell" +
     (eu ? " · Surface precipitation only" : "");
   for (const m of models)
     m.button.setAttribute("aria-pressed", String(m === activeModel));

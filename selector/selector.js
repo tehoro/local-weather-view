@@ -1,7 +1,7 @@
 const hosted = document.body.hasAttribute("data-hosted");
 const $ = (id) => document.getElementById(id);
 const world = hosted && new URLSearchParams(location.search).get("global")==="1";
-let refreshGlobal;
+let refreshGlobal, clockTools;
 const requested = +new URL(location.href).searchParams.get("nz");
 const nz = !world && hosted && [1, 5].includes(requested) ? requested : 0;
 const paired = hosted && !nz && new URLSearchParams(location.search).get("pair")==="1";
@@ -96,7 +96,6 @@ if (hosted) {
   }
   if (eu) {
     $("extent").textContent = "ICON-EU coverage ↗";
-    document.querySelector('label[for="step"]').textContent = "Forecast · UTC";
     document.querySelector("section small").textContent = "DWD ICON-EU · 6.5 km · Hourly forecasts. Rain and snow rates are for the surface only.";
     document.querySelector("footer").textContent = "Modified DWD ICON-EU · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames and geo.admin.ch";
   }
@@ -225,6 +224,11 @@ function choose(name, lat, lon, br, zoom = true) {
   if (br !== undefined) $("bearing").value = br;
   $("place").textContent = name;
   refreshGlobal?.();
+  if (clockTools && runs.length) {
+    const selected = $("step").value;
+    hours();
+    $("step").value = selected;
+  }
   $("coords").textContent = pin.lat.toFixed(5) + ", " + pin.lng.toFixed(5);
   $("query").value = "";
   dot.setLatLng(pin);
@@ -558,20 +562,19 @@ function time(run, k = 0) {
     k * (runs.find(r=>r.run===run)?.minutes || 60),
   );
 }
-const formatter = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: nz ? "Pacific/Auckland" : eu ? "UTC" : "Europe/Zurich",
-  timeZoneName: "short",
-});
+function hourLabel() {
+  if (clockTools) return clockTools.localClock(clockTools.zone(pin.lat, pin.lng)).option;
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit",
+    timeZone:"Europe/Zurich", timeZoneName:"short",
+  }).format;
+}
 function hours() {
+  const format = hourLabel();
   const r = runs.find((r) => r.run === $("run").value);
   $("step").replaceChildren();
   for (const k of r.steps)
-    $("step").add(new Option(formatter.format(time(r.run, k)), k));
+    $("step").add(new Option(format(time(r.run, k)), k));
   const day = new Date(time(r.run));
   day.setUTCHours(10);
   const target = hosted
@@ -588,6 +591,10 @@ function hours() {
 $("run").onchange = hours;
 async function refresh() {
   try {
+    if (hosted) {
+      clockTools = await import("./global.js");
+      document.querySelector('label[for="step"]').textContent = "Forecast · Local time at viewpoint";
+    }
     runs = hosted
       ? nz ? [await api((await nzRoot) + "manifest.json")] : await iconData
       : await api("/runs");
@@ -609,7 +616,7 @@ async function refresh() {
       if (paired) {
         document.querySelector("section small").textContent = runs[0].preview
           ? "Preview while the full runs load. Reopen this map later for the full comparison."
-          : "Only shared forecast hours are shown. Times are in Central European time.";
+          : "Only shared forecast hours are shown. Times are local to the viewpoint.";
       } else if (!eu && (await sources).roots.ch) {
         document.querySelector("section small").textContent = runs[0].run === "2026121300"
           ? "Showing the demonstration archive. No recent run is available."

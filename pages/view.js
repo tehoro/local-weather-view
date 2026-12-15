@@ -1,3 +1,4 @@
+import { launch, zone } from "./global.js";
 import { iconRun, pairedRun, archive } from "./icon.js";
 import { dataset } from "./nz.js";
 import "./shell.js";
@@ -175,7 +176,7 @@ async function start() {
   const url = new URL(location.href),
     q = url.searchParams;
   if(q.get("global")==="1"){
-    const [{launch},{solar}]=await Promise.all([import("./global.js"),import("./weather.js")]);
+    const {solar} = await import("./weather.js");
     await launch(url,adapter,status,terrain,streamTerrain,solar);
     await import("./app.js");
     return;
@@ -209,9 +210,8 @@ async function start() {
         "Modified DWD ICON-EU · Terrain © Mapterhorn";
       document.querySelector("#met summary b").textContent =
         "ICON-EU meteogram";
-      document.querySelector("#metAxis span").textContent = "UTC";
       document.querySelector("#met small").textContent =
-        "UTC · Nearest ICON-EU cell · Surface precipitation only";
+        "Local time · Nearest ICON-EU cell · Surface precipitation only";
     }
   }
   if (pair) {
@@ -366,7 +366,7 @@ async function start() {
     spacingKm: manifest.spacingKm,
     minutes: manifest.minutes || 60,
     km: nz,
-    zone: nz ? "Pacific/Auckland" : eu && !pair ? "UTC" : "Europe/Zurich",
+    zone: zone(p.lat, p.lon),
     run: stamp(run),
     times: [stamp(time)],
     defaultHour: 0,

@@ -55,7 +55,7 @@ export function weatherText(current) {
   };
 }
 
-export function meteogram(times, zone, seek, preview) {
+export function meteogram(times, zone, seek, preview, zoneAt) {
   const viewport = document.querySelector("#metScroll"),
     surface = document.querySelector("#metPlot"),
     pointer = document.querySelector("#metMarker"),
@@ -75,7 +75,7 @@ export function meteogram(times, zone, seek, preview) {
   surface.setAttribute("aria-valuemax", times.length - 1);
   function describe(i) {
     const point = data.get(i);
-    const t = label[i];
+    const t = label[i] + " " + zoneAt(times[i]);
     if (!point) return t + " · No point data loaded";
     const [temp, u, v, rain, snow] = point;
     const { direction, speed } = windFrom(u, v);
