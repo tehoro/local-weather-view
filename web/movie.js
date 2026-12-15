@@ -17,7 +17,10 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
   const ctx = canvas.getContext("2d", { alpha: false });
   const portrait = H > W * 1.1;
   const u = (still ? 0.8 : 1) * Math.min(W / (portrait ? 405 : 720), H / 380);
-  const pad = 18 * u,
+  // Keep video captions inside the central 90% even on wide or tall
+  // screens. Allow for ascenders above and descenders below the baselines.
+  const inset = still ? 0 : H * 0.05;
+  const pad = still ? 18 * u : W * 0.05,
     right = W - pad;
   const model = scene.km ? "WRF " + scene.km + " km" : scene.model === "icon-eu" ? "ICON-EU" : "ICON-CH1";
   const run = scene.run.slice(0, 13).replace("T", " ") + " UTC";
@@ -61,8 +64,8 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
     g.addColorStop(1, "#05142200");
     return g;
   }
-  const baseline = H - (12 + lines.length * 12) * u;
-  const top = shade(0, (portrait ? 118 : 88) * u);
+  const baseline = H - inset - ((still ? 12 : 4) + lines.length * 12) * u;
+  const top = shade(0, inset + (portrait ? 118 : 88) * u);
   const bottom = shade(H, baseline - H - (portrait ? 116 : 76) * u);
   return (view, flakes, index, when, clock) => {
     ctx.drawImage(view, 0, 0, W, H);
@@ -94,7 +97,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
       text(
         scene.place,
         pad,
-        32 * u,
+        inset + 22 * u,
         21,
         720,
         "#fff",
@@ -104,7 +107,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
       text(
         scene.global ? "Global · Sun and shadows" : model + " forecast  ·  " + run + " run",
         pad,
-        51 * u,
+        inset + 41 * u,
         11,
         520,
         "#e2eff9",
@@ -112,16 +115,18 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
       text(
         camera,
         portrait ? pad : right,
-        portrait ? 70 * u : 31 * u,
+        inset + (portrait ? 60 : 21) * u,
         11,
         540,
         "#e2eff9",
         portrait ? "left" : "right",
+        portrait ? W - 2 * pad : W * 0.31,
       );
       const data = readings[index];
       const y = baseline - (portrait ? 46 : 24) * u;
-      text(clock, pad, y, 21, 720);
-      text(date.format(when), pad, y + 17 * u, 12, 520, "#d8e9f5");
+      const timeWidth = portrait ? W - 2 * pad : W * 0.26;
+      text(clock, pad, y, 21, 720, "#fff", "left", timeWidth);
+      text(date.format(when), pad, y + 17 * u, 12, 520, "#d8e9f5", "left", timeWidth);
       if (data) {
         const parts = [
           data.temp,
