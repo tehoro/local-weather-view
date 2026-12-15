@@ -1210,29 +1210,29 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
 #guide .large img {width:1750px;max-width:none;height:auto}
 @media(max-width:700px){#guide {height:94dvh}}
 
-#deckHandle {display:none}
-@media (max-width:600px), (max-height:510px) and (max-width:960px) {
-  #deckHandle {
-    display:flex;align-items:center;justify-content:center;gap:8px;
-    width:100%;height:34px;background:transparent;color:var(--ice);
-    font:600 12px system-ui;border:0;padding:0;cursor:pointer;
-  }
-  #deckHandle::before {content:"";width:38px;height:4px;border-radius:5px;background:currentColor}
-  #deckHandle::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
-  .flightDeck {padding-top:0;background:#091d30df}
-  #pilot.folded .flightDeck {
-    display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;
-    column-gap:6px;padding:0 9px 7px;align-items:center;
-  }
-  #pilot.folded :is(.pads,#cruiseControl,#hold,#pilotHome,#flightWeather,#deckHandle span) {display:none}
-  #pilot.folded .flightBar {display:contents}
-  #pilot.folded #cruise {grid-area:1/2/3/3;min-height:40px;min-width:54px}
-  #pilot.folded #deckHandle {grid-area:1/1/3/2;height:100%;align-self:stretch;align-items:flex-start;padding-top:8px;z-index:1}
-  #pilot.folded #deckHandle::after {transform:rotate(225deg)}
-  #pilot.folded #telemetry {grid-area:1/1;margin-top:17px}
-  #pilot.folded #direction {margin:0;padding:0;border:0;font-size:12px}
-  #pilot.folded .flightState {grid-area:2/1;margin:0;font-size:12px}
+#deckHandle {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;height:34px;background:transparent;color:var(--ice);
+  font:600 12px system-ui;border:0;padding:0;cursor:pointer;
 }
+#deckHandle::before {content:"";width:38px;height:4px;border-radius:5px;background:currentColor}
+#deckHandle::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.flightDeck {padding-top:0}
+@media (max-width:600px), (max-height:510px) and (max-width:960px) {
+  .flightDeck {background:#091d30df}
+}
+#pilot.folded .flightDeck {
+  display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;
+  column-gap:6px;padding:0 9px 7px;align-items:center;
+}
+#pilot.folded :is(.pads,#cruiseControl,#hold,#pilotHome,#flightWeather,#deckHandle span) {display:none}
+#pilot.folded .flightBar {display:contents}
+#pilot.folded #cruise {grid-area:1/2/3/3;min-height:40px;min-width:54px}
+#pilot.folded #deckHandle {grid-area:1/1/3/2;height:100%;align-self:stretch;align-items:flex-start;padding-top:8px;z-index:1}
+#pilot.folded #deckHandle::after {transform:rotate(225deg)}
+#pilot.folded #telemetry {grid-area:1/1;margin-top:17px}
+#pilot.folded #direction {margin:0;padding:0;border:0;font-size:12px}
+#pilot.folded .flightState {grid-area:2/1;margin:0;font-size:12px}
 @media(max-width:530px){
   #top .orb {width:min(38px,calc((100vw - 2 * var(--side) - 18px)/10));height:auto;aspect-ratio:1}
   #top .orb svg {width:62%;height:62%}

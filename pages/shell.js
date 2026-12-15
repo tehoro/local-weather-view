@@ -129,7 +129,7 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
 <p>Tap the scenery to hide or restore the toolbar. Drag to look around, pinch or scroll to zoom, and double-tap to level the view.</p>
-<p>Swipe the drone handle down to fold the panel or up to reopen it. You can also tap the handle.</p>
+<p>Swipe the drone handle down to fold the panel or up to reopen it. You can also click or tap the handle.</p>
 <h2>Buttons</h2>
 ${guideItems.map(([key,title,desc]) =>
   `<p><span>${["A","?"].includes(key) ? key : icon(key)}</span><b>${title}</b> ${desc}</p>`
