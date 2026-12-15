@@ -177,11 +177,12 @@ export function cameraCoordinates({ lat, lon, bearing }, { x, y }) {
 }
 
 export function photoPlace(scene, flight) {
-  if (scene.place.trim() && !/^map point$/i.test(scene.place.trim())) return scene.place;
+  if (Math.hypot(flight.x, flight.y) < 1 && scene.place.trim() &&
+      !/^map point$/i.test(scene.place.trim())) return scene.place;
   const { lat, lon } = cameraCoordinates(scene, flight);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return scene.place;
-  return Math.abs(lat).toFixed(5) + "° " + (lat < 0 ? "S" : "N") + ", " +
-    Math.abs(lon).toFixed(5) + "° " + (lon < 0 ? "W" : "E");
+  return Math.abs(lat).toFixed(3) + "° " + (lat < 0 ? "S" : "N") + ", " +
+    Math.abs(lon).toFixed(3) + "° " + (lon < 0 ? "W" : "E");
 }
 
 // Grid axes point along and left of the starting bearing. Keep the eye

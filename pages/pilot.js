@@ -394,7 +394,7 @@ export function pilotControls({
   const sync = (angle) => {
     if (!open()) return;
     $("tilt").value = Math.round(angle);
-    $("tiltValue").textContent = angle.toFixed(1) + "°";
+    $("tiltValue").textContent = Math.round(angle) + "°";
   };
   return {
     brake,

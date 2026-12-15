@@ -75,12 +75,14 @@ test("Grand Canyon slopes retain fractions on both sides of launch altitude", ()
   }
 });
 
-test("map point photos identify the camera position and preserve place names", () => {
+test("camera labels use current coordinates after flying and restore named locations at home", () => {
   const point = { place: "Map point", lat: -45.03123, lon: 168.66123, bearing: 90 };
-  assert.equal(photoPlace(point, { x: 0, y: 0 }), "45.03123° S, 168.66123° E");
+  assert.equal(photoPlace(point, { x: 0, y: 0 }), "45.031° S, 168.661° E");
   const moved = { x: 1113.2, y: 1111.6 };
-  assert.equal(photoPlace({ ...point, lat: 0, lon: 179.995 }, moved), "0.01000° N, 179.99500° W");
-  assert.equal(photoPlace({ ...point, place: "Queenstown" }, moved), "Queenstown");
+  assert.equal(photoPlace({ ...point, lat: 0, lon: 179.995 }, moved), "0.010° N, 179.995° W");
+  const named = { ...point, place: "Queenstown" };
+  assert.equal(photoPlace(named, moved), "45.021° S, 168.675° E");
+  assert.equal(photoPlace(named, {x:0,y:0}), "Queenstown");
 });
 
 test("regional handoffs preserve grid alignment, return travel and forecast bounds", async () => {

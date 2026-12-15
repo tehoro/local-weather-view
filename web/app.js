@@ -97,6 +97,14 @@ let flight = flightPosition(
   drone ? +params.get("flyX") : 0,
   drone ? +params.get("flyY") : 0,
 );
+const placeTitle = $("placeTitle");
+const launchTitle = placeTitle?.textContent;
+function syncPlace() {
+  if (!placeTitle) return;
+  const place = photoPlace(scene, flight);
+  const title = place === scene.place ? launchTitle : place;
+  if (placeTitle.textContent !== title) placeTitle.textContent = title;
+}
 const region = {x:0, y:0, limit:16000};
 let followRegion, resetRegion, studyHome;
 const launchCenter = {x:0,y:0};
@@ -391,6 +399,7 @@ function snowText(n) {
   return n > 0 && n < 0.001 ? "&lt;0.001" : Math.max(0, n).toFixed(3);
 }
 function sync() {
+  syncPlace();
   const [rate, temp, , , depth] = weather[h];
   const amount = (rate * intervalMinutes) / 60;
   $("amount").textContent =
@@ -494,9 +503,7 @@ function sync() {
     "° " +
     "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ")[Math.round(az / 22.5) % 16] +
     (latched ? "" : "  ·  " +
-    (pitch >= 0 ? "+" : "") +
-    pitch.toFixed(1) +
-    "°");
+    tiltText());
   $("az").value = az;
   $("bearing").textContent = az.toFixed(1) + "°";
   $("zoom").value = fov;
@@ -3073,10 +3080,14 @@ function makeFlakes(dev, fmt) {
   };
 }
 
+function tiltText() {
+  const degrees = Math.round(pitch);
+  return (degrees > 0 ? "+" : "") + degrees + "°";
+}
 function cameraCaption() {
-  const tilt = latched ? " · " + (pitch >= 0 ? "+" : "") + pitch.toFixed(1) + "°" : "";
   return (show || scene.global ? "" : "Terrain only · ") +
-    $("angle").textContent + tilt + " · " + heightText(altitude) + " AGL";
+    $("angle").textContent + (latched ? " · " + tiltText() : "") +
+    " · " + heightText(altitude) + " AGL · " + heightText(cameraMSL()) + " MSL";
 }
 function viewCredits() {
   return (
@@ -3132,7 +3143,7 @@ if (snapshot) snapshot.onclick = async () => {
     const when = Date.parse(scene.times[h]) + minutes * 60000;
     const rows = scene.global ? [] : chart.readings();
     const photo = { ...scene, place: photoPlace(scene, flight) };
-    const compose = movie(canvas, photo, rows, cameraCaption() + " · " + heightText(cameraMSL()) + " MSL", viewCredits(), true);
+    const compose = movie(canvas, photo, rows, cameraCaption(), viewCredits(), true);
     // Both WebGPU layers must be copied in the same task as submission.
     await render(canvas.width, canvas.height, false, () =>
       compose(cv, $("flakes"), live ? steps.indexOf(current()) : h, when, $("clock").textContent));
@@ -3140,7 +3151,7 @@ if (snapshot) snapshot.onclick = async () => {
     if (!blob) throw Error("No image");
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = scene.place.replace(/[^a-z0-9_-]+/gi, "-") + "-" +
+    link.download = photo.place.replace(/[^a-z0-9._-]+/gi, "-") + "-" +
       new Date(when).toISOString().slice(0,16).replace(":", "") + "Z.png";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
@@ -3262,7 +3273,8 @@ $("record").onclick = async () => {
     const rows = scene.global ? [] : chart.readings();
     if(scene.global) await scene.coverReady;
     const caption = cameraCaption(), credits = viewCredits();
-    const compose = movie(canvas, scene, rows, caption, credits);
+    const place = photoPlace(scene, flight);
+    const compose = movie(canvas, { ...scene, place }, rows, caption, credits);
     canvas.hidden = false;
     let index = 0,
       when = origin,
@@ -3377,7 +3389,7 @@ $("record").onclick = async () => {
     if (previousURL) URL.revokeObjectURL(previousURL);
     save.href = movieURL;
     save.download =
-      scene.place.replace(/[^a-z0-9-]+/gi, "-") +
+      place.replace(/[^a-z0-9._-]+/gi, "-") +
       "-" +
       scene.run.slice(0, 10) +
       (blob.type.includes("mp4") ? ".mp4" : ".webm");
