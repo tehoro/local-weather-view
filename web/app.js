@@ -490,7 +490,7 @@ function sync() {
       ),
     );
   $("angle").textContent =
-    az.toFixed(1) +
+    (latched ? Math.round(az) % 360 : az.toFixed(1)) +
     "° " +
     "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ")[Math.round(az / 22.5) % 16] +
     (latched ? "" : "  ·  " +
@@ -2046,7 +2046,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         credit.style.cssText =
           "position:absolute;bottom:4px;right:6px;background:#091923df;color:white;padding:3px 7px;font-size:12px;border-radius:5px;z-index:2";
         credit.innerHTML =
-          '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/linz-copyright">© LINZ CC BY 4.0</a><small hidden> · Topo50 lakes (adapted)</small><span> © <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a></span>';
+          '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/linz-copyright">© LINZ CC BY 4.0</a><small hidden> · Topo50 lakes (adapted)</small><span> © <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-linz-basemaps-data">Imagery Basemap contributors</a></span>';
         const satellite = document.createElement("a");
         [satellite.textContent, satellite.href] = module.credits.EOX;
         satellite.target = "_blank";

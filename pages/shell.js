@@ -70,7 +70,7 @@ intro.prepend(back);
 const bottom = document.createElement("div");
 bottom.id = "bottom";
 bottom.innerHTML =
-  '<div id="strip"><div id="when"><span id="day"></span></div><div id="readings">' +
+  '<div id="strip"><div id="when"><span id="day"></span></div><div id="stripCredits"></div><div id="readings">' +
   ["temp", "wind", "rain", "snow"]
     .map(
       (k) =>
@@ -172,6 +172,31 @@ guide.onclick = e => { if(e.target === guide) guide.close(); };
 const options = $("options"),
   quick = $("quick");
 $("when").prepend($("clock"));
+
+// Reuse the live source links in the space freed by moving heading into the deck.
+const portraitPhone = matchMedia("(max-width:530px) and (orientation:portrait)");
+const sceneFrame = $("view").parentElement;
+function placeCredits() {
+  const inline = portraitPhone.matches && document.body.matches(".piloting:not(.clearView)") && !$("met").open;
+  const target = inline ? $("stripCredits") : sceneFrame;
+  for (const id of ["linzCredit", "aerialCredit", "buildingCredit"]) {
+    const credit = $(id);
+    if (credit && credit.parentElement !== target) target.append(credit);
+  }
+}
+portraitPhone.addEventListener("change", placeCredits);
+const creditsObserver = new MutationObserver(placeCredits);
+creditsObserver.observe(sceneFrame, {childList:true});
+creditsObserver.observe(document.body, {attributeFilter:["class"]});
+creditsObserver.observe($("met"), {attributeFilter:["open"]});
+placeCredits();
+// Allow for wrapped credits, the safe area and the shorter Global footer.
+new ResizeObserver(() => {
+  const strip = $("strip");
+  if (strip.offsetHeight)
+    document.body.style.setProperty("--flight-bottom", (bottom.offsetHeight - strip.offsetTop + 10) + "px");
+}).observe(bottom);
+
 quick.insertAdjacentHTML("afterbegin", '<button id="book">Saved views &amp; case studies</button>');
 quick.append($("share"), $("reset"));
 quick.insertAdjacentHTML("afterend", '<label><input type="checkbox" id="names"> Show mountain peaks and place names</label>');

@@ -1251,10 +1251,17 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
   #guideText span {display:inline-block;width:26px;color:var(--ice);font-weight:bold}
   #guideText svg {width:20px;vertical-align:middle}
 }
+#stripCredits {display:none}
 @media(max-width:530px) and (orientation:portrait) {
-  body.piloting .flightDeck {bottom:calc(236px + env(safe-area-inset-bottom))}
-  body.piloting :is(#linzCredit,#aerialCredit,#buildingCredit) {
-    bottom:calc(155px + env(safe-area-inset-bottom)) !important;
+  body.piloting .flightDeck {bottom:var(--flight-bottom, 155px)}
+  body.piloting #strip {grid-template-columns:auto minmax(0,1fr) auto}
+  body.piloting #stripCredits {
+    display:grid;justify-items:center;gap:2px;min-width:0;
+    overflow-wrap:anywhere;line-height:1.2;
+  }
+  #stripCredits :is(#linzCredit,#aerialCredit,#buildingCredit) {
+    position:static !important;max-width:100% !important;text-align:center !important;
+    pointer-events:auto;box-sizing:border-box;
   }
 }
 @media(max-height:510px) and (max-width:960px) and (orientation:landscape) {

@@ -226,7 +226,7 @@ const bounds = Object.entries(regions).map(([source, paths]) => {
   return { source, paths, left, right, top, bottom };
 });
 export const credits = {
-  FRA: ["© IGN France · BD ORTHO®", "https://geoservices.ign.fr/bdortho"],
+  FRA: ["© IGN France · BD ORTHO®", "https://www.data.gouv.fr/datasets/bd-ortho-r"],
   ESP: [
     "PNOA © Instituto Geográfico Nacional de España",
     "https://pnoa.ign.es/",
