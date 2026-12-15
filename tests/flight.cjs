@@ -89,7 +89,7 @@ const { chromium } = require("playwright-core"),
     await p.click("#fly");
     assert(await p.isVisible("#pilot"));
     await p.click("#skySwitch");
-    assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "true");
+    assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "false");
     await p.waitForFunction(() => document.querySelector("#flakes").hidden);
     const hold = async (key, ms = 650) => {
       await p.keyboard.down(key);
@@ -176,7 +176,7 @@ const { chromium } = require("playwright-core"),
     await p.setViewportSize({ width: 820, height: 1180 });
     await p.waitForTimeout(250);
     await p.tap("#skySwitch");
-    assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "false");
+    assert.equal(await p.getAttribute("#skySwitch", "aria-pressed"), "true");
     await touch("touchStart", await stick("right", 1, 0));
     await p.waitForTimeout(4800);
     console.log("Full travel", await p.innerText("#flightSpeed"));

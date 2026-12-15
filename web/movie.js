@@ -11,12 +11,12 @@ export function movieSize(width, height) {
   return [even(width), even(height)];
 }
 
-export function movie(canvas, scene, rows, camera, credits) {
+export function movie(canvas, scene, rows, camera, credits, still = false) {
   const W = canvas.width,
     H = canvas.height;
   const ctx = canvas.getContext("2d", { alpha: false });
   const portrait = H > W * 1.1;
-  const u = Math.min(W / (portrait ? 405 : 720), H / 380);
+  const u = (still ? 0.8 : 1) * Math.min(W / (portrait ? 405 : 720), H / 380);
   const pad = 18 * u,
     right = W - pad;
   const model = scene.km ? "WRF " + scene.km + " km" : scene.model === "icon-eu" ? "ICON-EU" : "ICON-CH1";
@@ -67,70 +67,89 @@ export function movie(canvas, scene, rows, camera, credits) {
   return (view, flakes, index, when, clock) => {
     ctx.drawImage(view, 0, 0, W, H);
     if (!flakes.hidden) ctx.drawImage(flakes, 0, 0, W, H);
-    ctx.fillStyle = top;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = bottom;
-    ctx.fillRect(0, 0, W, H);
-    ctx.shadowColor = "#000a";
-    ctx.shadowBlur = 2 * u;
-    text(
-      scene.place,
-      pad,
-      32 * u,
-      21,
-      720,
-      "#fff",
-      "left",
-      portrait ? W - 2 * pad : W * 0.57,
-    );
-    text(
-      scene.global ? "Global · Sun and shadows" : model + " forecast  ·  " + run + " run",
-      pad,
-      51 * u,
-      11,
-      520,
-      "#e2eff9",
-    );
-    text(
-      camera,
-      portrait ? pad : right,
-      portrait ? 70 * u : 31 * u,
-      11,
-      540,
-      "#e2eff9",
-      portrait ? "left" : "right",
-    );
-    const data = readings[index];
-    const y = baseline - (portrait ? 46 : 24) * u;
-    text(clock, pad, y, 21, 720);
-    text(date.format(when), pad, y + 17 * u, 12, 520, "#d8e9f5");
-    if (data) {
-      const parts = [
-        data.temp,
-        data.wind,
-        "Rain " + data.rain,
-        "Snow " + data.snow,
-      ];
-      const colors = ["#ffd29a", "#adf1ff", "#8df1da", "#d3eaff"];
-      const widths = portrait
-        ? [0.16, 0.25, 0.29, 0.3]
-        : [0.17, 0.24, 0.29, 0.3];
-      let x = portrait ? pad : W * 0.32;
-      const space = right - x;
-      parts.forEach((s, i) => {
-        const width = space * widths[i];
-        text(
-          s,
-          x,
-          portrait ? baseline - 5 * u : y + 9 * u,
-          portrait ? 12 : 14,
-          630,
-          colors[i],
-          "left",
-          width - 4 * u,
-        );
-        x += width;
-      });
+    if (still) {
+      const data = readings[index];
+      const info = scene.global ? "Global · Sun and shadows" : model + " forecast · " + run + " run";
+      const weather = data && [data.temp, data.wind, "Rain " + data.rain, "Snow " + data.snow].join("   ·   ");
+      const title = scene.place + "   ·   " + clock + "   ·   " + date.format(when);
+      const labels = portrait ? [title, camera, info, weather].filter(Boolean) : [title, info];
+      const start = baseline - (labels.length - 1) * 18 * u;
+      ctx.fillStyle = shade(H, start - H - 50 * u);
+      ctx.fillRect(0, 0, W, H);
+      ctx.shadowColor = "#0009";
+      ctx.shadowBlur = 2 * u;
+      labels.forEach((label,i) => text(label, pad, start+i*18*u, i ? 12 : 15, i ? 500 : 660,
+        "#f5fbff", "left", portrait ? W-2*pad : W*.49-pad));
+      if (!portrait) {
+        text(camera, right, start, 13, 600, "#fff", "right", W*.49-pad);
+        if (weather) text(weather, right, baseline, 12, 500, "#e2eff9", "right", W*.49-pad);
+      }
+    } else {
+      ctx.fillStyle = top;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = bottom;
+      ctx.fillRect(0, 0, W, H);
+      ctx.shadowColor = "#000a";
+      ctx.shadowBlur = 2 * u;
+      text(
+        scene.place,
+        pad,
+        32 * u,
+        21,
+        720,
+        "#fff",
+        "left",
+        portrait ? W - 2 * pad : W * 0.57,
+      );
+      text(
+        scene.global ? "Global · Sun and shadows" : model + " forecast  ·  " + run + " run",
+        pad,
+        51 * u,
+        11,
+        520,
+        "#e2eff9",
+      );
+      text(
+        camera,
+        portrait ? pad : right,
+        portrait ? 70 * u : 31 * u,
+        11,
+        540,
+        "#e2eff9",
+        portrait ? "left" : "right",
+      );
+      const data = readings[index];
+      const y = baseline - (portrait ? 46 : 24) * u;
+      text(clock, pad, y, 21, 720);
+      text(date.format(when), pad, y + 17 * u, 12, 520, "#d8e9f5");
+      if (data) {
+        const parts = [
+          data.temp,
+          data.wind,
+          "Rain " + data.rain,
+          "Snow " + data.snow,
+        ];
+        const colors = ["#ffd29a", "#adf1ff", "#8df1da", "#d3eaff"];
+        const widths = portrait
+          ? [0.16, 0.25, 0.29, 0.3]
+          : [0.17, 0.24, 0.29, 0.3];
+        let x = portrait ? pad : W * 0.32;
+        const space = right - x;
+        parts.forEach((s, i) => {
+          const width = space * widths[i];
+          text(
+            s,
+            x,
+            portrait ? baseline - 5 * u : y + 9 * u,
+            portrait ? 12 : 14,
+            630,
+            colors[i],
+            "left",
+            width - 4 * u,
+          );
+          x += width;
+        });
+      }
     }
     lines.forEach((s, i) =>
       text(s, pad, baseline + (i + 1) * 12 * u, 9, 450, "#d0dfeb"),

@@ -251,6 +251,22 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
  }
  return result;
 }
+fn cloudWarp(p:vec3f)->vec3f{
+ return vec3f(noise(p*.21),noise(p*.21+.341),noise(p*.21+.587));
+}
+fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
+   let w=p-shift+warp*.185;
+   // A warped sample can be dense even when the local cell is clear.
+   // Fade its weight to zero at the empty-space cutoff to avoid a visible
+   // plane through the camera as the ray crosses a grid boundary.
+   let detailWeight=.78*smoothstep(.00001,.00025,q);
+   let qq=mix(q,volume(p+warp*vec3f(.98,.98,.79)).x,detailWeight);
+   let f=noise(w*.48)+.5*noise(w*1.41)+.21*noise(w*4.2);
+   let c=max(0.,qq*(.72+f*1.65)-.055+f*.27)*smoothstep(.0004,.026,qq);
+   let st=(p-shift)*vec3f(.009,.084,.38);
+   let ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);
+   return mix(c,ice,smoothstep(6.4,8.6,p.z))*27.;
+}
 @fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
@@ -428,19 +444,9 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
   let sampleAir=volume(p);let q=sampleAir.x;
   var ext=0.;var scatter=vec3f(0.);
   if(q>.00001){
-   let warp=vec3f(noise(p*.21),noise(p*.21+.341),noise(p*.21+.587));
+   let warp=cloudWarp(p);
    let shift=drift(p.z);
-   let w=p-shift+warp*.185;
-   // A warped sample can be dense even when the local cell is clear.
-   // Fade its weight to zero at the empty-space cutoff to avoid a visible
-   // plane through the camera as the ray crosses a grid boundary.
-   let detailWeight=.78*smoothstep(.00001,.00025,q);
-   let qq=mix(q,volume(p+warp*vec3f(.98,.98,.79)).x,detailWeight);
-   let f=noise(w*.48)+.5*noise(w*1.41)+.21*noise(w*4.2);
-   let c=max(0.,qq*(.72+f*1.65)-.055+f*.27)*smoothstep(.0004,.026,qq);
-   let st=(p-shift)*vec3f(.009,.084,.38);
-   let ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);
-   ext=mix(c,ice,smoothstep(6.4,8.6,p.z))*27.;
+   ext=cloudExtinction(p,q,warp,shift);
    if(ext>.0002){
     var depth=0.;var above=0.;var ds=.075;
     let grazing=s.options.y*(1.-smoothstep(.02,.12,sun.z));

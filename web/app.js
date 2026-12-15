@@ -1,3 +1,4 @@
+import { movie, movieSize } from "./movie.js";
 import { meteogram, windFrom, speedText, tempText, unit } from "./meteogram.js";
 import {
   surfaceOffset,
@@ -478,11 +479,11 @@ function sync() {
   $("angle").textContent =
     az.toFixed(1) +
     "° " +
-    ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(az / 45) % 8] +
-    "  ·  " +
+    "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ")[Math.round(az / 22.5) % 16] +
+    (latched ? "" : "  ·  " +
     (pitch >= 0 ? "+" : "") +
     pitch.toFixed(1) +
-    "°";
+    "°");
   $("az").value = az;
   $("bearing").textContent = az.toFixed(1) + "°";
   $("zoom").value = fov;
@@ -1686,21 +1687,22 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   );
   if (errs.length)
     throw Error(errs.map((m) => m.lineNum + " " + m.message).join("\n"));
+  const terrainConstants = scene.patch
+    ? {
+        spacing: scene.patch.dx,
+        originX: scene.patch.x,
+        originY: scene.patch.y,
+        baseHeight: scene.base / 1000,
+        eyeHeight: scene.eye / 1000,
+      }
+    : {};
   const pipe = await dev.createRenderPipelineAsync({
     layout: "auto",
     vertex: { module, entryPoint: "vs" },
     fragment: {
       module,
       entryPoint: "fs",
-      constants: scene.patch
-        ? {
-            spacing: scene.patch.dx,
-            originX: scene.patch.x,
-            originY: scene.patch.y,
-            baseHeight: scene.base / 1000,
-            eyeHeight: scene.eye / 1000,
-          }
-        : {},
+      constants: terrainConstants,
       targets: [{ format: fmt }],
     },
   });
@@ -1991,6 +1993,31 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     }
     setupBuildings().catch(e => console.warn("Building trial unavailable",e));
   }
+  let labels, loadingLabels = false, entries;
+  const names = $("names");
+  async function toggleNames() {
+    const layer = $("landmarks");
+    layer.hidden = !names.checked;
+    if (layer.hidden || loadingLabels) return;
+    if (!labels) {
+      loadingLabels = true;
+      try {
+        const { landmarks } = await import("./landmarks.js");
+        labels = await landmarks(dev, scene, code + shadowCode, terrainConstants);
+      } catch (e) {
+        console.warn(e);
+        if (names.checked) names.click();
+        globalThis.viewerUI.feedback("Place names unavailable");
+      } finally {
+        loadingLabels = false;
+      }
+    }
+    update();
+  }
+  if (names) {
+    names.onchange = toggleNames;
+    toggleNames();
+  }
   let bound, left, right, prior, later;
   function bind(a, b, before, after) {
     if (left === a && right === b && prior === before && later === after) return bound;
@@ -1998,31 +2025,29 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     later = after;
     left = a;
     right = b;
-    return (bound = dev.createBindGroup({
-      layout: pipe.getBindGroupLayout(0),
-      entries: [
-        { buffer: buf },
-        lin,
-        rep,
-        alps,
-        peak,
-        noise,
-        a.vol,
-        a.snowtex,
-        photoView,
-        b.vol,
-        b.snowtex,
-        a.rain,
-        b.rain,
-        cityView,
-        distant,
-        movingView,
-        before,
-        after,
-        cityView === noCity ? noShadow : city.shadow,
-        compare,
-      ].map((resource, binding) => ({ binding, resource })),
-    }));
+    entries = [
+      { buffer: buf },
+      lin,
+      rep,
+      alps,
+      peak,
+      noise,
+      a.vol,
+      a.snowtex,
+      photoView,
+      b.vol,
+      b.snowtex,
+      a.rain,
+      b.rain,
+      cityView,
+      distant,
+      movingView,
+      before,
+      after,
+      cityView === noCity ? noShadow : city.shadow,
+      compare,
+    ].map((resource, binding) => ({ binding, resource }));
+    return (bound = dev.createBindGroup({layout: pipe.getBindGroupLayout(0), entries}));
   }
   const groups = await Promise.all(
     sun.map(async (_, i) => makeWeatherGroup(await raw("h" + i))),
@@ -2062,7 +2087,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     }
     if (hosted) delete globalThis.localData;
   }
-  render = async (w, height, low) => {
+  render = async (w, height, low, still) => {
     const start = performance.now();
     if (cv.width !== w || cv.height !== height) {
       cv.width = w;
@@ -2194,9 +2219,16 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     pass.draw(3);
     pass.end();
     q.submit([cmd.finish()]);
-    if (captureFrame) {
+    if (labels && names.checked && !busy && !still) {
+      labels({
+        x:flight.x/1000, y:flight.y/1000, z:(scene.eye-4+groundOffset+altitude)/1000,
+        turn:(home-az)*deg, pitch:pitch*deg, fov:fov*deg,
+        w:cv.clientWidth, h:cv.clientHeight,
+      }, entries);
+    }
+    if (still || captureFrame) {
       animate(true);
-      captureFrame();
+      (still || captureFrame)();
     }
     await q.onSubmittedWorkDone();
     return performance.now() - start;
@@ -2207,6 +2239,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   document.body.classList.add("rendered");
   animate = makeFlakes(dev, fmt);
   ready = true;
+  if ($("snapshot")) $("snapshot").disabled = false;
   if (models) installComparison();
   if (drone) drone.disabled = false;
   update();
@@ -2744,6 +2777,59 @@ function makeFlakes(dev, fmt) {
   };
 }
 
+function cameraCaption() {
+  const tilt = latched ? " · " + (pitch >= 0 ? "+" : "") + pitch.toFixed(1) + "°" : "";
+  return (show || scene.global ? "" : "Terrain only · ") +
+    $("angle").textContent + tilt + " · " + Math.round(altitude) + " m AGL";
+}
+function viewCredits() {
+  return (
+      "Local Weather View  ·  " +
+      (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
+        ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
+        : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "MeteoSwiss CC BY 4.0") +
+      (scene.preparedTerrain
+        ? " · ©swisstopo / COP-DEM"
+        : " · Terrain © Mapterhorn") +
+      (photo && movieCredit ? "  ·  " + movieCredit : "") +
+      (city && $("buildings").checked ? " · " + cityCredit : "") +
+      ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026" : "")
+  );
+}
+
+const snapshot = $("snapshot");
+if (snapshot) snapshot.onclick = async () => {
+  if (!ready || busy || failed || loadingHour || seeking !== null)
+    return globalThis.viewerUI.feedback("Wait for the view to load");
+  snapshot.disabled = true;
+  try {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = movieSize(cv.clientWidth, cv.clientHeight);
+    const minutes = Math.floor(fraction() * intervalMinutes + 1e-8);
+    const when = Date.parse(scene.times[h]) + minutes * 60000;
+    const rows = scene.global ? [] : chart.readings();
+    const compose = movie(canvas, scene, rows, cameraCaption() + " · " + cameraMSL() + " m MSL", viewCredits(), true);
+    // Both WebGPU layers must be copied in the same task as submission.
+    await render(canvas.width, canvas.height, false, () =>
+      compose(cv, $("flakes"), live ? steps.indexOf(current()) : h, when, $("clock").textContent));
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    if (!blob) throw Error("No image");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = scene.place.replace(/[^a-z0-9_-]+/gi, "-") + "-" +
+      new Date(when).toISOString().slice(0,16).replace(":", "") + "Z.png";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    globalThis.viewerUI.feedback("Photo downloaded");
+  } catch (error) {
+    console.error(error);
+    globalThis.viewerUI.feedback("Could not save photo");
+  } finally {
+    snapshot.disabled = false;
+    update();
+  }
+};
+
 // Copy WebGPU canvases before presentation. WRF uses a rolling cache to
 // avoid keeping up to 163 weather volumes on the GPU at once.
 $("record").onclick = async () => {
@@ -2784,8 +2870,6 @@ $("record").onclick = async () => {
   }
   try {
     const {
-      movie,
-      movieSize,
       encoder,
       chooseRange,
       videoConfig,
@@ -2852,24 +2936,8 @@ $("record").onclick = async () => {
     await surfaceReady;
     check();
     const rows = scene.global ? [] : chart.readings();
-    const caption =
-      (show ? "" : "Terrain only  ·  ") +
-      $("angle").textContent +
-      "  ·  " +
-      Math.round(altitude) +
-      " m AGL";
     if(scene.global) await scene.coverReady;
-    const credits =
-      "Local Weather View  ·  " +
-      (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
-        ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
-        : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "MeteoSwiss CC BY 4.0") +
-      (scene.preparedTerrain
-        ? " · ©swisstopo / COP-DEM"
-        : " · Terrain © Mapterhorn") +
-      (photo && movieCredit ? "  ·  " + movieCredit : "") +
-      (city && $("buildings").checked ? " · " + cityCredit : "") +
-      ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026" : "");
+    const caption = cameraCaption(), credits = viewCredits();
     const compose = movie(canvas, scene, rows, caption, credits);
     canvas.hidden = false;
     let index = 0,

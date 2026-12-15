@@ -153,7 +153,7 @@ const cone = L.polygon([], {
   color: "#007289",
   fillOpacity: 0.22,
   weight: 2,
-  interactive: false,
+  className: "viewCone",
 }).addTo(map);
 let pin,
   aiming = false,
@@ -178,7 +178,9 @@ function aim(flag) {
   $("aim").textContent = flag ? "Cancel" : "Aim on map";
   $("hint").textContent = flag
     ? "Click the direction to look"
-    : "Click to place the camera";
+    : matchMedia("(pointer: coarse)").matches
+      ? "Tap to place · Hold and drag cone to aim"
+      : "Click to place · Drag cone to aim";
 }
 function draw() {
   const br = +$("bearing").value,
@@ -186,26 +188,15 @@ function draw() {
   $("angle").textContent =
     br +
     "° " +
-    ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(br / 45) % 8];
-  const distance = Math.min(
-    8,
-    map.distance(
-      map.getCenter(),
-      map.containerPointToLatLng([
-        map.getSize().x * 0.72,
-        map.getSize().y * 0.5,
-      ]),
-    ) / 1000,
-  );
+    "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ")[Math.round(br / 22.5) % 16];
+  // Keep a usable grab area even at country and world zoom.
+  const centre = map.latLngToLayerPoint(pin);
+  const metresPerPixel = map.distance(pin, map.layerPointToLatLng(centre.add([100, 0]))) / 100;
+  const radius = Math.max(56, Math.min(map.getSize().x * .22, 8000 / metresPerPixel));
   const arc = [pin];
   for (let i = -33; i <= 33; i += 3) {
     const a = angle + (i * Math.PI) / 180;
-    arc.push([
-      pin.lat + (distance * Math.cos(a)) / 111.16,
-      pin.lng +
-        (distance * Math.sin(a)) /
-          (111.32 * Math.cos((pin.lat * Math.PI) / 180)),
-    ]);
+    arc.push(map.layerPointToLatLng(centre.add([radius * Math.sin(a), -radius * Math.cos(a)])));
   }
   cone.setLatLngs(arc);
   dot.bringToFront();
@@ -245,6 +236,64 @@ function choose(name, lat, lon, br, zoom = true) {
 if (saved) {
   choose(saved.name, saved.lat, saved.lon, saved.bearing);
 } else { choose(...sites[0]); if(world) map.fitWorld(); }
+// Keep the grab offset so picking up either edge doesn't snap the cone.
+const wedge = cone.getElement();
+let grab, suppressClick = false;
+function pointerBearing(e) {
+  const d = map.mouseEventToLayerPoint(e).subtract(map.latLngToLayerPoint(pin));
+  return Math.hypot(d.x,d.y) < 10 ? null : Math.atan2(d.x,-d.y) * 180 / Math.PI;
+}
+function releaseCone() {
+  if (!grab) return;
+  clearTimeout(grab.timer);
+  if (grab.restorePan) map.dragging.enable();
+  wedge.classList.remove("turning");
+  if (wedge.hasPointerCapture(grab.id)) wedge.releasePointerCapture(grab.id);
+  grab = null;
+}
+$("map").addEventListener("pointerdown", e => {
+  suppressClick = false;
+  if (grab) { releaseCone(); return; }
+  if (e.target !== wedge || !e.isPrimary || e.button !== 0 || aiming) return;
+  const start = pointerBearing(e);
+  if (start === null) return;
+  grab = {id:e.pointerId, x:e.clientX, y:e.clientY, offset:+$("bearing").value-start};
+  function engage() {
+    grab.restorePan = map.dragging.enabled();
+    map.dragging.disable();
+    wedge.setPointerCapture(grab.id);
+    wedge.classList.add("turning");
+    grab.active = true;
+  }
+  if (e.pointerType === "touch") grab.timer = setTimeout(engage, 280);
+  else engage();
+}, true);
+window.addEventListener("pointermove", e => {
+  if (grab?.id !== e.pointerId) return;
+  const distance = Math.hypot(e.clientX-grab.x, e.clientY-grab.y);
+  if (!grab.active) {
+    if (distance > 4) releaseCone(); // an ordinary one-finger pan
+    return;
+  }
+  if (!suppressClick && distance < 3) return;
+  suppressClick = true;
+  const angle = pointerBearing(e);
+  if (angle === null) return;
+  $("bearing").value = (Math.round(angle + grab.offset) + 360) % 360;
+  draw();
+});
+for (const type of ["pointerup","pointercancel","lostpointercapture"])
+  window.addEventListener(type, e => {
+    if (grab?.id === e.pointerId) releaseCone();
+  });
+window.addEventListener("blur", releaseCone);
+wedge.addEventListener("contextmenu", e => e.preventDefault());
+$("map").addEventListener("click", e => {
+  if (suppressClick) {
+    e.stopImmediatePropagation();
+    suppressClick = false;
+  }
+}, true);
 map.on("zoomend resize", draw);
 $("bearing").oninput = draw;
 $("aim").onclick = () => aim(!aiming);

@@ -102,9 +102,19 @@ export function pilotControls({
  <button id="brake" title="Brake and hover (Space)" aria-label="Brake and hover"><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12"/></svg></button>
  <button id="pilotHome" title="Back to starting view (Home)" aria-label="Back to starting view"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/></svg></button>
  </div>
- <div class="instruments"><span id="flightSpeed"></span><span id="flightHint"></span></div>
- <label class="tiltLever"><span id="tiltValue"></span><input type="range" id="tilt" min="-89" max="77" step="1" aria-label="Camera tilt in degrees"></label>
- ${["left", "right"].map((side) => `<div class="stick" id="${side}Stick" aria-label="${side === "left" ? "Climb, descend and turn" : "Forward, back and sideways"}"><i></i><span>${side === "left" ? "Lift · Turn" : "Move"}</span></div>`).join("")}`;
+ <div class="flightDeck">
+   <div class="pads">
+     <div class="stick" id="leftStick" role="group" aria-label="Climb, descend and turn" title="R / F to climb or descend, Q / E to turn">
+       <i></i><span>Up</span><span>Down</span><b>↺</b><b>↻</b>
+     </div>
+     <div class="stick" id="rightStick" role="group" aria-label="Forward, back and sideways" title="W / S for forward or back, A / D for sideways">
+       <i></i><span>Forward</span><span>Back</span><b>←</b><b>→</b>
+     </div>
+     <label class="tiltLever">Tilt<input type="range" id="tilt" min="-89" max="77" step="1" aria-label="Camera tilt in degrees"><span id="tiltValue"></span></label>
+   </div>
+   <div id="telemetry"></div>
+   <div class="flightState"><span id="flightSpeed" title="Hold at the edge to accelerate · Space to brake"></span></div>
+ </div>`;
   $("view").parentElement.append(panel);
   const smallScreen = matchMedia("(max-width: 600px)");
   const options = [...panel.querySelectorAll("option")];
@@ -345,7 +355,7 @@ export function pilotControls({
   const sync = (angle) => {
     if (!open()) return;
     $("tilt").value = Math.round(angle);
-    $("tiltValue").textContent = Math.round(angle) + "°";
+    $("tiltValue").textContent = angle.toFixed(1) + "°";
   };
   return {
     brake,
@@ -355,11 +365,14 @@ export function pilotControls({
       brake();
       panel.hidden = !on;
       document.body.classList.toggle("piloting", on);
+      const direction = $("direction");
       if (on) {
-        $("flightHint").textContent = matchMedia("(pointer: coarse)").matches
-          ? "Hold stick at edge to accelerate"
-          : "WASD move · Q/E turn · R/F lift · Hold to accelerate · Space brake";
+        $("telemetry").append(direction);
+        panel.querySelector(".flightState").append($("flightWeather"));
         sync(angle);
+      } else {
+        $("graph").before(direction);
+        $("flightReadings").append($("flightWeather"));
       }
     },
   };

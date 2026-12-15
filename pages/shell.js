@@ -5,11 +5,10 @@ const $ = (id) => document.getElementById(id);
 const path = {
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
   cloud: "M6 19a5 5 0 1 1 1-10 6 6 0 0 1 11.8 1A4.5 4.5 0 0 1 18 19Z",
-  clear:
-    "M12 7a5 5 0 1 1 0 10 5 5 0 1 1 0-10 M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+  tag: "M3 4h9l10 10-8 8L3 11z M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
   drone:
     "M8 10h8v5H8z M8 11H4V7m12 4h4V7M1 6h6m10 0h6M10 15l-2 4m6-4 2 4M12 12.5h.1",
-  bookmark: "M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z",
+  camera: "M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   gear: "M10 2h4l.6 2.6 2 .9 2.5-1.1 2 3.4-2 1.9.1 3.4 2.1 1.9-2 3.6-2.7-.9-2 1.3-.6 3h-4l-.6-3-2-1.3-2.7.9-2-3.6 2.1-1.9.1-3.4-2-1.9 2-3.4 2.5 1.1 2-.9z M15.5 12a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0",
   close: "M5 5l14 14M5 19L19 5",
   temp: "M9 14V5a3 3 0 1 1 6 0v9a5 5 0 1 1-6 0M12 11v7",
@@ -48,10 +47,12 @@ const intro = document.createElement("div");
 intro.id = "top";
 intro.innerHTML =
   '<div id="titleBlock"><strong id="placeTitle">Local Weather View</strong><span id="model"></span></div>' +
-  button("skySwitch", "cloud", "Hide clouds, rain and falling snow") +
+  button("skySwitch", "cloud", "Clouds and precipitation") +
+  button("nameSwitch", "tag", "Peak and place names") +
   button("fly", "drone", "Drone mode") +
-  button("book", "bookmark", "Saved views") +
+  button("snapshot", "camera", "Save photo of current view") +
   button("gear", "gear", "Settings");
+intro.querySelector("#snapshot").disabled = true;
 intro.querySelector("#fly").disabled = true;
 intro.querySelector("#fly").setAttribute("aria-pressed", "false");
 back.innerHTML = icon("map");
@@ -102,7 +103,10 @@ document.body.append(intro, bottom, panel, toast);
 const options = $("options"),
   quick = $("quick");
 $("when").prepend($("clock"));
-quick.prepend($("share"), $("reset"));
+quick.insertAdjacentHTML("afterbegin", '<button id="book">Saved views</button>');
+quick.append($("share"), $("reset"));
+quick.insertAdjacentHTML("afterend", '<label><input type="checkbox" id="names"> Show mountain peaks and place names</label>');
+$("view").insertAdjacentHTML("afterend", '<div id="landmarks" hidden aria-hidden="true"></div>');
 quick.after($("camsOption"), $("camsNote"), $("ifsOption"), $("ifsNote"));
 $("camera").append(direction, $("trial"));
 $("camera").prepend(quality.firstElementChild);
@@ -153,7 +157,7 @@ function openPanel(book) {
   panel.querySelector(".saved").hidden = !book;
   options.hidden = book;
   $("panelTitle").textContent = book ? "Saved views" : "Settings";
-  panel.showModal();
+  if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
 }
 $("gear").onclick = () => openPanel(false);
@@ -218,6 +222,7 @@ for (const [k, title] of Object.entries({
   $("units").append(label);
 }
 for (const key of [
+  "names",
   "invertAltitude",
   "speed",
   "quality",
@@ -238,6 +243,17 @@ for (const key of [
   }
   el.addEventListener("change", () => pref(key, el[field]));
 }
+function showNamesState() {
+  const enabled = $("names").checked;
+  $("nameSwitch").setAttribute("aria-pressed", String(enabled));
+  $("nameSwitch").title = enabled ? "Hide peak and place names" : "Show peak and place names";
+}
+showNamesState();
+$("names").addEventListener("change", showNamesState);
+$("nameSwitch").onclick = () => {
+  $("names").click();
+  globalThis.viewerUI.feedback($("names").checked ? "Peak and place names on" : "Names off");
+};
 $("book").disabled = true;
 globalThis.viewerUI = {
   pilotControls,
@@ -250,13 +266,11 @@ globalThis.viewerUI = {
   },
   sky(show) {
     const btn = $("skySwitch");
-    if (btn.getAttribute("aria-pressed") === String(!show)) return;
-    btn.setAttribute("aria-pressed", String(!show));
-    btn.innerHTML = icon(show ? "cloud" : "clear");
+    if (btn.getAttribute("aria-pressed") === String(show)) return;
+    btn.setAttribute("aria-pressed", String(show));
     btn.title = show
       ? "Hide clouds, rain and falling snow"
       : "Restore forecast weather";
-    btn.setAttribute("aria-label", btn.title);
   },
   init(scene, snapshot, rotate) {
     $("book").disabled = false;

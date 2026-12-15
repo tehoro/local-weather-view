@@ -264,3 +264,6 @@ header a {
   display: block;
   font: 13px/12px sans-serif;
 }
+
+#map .viewCone { cursor: grab; -webkit-touch-callout: none; }
+#map .viewCone.turning { cursor: grabbing; fill-opacity: .36; }

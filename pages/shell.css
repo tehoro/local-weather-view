@@ -741,7 +741,12 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
   height: 100%;
   background: #93d8ff;
 }
-#top #fly[aria-pressed="true"] {
+#top .orb[aria-pressed="false"] {
+  color: #c0c8cf;
+  background: #112230a6;
+}
+#top .orb[aria-pressed="false"]:hover { border-color: #fff; }
+#top .orb[aria-pressed="true"] {
   background: #9ee4ff;
   color: #062539;
   border-color: white;
@@ -808,13 +813,8 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
 }
 
 /* Mode 2 sticks leave the centre of the landscape and the time strip clear. */
-#top #skySwitch[aria-pressed="true"] {
-  color: #ffdc88;
-  background: #152639cc;
-  border-color: #ffd285;
-}
 #pilot {
-  --pad: clamp(108px, 16vmin, 166px);
+  --pad: clamp(108px, 15vmin, 138px);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -830,8 +830,7 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
   pointer-events: auto;
   touch-action: none;
 }
-.flightBar,
-.instruments {
+.flightBar {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -894,97 +893,95 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
 #brake svg {
   stroke-width: 4;
 }
-.instruments {
-  top: calc(134px + env(safe-area-inset-top));
-  text-shadow: 0 1px 4px #000;
-  padding: 4px 12px;
-  border-radius: 20px;
-  background: #091d3099;
-  gap: 12px;
+
+.flightDeck {
+  position: absolute;
+  right: var(--side);
+  bottom: calc(192px + env(safe-area-inset-bottom));
+  background: #091d30bd;
+  border: 1px solid #ffffff42;
+  border-radius: 22px;
+  padding: 12px;
+  box-shadow: 0 4px 18px #05152126;
+  text-shadow: 0 1px 3px #061722;
 }
-#flightSpeed {
-  color: #aeecff;
-  font-weight: 650;
-}
-#flightHint {
-  font-size: 12px;
+.pads, #telemetry #direction, .flightState {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 10px;
 }
 .stick {
-  position: absolute;
-  bottom: calc(max(165px, 22vh) + env(safe-area-inset-bottom));
+  position: relative;
   width: var(--pad);
   height: var(--pad);
   border-radius: 50%;
   background:
-    linear-gradient(#ffffff6b, #ffffff6b) center/1px 80% no-repeat,
-    linear-gradient(#ffffff6b, #ffffff6b) center/80% 1px no-repeat,
-    radial-gradient(circle, #0921352e, #09213591);
-  border: 1px solid #ffffffae;
-  box-shadow:
-    inset 0 0 0 5px #ffffff10,
-    0 2px 12px #07182d36;
-  opacity: 0.66;
-  transition: opacity 0.2s;
+    linear-gradient(#ffffff45,#ffffff45) center/1px 58% no-repeat,
+    linear-gradient(#ffffff45,#ffffff45) center/58% 1px no-repeat,
+    radial-gradient(circle, #091b305e, #a2ddff20);
+  border: 1px solid #c7efff80;
   cursor: grab;
+  font-size: 12px;
+  font-weight: 600;
 }
-#leftStick {
-  left: max(var(--side), 6vw);
-}
-#rightStick {
-  right: max(var(--side), 6vw);
-}
-.stick.held,
-.stick:hover {
-  opacity: 1;
-  cursor: grabbing;
-}
+.stick.held { cursor: grabbing; border-color: var(--ice); }
 .stick i {
   position: absolute;
   inset: 36%;
   border: 2px solid #e8f9ff;
   border-radius: 50%;
-  background: #12344fc9;
+  background: #39627e;
   box-shadow: 0 1px 7px #0005;
 }
-.stick.held i {
-  background: #99e3ff;
-  box-shadow: 0 0 18px #9ceaff77;
-}
-.stick span {
+.stick.held i { background: var(--ice); }
+.stick :is(span,b) {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: calc(100% + 6px);
-  white-space: nowrap;
-  letter-spacing: 0.025em;
-  text-shadow: 0 1px 4px #000;
-  font-size: 12px;
+  pointer-events: none;
+  line-height: 1;
 }
+.stick span { width: 100%; text-align: center; left: 0; top: 7%; }
+.stick span + span { top: auto; bottom: 7%; }
+.stick b { left: 5%; top: 50%; transform: translateY(-50%); font-size: 1.55em; }
+.stick b + b { left: auto; right: 5%; }
 .tiltLever {
-  position: absolute;
-  right: var(--side);
-  top: 44%;
-  transform: translateY(-50%);
   display: grid;
   justify-items: center;
-  gap: 6px;
-  color: white;
-  text-shadow: 0 1px 4px #000;
+  align-content: space-between;
+  width: 38px;
+  height: var(--pad);
+  font-size: 12px;
 }
 #pilot #tilt {
   writing-mode: vertical-lr;
   direction: rtl;
   width: 36px;
   min-width: 0;
-  height: clamp(80px, 16vh, 180px);
+  height: calc(var(--pad) - 36px);
+  margin: 0;
   accent-color: var(--ice);
   cursor: ns-resize;
 }
-body.piloting #notice {
-  top: 30%;
+#telemetry #direction {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid #ffffff38;
+  font-size: 14px;
+  color: white;
+  font-weight: 600;
 }
-body:has(#met[open]) #pilot .stick {
-  display: none;
+#telemetry #angle { display: block; color: var(--ice); }
+#telemetry #flightReadings { font-size: inherit; }
+.flightState { margin-top: 4px; font-size: 13px; }
+.flightState #flightWeather::before { content: "At drone  "; color: #dfedf5; }
+body.piloting #graph { margin-left: auto; }
+body.piloting #notice { top: 30%; }
+body:has(#met[open]) .flightDeck { display: none; }
+@media (min-width: 1000px) {
+  body.piloting #readings::before { content: "Surface"; font-size: 13px; color: #dfedf5; }
+}
+@media (max-width: 800px) {
+  .flightDeck { bottom: calc(250px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 600px) {
   #top .orb {
@@ -1011,69 +1008,30 @@ body:has(#met[open]) #pilot .stick {
   .flightBar button:has(svg) {
     width: 34px;
   }
-  .instruments {
-    top: calc(115px + env(safe-area-inset-top));
-    gap: 5px;
-  }
-  #flightHint {
-    font-size: 10px;
-  }
-  .stick {
-    bottom: calc(190px + env(safe-area-inset-bottom));
-  }
 }
-@media (max-height: 680px) {
-  #pilot {
-    --pad: clamp(82px, 19vh, 112px);
-  }
-  .flightBar {
-    top: calc(58px + env(safe-area-inset-top));
-  }
-  .instruments {
-    top: calc(108px + env(safe-area-inset-top));
-  }
-  #flightHint {
-    display: none;
-  }
-  .tiltLever {
-    top: 40%;
-  }
-  #pilot #tilt {
-    height: 70px;
-  }
+@media (max-width: 420px), (max-height: 680px) {
+  #pilot { --pad: clamp(86px, 28vw, 108px); }
+  .flightDeck { padding: 8px; border-radius: 17px; }
+  .pads { gap: 6px; }
+  #telemetry #direction, .flightState { font-size: 12px; gap: 5px; }
+  .stick { font-size: 11px; }
+  .tiltLever { font-size: 11px; }
 }
 @media (max-height: 510px) and (orientation: landscape) {
-  .flightBar {
-    top: 54px;
-    gap: 2px;
-    padding: 2px;
+  .flightBar { top: 54px; gap: 2px; padding: 2px; }
+  .flightBar button, .flightBar select { font-size: 11px; height: 32px; padding: 0 6px; }
+  #pilot { --pad: clamp(74px, 21vh, 100px); }
+  .flightDeck { bottom: calc(115px + env(safe-area-inset-bottom)); }
+  #telemetry #direction { margin-top: 4px; padding-top: 3px; }
+  .stick { font-size: 10px; }
+  body.piloting :is(#aerialCredit,#linzCredit,#buildingCredit) {
+    max-width: calc(100vw - 325px) !important;
+    left: var(--side);
+    right: auto !important;
+    text-align: left !important;
   }
-  .flightBar button,
-  .flightBar select {
-    font-size: 11px;
-    height: 32px;
-    padding: 0 6px;
-  }
-  .instruments {
-    top: 96px;
-  }
-  .stick {
-    bottom: calc(113px + env(safe-area-inset-bottom));
-  }
-  #leftStick {
-    left: max(10vw, calc(var(--side) + 40px));
-  }
-  #rightStick {
-    right: max(10vw, calc(var(--side) + 40px));
-  }
-  .stick span {
-    display: none;
-  }
-  .tiltLever {
-    top: 47%;
-  }
+  body.piloting #buildingCredit { bottom: calc(170px + env(safe-area-inset-bottom)) !important; }
 }
-
 /* Keep the shared clock and camera visible in both flight modes. */
 #modelPair {
   position: absolute;
@@ -1105,12 +1063,55 @@ body:has(#met[open]) #pilot .stick {
   #modelPair { top: calc(74px + env(safe-area-inset-top)); }
   #modelPair button { font-size: 12px; padding: 10px; }
   body:has(#modelPair) .flightBar { top: calc(128px + env(safe-area-inset-top)); }
-  body:has(#modelPair) .instruments { top: calc(178px + env(safe-area-inset-top)); }
 }
 @media (max-height: 510px) and (orientation: landscape) {
   #modelPair { top: 4px; left: 40%; }
   #modelPair button { font-size: 11px; padding: 8px; }
   #top:has(#modelPair) #titleBlock { visibility: hidden; }
   body:has(#modelPair) .flightBar { top: 54px; }
-  body:has(#modelPair) .instruments { top: 96px; }
+}
+
+#landmarks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+.clearView #landmarks { visibility: hidden; }
+#landmarks span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 5px;
+  background: #081e30ba;
+  color: white;
+  font: 600 12px/1.4 system-ui;
+  text-shadow: 0 1px 2px #06101a;
+  white-space: nowrap;
+  padding: 2px 7px;
+  margin-top: -11px;
+  animation: labelIn .28s ease-out;
+}
+#landmarks span::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  transform: translateX(-50%);
+  width: 7px;
+  height: 7px;
+  background: #ffcc82;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #082032;
+}
+#landmarks .summit::after {
+  width: 10px;
+  height: 8px;
+  background: var(--ice);
+  clip-path: polygon(50% 0,100% 100%,0 100%);
+}
+@keyframes labelIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #landmarks span { animation: none; }
 }
