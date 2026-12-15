@@ -79,7 +79,7 @@ test("New York skyline and close tiles share geometry and façade codes", () => 
   assert.throws(() => skylineMesh(data.slice(0, -1), tile, () => 0));
 });
 
-for (const name of ["nyc", "geneva", "auckland", "wellington", "london", "rome"])
+for (const name of ["nyc", "geneva", "auckland", "wellington", "london", "rome", "singapore"])
 test(name+" retains the skyline above the near building ceiling", async (t) => {
   const pack = Int16Array.of(0, 0, house.length, 0, ...house);
   t.mock.method(globalThis, "fetch", async url => new Response(gzipSync(url.endsWith("skyline.bin") ? pack : house)));

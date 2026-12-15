@@ -73,7 +73,8 @@ if (hosted) {
     sites.splice(0,sites.length,
       ["New York City",40.705,-74.013,25],["Geneva",46.2053,6.147,199],
       ["Wellington",-41.284,174.782,250],["Auckland",-36.842,174.765,188],
-      ["London",51.5068,-.078,320],["Rome",41.890,12.493,305],
+      ["London",51.5068,-.078,320],["Canary Wharf",51.506,-.034,110],
+      ["Singapore",1.2901,103.857,219],["Rome",41.890,12.493,305],
       ["Harbour Bridge",-36.8357,174.760,298],["Sky Tower",-36.8413,174.7654,201],["Jet d’Eau",46.204,6.152,39],
       ["Giza pyramids",29.9747,31.1445,281],["Great Sphinx",29.97572,31.13824,230],["Cairo",30.0444,31.2357,281]);
     while ($("shortcuts").children.length < sites.length) {

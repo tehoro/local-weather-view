@@ -24,6 +24,7 @@ cities = [
     ("london", 51.51, -0.105, 9),
     ("cairo", 30.02, 31.195, 9),
     ("rome", 41.895, 12.49, 8),
+    ("singapore", 1.335, 103.84, 15),
 ]
 cache = Path(".cache/cities")
 cache.mkdir(parents=True, exist_ok=True)
