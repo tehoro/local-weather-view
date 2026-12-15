@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,3>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -190,6 +190,46 @@ fn seaDistance(h:f32, dz:f32)->f32 {
  if(dz>=0. || disc<0.){return -1.;}
  return drop/(along+sqrt(disc));
 }
+// Geneva. Closest approach to short sections of a rising jet and falling spray.
+// Metres in the same horizontal basis as the camera. Stop at solid surfaces.
+fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
+ let p=origin*1000.-s.jet.xyz;
+ let centre=vec3f(0.,0.,70.)-p;
+ let near=clamp(dot(centre,d),0.,limit);
+ if(length(centre-d*near)>110.){return vec2f(0.);}
+ let t=s.spray.z;
+ let wind=s.spray.xy*min(1.,12./max(.01,length(s.spray.xy)));
+ var result=vec2f(0.);
+ var a=vec3f(0.,0.,-2.);
+ for(var i=1;i<=20;i++){
+  let q=f32(i)*.1-1.;
+  let fall=max(q,0.);
+  let h=1.-q*q;
+  let offset=wind*(.42*h*h+fall*4.5)+fall*vec2f(sin(4.*q-t),cos(7.*q-t))*1.7;
+  let b=vec3f(offset,140.*h);
+  let axis=b-a;
+  let lateral=axis-d*dot(axis,d);
+  let f=clamp(dot(p-a,lateral)/max(.00001,dot(lateral,lateral)),0.,1.);
+  let c=a+axis*f;
+  let range=clamp(dot(c-p,d),0.,limit);
+  let delta=p+d*range-c;
+  let r=length(delta);
+  let age=(f32(i)-1.+f)*.1;
+  let down=smoothstep(.79,1.08,age);
+  let width=.28+4.5*pow(min(age,1.),3.)+max(0.,age-1.)*8.;
+  let pixel=range*s.cam.z/s.screen.x;
+  let scale=max(width,pixel*.45);
+  if(r<scale*2.5){
+   let flow=vec3f(delta.xy,c.z)+vec3f(0.,0.,select(-15.,9.,age>1.)*t);
+   let n=noise(flow*.009)+.58*noise(flow*.032)+.25*noise(flow*.089);
+   let density=exp(-1.5*r*r/(scale*scale))*min(1.,width/scale);
+   let opacity=clamp(density*mix(1.45,.76/(1.+fall),down)*(1.+n*mix(1.1,2.3,down)),0.,1.);
+   if(opacity>result.x){result=vec2f(opacity,range);}
+  }
+  a=b;
+ }
+ return result;
+}
 @fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
@@ -295,6 +335,12 @@ fn seaDistance(h:f32, dz:f32)->f32 {
     bg=mix(bg,roof*lighting,.76);
    }
   }
+ }
+ if(s.jet.w>0.){
+  let water=fountain(eye,d,stop*1000.);
+  let white=vec3f(.71,.81,.94)*day+light*.43;
+  bg=mix(bg,white,water.x);
+  stop=mix(stop,water.y*.001,water.x);
  }
  let haze=sky(d,day,warm,true,.055);
  // Keep the forecast march within its original 30 km volume. Beyond it

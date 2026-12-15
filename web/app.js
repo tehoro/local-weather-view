@@ -1855,7 +1855,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       addressModeW: "repeat",
     });
   const buf = dev.createBuffer({
-    size: (8 + 3 + 33 + 1) * 16,
+    size: (8 + 3 + 33 + 3) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -1920,6 +1920,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       console.warn(e);
     }
   }
+  let jet, sprayTimer, sprayTime=0, lastSpray=0;
   if (hosted && !city && drone &&
       ((scene.lat > 51.18 && scene.lat < 51.84 && scene.lon > -.62 && scene.lon < .41) ||
        (scene.lat > 41.59 && scene.lat < 42.20 && scene.lon > 12.08 && scene.lon < 12.90) ||
@@ -1960,6 +1961,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       });
       city = await renderer(dev, buf, scene.eye / 1000, streamData.loaded, true, shadowCode, compare);
       blocks = streamData;
+      if (area.name === "geneva") {
+        const e=(6.15590-scene.lon)*111320*Math.cos(scene.lat*deg);
+        const n=(46.20739-scene.lat)*111160;
+        jet={x:e*a+n*b,y:-e*b+n*a,a,b,base:()=>ground(e,n)};
+      }
       cityCredit = attribution;
       cv.parentElement.append(badge);
       label.replaceChildren(toggle, text);
@@ -2037,6 +2043,31 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     const beam = new Float32Array(33 * 4);
     if (spectral)
       for (let j = 0; j <= 32; j++) beam.set(sunlight(j * 0.5, mu), 4 * j);
+    // Sample the fountain's own surface cell, independently of drone height and position.
+    let spray=[0,0,0,0,0,0,0,0];
+    clearTimeout(sprayTimer);
+    if(jet && $("buildings").checked && Math.hypot(flight.x-jet.x,flight.y-jet.y)<10000) {
+      if(!scene.global && jet.source!==scene.surfaceAt) {
+        const source=jet.source=scene.surfaceAt;
+        jet.data=null;
+        const c=surfaceCell(scene.locations,jet,scene.km || scene.spacingKm || 1);
+        if(c) source(c).then(data=>{
+          if(jet.source===source){jet.data=data;update();}
+        }).catch(error=>console.warn("Fountain wind unavailable",error));
+      }
+      const i=steps.indexOf(current());
+      const wind=k=>particleWind(jet.data,k,0,0);
+      const [u,v]=mixed(wind(i),f ? wind(i+1) : null);
+      if(!paused) sprayTime+=movieDelta ?? Math.min(.25,(start-lastSpray)/1000);
+      lastSpray=start;
+      spray=[jet.x,jet.y,jet.base(),1,u*jet.a+v*jet.b,-u*jet.b+v*jet.a,sprayTime,0];
+      const angle=(home-az)*deg, dx=jet.x-flight.x, dy=jet.y-flight.y;
+      if(!paused && !busy && !playing && !captureFrame && !document.hidden &&
+         Math.hypot(dx,dy)<3500 && dx*Math.cos(angle)+dy*Math.sin(angle)>-100)
+        sprayTimer=setTimeout(()=>{
+          if(!busy && !failed && !document.hidden){dirty=true;if(!running) draw().catch(fail);}
+        },85);
+    }
     const drift = textureDrift(
       $("drift").checked ? scene.windProfile : null,
       home,
@@ -2079,6 +2110,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         flight.y / 1000,
         detail ? (512 - detail.patch.x) * 0.002 : 100,
         detail ? (512 - detail.patch.y) * 0.002 : 100,
+        ...spray,
       ]),
     );
     const cmd = dev.createCommandEncoder();

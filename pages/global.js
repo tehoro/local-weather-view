@@ -77,6 +77,7 @@ export function picker(pin,saved,build) {
     const p=pin(), step=Math.floor(offset/60), minute=offset%60;
     sessionStorage.setItem("viewpointglobal",JSON.stringify({...p,step,minute}));
     const q=new URLSearchParams({global:1,start,step,minute,lat:p.lat,lon:p.lon,name:p.name,axis:p.bearing,height:300,pitch:-18,photo:1});
+    if(+p.lat===46.204 && +p.lon===6.152){ q.set("height","95"); q.set("pitch","-3"); }
     if(+p.lat===-36.8413 && +p.lon===174.7654){ q.set("height","210"); q.set("pitch","-2"); }
     if(build)q.set("v",build);
     location.href="view.html?"+q;
