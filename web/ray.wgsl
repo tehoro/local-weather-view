@@ -381,10 +381,15 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
   stop=airEnd;
  }
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
- let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))))*.35+.325;
- for(var i=0;i<380;i++){
+ // Sample the entire interval. Restricting jitter to the middle third
+ // leaves coherent gaps where shallow cloud crosses the view ray.
+ let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))));
+ for(var i=0;i<440;i++){
   if(dist>=stop || (tr<.006 && (disc==0. || cloudPath>10.))){break;}
-  let step=min(stop-dist,min(.185,.029+dist*.007)*select(1.,2.3,low));
+  // Resolve nearby cloud edges at 9–36 m, reverting to normal spacing
+  // after one kilometre. Keep the faster flight preview bounded too.
+  let spacing=min(.185,min(.009+dist*.027,.029+dist*.007));
+  let step=min(stop-dist,spacing*select(1.,2.3,low));
   let p=eye+d*(dist+step*jitter);
   if(p.z>16. || max(abs(p.x),abs(p.y))>31.5){break;}
   let sampleAir=volume(p);let q=sampleAir.x;
