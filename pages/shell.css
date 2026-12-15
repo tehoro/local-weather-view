@@ -831,45 +831,35 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
   touch-action: none;
 }
 .flightBar {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.05fr) auto 34px 34px;
   gap: 4px;
   align-items: center;
   white-space: nowrap;
+  border-bottom: 1px solid #ffffff38;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
 }
-.flightBar {
-  top: calc(80px + env(safe-area-inset-top));
-  padding: 4px;
-  background: #091d30cc;
-  border: 1px solid #ffffff38;
-  border-radius: 24px;
-  backdrop-filter: blur(14px);
-}
-.flightBar button,
-.flightBar select {
-  font: 600 13px system-ui;
+.flightBar button, .flightBar select {
+  font: 600 12px system-ui;
   color: #f5fbff;
-  height: 37px;
+  height: 34px;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 6px;
   border: 0;
-  border-radius: 20px;
+  border-radius: 18px;
   cursor: pointer;
-  background: #ffffff0e;
+  background: #ffffff12;
 }
 .flightBar button {
   display: grid;
   place-items: center;
 }
-.flightBar select {
-  padding-right: 4px;
-}
+.flightBar select { padding-right: 0; }
 #cruiseControl:not([hidden]) {
   display: grid;
+  min-width: 0;
   text-align: center;
-  width: min(150px, 25vw);
   color: #9ce4ff;
   font-size: 12px;
   font-weight: 650;
@@ -877,7 +867,8 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
 }
 #pilot #cruiseSpeed {
   width: 100%;
-  height: 23px;
+  height: 20px;
+  min-width: 0;
   accent-color: #9ce4ff;
   margin: 0;
   cursor: ew-resize;
@@ -911,6 +902,8 @@ body.clearView :is(#linzCredit, #aerialCredit, #buildingCredit) {
 }
 
 .flightDeck {
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 2 * var(--side)));
   position: absolute;
   right: var(--side);
   bottom: calc(192px + env(safe-area-inset-bottom));
@@ -1007,23 +1000,17 @@ body:has(#met[open]) .flightDeck { display: none; }
   #top {
     gap: 5px;
   }
+}
+@media (max-width: 420px), (max-height: 510px) {
+  .flightDeck { width: min(320px, calc(100vw - 2 * var(--side))); }
   .flightBar {
-    top: calc(68px + env(safe-area-inset-top));
-    gap: 1px;
-    padding: 2px;
+    gap: 2px;
+    grid-template-columns: minmax(0,1fr) minmax(0,1.08fr) auto 32px 32px;
+    padding-bottom: 5px;
+    margin-bottom: 6px;
   }
-  .flightBar button,
-  .flightBar select {
-    font-size: 11px;
-    padding: 0 5px;
-    height: 36px;
-  }
-  .flightBar select {
-    max-width: 25vw;
-  }
-  .flightBar button:has(svg) {
-    width: 34px;
-  }
+  .flightBar button, .flightBar select { font-size: 11px; padding: 0 3px; }
+  #cruiseControl:not([hidden]) { font-size: 11px; }
 }
 @media (max-width: 420px), (max-height: 680px) {
   #pilot { --pad: clamp(86px, 28vw, 108px); }
@@ -1034,8 +1021,6 @@ body:has(#met[open]) .flightDeck { display: none; }
   .tiltLever { font-size: 11px; }
 }
 @media (max-height: 510px) and (orientation: landscape) {
-  .flightBar { top: 54px; gap: 2px; padding: 2px; }
-  .flightBar button, .flightBar select { font-size: 11px; height: 32px; padding: 0 6px; }
   #pilot { --pad: clamp(74px, 21vh, 100px); }
   .flightDeck { bottom: calc(115px + env(safe-area-inset-bottom)); }
   #telemetry #direction { margin-top: 4px; padding-top: 3px; }
@@ -1078,13 +1063,11 @@ body:has(#met[open]) .flightDeck { display: none; }
 @media (max-width: 1020px) {
   #modelPair { top: calc(74px + env(safe-area-inset-top)); }
   #modelPair button { font-size: 12px; padding: 10px; }
-  body:has(#modelPair) .flightBar { top: calc(128px + env(safe-area-inset-top)); }
 }
 @media (max-height: 510px) and (orientation: landscape) {
   #modelPair { top: 4px; left: 40%; }
   #modelPair button { font-size: 11px; padding: 8px; }
   #top:has(#modelPair) #titleBlock { visibility: hidden; }
-  body:has(#modelPair) .flightBar { top: 54px; }
 }
 
 #landmarks {

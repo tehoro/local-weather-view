@@ -94,20 +94,20 @@ export function pilotControls({
   panel.id = "pilot";
   panel.hidden = true;
   panel.innerHTML = `
+ <div class="flightDeck">
  <div class="flightBar" role="group" aria-label="Flight controls">
- <select id="pace" aria-label="Flight speed" title="Base speed · Hold at the edge to accelerate">
- <option value="cine">Cine · 5 m/s</option><option value="normal" selected>Normal · 20 m/s</option><option value="explore">Explore · 100 m/s</option></select>
+ <select id="pace" aria-label="Flight speed" title="Cine 5 m/s · Normal 20 m/s · Explore 100 m/s">
+ <option value="cine">Cine</option><option value="normal" selected>Normal</option><option value="explore">Explore</option></select>
  <label id="cruiseControl" hidden>
    <output for="cruiseSpeed" id="cruiseValue"></output>
    <input id="cruiseSpeed" type="range" min="1" max="1800" step="1" aria-label="Cruise speed in kilometres per hour">
  </label>
- <select id="hold" aria-label="Altitude mode" title="Altitude mode">
- <option value="msl">Hold MSL</option><option value="agl">Follow terrain</option></select>
+ <select id="hold" aria-label="Altitude mode" title="Hold MSL for constant altitude or AGL to follow terrain">
+ <option value="msl">Hold MSL</option><option value="agl">Hold AGL</option></select>
  <button id="cruise" aria-pressed="false" title="Cruise ahead or hold current movement (C)">Cruise</button>
  <button id="brake" title="Brake and hover (Space)" aria-label="Brake and hover"><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12"/></svg></button>
  <button id="pilotHome" title="Back to starting view (Home)" aria-label="Back to starting view"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/></svg></button>
  </div>
- <div class="flightDeck">
    <div class="pads">
      <div class="stick" id="leftStick" role="group" aria-label="Climb, descend and turn" title="R / F to climb or descend, Q / E to turn">
        <i></i><span>Up</span><span>Down</span><b>↺</b><b>↻</b>
@@ -121,20 +121,6 @@ export function pilotControls({
    <div class="flightState"><span id="flightSpeed" title="Hold at the edge to accelerate · Space to brake"></span></div>
  </div>`;
   $("view").parentElement.append(panel);
-  const smallScreen = matchMedia("(max-width: 600px)");
-  const options = [...panel.querySelectorAll("option")];
-  const labels = options.map((o) => o.text);
-  function fitLabels() {
-    options.forEach((o, i) => {
-      o.text = smallScreen.matches
-        ? o.value === "agl"
-          ? "Hold AGL"
-          : labels[i].split(" · ")[0]
-        : labels[i];
-    });
-  }
-  fitLabels();
-  smallScreen.addEventListener("change", fitLabels);
   const keys = new Set(),
     sticks = [],
     velocity = zero(),
