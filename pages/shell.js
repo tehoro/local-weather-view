@@ -57,6 +57,7 @@ intro.innerHTML =
   '<button type="button" class="orb" id="qualitySwitch">A</button>' +
   button("snapshot", "camera", "Save photo of current view") +
   button("screenSwitch", "expand", "Enter full screen") +
+  '<button type="button" class="orb" id="help" aria-label="Controls guide" title="Controls guide" aria-haspopup="dialog">?</button>' +
   button("gear", "gear", "Settings");
 intro.querySelector("#snapshot").disabled = true;
 intro.querySelector("#fly").disabled = true;
@@ -100,12 +101,74 @@ panel.id = "panel";
 panel.innerHTML =
   '<div id="cap"><strong id="panelTitle">Settings</strong>' +
   button("dismiss", "close", "Close") +
-  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone to fly. The left stick changes height and turns. The right stick moves forward, back and sideways. Drag the view to aim, pinch to zoom or double-tap to level. Tap the drone again to stay here and watch the weather.</small><small>Use WASD to move, Q/E to turn and R/F to climb or descend. Hold full lift to climb or descend faster. Shift temporarily boosts manual travel. C toggles cruise, Space brakes, Home resets and Esc leaves flight. Outside Drone mode, hold Space and drag to reposition or scroll to travel.</small><small>Hold MSL keeps altitude above sea level, climbing if needed to clear terrain. Follow terrain keeps height above ground. Tap Cruise to fly straight ahead or keep your current movement. Tap Cruise again to hover. The slider sets horizontal speed for cruise and manual flight from 10 to 2,000 km/h. AGL is height above ground. MSL is altitude above mean sea level. Release the height slider at its upper end to extend the range. Terrain loads ahead as you fly. With full coverage you can travel up to 144 km in Global or 28 km in forecast views along either grid axis. Surface readings follow the nearest forecast cell below you. The temperature and wind beside AGL follow the drone. ≈ marks a temperature estimated from the surface. Wind is interpolated between model levels. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
+  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone to fly. The left stick changes height and turns. The right stick moves forward, back and sideways. Drag the view to aim, pinch to zoom or double-tap to level. Tap the drone again to stay here and watch the weather.</small><small>Use WASD to move, Q/E to turn and R/F to climb or descend. Hold full lift to climb or descend faster. Shift temporarily boosts manual travel. C toggles cruise, Space brakes, Home resets and Esc leaves flight. Outside Drone mode, hold Space and drag to reposition or scroll to travel.</small><small>Hold MSL keeps altitude above sea level, climbing if needed to clear terrain. Follow terrain keeps height above ground. Tap Cruise to fly straight ahead or keep your current movement. Tap Cruise again to hover. The slider sets horizontal speed for cruise and manual flight in your selected wind units. AGL is height above ground. MSL is altitude above mean sea level. Release the height slider at its upper end to extend the range. Terrain loads ahead as you fly. Flight range depends on terrain and forecast coverage. Surface readings follow the nearest forecast cell below you. The temperature and wind beside AGL follow the drone. ≈ marks a temperature estimated from the surface. Wind is interpolated between model levels. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
 const toast = document.createElement("output");
 toast.id = "notice";
 toast.hidden = true;
 let hideToast;
 document.body.append(intro, bottom, panel, toast);
+// Keep the full-resolution reference off the initial weather download.
+const guideItems = [
+['map','Map','Choose a new viewpoint.'],
+['cloud','Clouds','Show or hide clouds, rain and falling snow.'],
+['haze','Haze','Toggle atmospheric haze.'],
+['tag','Labels','Identify visible peaks and places.'],
+['drone','Drone','Tap to fly. Tap again to stay at this viewpoint.'],
+['A','Quality','Cycle from adaptive (A) to 720, 1440 or 1920 px.'],
+['camera','Photo','Save the view with time, location and weather.'],
+['expand','Full screen','Enter or exit full screen on supported browsers.'],
+['?','Help','Open this guide, enlarge it or save a copy.'],
+['gear','Settings','Choose units, imagery and playback options.'],
+['chart','Forecast chart','Show or hide the forecast graph.']];
+const guide = document.createElement("dialog");
+guide.id = "guide";
+guide.setAttribute("aria-label", "Main screen and drone controls");
+guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
+<a href="controls.jpg" download="Local Weather View controls.jpg">Save</a>
+<button id="closeGuide" autofocus>Close</button></div>
+<section><img alt="Local Weather View main screen and drone controls cheat sheet">
+<article id="guideText">
+<p>Tap the scenery to hide or restore the toolbar. Drag to look around, pinch or scroll to zoom, and double-tap to level the view.</p>
+<p>Swipe the drone handle down to fold the panel or up to reopen it. You can also tap the handle.</p>
+<h2>Buttons</h2>
+${guideItems.map(([key,title,desc]) =>
+  `<p><span>${["A","?"].includes(key) ? key : icon(key)}</span><b>${title}</b> ${desc}</p>`
+).join("")}
+<article><h2>Set up your flight</h2>
+<p><b>Speed slider</b> Set manual and cruise speed up to 2,000 km/h or 1,250 mph. Uses wind units.</p>
+<p><b>Hold MSL</b> Keep altitude above mean sea level. The drone climbs to clear terrain.</p>
+<p><b>Hold AGL</b> Follow the terrain at a set height above ground.</p>
+<p><b>Cruise</b> Fly straight ahead from hover or continue moving. Tap again to hover.</p>
+<p><b>Home</b> Return to your starting view.</p></article>
+<article><h2>Fly and aim</h2>
+<p><b>Left stick</b> Drag up or down to climb or descend. Drag sideways to turn.</p>
+<p><b>Right stick</b> Drag to fly forward, backward or sideways without turning.</p>
+<p><b>Tilt</b> Point the camera up or down without changing altitude.</p>
+<p><b>Below the sticks</b> Read your heading, AGL and MSL, flight speed, and the temperature and wind at drone height.</p>
+<p><b>≈</b> Temperature estimated from the surface.</p></article>
+<article><h2>Explore the forecast</h2>
+<p><b>Clock</b> Local date and time at the viewpoint. The model run at top left uses UTC.</p>
+<p><b>Surface</b> Temperature, wind, rain and snow below you. Snow rate is in water equivalent.</p>
+<p><b>▶ / Ⅱ</b> Play or pause the forecast. Use the − and + buttons to step back or forward by the interval shown.</p>
+<p><b>Timeline</b> Drag the white handle to a time. The thin blue line underneath shows downloaded weather data.</p></article>
+<p>Slide two fingers sideways on the scenery to change time.</p>
+</article></section>`;
+document.body.append(guide);
+const paper = guide.querySelector("section");
+$("help").onclick = () => {
+  paper.firstElementChild.src = guide.querySelector("a").href;
+  guide.showModal();
+  zoomGuide(false);
+};
+function zoomGuide(large) {
+  paper.classList.toggle("large",large);
+  $("zoomGuide").textContent = large ? "Fit" : "Enlarge";
+  paper.scrollTo(0,0);
+}
+$("zoomGuide").onclick = () => zoomGuide(!paper.classList.contains("large"));
+$("closeGuide").onclick = () => guide.close();
+guide.onclick = e => { if(e.target === guide) guide.close(); };
+
 const options = $("options"),
   quick = $("quick");
 $("when").prepend($("clock"));
@@ -219,12 +282,14 @@ if (supported) {
   syncScreen();
 }
 for (const [k, title] of Object.entries({
-  temperature: "Surface air temperature",
-  wind: "Wind",
+  temperature: "Temperature",
+  height: "Height",
+  wind: "Wind & drone speed",
   rain: "Rain & snow",
 })) {
   const label = document.createElement("label"),
     select = document.createElement("select");
+  label.dataset.unit = k;
   label.textContent = title;
   const choices = Units.CHOICES[k];
   select.add(
@@ -337,8 +402,8 @@ globalThis.viewerUI = {
     this.time = (ms, alt, msl) => {
       const date = fmt.format(ms);
       if ($("day").textContent !== date) $("day").textContent = date;
-      $("elevation").textContent = alt + " m AGL";
-      $("msl").textContent = msl + " m MSL";
+      $("elevation").textContent = alt + " AGL";
+      $("msl").textContent = msl + " MSL";
     };
   },
   feedback(msg) {

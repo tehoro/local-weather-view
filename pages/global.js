@@ -130,7 +130,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
   $("back").href="./?global=1";
   document.body.classList.add("globalView");
   const style=document.createElement("style");
-  style.textContent=`#readings,#flightWeather,#graph,#skySwitch,#met,#units,#clouds,#village,#line,#label,#driftOption,#rainOption,#fall,#pause,#quick label:has(#chartSwitch){display:none!important}
+  style.textContent=`#readings,#flightWeather,#graph,#skySwitch,#met,#units [data-unit="temperature"],#units [data-unit="rain"],#clouds,#village,#line,#label,#driftOption,#rainOption,#fall,#pause,#quick label:has(#chartSwitch){display:none!important}
   #strip {display:flex!important;justify-content:space-between} #direction{margin-left:auto}`;
   document.head.append(style);
   $("weather").querySelector("summary").textContent="Time and playback";

@@ -1,6 +1,6 @@
 // Camera drone. Stick values are centred commands in the aircraft's frame.
 // Flight time is wall time and is independent of the forecast clock.
-// Slider speeds are km/h. Lift and yaw retain the Normal response.
+// Internal speeds are km/h. Lift and yaw retain the Normal response.
 const climbRate = 6, yawRate = 19;
 const axes = ["right", "forward", "up", "turn"];
 const zero = () => ({ right: 0, forward: 0, up: 0, turn: 0 });
@@ -84,10 +84,11 @@ export function pilotControls({
   panel.hidden = true;
   panel.innerHTML = `
  <div class="flightDeck">
+ <button id="deckHandle" aria-expanded="true" aria-label="Collapse drone controls"><span>Drone controls</span></button>
  <div class="flightBar" role="group" aria-label="Flight controls">
  <label id="cruiseControl">
    <output for="cruiseSpeed" id="cruiseValue"></output>
-   <input id="cruiseSpeed" type="range" min="10" max="2000" value="72" step="1" aria-label="Flight speed in kilometres per hour">
+   <input id="cruiseSpeed" type="range" step="1" aria-label="Flight speed">
  </label>
  <select id="hold" aria-label="Altitude mode" title="Hold MSL for constant altitude or AGL to follow terrain">
  <option value="msl">Hold MSL</option><option value="agl">Hold AGL</option></select>
@@ -135,18 +136,37 @@ export function pilotControls({
   const open = () => !panel.hidden;
   const button = $("cruise");
   const slider = $("cruiseSpeed");
+  // Keep the physical speed when preferences change. Map rounded slider
+  // endpoints to the exact flight limits in every unit.
+  let kph = 72, limit = 2000;
   const setSpeed = () => {
-    const kph = +slider.value;
-    $("cruiseValue").textContent = kph + " km/h";
-    slider.setAttribute("aria-valuetext", kph + " km/h");
+    const label = formatSpeed(kph / 3.6);
+    $("cruiseValue").textContent = label;
+    slider.setAttribute("aria-valuetext", label);
     if (cruise) {
       const scale = kph / (3.6 * Math.hypot(cruise.right, cruise.forward));
       cruise.right *= scale;
       cruise.forward *= scale;
     }
   };
-  slider.oninput = setSpeed;
-  setSpeed();
+  function speedUnits() {
+    const display = v => Math.round(Units.convert(v / 3.6, "m/s"));
+    slider.min = display(10);
+    const miles = Units.unit("m/s") === "mph";
+    limit = miles ? 1250 * 1.609344 : 2000;
+    kph = Math.min(kph, limit);
+    slider.max = display(limit);
+    slider.value = display(kph);
+    slider.setAttribute("aria-label", "Flight speed in " + Units.unit("m/s"));
+    setSpeed();
+  }
+  slider.oninput = () => {
+    kph = slider.value === slider.max ? limit : slider.value === slider.min ? 10
+      : 3.6 * slider.valueAsNumber / Units.convert(1, "m/s");
+    setSpeed();
+  };
+  addEventListener("unitschange", speedUnits);
+  speedUnits();
   const cruising = (value) => {
     cruise = value;
     button.setAttribute("aria-pressed", String(!!value));
@@ -220,12 +240,12 @@ export function pilotControls({
     last = now;
     const command = input();
     const boost = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const kph = Math.min(2000, slider.valueAsNumber * (boost ? 5 : 1));
+    const travelKph = Math.min(limit, kph * (boost ? 5 : 1));
     const { delta, speed } = flightStep(
       velocity,
       held,
       command,
-      kph,
+      travelKph,
       dt,
       cruise,
     );
@@ -301,6 +321,31 @@ export function pilotControls({
           if (id === e.pointerId) stick.release();
         };
   }
+  // Only the handle owns this gesture. The camera, sticks and timeline
+  // retain their own touch targets, including during multi-touch flight.
+  const grip = $("deckHandle");
+  let startY, swiped = false;
+  function fold(compact) {
+    if (compact) sticks.forEach(stick => stick.release());
+    panel.classList.toggle("folded", compact);
+    grip.setAttribute("aria-expanded", String(!compact));
+    grip.setAttribute("aria-label", (compact ? "Expand" : "Collapse") + " drone controls");
+  }
+  grip.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    startY = e.clientY;
+    swiped = false;
+    grip.setPointerCapture(e.pointerId);
+  };
+  grip.onpointerup = e => {
+    if (!grip.hasPointerCapture(e.pointerId)) return;
+    const dy = e.clientY - startY;
+    swiped = Math.abs(dy) > 14;
+    if (swiped) fold(dy > 0);
+  };
+  grip.onclick = e => {
+    if (!swiped || !e.detail) fold(!panel.classList.contains("folded"));
+  };
   $("tilt").oninput = () => tilt(+$("tilt").value);
   $("cruise").onclick = toggleCruise;
   $("pilotHome").onclick = () => {

@@ -22,6 +22,7 @@ const text = (f) => readFileSync(f, "utf8"),
   put = (f, t) => writeFileSync(root + f, t);
 put("zones.js",text("node_modules/tz-lookup/tz.js")+"\nexport default tzlookup;\n");
 for (const path of [
+  "pages/controls.jpg",
   "pages/global.js",
   "pages/fields.js",
   "pages/study.js",
@@ -224,10 +225,12 @@ for (const name of [...files, "weather/manifest.json"])
     .update("\0")
     .update(text(root + name))
     .update("\0");
+hash.update(readFileSync(root + "controls.jpg"));
 const release = hash.digest("hex").slice(0, 12);
 for (const name of files) {
   const source = text(root + name);
   const updated = source
+    .replaceAll('href="controls.jpg"', 'href="controls.jpg?v=' + release + '"')
     .replaceAll(
       '"weather/manifest.json"',
       '"weather/manifest.json?v=' + release + '"',

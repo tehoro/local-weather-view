@@ -32,9 +32,15 @@ export function windFrom(u, v) {
 export const unit = (k) =>
   globalThis.Units?.unit(k) ?? (k === "m/s" ? "km/h" : k);
 export const tempText = (n) =>
-  (globalThis.Units?.convert(n, "°C") ?? n).toFixed(1);
-export const speedText = (n) =>
-  Math.round(globalThis.Units?.convert(n / 3.6, "m/s") ?? n);
+  String(Math.round(globalThis.Units?.convert(n, "°C") ?? n));
+export function speedText(kph) {
+  const value = globalThis.Units?.convert(kph / 3.6, "m/s") ?? kph;
+  return value < 5 ? Math.round(value) : 5 * Math.round(value / 5);
+}
+export function heightText(metres) {
+  if (!Number.isFinite(metres)) return "—";
+  return Math.round(globalThis.Units?.convert(metres, "m") ?? metres) + " " + unit("m");
+}
 // Only round the readouts. Bar heights and rendering retain model precision.
 export function rate(n) {
   if (unit("mm/h") === "in/h")

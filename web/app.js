@@ -1,7 +1,7 @@
 import { lunarSky, lunarPixels } from "./moon.mjs";
 import { localClock } from "./time.mjs";
 import { movie, movieSize } from "./movie.js";
-import { meteogram, windFrom, speedText, tempText, unit } from "./meteogram.js";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -171,10 +171,7 @@ function flyBy(right, forward) {
   globalThis.viewerUI.feedback(
     weatherStop ? (weatherStop === "forecast" ? "Loading forecast…" : weatherStop) : flight.edge
       ? "Edge of regional terrain"
-      : Math.round(Math.hypot(flight.x, flight.y)) +
-          " m from start · " +
-          Math.round(altitude) +
-          " m AGL",
+      : heightText(Math.hypot(flight.x, flight.y)) + " from start · " + heightText(altitude) + " AGL",
   );
   update(true);
 }
@@ -230,7 +227,7 @@ function cameraSettings() {
     : {};
 }
 function cameraMSL() {
-  return Math.round(scene.eye - 4 + groundOffset + altitude);
+  return scene.eye - 4 + groundOffset + altitude;
 }
 // Expand between slider gestures, never underneath the pointer.
 function showAltitude(rescale = true) {
@@ -240,8 +237,9 @@ function showAltitude(rescale = true) {
       1000 * 2 ** Math.max(0, Math.floor(Math.log2(altitude / 1000)) + 1);
   }
   $("height").value = altitude;
-  $("heightReadout").textContent = Math.round(altitude) + " m";
-  if ($("eye")) $("eye").textContent = cameraMSL() + " m";
+  $("heightReadout").textContent = heightText(altitude);
+  $("height").setAttribute("aria-valuetext", heightText(altitude));
+  if ($("eye")) $("eye").textContent = heightText(cameraMSL());
 }
 function showLinzCredit() {
   const badge = $("linzCredit");
@@ -404,9 +402,7 @@ function sync() {
     formatTime(scene.times[h]) +
     " " +
     zoneAt(scene.times[h]);
-  $("temp").textContent = globalThis.Units
-    ? Units.convert(temp, "°C").toFixed(1) + " " + Units.unit("°C")
-    : temp.toFixed(1) + " °C";
+  $("temp").textContent = tempText(temp) + " " + unit("°C");
   if (globalThis.Units?.unit("mm") === "in")
     $("amount").textContent = Units.convert(amount, "mm").toFixed(3) + " in";
   $("depth").textContent =
@@ -479,7 +475,7 @@ function sync() {
     ]) +
     row(
       "Model height",
-      ids.map((i) => swath.z[i] + " m"),
+      ids.map((i) => heightText(swath.z[i])),
     ) +
     row(
       "Past interval",
@@ -511,14 +507,14 @@ function sync() {
     "Nearest model cells · Snow cover and depth · " +
     scene.place +
     " (" +
-    scene.modelHeights[0] +
-    " m) " +
+    heightText(scene.modelHeights[0]) +
+    ") " +
     snow[h][0] +
     " / " +
     (live ? "8.45 km along initial bearing" : scene.target) +
     " (" +
-    scene.modelHeights[1] +
-    " m) " +
+    heightText(scene.modelHeights[1]) +
+    ") " +
     snow[h][1];
 }
 const raf = () => new Promise((r) => requestAnimationFrame(r));
@@ -775,7 +771,7 @@ function showTime() {
         " s per hour · " +
         ($("smooth").checked ? "Smooth transitions" : "Forecast steps")) +
     localWarning;
-  globalThis.viewerUI?.time(t, Math.round(altitude), cameraMSL());
+  globalThis.viewerUI?.time(t, heightText(altitude), heightText(cameraMSL()));
   comparison?.(t,{az,pitch,fov,away:Math.hypot(flight.x,flight.y)>1 || Math.abs(cameraMSL()-scene.webcam.camera.msl)>1});
   chart.mark((live ? steps.indexOf(current()) : h) + f, true);
   bar.disabled = !ready || busy || loadingHour || failed;
@@ -1436,7 +1432,7 @@ if (drone) {
     home: () => $("reset").click(),
     exit: () => setPilot(false),
     feedback: (msg) => globalThis.viewerUI.feedback(msg),
-    formatSpeed: (speed) => speedText(speed * 3.6) + " " + unit("m/s"),
+    formatSpeed: (speed) => Math.round(Units.convert(speed, "m/s")) + " " + unit("m/s"),
     tilt: (value) => {
       pitch = value;
       update(true);
@@ -1489,7 +1485,7 @@ if (drone) {
     },
   });
   // Never keep moving behind settings, the chart or the movie dialog.
-  for (const id of ["gear", "book", "graph"]) {
+  for (const id of ["gear", "book", "graph", "help"]) {
     $(id).addEventListener(
       "click",
       () => {
@@ -1513,7 +1509,7 @@ function draggedHeight(start, dy) {
 function lift(start, dy) {
   altitude = draggedHeight(start, dy);
   showAltitude();
-  globalThis.viewerUI?.feedback(altitude + " m above ground");
+  globalThis.viewerUI?.feedback(heightText(altitude) + " above ground");
   update(true);
 }
 cv.onpointerdown = (e) => {
@@ -1684,7 +1680,7 @@ cv.onwheel = (e) => {
     update(true);
   }
 };
-addEventListener("unitschange", () => update());
+addEventListener("unitschange", () => { showAltitude(false); update(); });
 addEventListener("resize", () => update(true));
 async function raw(name) {
   if (hosted && globalThis.localData[name]) return globalThis.localData[name];
@@ -3065,7 +3061,7 @@ function makeFlakes(dev, fmt) {
 function cameraCaption() {
   const tilt = latched ? " · " + (pitch >= 0 ? "+" : "") + pitch.toFixed(1) + "°" : "";
   return (show || scene.global ? "" : "Terrain only · ") +
-    $("angle").textContent + tilt + " · " + Math.round(altitude) + " m AGL";
+    $("angle").textContent + tilt + " · " + heightText(altitude) + " AGL";
 }
 function viewCredits() {
   return (
@@ -3121,7 +3117,7 @@ if (snapshot) snapshot.onclick = async () => {
     const when = Date.parse(scene.times[h]) + minutes * 60000;
     const rows = scene.global ? [] : chart.readings();
     const photo = { ...scene, place: photoPlace(scene, flight) };
-    const compose = movie(canvas, photo, rows, cameraCaption() + " · " + cameraMSL() + " m MSL", viewCredits(), true);
+    const compose = movie(canvas, photo, rows, cameraCaption() + " · " + heightText(cameraMSL()) + " MSL", viewCredits(), true);
     // Both WebGPU layers must be copied in the same task as submission.
     await render(canvas.width, canvas.height, false, () =>
       compose(cv, $("flakes"), live ? steps.indexOf(current()) : h, when, $("clock").textContent));

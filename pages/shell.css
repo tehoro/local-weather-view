@@ -19,7 +19,7 @@ body {
 body > * {
   font-size: 16px;
 }
-body > :not(figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
+body > :not(#guide, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
   display: none !important;
 }
 body [hidden] {
@@ -1184,4 +1184,81 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
 @media (max-width:530px) {
   .viewerFullscreen #top {top:56px}
   .viewerFullscreen :is(#webcamBox,#modelPair) {top:calc(150px + env(safe-area-inset-top))}
+}
+
+#help {font:700 22px system-ui}
+#guide {
+  width:min(97vw,1750px);height:min(96dvh,calc(81vw + 56px));
+  max-width:100%;max-height:100%;border:1px solid #395264;
+  border-radius:16px;padding:0;background:#0b1b29;color:white;
+}
+#guide[open] {display:flex;flex-direction:column}
+#guide::backdrop {background:#03111edf}
+#guide div {display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid #395264}
+#guide strong {margin-right:auto}
+#guide :is(button,a) {background:#234156;border:none;border-radius:10px;font:600 14px system-ui;color:white;padding:10px;text-decoration:none}
+#guide #closeGuide {background:var(--ice);color:#102231}
+#guide section {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+#guide img {display:block;width:100%;height:100%;object-fit:contain}
+#guide .large img {width:1750px;max-width:none;height:auto}
+@media(max-width:700px){#guide {height:94dvh}}
+
+#deckHandle {display:none}
+@media (max-width:600px), (max-height:510px) and (max-width:960px) {
+  #deckHandle {
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;height:34px;background:transparent;color:var(--ice);
+    font:600 12px system-ui;border:0;padding:0;cursor:pointer;
+  }
+  #deckHandle::before {content:"";width:38px;height:4px;border-radius:5px;background:currentColor}
+  #deckHandle::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+  .flightDeck {padding-top:0;background:#091d30df}
+  #pilot.folded .flightDeck {
+    display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;
+    column-gap:6px;padding:0 9px 7px;align-items:center;
+  }
+  #pilot.folded :is(.pads,#cruiseControl,#hold,#pilotHome,#flightWeather,#deckHandle span) {display:none}
+  #pilot.folded .flightBar {display:contents}
+  #pilot.folded #cruise {grid-area:1/2/3/3;min-height:40px;min-width:54px}
+  #pilot.folded #deckHandle {grid-area:1/1/3/2;height:100%;align-self:stretch;align-items:flex-start;padding-top:8px;z-index:1}
+  #pilot.folded #deckHandle::after {transform:rotate(225deg)}
+  #pilot.folded #telemetry {grid-area:1/1;margin-top:17px}
+  #pilot.folded #direction {margin:0;padding:0;border:0;font-size:12px}
+  #pilot.folded .flightState {grid-area:2/1;margin:0;font-size:12px}
+}
+@media(max-width:530px){
+  #top .orb {width:min(38px,calc((100vw - 2 * var(--side) - 18px)/10));height:auto;aspect-ratio:1}
+  #top .orb svg {width:62%;height:62%}
+  .flightDeck {bottom:calc(206px + env(safe-area-inset-bottom))}
+}
+@media(max-height:510px) and (max-width:960px) and (orientation:landscape){
+  #top {gap:5px}
+  #top .orb {width:36px;height:36px}
+  #pilot {--pad:clamp(68px,20vh,94px)}
+  #deckHandle {height:26px}
+  .flightDeck {bottom:calc(109px + env(safe-area-inset-bottom))}
+}
+#guideText {display:none}
+@media(max-width:960px) {
+  #guide {height:94dvh}
+  #guide section:not(.large) img {height:auto;max-height:55dvh}
+  #guide section:not(.large) #guideText {
+    display:block;padding:0 18px 18px;font:16px/1.45 system-ui;color:#dbeaf6;
+  }
+  #guideText h2 {font:700 19px system-ui;color:var(--ice)}
+  #guideText b {color:white}
+  #guideText p {margin:12px 0}
+  #guideText span {display:inline-block;width:26px;color:var(--ice);font-weight:bold}
+  #guideText svg {width:20px;vertical-align:middle}
+}
+@media(max-width:530px) and (orientation:portrait) {
+  body.piloting .flightDeck {bottom:calc(236px + env(safe-area-inset-bottom))}
+  body.piloting :is(#linzCredit,#aerialCredit,#buildingCredit) {
+    bottom:calc(155px + env(safe-area-inset-bottom)) !important;
+  }
+}
+@media(max-height:510px) and (max-width:960px) and (orientation:landscape) {
+  body.piloting :is(#linzCredit,#aerialCredit,#buildingCredit) {
+    max-width:calc(100vw - 2 * var(--side) - 350px) !important;
+  }
 }

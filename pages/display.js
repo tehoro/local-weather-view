@@ -94,6 +94,7 @@ window.Units = (() => {
   const R = region();
   const DEVICE = {
     temperature: F_REGIONS.has(R) ? "F" : "C",
+    height: MPH_REGIONS.has(R) ? "ft" : "m",
     wind: MPH_REGIONS.has(R) ? "mph" : "kmh",
     rain: IN_REGIONS.has(R) ? "in" : "mm",
   };
@@ -103,6 +104,7 @@ window.Units = (() => {
       ["C", "°C"],
       ["F", "°F"],
     ],
+    height: [["m", "metres"], ["ft", "feet"]],
     wind: [
       ["kmh", "km/h"],
       ["mph", "mph"],
@@ -147,6 +149,7 @@ window.Units = (() => {
 
   /** Display unit for a data unit. */
   function unit(u) {
+    if (u === "m") return eff("height");
     if (u === "m/s") return WIND[eff("wind")][1];
     if (u === "°C") return eff("temperature") === "F" ? "°F" : "°C";
     if (u === "mm/h") return eff("rain") === "in" ? "in/h" : "mm/h";
@@ -156,6 +159,7 @@ window.Units = (() => {
 
   /** A value in a data unit, converted to the display unit. */
   function convert(v, u) {
+    if (u === "m") return eff("height") === "ft" ? v / 0.3048 : v;
     if (u === "m/s") return v * WIND[eff("wind")][0];
     if (u === "°C") return eff("temperature") === "F" ? (v * 9) / 5 + 32 : v;
     if (u === "mm/h" || u === "mm") return eff("rain") === "in" ? v / 25.4 : v;
