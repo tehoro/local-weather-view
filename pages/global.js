@@ -1,3 +1,4 @@
+import {destination} from "./terrain.js";
 // Local civil time at the launch point. No geolocation or time service required.
 import tzlookup from "./zones.js";
 export const duration = 36*60;
@@ -142,16 +143,17 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar) {
 }
 
 // Resample the same 0.1° IFS fields as Weather Explorer into the viewer's
-// rotated terrain coordinates. A two-km mesh spans the entire distant DEM.
-const side=65, cells=side*side, points=101*101;
+// rotated terrain coordinates. A 3 km mesh spans the entire distant DEM.
+const side=129, cells=side*side, points=101*101;
 const root="https://lwv-fields.neilgordon.workers.dev/ifs/";
 export function coverGrid({lat,lon,bearing}){
   const a=Math.sin(bearing*Math.PI/180), b=Math.cos(bearing*Math.PI/180);
-  const east=111.32*Math.cos(lat*Math.PI/180), tiles=new Map();
+  const tiles=new Map();
   for(let i=0;i<cells;i++){
-    const u=(i%side-32)*2,v=(Math.floor(i/side)-32)*2;
-    const x=((lon+(u*a-v*b)/east+360)%360)*10;
-    const y=(90-lat-(u*b+v*a)/111.16)*10;
+    const u=(i%side-64)*3,v=(Math.floor(i/side)-64)*3;
+    const [latitude,longitude]=destination(lat,lon,u*a-v*b,u*b+v*a);
+    const x=((longitude+360)%360)*10;
+    const y=(90-latitude)*10;
     const name=[x,y].map(t=>String(Math.floor(t/100)).padStart(2,"0")).join("-")+".bin.gz";
     if(!tiles.has(name))tiles.set(name,[]);
     const dx=x%1,dy=y%1;

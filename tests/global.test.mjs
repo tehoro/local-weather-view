@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { solar } from "../pages/weather.js";
 
 // Load the same browser time zone data as tools/pages.mjs.
-const code = readFileSync("pages/global.js","utf8").replace(
+const code = readFileSync("pages/global.js","utf8")
+.replace('"./terrain.js"',JSON.stringify(new URL("../pages/terrain.js",import.meta.url).href))
+.replace(
   'import tzlookup from "./zones.js";',
   () => readFileSync("node_modules/tz-lookup/tz.js","utf8")
 );
@@ -30,22 +32,22 @@ test("Sun moves within each minute and crosses the horizon", () => {
 test("IFS mesh wraps zero longitude and rotates north with terrain",()=>{
   const grid=coverGrid({lat:0,lon:0,bearing:0});
   assert.deepEqual([...grid.keys()].sort(),["00-08.bin.gz","00-09.bin.gz","35-08.bin.gz","35-09.bin.gz"]);
-  assert.equal([...grid.values()].flat().length,65*65);
-  const centre=32*65+32;
+  assert.equal([...grid.values()].flat().length,129*129);
+  const centre=64*129+64;
   assert.ok(grid.get("00-08.bin.gz").some(([i])=>i===centre+1));
-  assert.ok(grid.get("35-09.bin.gz").some(([i])=>i===centre+65));
+  assert.ok(grid.get("35-09.bin.gz").some(([i])=>i===centre+129));
   const east=coverGrid({lat:0,lon:180,bearing:90});
   assert.ok(east.get("18-09.bin.gz").some(([i])=>i===centre+1));
 });
 
 test("IFS snow and ice ignore missing neighbours and preserve snowline units",()=>{
-  const data=new Uint16Array(7*10201), out=new Float32Array(7*65*65);
+  const data=new Uint16Array(7*10201), out=new Float32Array(7*129*129);
   data.set([65535,65534]); data.set([0,65534],10201);
   data.fill(12500,2*10201,3*10201);
   fillCover(out,data,[[0,0,[.5,.5,0,0]]]);
   assert.equal(out[0],1);
-  assert.equal(out[65*65],2.5);
-  assert.equal(out[6*65*65],.5);
+  assert.equal(out[129*129],2.5);
+  assert.equal(out[6*129*129],.5);
   assert.throws(()=>fillCover(out,data.slice(1),[]));
 });
 
@@ -64,4 +66,14 @@ test("Global interpolates fractional start and end times, and rejects uncovered 
   const cover=await globalCover(p,base+4.5*3600000);
   for(const k of [0,2,36])assert.equal(cover.at(k,v=>Math.round(v*65534))[0],4500+k*1000);
   await assert.rejects(globalCover(p,base),/No IFS cover/);
+});
+
+test("distant terrain follows the Geneva bearing to Mont Blanc and wraps the dateline continuously",async()=>{
+  const {destination}=await import("../pages/terrain.js");
+  const az=128.586586*Math.PI/180,km=70.4341;
+  const [lat,lon]=destination(46.23028,6.15337,km*Math.sin(az),km*Math.cos(az));
+  assert.ok(Math.abs(lat-45.833)<.00001 && Math.abs(lon-6.864)<.00001);
+  assert.ok(destination(0,179.9,100,0)[1]>180);
+  assert.ok(destination(0,-179.9,-100,0)[1]<-180);
+  assert.deepEqual(destination(44,5,0,0),[44,5]);
 });

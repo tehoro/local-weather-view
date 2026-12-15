@@ -1735,7 +1735,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     const v = (i << 16) >> 16;
     return half(Math.abs(v) / 1000) | (v < 0 ? 32768 : 0);
   });
-  const heights = Uint16Array.from({ length: 5500 }, (_, i) => half(i / 1000));
+  const heights = Uint16Array.from({ length: 9001 }, (_, i) => half(i / 1000));
   async function land(name, w, height) {
     const delta = new Int16Array(await raw(name)),
       bits = new Uint16Array(delta.buffer);
@@ -1765,7 +1765,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   }
   const distant =
     hosted && globalThis.localData?.far
-      ? await land("far", 1024, 1024)
+      ? await land("far", 1280, globalThis.localData.far.byteLength / 2560)
       : texture(new Uint16Array(1), 1, 1);
   const alps = await land("alps", 2048, 2048),
     peak = await land(

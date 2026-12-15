@@ -38,6 +38,42 @@ async function tile(z, x, y) {
   }
   return values;
 }
+// Follow great-circle bearings beyond the near terrain. Leave longitude
+// unwrapped so interpolation through the antimeridian remains continuous.
+export function destination(lat,lon,east,north) {
+  const d=Math.hypot(east,north)/6371;
+  if(!d)return [lat,lon];
+  const a=lat*rad, scale=Math.sin(d)/(6371*d);
+  const y=Math.sin(a)*Math.cos(d)+Math.cos(a)*north*scale;
+  const x=Math.atan2(east*scale,Math.cos(a)*Math.cos(d)-Math.sin(a)*north*scale);
+  return [Math.asin(y)/rad,lon+x/rad];
+}
+
+// Interpolate the projection across 16-cell blocks. Both fetching and
+// sampling use the same projected bounds, including at high latitudes.
+function projection(p,m,patch,a,b,keys) {
+  const {width,height,x,y,dx}=patch, stride=width/16+1;
+  const nodes=[];
+  for(let i=0;i<=height;i+=16)for(let j=0;j<=width;j+=16){
+    const u=(j-x)*dx,v=(i-y)*dx;
+    const [lat,lon]=destination(p.lat,p.lon,u*a-v*b,u*b+v*a);
+    const px=m*(.5+lon/360)-.5, py=m*(.5-Math.asinh(Math.tan(lat*rad))/(2*Math.PI))-.5;
+    nodes.push([px,py]);
+    if(i && j){
+      const n=nodes.length-1;
+      const corners=[nodes[n],nodes[n-1],nodes[n-stride],nodes[n-stride-1]];
+      const xs=corners.map(q=>q[0]),ys=corners.map(q=>q[1]);
+      for(let tx=Math.min(...xs)>>9;tx<=((Math.max(...xs)+1)>>9);tx++)
+        for(let ty=Math.min(...ys)>>9;ty<=((Math.max(...ys)+1)>>9);ty++)
+          keys.add(tx*65536+ty);
+    }
+  }
+  return (j,i,c)=>{
+    const n=(i>>4)*stride+(j>>4),u=(j&15)/16,v=(i&15)/16;
+    return (1-v)*((1-u)*nodes[n][c]+u*nodes[n+1][c])
+      +v*((1-u)*nodes[n+stride][c]+u*nodes[n+stride+1][c]);
+  };
+}
 async function raster(p, z, patch, progress) {
   // Bound projected tile counts at high latitudes.
   if (p.global) z += Math.min(0,Math.ceil(Math.log2(Math.cos(p.lat*rad)/0.72)));
@@ -69,12 +105,13 @@ async function raster(p, z, patch, progress) {
   };
   const keys = new Set(),
     data = new Map();
-  for (let i = 0; i <= height; i += 32)
+  const project=dx>=.12 ? projection(p,m,patch,a,b,keys) : null;
+  if(!project)for (let i = 0; i <= height; i += 32)
     for (let j = 0; j <= width; j += 32) {
       const u = (j - x) * dx,
         v = (i - y) * dx;
       const px = ox + (u * a - v * b) * scale,
-        py = north(u * b + v * a);
+        py = project ? project(j,i,1) : north(u * b + v * a);
       for (const s of [-1, 1])
         for (const t of [-1, 1])
           keys.add(
@@ -114,8 +151,8 @@ async function raster(p, z, patch, progress) {
     const v = (i - y) * dx;
     for (let j = 0; j < width; j++) {
       const u = (j - x) * dx,
-        px = ox + (u * a - v * b) * scale,
-        py = north(u * b + v * a);
+        px = project ? project(j,i,0) : ox + (u * a - v * b) * scale,
+        py = project ? project(j,i,1) : north(u * b + v * a);
       const ix = Math.floor(px),
         iy = Math.floor(py),
         fx = px - ix,
@@ -123,7 +160,7 @@ async function raster(p, z, patch, progress) {
       const h =
         (1 - fy) * ((1 - fx) * sample(ix, iy) + fx * sample(ix + 1, iy)) +
         fy * ((1 - fx) * sample(ix, iy + 1) + fx * sample(ix + 1, iy + 1));
-      out[i * width + j] = Math.round(Math.min(5200, Math.max(0, h)));
+      out[i * width + j] = Math.round(Math.min(9000, Math.max(0, h)));
     }
   }
   return out;
@@ -133,18 +170,33 @@ function deltas(data, width, base = 0) {
     data[i] -= i % width ? data[i - 1] : base;
   return data.buffer;
 }
-// Keep the near DEMs intact. A separate 120 m grid covers all bearings
-// to 60 km, including cameras using the precomputed Swiss terrain.
+// Stack the two distance bands in one GPU texture. Keep a margin for
+// 16 km of flight on either axis and keep the nearer band if zoom 8 fails.
 export async function terrain(p, progress) {
-  const outer = { width: 1024, height: 1024, x: 512, y: 512, dx: 0.12 };
-  const [land, far] = await Promise.all([
-    nearby(p, progress),
-    raster(p, 9, outer, () => {}).catch((e) => {
-      console.warn("Distant terrain unavailable", e);
+  const band = (zoom,dx) => raster(p,zoom,
+    { width:1280, height:1280, x:640, y:640, dx },()=>{}).catch(error=>{
+      console.warn("Terrain band unavailable",zoom,error);
       return null;
-    }),
-  ]);
-  if (far) land.far = deltas(far, outer.width);
+    });
+  const [land,near,outer]=await Promise.all([nearby(p,progress),band(9,.12),band(8,.288)]);
+  if(near && outer){
+    const stack=new Int16Array(near.length+outer.length);
+    stack.set(near);
+    stack.set(outer,near.length);
+    land.far=deltas(stack,1280);
+  }else if(near){
+    land.far=deltas(near,1280);
+  }else if(outer){
+    // Supply both bands from the coarser source if the inner one failed.
+    const stack=new Int16Array(outer.length*2);
+    for(let i=0;i<1280;i++)for(let j=0;j<1280;j++){
+      const x=640+(j-640)*.12/.288,y=640+(i-640)*.12/.288;
+      const k=Math.floor(y)*1280+Math.floor(x),u=x%1,v=y%1;
+      stack[i*1280+j]=Math.round((1-v)*((1-u)*outer[k]+u*outer[k+1])+v*((1-u)*outer[k+1280]+u*outer[k+1281]));
+    }
+    stack.set(outer,outer.length);
+    land.far=deltas(stack,1280);
+  }
   return land;
 }
 async function nearby(p, progress) {

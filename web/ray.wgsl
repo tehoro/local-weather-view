@@ -24,12 +24,20 @@ override originY:f32=2048.;
 override baseHeight:f32=1.605;
 override eyeHeight:f32=1.609;
 fn horizonRange()->f32 {
- return select(17.8,60.,textureDimensions(distant).x>1u);
+ let size=textureDimensions(distant);
+ return select(17.8,select(75.,160.,size.y>size.x),size.x>1u);
 }
 fn regional(p:vec2f)->f32 {
  let edge=max(abs(p.x),abs(p.y));
  if(edge>16. && textureDimensions(distant).x>1u){
-  let h=textureSampleLevel(distant,lin,(p/.12+512.5)/1024.,0.).x;
+  let size=vec2f(textureDimensions(distant));
+  if(edge>70. && size.y>size.x){
+   let outer=textureSampleLevel(distant,lin,(p/.288+vec2f(640.5,1920.5))/size,0.).x;
+   if(edge>=75.){return outer;}
+   let inner=textureSampleLevel(distant,lin,(p/.12+640.5)/size,0.).x;
+   return mix(inner,outer,smoothstep(70.,75.,edge));
+  }
+  let h=textureSampleLevel(distant,lin,(p/.12+640.5)/size,0.).x;
   if(edge>=18.){return h;}
   let nearH=textureSampleLevel(alps,lin,(p/.018+1024.5)/2048.,0.).x;
   return mix(nearH,h,smoothstep(16.,18.,edge));
@@ -57,7 +65,7 @@ fn height(p:vec2f)->f32 {
 }
 fn coverage(p:vec3f, field:texture_3d<f32>)->f32 {
  let layers=f32(textureDimensions(field).z);
- let uv=select((p.xy+32.5)/64.,(p.xy*.5+32.5)/65.,layers==7.);
+ let uv=select((p.xy+32.5)/64.,(p.xy/3.+64.5)/129.,layers==7.);
  let base=textureSampleLevel(field,lin,vec3f(uv,.5/layers),0.).x;
  let line=textureSampleLevel(field,lin,vec3f(uv,1.5/layers),0.).x;
  let w=textureSampleLevel(field,lin,vec3f(uv,2.5/layers),0.).x;
@@ -71,7 +79,7 @@ fn coverage(p:vec3f, field:texture_3d<f32>)->f32 {
 }
 fn seaIce(p:vec2f)->f32 {
  if(textureDimensions(ground).z!=7u){return 0.;}
- let uv=vec3f((p*.5+32.5)/65.,6.5/7.);
+ let uv=vec3f((p/3.+64.5)/129.,6.5/7.);
  let a=textureSampleLevel(ground,lin,uv,0.).x;
  return mix(a,textureSampleLevel(nextGround,lin,uv,0.).x,s.geo.w);
 }
@@ -269,10 +277,12 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
  var seaLight=max(0.,sun.z);
  var t=entry+.003;
  var last=entry;
+ let radius=horizonRange();
+ let extent=select(radius,182.,radius>100.);
  // Grazing rays over valleys and lakes must be able to reach the far shore.
- for(var i=0;i<1250;i++){
+ for(var i=0;i<1600;i++){
   let p=eye+t*d;
-  if(max(abs(p.x),abs(p.y))>horizonRange() || t-entry>horizonRange() || (p.z>4.85 && d.z>=0.)){break;}
+  if(max(abs(p.x),abs(p.y))>extent || t-entry>radius || (p.z+dot(t*d.xy,t*d.xy)/12742.>9. && d.z>=0.)){break;}
   let gap=p.z-height(p.xy)+dot(t*d.xy,t*d.xy)/12742.;
   if(gap<0.){
    for(var j=0;j<7;j++){
@@ -282,7 +292,9 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
    }
    stop=t;
    hitTerrain=true;
-   let hit=eye+d*t;
+   // Restore physical altitude on the curved surface for snow and shadows.
+   let point=eye+d*t;
+   let hit=vec3f(point.xy,height(point.xy));
    let x=hit.xy;
    // Imagery may end offshore in opaque white pixels. Use the same water
    // as the horizon on flat sea-level DEM samples, including near the eye.
@@ -297,13 +309,19 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
    if(bright>0. && sun.z>0.){
     for(var k=.025;k<14.;k+=select(.027,.06,low)+k*.028){
      let q=hit+sun*k;
-     if(q.z>4.8 || max(abs(q.x),abs(q.y))>horizonRange()){break;}
+     if(q.z>9. || max(abs(q.x),abs(q.y))>extent){break;}
      if(q.z<height(q.xy)-.007){bright*=.025;break;}
     }
     bright*=citySun(vec3f(hit.xy-eye.xy,height(hit.xy)),n);
-    for(var k=.2;k<19.;k+=.48){shade+=cloud(hit+sun*k);}
+    // Do not project the last forecast cell over distant ranges.
+    if(max(abs(hit.x),abs(hit.y))<51.){
+     for(var k=.2;k<19.;k+=.48){
+      let sample=hit+sun*k;
+      if(max(abs(sample.x),abs(sample.y))<31.5){shade+=cloud(sample);}
+     }
+    }
    }
-   seaLight=mix(bright*exp(-shade*10.),seaLight,smoothstep(.25,.7,t/horizonRange()));
+   seaLight=mix(bright*exp(-shade*10.),seaLight,smoothstep(.25,.7,t/60.));
    let rough=noise(hit*1.8)+.46*noise(hit*7.)+.17*noise(hit*24.);
    let rock=mix(vec3f(.066,.078,.062),vec3f(.22,.20,.18),smoothstep(2.,2.6,hit.z+rough*.25));
    let cover=snow(hit);
@@ -313,7 +331,7 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
    break;
   }
   last=t;
-  t+=clamp(gap*.35,select(.003,.007,low)+.0036*t,.29);
+  t+=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),.29);
  }
  // The planet continues behind the DEM even where the last sample is
  // land. Only tint the distant surface with the edge elevation. A binary
@@ -335,7 +353,7 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
   let pos=eye.xy+d.xy*stop;
   // Beyond the terrain, carry the edge tint into the existing horizon
   // haze instead of drawing an artificial ice boundary at the grid edge.
-  let ice=seaIce(pos*(64./max(64.,max(abs(pos.x),abs(pos.y)))));
+  let ice=seaIce(pos*(192./max(192.,max(abs(pos.x),abs(pos.y)))));
   if(ice>0.){
    let white=vec3f(.72,.84,.89)*(1.+.12*noise(vec3f(pos*1.8,0.)));
    water=mix(water,white*(day*vec3f(.20,.29,.45)+light*seaLight*1.42),ice*.92);
@@ -374,7 +392,7 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
  if(stop>airEnd){
   let meanZ=eye.z+d.z*(airEnd+stop)*.5;
   var density=hazeExt(meanZ,warm);
-  if(surface>0.){
+  if(surface>0. || hitTerrain){
    // The sphere falls below the local tangent plane. Evaluate the haze
    // above that surface, especially for long, grazing lines of sight.
    var sum=0.;
@@ -383,7 +401,7 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
     let z=eye.z+d.z*r+dot(d.xy,d.xy)*r*r/12742.;
     sum+=hazeExt(max(0.,z),warm);
    }
-   density=mix(density,sum/6.,surface);
+   density=sum/6.;
   }
   bg=mix(haze,bg,exp(-density*(stop-airEnd)));
   if(surface>0.){
