@@ -527,6 +527,35 @@ function sync() {
 }
 const raf = () => new Promise((r) => requestAnimationFrame(r));
 let times = [];
+// Automatic quality. Landscape frames are 1440 or 720 px wide as before.
+// Portrait frames get the pixel count of a 4:3 frame instead of growing
+// taller, and no frame exceeds the display itself. Slow devices scale this
+// down, and recover when frames become fast again.
+const quality = {
+  full: { width: 1440, scale: 1, target: 50, slow: 0, fast: 0 },
+  preview: { width: 720, scale: 1, target: 25, slow: 0, fast: 0 },
+};
+function autoWidth(preview) {
+  const level = quality[preview ? "preview" : "full"],
+    aspect = cv.clientWidth / Math.max(1, cv.clientHeight),
+    widest = level.width * Math.sqrt(level.scale),
+    budget = Math.sqrt(((widest * widest * 3) / 4) * aspect);
+  const width = Math.min(widest, budget, cv.clientWidth * devicePixelRatio);
+  return Math.max(160, Math.floor(width / 8) * 8);
+}
+function adapt(preview, ms) {
+  const level = quality[preview ? "preview" : "full"];
+  // Require consistent evidence before resizing the canvas.
+  level.slow = ms > level.target * 1.3 ? level.slow + 1 : 0;
+  level.fast = ms < level.target * 0.55 ? level.fast + 1 : 0;
+  if (level.slow >= (preview ? 4 : 2) && level.scale > 0.3) {
+    level.scale = Math.max(0.3, level.scale * 0.75);
+    level.slow = 0;
+  } else if (level.fast >= (preview ? 20 : 4) && level.scale < 1) {
+    level.scale = Math.min(1, level.scale * 1.25);
+    level.fast = 0;
+  }
+}
 function update(moving = false) {
   if (busy) return;
   sync();
@@ -546,19 +575,10 @@ async function draw() {
     const motion = drag || (playing && !!fraction()),
       q = $("quality").value,
       preview = q === "auto" && motion;
-    // Keep horizontal FOV fixed on rotation. Bound the portrait pixel budget.
-    const width =
-        q === "auto"
-          ? Math.round(
-              (preview ? 720 : 1440) *
-                Math.min(
-                  1,
-                  Math.sqrt(cv.clientWidth / Math.max(1, cv.clientHeight)),
-                ),
-            )
-          : Number(q),
+    const width = q === "auto" ? autoWidth(preview) : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
     const ms = await render(width, height, preview);
+    if (q === "auto") adapt(preview, ms);
     animate();
     const now = performance.now();
     times = times.filter((t) => now - t < 650);
@@ -2154,10 +2174,16 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     half(Math.expm1(i / 20) / 1e4),
   );
   const noRain = texture(new Uint16Array(2), 1, 1, 2);
+  // A plain loop is several times faster than a mapped Uint16Array.from.
+  const decode = (bytes) => {
+    const out = new Uint16Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) out[i] = lut[bytes[i]];
+    return out;
+  };
   makeWeatherGroup = (r) => {
     const size = 2 * 64 * 64 * 121,
       vol = texture(
-        Uint16Array.from(new Uint8Array(r, 0, size), (v) => lut[v]),
+        decode(new Uint8Array(r, 0, size)),
         64,
         64,
         121,
@@ -2167,7 +2193,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     const rain =
       r.byteLength === 4096 * 375
         ? texture(
-            Uint16Array.from(new Uint8Array(r, 4096 * 254), (v) => lut[v]),
+            decode(new Uint8Array(r, 4096 * 254)),
             64,
             64,
             121,
