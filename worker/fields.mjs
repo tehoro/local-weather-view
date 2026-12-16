@@ -8,12 +8,14 @@ async function surface(key) {
   if(/^(latest|\d{10}\/manifest)\.json$/.test(key)){
    const r=await fetch(root+key);
    if(!r.ok)return fail();
-   return Response.json(await r.json(),{headers});
+   const fixed=key!=="latest.json";
+   return Response.json(await r.json(),{headers:{...headers,"Cache-Control":fixed?"public, max-age=86400, immutable":"no-store"}});
   }
   const match=/^(\d{10}\/surface-cover-v6\/0\d\d)\/([0-3]\d-[01]\d\.bin\.gz)$/.exec(key);
   if(!match)return new Response(null,{status:404,headers});
   const dir=root+match[1];
-  const index=await fetch(dir+"/tiles.json");
+  // Each run directory is immutable, so its tile index can be cached at the edge.
+  const index=await fetch(dir+"/tiles.json",{cf:{cacheTtl:86400,cacheEverything:true}});
   if(!index.ok)return fail();
   const [offset,length]=(await index.json())[match[2]]??[];
   if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(length)||length<=0)return fail();
@@ -24,46 +26,84 @@ async function surface(key) {
  }catch{return fail();}
 }
 
+// Compare bearer tokens in constant time.
+function same(a,b){
+ if(!a||!b)return false;
+ const [x,y]=[a,b].map(v=>new TextEncoder().encode(v));
+ if(x.length!==y.length)return false;
+ let diff=0;
+ for(let i=0;i<x.length;i++)diff|=x[i]^y[i];
+ return diff===0;
+}
+
 // Read-only public forecast tiles. Only the publisher can write to this dedicated bucket.
-export default {
- async fetch(request, env) {
-  const key=new URL(request.url).pathname.slice(1);
-  const fail=(status=404)=>new Response(null,{status,headers:{"Access-Control-Allow-Origin":"*"}});
+async function handle(request, env, ctx, key, fail){
   if(request.method==="GET" && key.startsWith("ifs/"))return surface(key.slice(4));
   const nz=/^nz\/(latest\.json|\d{10}\/m20\/(chunks|h\d+)\/[15]\/(manifest\.json|[\w-]+\.(bin|pack)))$/.test(key);
   if(!nz && !/^(ch1|cams|eu)\/(latest\.json|\d{10}\/(area\.json|manifest\.json|(?:\d+|grid|wind|series|tiles)\/[\w-]+\.(?:bin|pack)))$/.test(key))return fail();
   const store=env.DATA;
+  const cache=globalThis.caches?.default;
   if(request.method==="PUT" || request.method==="DELETE"){
    const auth=request.headers.get("Authorization");
-   if(!(env.WRITE && auth==="Bearer "+env.WRITE) && !(env.FORECAST && !nz && auth==="Bearer "+env.FORECAST))return fail(403);
+   if(!(same(auth,env.WRITE && "Bearer "+env.WRITE)) &&
+      !(!nz && same(auth,env.FORECAST && "Bearer "+env.FORECAST)))return fail(403);
    if(request.method==="DELETE"){
     if(key.endsWith("latest.json"))return fail(403);
     await store.delete(key);
    }else{
-    const object=await store.put(key,request.body,{sha256:request.headers.get("X-Checksum")});
+    const checksum=request.headers.get("X-Checksum");
+    if(!/^[0-9a-f]{64}$/.test(checksum ?? ""))return fail(400);
+    let object;
+    // R2 rejects a body that does not match the declared checksum.
+    try{object=await store.put(key,request.body,{sha256:checksum});}
+    catch{return fail(400);}
     return new Response(String(object.size));
    }
    return new Response("ok");
   }
   if(request.method!=="GET" || key.endsWith(".pack"))return fail();
   const json=key.endsWith(".json");
+  const latest=key.endsWith("latest.json");
   const headers={"Access-Control-Allow-Origin":"*","Content-Type":json?"application/json":"application/octet-stream",
-    "Cache-Control":key.endsWith("latest.json")?"no-store":"public, max-age=86400, immutable"};
+    "Cache-Control":latest?"no-store":"public, max-age=86400, immutable"};
+  // Run files never change once published. Serve repeats from the edge
+  // cache instead of two R2 range reads.
+  if(cache && !latest){
+   const hit=await cache.match(request.url);
+   if(hit)return hit;
+  }
+  let response;
   if(json){
    const item=await store.get(key);
-   return item?new Response(item.body,{headers}):fail();
+   response=item?new Response(item.body,{headers}):null;
+  }else{
+   const tile=key.split("/").pop();
+   const match=/^(?:rain-)?(-?\d+)_\d+\.bin$/.exec(tile);
+   if(!nz && !match)return fail();
+   const part=nz?tile.split(/[.-]/)[0]:Math.floor(Math.abs(Number(match[1]))/(key.startsWith("eu/")?2:1))%8;
+   const pack=key.slice(0,-tile.length)+(nz && part==="s" ? "s"+(parseInt(tile.split("-")[1])%13) : part)+".pack";
+   let index=await store.get(pack,{range:{offset:0,length:8192}});
+   if(!index && nz && part==="s")index=await store.get(key.slice(0,-tile.length)+"s.pack",{range:{offset:0,length:8192}});
+   if(!index)return fail();
+   const entry=JSON.parse(await index.text())[tile];
+   if(!entry)return fail();
+   const body=await store.get(pack,{range:{offset:entry[0],length:entry[1]}});
+   response=body?new Response(body.body,{headers}):null;
   }
-  const tile=key.split("/").pop();
-  const match=/^(?:rain-)?(-?\d+)_\d+\.bin$/.exec(tile);
-  if(!nz && !match)return fail();
-  const part=nz?tile.split(/[.-]/)[0]:Math.floor(Math.abs(Number(match[1]))/(key.startsWith("eu/")?2:1))%8;
-  const pack=key.slice(0,-tile.length)+(nz && part==="s" ? "s"+(parseInt(tile.split("-")[1])%13) : part)+".pack";
-  let index=await store.get(pack,{range:{offset:0,length:8192}});
-  if(!index && nz && part==="s")index=await store.get(key.slice(0,-tile.length)+"s.pack",{range:{offset:0,length:8192}});
-  if(!index)return fail();
-  const entry=JSON.parse(await index.text())[tile];
-  if(!entry)return fail();
-  const body=await store.get(pack,{range:{offset:entry[0],length:entry[1]}});
-  return body?new Response(body.body,{headers}):fail();
+  if(!response)return fail();
+  if(cache && !latest && ctx)ctx.waitUntil(cache.put(request.url,response.clone()));
+  return response;
+}
+
+export default {
+ async fetch(request, env, ctx) {
+  const key=new URL(request.url).pathname.slice(1);
+  const fail=(status=404)=>new Response(null,{status,headers:{"Access-Control-Allow-Origin":"*"}});
+  // Keep CORS on unexpected failures so browsers report the real status.
+  try{return await handle(request, env, ctx, key, fail);}
+  catch(error){
+   console.error(key, error);
+   return fail(500);
+  }
  }
 };

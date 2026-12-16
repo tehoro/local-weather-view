@@ -6,7 +6,7 @@ test("hosted publishing key cannot change WRF or delete an index", async () => {
   const env = { FORECAST: "hosted", WRITE: "local", DATA: { put: () => ({ size: 1 }) } };
   const write = (path, token, method = "PUT") => worker.fetch(
     new Request("https://example.org/" + path, {
-      method, headers: { Authorization: "Bearer " + token },
+      method, headers: { Authorization: "Bearer " + token, "X-Checksum": "0".repeat(64) },
     }), env);
   assert.equal((await write("eu/2026121512/area.json", "hosted")).status, 200);
   assert.equal((await write("nz/latest.json", "hosted")).status, 403);
@@ -27,4 +27,23 @@ test("European two-degree tiles use all eight packs including west of Greenwich"
     const response = await worker.fetch(new Request("https://example.org/" + model + "/2026121512/grid/" + name), env);
     assert.equal(await response.text(), "ok");
   }
+});
+
+test("uploads need a checksum and failures keep CORS headers", async () => {
+  const env = { WRITE: "local", DATA: {
+    put: () => { throw Error("checksum mismatch"); },
+    get: () => { throw Error("storage offline"); },
+  } };
+  const put = (headers) => worker.fetch(new Request("https://example.org/ch1/2026121512/manifest.json", {
+    method: "PUT", headers: { Authorization: "Bearer local", ...headers },
+  }), env);
+  assert.equal((await put({})).status, 400);
+  assert.equal((await put({ "X-Checksum": "0".repeat(64) })).status, 400);
+  const read = await worker.fetch(new Request("https://example.org/ch1/2026121512/grid/7_46.bin"), env);
+  assert.equal(read.status, 500);
+  assert.equal(read.headers.get("Access-Control-Allow-Origin"), "*");
+  const wrong = await worker.fetch(new Request("https://example.org/ch1/latest.json", {
+    method: "PUT", headers: { Authorization: "Bearer locaX", "X-Checksum": "0".repeat(64) },
+  }), env);
+  assert.equal(wrong.status, 403);
 });

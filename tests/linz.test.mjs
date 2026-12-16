@@ -54,3 +54,13 @@ test("Both viewers can access wide imagery and only Local Weather View can acces
   );
   assert.equal((await request(path, explore)).status, 200);
 });
+
+test("rate-limited clients get 429 before any upstream request", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response(null));
+  const env = { LINZ_API_KEY: "key", LIMIT: { limit: async () => ({ success: false }) } };
+  const response = await worker.fetch(new Request("https://example.org/aerial/14/16158/10225.webp", {
+    headers: { Origin: "https://localweatherview.neilgordon.me" },
+  }), env);
+  assert.equal(response.status, 429);
+  assert.equal(fetch.mock.callCount(), 0);
+});

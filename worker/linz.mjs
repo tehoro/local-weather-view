@@ -35,6 +35,11 @@ export default {
     if (!path || !sites.get(site).includes(Number(path.split("/")[5])))
       return fail(404);
     if (!env.LINZ_API_KEY) return fail(503);
+    // The Origin check only stops browsers. Bound each client's use of the key.
+    if (env.LIMIT) {
+      const client = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (!(await env.LIMIT.limit({ key: client })).success) return fail(429);
+    }
     const upstream = new URL(path, "https://basemaps.linz.govt.nz");
     upstream.searchParams.set("api", env.LINZ_API_KEY);
     try {
