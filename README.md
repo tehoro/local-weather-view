@@ -13,6 +13,8 @@ Open the map in a WebGPU-capable browser with an internet connection. There is n
 | View | What you can explore |
 | --- | --- |
 | [ICON-CH1](https://localweatherview.neilgordon.me/) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate tab or revisit the 13 December 2026 demonstration forecast. |
+| [ICON-EU](https://localweatherview.neilgordon.me/?icon=eu) | European forecasts at about 6.5 km resolution for 36 hours. Surface precipitation rates only. |
+| [Compare ICON models](https://localweatherview.neilgordon.me/?pair=1) | Switch between Swiss and European forecasts at the same viewpoint, model run and time. |
 | [Cook Strait](https://localweatherview.neilgordon.me/?nz=1) | New Zealand WRF at 1 km resolution, with 20-minute forecast steps. |
 | [New Zealand](https://localweatherview.neilgordon.me/?nz=5) | Nationwide WRF at 5 km resolution, also at 20-minute steps. |
 | [Global](https://localweatherview.neilgordon.me/?global=1) | Explore terrain, sunlight, shadows and the Moon under clear skies. Snow and sea ice use IFS data where available. This mode has no regional cloud forecast. |
@@ -30,7 +32,7 @@ The views are simulations. A model grid cannot resolve every cloud, ridge or pat
 | --- | --- |
 | **GitHub** | The `main` branch contains the viewer, data preparation tools, Worker source and tests. Release tags identify versions of the software. |
 | **GitHub Pages** | The [gh-pages branch](https://github.com/tehoro/local-weather-view/tree/gh-pages) serves the generated website, static scenery assets and the fixed Swiss demonstration forecast at `localweatherview.neilgordon.me`. |
-| **Forecast publishers** | Scheduled jobs on the publisher’s computer prepare and check MeteoSwiss ICON-CH1, New Zealand WRF and Copernicus CAMS data. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
+| **Forecast publishers** | GitHub Actions prepares and checks DWD ICON-EU, MeteoSwiss ICON-CH1 and Copernicus CAMS. The Mac Studio runs and publishes New Zealand WRF. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
 | **Cloudflare R2 and Workers** | R2 stores the changing forecast files. The [forecast Worker](worker/fields.mjs) serves manifests and individual tiles to browsers. It also retrieves IFS surface data from Weather Explorer. A [separate Worker](worker/linz.mjs) handles LINZ aerial imagery. |
 | **Your browser** | Downloads data for the selected area, obtains terrain and imagery from the relevant providers, renders the scene and creates photos and videos on your device. |
 
@@ -40,11 +42,13 @@ A fork gives you the code. A working deployment also needs the static assets, fo
 
 1. Use Node.js 24. In a fresh source checkout run `npm ci`, `npm test` and `npm run build`. For the hosted site, seed `dist/site` with the generated assets from the [Pages build instructions](docs/selector.md), including `weather/manifest.json` and its tiles. Check the data licences before republishing.
 2. Create an R2 bucket and configure the `DATA` binding in [worker/fields.toml](worker/fields.toml). Deploy the Worker and set its `WRITE` secret. Keep the matching publishing credential outside the repository and browser. Set up the [forecast publishers](docs/forecast-fields.md) for the feeds you intend to serve. New Zealand requires [WRF model output](docs/new-zealand.md).
-3. Set `LWV_CH1_ROOT` to your Worker’s HTTPS URL ending in `/ch1/`. Replace the deployment-specific Worker URLs in the publisher and viewer code for New Zealand, CAMS and IFS. For LINZ imagery configure your own allowed origin, Worker URL and `LINZ_API_KEY` secret. Review the hostname checks in [aerial.js](web/aerial.js).
+3. Set `LWV_CH1_ROOT` and `LWV_EU_ROOT` to your Worker’s HTTPS URLs ending in `/ch1/` and `/eu/`. Replace the deployment-specific Worker URLs in the publisher and viewer code for New Zealand, CAMS and IFS. For LINZ imagery configure your own allowed origin, Worker URL and `LINZ_API_KEY` secret. Review the hostname checks in [aerial.js](web/aerial.js).
 4. Change the custom domain written by [tools/pages.mjs](tools/pages.mjs) to your own, or omit the CNAME for a standard Pages address. Run `node tools/pages.mjs` and publish the contents of `dist/site` to your own `gh-pages` branch. Configure GitHub Pages to serve that branch from its root over HTTPS.
 5. Test the archived example and a current run separately. Check that the map lists the expected times and the viewer can fetch the selected tiles. The website can remain available while a publisher is offline.
 
 ## Sharing photos and videos
+
+Choose **Settings → Camera & imagery → Photo format** for lossless PNG (default) or a smaller JPEG at 95% quality. PNG, JPEG and MP4 exports include the software name, Neil Gordon’s credit and the site URL in their metadata. The author field stays unset. Websites may remove metadata during upload.
 
 Please keep **Local Weather View by Neil Gordon** in the credits when sharing a capture. If you write a caption, include the forecast run and local time and link to [Local Weather View](https://localweatherview.neilgordon.me/). Identify the image as a simulation so viewers can distinguish it from an observation.
 
@@ -61,6 +65,7 @@ The browser and the forecast preparation jobs use different software. You do not
 | Map and viewer | [Leaflet](https://github.com/Leaflet/Leaflet) (BSD-2-Clause) draws the map. [tz-lookup](https://github.com/darkskyapp/tz-lookup) (CC0) estimates the local time zone. [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) by Vanilagy (MIT) packages encoded video into MP4. |
 | Moon | The [lunar module](web/moon-data.mjs) includes code from Don Cross’s [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), bundled using esbuild. The lunar surface image comes from NASA GSFC / ASU LROC. |
 | CAMS | The [aerosol publisher](tools/cams.py) uses ECMWF’s [cdsapi](https://github.com/ecmwf/cdsapi) to retrieve forecasts from the Copernicus Atmosphere Data Store. |
+| ICON-EU | The [European publisher](docs/icon-eu.md) retrieves native GRIB data from DWD Open Data. |
 | ICON-CH1 | The [Swiss publisher](tools/publish_ch1.py) uses Python Requests to query the [Swiss federal STAC API](https://data.geo.admin.ch/api/stac/v1) for MeteoSwiss forecasts and download the data. |
 | GRIB decoding | Both pipelines use ECMWF’s [ecCodes](https://github.com/ecmwf/eccodes) through its [Python bindings](https://github.com/ecmwf/eccodes-python). These ECMWF libraries and cdsapi use Apache-2.0. |
 | Preparation and rendering | [Python dependencies](tools/requirements.txt) include NumPy, SciPy, Rasterio and pyproj. The WRF exporter reads NetCDF with netCDF4. Snow shading and unit display build on Neil Gordon’s [Weather Explorer](https://weatherexplorer.neilgordon.me/). |
@@ -73,6 +78,7 @@ The [MIT licence](LICENSE) covers Neil Gordon’s software. The credit request a
 
 * [EOxCloudless](https://cloudless.eox.at/) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0 via [EOX Maps](https://maps.eox.at/).
 * © IGN France, December 2026. [BD ORTHO®](https://www.data.gouv.fr/datasets/bd-ortho-r) and [BD TOPO®](https://www.data.gouv.fr/datasets/bd-topo-r), Licence Ouverte 2.0. Photographs are reprojected and shaded. Buildings are simplified.
+* Modified [DWD ICON-EU](https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/) · [DWD terms](https://www.dwd.de/copyright) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 * Source: [MeteoSwiss](https://opendatadocs.meteoswiss.ch/general/terms-of-use) — ICON-CH1-EPS under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), processed and rendered by Local Weather View
 * [©swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) — SWISSIMAGE background (CNES, Spot Image, swisstopo, NPOC), swissBOUNDARIES3D and swissALTI3D
 * Regional terrain [COP-DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.

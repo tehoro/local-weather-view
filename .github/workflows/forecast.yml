@@ -4,6 +4,8 @@ on:
   schedule:
     # UTC. Repeat checks for late upstream cycles or delayed runners.
     - cron: '17 4,5,7,10,16,17,19,22 * * *' # eu
+    - cron: '37 2,3,4,6,9,14,15,16,18,21 * * *' # ch1
+    - cron: '47 9,10,11,21,22,23 * * *' # cams
   workflow_dispatch:
     inputs:
       model:

@@ -1,18 +1,29 @@
 # Forecast fields on Local Weather View
 
-The public viewer uses the read-only tile URLs under https://lwv-fields.neilgordon.workers.dev/ for the rolling Swiss and New Zealand forecasts and CAMS. The 13 December 2026 MeteoSwiss demo stays on GitHub Pages under weather/. Old Swiss links without a cycle still open the demo. The private ICON-EU comparison remains separate.
+The public viewer uses the read-only tile URLs under https://lwv-fields.neilgordon.workers.dev/ for the rolling European, Swiss and New Zealand forecasts and CAMS. The 13 December 2026 MeteoSwiss demo stays on GitHub Pages under weather/. Old Swiss links without a cycle still open the demo. The comparison uses matching European and Swiss cycles.
 
-The publisher runs on the signed-in Mac. The machine needs to be awake and connected for each update. Each publisher uses a local lock. Only complete forecasts become visible. Look in the logs for the first failing stage if updates stop.
+## Hosted forecasts
 
-* The existing me.neilgordon.localweatherview.ch1 agent checks MeteoSwiss every 30 minutes for complete 00 and 12 UTC cycles. The separate ch1-upload agent checks for new local builds every ten minutes. It retains two published runs. See .cache/ch1/publisher.log and .cache/ch1-upload.log.
+The [forecast workflow](../.github/workflows/forecast.yml) runs on standard GitHub-hosted Linux runners. It checks for complete 00 and 12 UTC cycles, skips existing data and serializes work for each model. Each run starts with empty storage. Keep a single writer for each feed. Stop the corresponding schedule before falling back to local publishing.
+
+* `eu` downloads DWD ICON-EU and publishes 36 hourly steps. See [European fields](icon-eu.md).
+* `ch1` downloads MeteoSwiss ICON-CH1 and publishes 33 hourly steps. Both ICON feeds keep the latest two cycles.
+* `cams` allows nine hours for the upstream forecast. It retains ten cycles plus the pinned demo. The ECMWF account needs the ADS terms, privacy statement and applicable dataset licence accepted. The app falls back to fixed profiles if a tile is missing.
+
+Set the Worker secret `FORECAST` and the repository Actions secret `LWV_FIELDS_KEY` to the same random token. This credential excludes New Zealand. Set `CDSAPI_KEY` to the ADS personal access token. Only the CAMS job receives it. In a fork, change the Worker URL in tools/fields.py before enabling the workflow.
+
+Check [workflow history](https://github.com/tehoro/local-weather-view/actions/workflows/forecast.yml) and the feed's latest.json for freshness. For a manual update choose **Run workflow** on main and select the feed. Enable **trial** to rebuild a current run and compare samples without overwriting it. A newer complete run will publish in either mode. Scheduled runs can be delayed. GitHub disables public repository schedules after 60 days without repository activity. Re-enable the workflow and run it manually if needed.
+
+## New Zealand
+
 * The existing publish agent exports WRF, keeps the verified release parts on GitHub and assembles them locally for R2. Both the current and previous run remain accessible, including earlier published horizons for open tabs. See ~/Library/Logs/CookStraitWRF/local-weather-view.log.
-* The cams agent checks twice-hourly for new 00 and 12 UTC forecasts allowing nine hours for publication. Its ECMWF account needs the ADS terms, privacy statement and applicable dataset licence accepted. See .cache/cams.log. A 403 leaves the prior feed intact. The app falls back to fixed profiles if an appropriate tile is missing.
-* The two new user agents are installed with .venv/bin/python tools/install_fields.py ch1-upload cams. The script is for a fresh installation. To run just one existing agent immediately, use launchctl kickstart gui/$(id -u)/me.neilgordon.localweatherview.cams or substitute ch1-upload for cams.
+
+## Aerosols
 
 The CAMS data cover hours 0 through 60 every three hours, allowing the Global timeline to start between cycles. Each 10° tile has 26 by 26 points including the adjacent edge. The four channels are total optical depths at 645, 550 and 440 nm and level 137 extinction at 532 nm in inverse kilometres. The packed integers are round(8192 log(1 + value)). The viewer decodes before interpolating in space and time. For older runs without a profile, the viewer estimates a scale height from green optical depth divided by extinction, limited to 0.15–4 km. The viewer uses the newest available cycle at or before the model initialisation or Global start. The demo has a pinned CAMS run.
 
 For runs listed in the CAMS index's `profiles` array, `<run>/2/<x>_<y>.bin` supplements the original four channels. The publisher converts surface and pressure-level geopotential to heights using standard gravity. It combines level 137 with 532 nm extinction at 15 pressure levels from 1000 to 100 hPa, ignoring underground levels. Each column is interpolated to 0–16 km MSL at 500 m intervals, holding the surface value below the model terrain and the top value above the highest sample. An empty initial extinction field uses hour three. The gzip payload contains 21 × 26 × 26 × 33 bytes in time, latitude, longitude, height order, encoded as round(20 log(1 + 1000 × extinction per km)). The viewer decodes before interpolation. Profiles follow the camera, with one column for all directions. The 500 m spacing is a rendering grid and does not increase the native vertical resolution. Case studies store those tiles alongside optical depth.
 
-The Worker configuration is worker/fields.toml. Its WRITE secret must match the restricted file ~/.config/local-weather-view/fields on the publishing Mac. Never include this file in a build. R2 stores groups of nearby tiles with an 8192-byte JSON offset table. The uploader checks SHA-256 on write, reads back a sample from each group, then changes latest.json. Cleanup is confined to recorded objects from retired cycles. Retain the local publication receipts in .cache/ch1/remote, .cache/cams/remote and .cache/nzmirror.
+The Worker configuration is worker/fields.toml. Its WRITE secret must match the restricted file ~/.config/local-weather-view/fields on the publishing Mac. Never include this file in a build. R2 stores groups of nearby tiles with an 8192-byte JSON offset table. The uploader checks SHA-256 on write, reads back a sample from each group, then changes latest.json. Hosted jobs reconstruct expired pack keys from the previous index after verifying the new one. Keep WRF publication receipts in .cache/nzmirror.
 
-For a public UI build run node tools/pages.mjs with LWV_SITE_DIR pointing to a staging directory containing weather/manifest.json. Use the default CH1 root and leave EU and preview roots unset. Copy the resulting viewer assets to the gh-pages checkout while preserving its data folders.
+For a public UI build run node tools/pages.mjs with LWV_SITE_DIR pointing to a staging directory containing weather/manifest.json. Use the default CH1 and EU roots and leave the preview root unset. Copy the resulting viewer assets to the gh-pages checkout while preserving its data folders.
