@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 
+import numpy as np
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -18,6 +19,7 @@ import export_area
 import export_meteogram
 import export_rain
 import export_wind
+import wind_tiles
 from fetch_scene import batch
 from probe import collection
 from forecast_host import cycle_time, index, publish, commit, write_agent
@@ -151,13 +153,18 @@ def validate(site, run, steps):
 
         n, remainder = divmod(size("grid/" + name), 171)
         count += n
-        wind = (folder / "wind" / name).stat().st_size
+        try:
+            wind = wind_tiles.decode(
+                (folder / "wind" / name).read_bytes(), len(steps), manifest.get("wind")
+            )
+        except ValueError:
+            wind = None
         if (
             remainder
             or not n
             or size("series/" + name) != n * 10 * len(steps)
-            or not wind
-            or wind % (4 * (4 + 6 * len(steps)))
+            or wind is None
+            or not np.isfinite(wind).all()
         ):
             raise ValueError(f"Incomplete grid, series or winds for {name}")
         for k in steps:

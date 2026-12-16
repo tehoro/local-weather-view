@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import gzip
+import json
 import sys
 import unittest
 from tempfile import TemporaryDirectory
@@ -14,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import export_icon_eu as pack
 import icon_eu_source as dwd
 import publish_icon_eu as runner
+import wind_tiles
 
 
 class Sample:
@@ -85,7 +87,11 @@ class EU(unittest.TestCase):
         np.testing.assert_allclose(
             series.reshape(2, 5, 2)[1, :, 0], [4, 3, 4, 2.25, 1.125]
         )
-        winds = np.fromfile(output / "wind" / name, "<f4").reshape(-1, 16)
+        manifest = json.loads((output / "manifest.json").read_text())
+        self.assertEqual(manifest["wind"], "f16")
+        raw = (output / "wind" / name).read_bytes()
+        self.assertEqual(len(raw), 2 * 16)
+        winds = wind_tiles.decode(raw, 2, manifest["wind"])
         self.assertEqual(winds.shape, (1, 16))
         self.assertEqual(winds[0, 0], 257)
         np.testing.assert_allclose(winds[0, 4:], [1, -1] * 3 + [2, -2] * 3)

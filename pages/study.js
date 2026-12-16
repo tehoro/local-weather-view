@@ -58,7 +58,8 @@ export function planFields(m, sizes, support) {
         add(
           name,
           m.base + name + "?hours=" + m.steps.join("-"),
-          m.steps.length * (dir === "wind/" ? 2400 : cells * 6),
+          m.steps.length *
+            (dir === "wind/" ? (m.wind === "f16" ? 1200 : 2400) : cells * 6),
         );
       }
       for (const prefix of m.precipitationProfiles === false

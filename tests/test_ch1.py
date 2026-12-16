@@ -58,7 +58,20 @@ class Publisher(unittest.TestCase):
             path = folder / (prefix + "8_46.bin")
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(bytes(n) if prefix == "wind/" else gzip.compress(bytes(n)))
+        # Published runs without a wind format keep float32 rows.
         ch1.validate(self.root, self.run, [1])
+        wind = folder / "wind/8_46.bin"
+        wind.write_bytes(bytes(20))
+        with self.assertRaises(ValueError):
+            ch1.validate(self.root, self.run, [1])
+        # New runs store one row of ten 16-bit values per square.
+        manifest = json.loads((folder / "manifest.json").read_text())
+        (folder / "manifest.json").write_text(json.dumps({**manifest, "wind": "f16"}))
+        ch1.validate(self.root, self.run, [1])
+        wind.write_bytes(bytes(30))
+        with self.assertRaises(ValueError):
+            ch1.validate(self.root, self.run, [1])
+        wind.write_bytes(bytes(20))
         path.write_bytes(gzip.compress(bytes(79)))
         with self.assertRaises(ValueError):
             ch1.validate(self.root, self.run, [1])

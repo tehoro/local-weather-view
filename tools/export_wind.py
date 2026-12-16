@@ -9,6 +9,7 @@ import numpy as np
 import eccodes as ec
 import requests
 from probe import collection, messages
+import wind_tiles
 
 LEVELS = (65, 40, 20)
 
@@ -130,7 +131,7 @@ def export(folder, out):
     assert np.isfinite(values).all() and np.abs(values).max() < 200
     dest = out / "wind"
     dest.mkdir(exist_ok=True)
-    # Each occupied square stores its index, three heights in km and hourly U/V pairs in m/s.
+    # Each occupied square stores its index, three heights and hourly U/V pairs (see wind_tiles).
     for tile in manifest["tiles"]:
         x, y = map(int, tile.split("_"))
         entries = []
@@ -140,7 +141,10 @@ def export(folder, out):
             if n < len(bins) and bins[n] == code:
                 entries.append([cell, *values[n]])
         assert entries
-        (dest / (tile + ".bin")).write_bytes(np.asarray(entries, dtype="<f4").tobytes())
+        (dest / (tile + ".bin")).write_bytes(wind_tiles.encode(entries))
+    # Readers pick the row decoder from the manifest. Runs without it are float32.
+    manifest["wind"] = wind_tiles.FORMAT
+    (out / "manifest.json").write_text(json.dumps(manifest))
     print(len(bins), "wind profiles", len(steps), "hours")
 
 
