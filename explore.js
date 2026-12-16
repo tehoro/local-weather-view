@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=43753f0b3004";
+import { countVisit } from "./usage.js?v=7de714557200";
 countVisit();
 import {
   available,
@@ -6,11 +6,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=43753f0b3004";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=43753f0b3004";
-import { dataset } from "./nz.js?v=43753f0b3004";
-import { localClock, zone, picker } from "./global.js?v=43753f0b3004";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=43753f0b3004";
+} from "./regions.js?v=7de714557200";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=7de714557200";
+import { dataset } from "./nz.js?v=7de714557200";
+import { localClock, zone, picker } from "./global.js?v=7de714557200";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=7de714557200";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -35,7 +35,7 @@ const models = {
   eu: ["ICON-EU", "6.5 km", "Europe", "#1468be"],
   ch: ["ICON-CH1", "1 km", "Swiss Alps", "#8835b8"],
   nz: ["WRF", "5 km", "New Zealand", "#007756"],
-  cook: ["WRF", "1 km", "Cook Strait", "#c45307"],
+  cook: ["WRF", "1 km", "Lower North Island", "#c45307"],
   global: ["Global", "Clear sky"],
 };
 const grids = { cook: 1, nz: 5 };
@@ -155,7 +155,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=43753f0b3004");
+            const {overlay} = await import("./aerial-coverage.js?v=7de714557200");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
