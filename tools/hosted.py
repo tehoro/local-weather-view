@@ -1,0 +1,74 @@
+"""Build the site's forecast assets on a fresh hosted runner."""
+
+import argparse
+import gzip
+import json
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+
+from fields import publish, send
+
+
+def compare(model, folder, groups):
+    for group in groups:
+        path = next((folder / group).glob("*.bin"))
+        key = f"{model}/{folder.name}/{group}/{path.name}"
+        local = path.read_bytes()
+        remote = send(key)
+        if local.startswith(b"\x1f\x8b"):
+            local, remote = gzip.decompress(local), gzip.decompress(remote)
+        if local != remote:
+            raise ValueError("Tile mismatch " + key)
+        print("Matched", key)
+
+
+def main(model, trial):
+    current = json.loads(send(model + "/latest.json") or "{}").get("run", "")
+    if model == "cams":
+        import cams
+
+        cams.ROOT.mkdir(parents=True, exist_ok=True)
+        cams.main()
+        if trial:
+            run = json.loads(send("cams/latest.json"))["run"]
+            with tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp) / run
+                cams.download(run)
+                cams.download(run, profiles=True)
+                cams.tiles(cams.decode(run), folder)
+                cams.tiles(cams.profile_grid(run), folder, "2")
+                compare(model, folder, ["tiles", "2"])
+        return
+
+    if model == "eu":
+        import publish_icon_eu as source
+
+        run = source.latest(source.END, 12)
+    else:
+        import publish_ch1 as source
+
+        for run in source.candidates(datetime.now(timezone.utc), 12):
+            if run <= current or source.available(run, range(1, source.END + 1)):
+                break
+        else:
+            raise RuntimeError("No complete Swiss cycle")
+    if run < current or (run == current and not trial):
+        print(model, "Already published", current)
+        return
+    source.update(SimpleNamespace(run=run, sample_hours=None, every=12, remote=None))
+    site = source.ROOT / "routine/site"
+    state = json.loads((site / "latest.json").read_text())
+    if state["run"] != run or state["hours"] != source.END:
+        raise ValueError(state)
+    publish(model, site / run, state)
+    compare(model, site / run, ["grid", "1", str(source.END), "series", "wind"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model", choices=["eu", "ch1", "cams"])
+    parser.add_argument("--trial", action="store_true", help="Rebuild even if current")
+    args = parser.parse_args()
+    main(args.model, args.trial)

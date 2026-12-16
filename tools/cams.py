@@ -224,6 +224,9 @@ def publish_profiles(run):
         with ThreadPoolExecutor(3) as pool:
             keys = list(pool.map(upload, range(8)))
         receipt = ROOT / "remote" / run
+        receipt.parent.mkdir(parents=True, exist_ok=True)
+        if not receipt.exists():
+            receipt.write_text(json.dumps([f"cams/{run}/tiles/{i}.pack" for i in range(8)] + [f"cams/{run}/manifest.json"]))
         receipt.write_text(
             json.dumps(sorted(set(json.loads(receipt.read_text()) + keys)))
         )

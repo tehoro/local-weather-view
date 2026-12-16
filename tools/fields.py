@@ -3,6 +3,7 @@
 import fcntl
 import hashlib
 import json
+import os
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -35,7 +36,7 @@ def send(key, data=None):
     if data is not None:
         headers["Authorization"] = (
             "Bearer "
-            + (Path.home() / ".config/local-weather-view/fields").read_text().strip()
+            + (os.environ.get("LWV_FIELDS_KEY") or (Path.home() / ".config/local-weather-view/fields").read_text().strip())
         )
         method = "DELETE" if data is False else "PUT"
         if method == "PUT":
@@ -87,7 +88,7 @@ def publish(model, folder, state):
     for path in folder.glob("*/*.bin"):
         x = int(path.stem.removeprefix("rain-").split("_")[0])
         bundles.setdefault(
-            prefix + path.parent.name + "/" + str(abs(x) % 8) + ".pack", []
+            prefix + path.parent.name + "/" + str(abs(x) // (2 if model == "eu" else 1) % 8) + ".pack", []
         ).append(path)
     if not bundles:
         raise ValueError("Empty field set")
@@ -105,11 +106,13 @@ def publish(model, folder, state):
         for i, _ in enumerate(pool.map(upload, sorted(bundles))):
             if i % 40 == 0:
                 print("Verified", i + 1, flush=True)
+        if model == "eu":
+            send(prefix + "area.json", (folder / "area.json").read_bytes())
         key = prefix + "manifest.json"
         send(key, (folder / "manifest.json").read_bytes())
         (receipts / run).write_text(json.dumps([*bundles, key]))
         runs = sorted(set(history + [run]), reverse=True)
-        if model == "ch1":
+        if model in ("ch1", "eu"):
             runs = runs[:2]
         else:
             runs = [r for r in runs if r == "2026121300" or r in runs[:10]]
@@ -119,6 +122,20 @@ def publish(model, folder, state):
         send(pointer, json.dumps(state).encode())
         if json.loads(send(pointer)) != state:
             raise RuntimeError("Index verification failed")
+        # Hosted runners start without local receipts. Reconstruct the old
+        # cycle's complete key set from the fixed pack layout.
+        for expired in set(history) - set(runs):
+            if not re.fullmatch(r"\d{10}", expired):
+                raise ValueError(expired)
+            old = f"{model}/{expired}/"
+            dirs = ["tiles", "2"] if model == "cams" else [
+                "grid", "wind", "series", *range(1, state["hours"] + 1)
+            ]
+            keys = [old + f"{d}/{i}.pack" for d in dirs for i in range(8)]
+            keys.append(old + "manifest.json")
+            if model == "eu":
+                keys.append(old + "area.json")
+            (receipts / expired).write_text(json.dumps(keys))
         for receipt in receipts.glob("[0-9]" * 10):
             if receipt.name in runs:
                 continue
