@@ -4,7 +4,7 @@
 
 For the current deployment see the [project overview](../README.md) and [forecast publication notes](forecast-fields.md). The on-demand proposal below describes an earlier experiment.
 
-See [the map selector](selector.md) for the deployed GitHub Pages archive and the local server for current forecasts. Both share the WebGPU renderer with the standalone files. The original fixed-view experiments and proposed cloud service are described below.
+See [the map selector](selector.md) for the deployed site. Current forecasts come from the hosted publishers and the forecast Worker. The site shares the WebGPU renderer with the standalone files. The original fixed-view experiments and proposed cloud service are described below.
 
 The browser combines regional terrain, a fine summit patch, texture noise and hourly weather. For each hour the packer resamples 80 native levels onto a 64 × 64 × 121 volume. Each voxel contains two logarithmically encoded bytes for weighted cloud liquid plus ice and for airborne snow. Six 64 × 64 half-precision surface planes follow. The surface data support snow shading with elevation, snow cover and snow water equivalent. Animated nearby flakes are a separate visual cue. The compressed arrays are rendering inputs and cannot reconstruct the original model fields.
 
@@ -23,7 +23,7 @@ Coordinates are decimal degrees. Bearing is clockwise from north. Pitch and fiel
 3. A Cloudflare Worker reads an immutable key such as `/v1/icon-ch1/2026121300/08/2608-1088.bin`. The last pair is the southwest corner in Swiss LV95 kilometres on a 16 km grid. Nearby cameras share tiles. R2 stores only requested output with a retention policy.
 4. On a miss, a private compute service would decode GRIB, regrid and pack the requested fields. Benchmark Python and ecCodes in a container before choosing hosting. Group overlapping requests and cache source indexes by asset version. Do not accept user-supplied upstream URLs.
 
-This proposal reached the **cache interface** in `worker/index.mjs`. The production Worker is `worker/fields.mjs`. Its tests use mocks. It expects an R2 binding named TILES and returns 503 on a miss without a PACKER service. The static demo never calls it. Before deployment, implement the packer and tile assembly, check active runs, enforce request and spending limits, coalesce concurrent misses and test seams, latency and memory on mobile. No cloud resources are provisioned by this repository.
+This on-demand proposal was not built. Its experimental cache Worker has been removed. The deployment instead publishes complete runs ahead of time: scheduled publishers pack each run into R2 and the [forecast Worker](../worker/fields.mjs) serves individual tiles from those packs. See the [forecast publication notes](forecast-fields.md).
 
 ## Grindelwald extraction experiment
 

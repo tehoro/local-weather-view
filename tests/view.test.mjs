@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { readView, shareURL, scene } from "../web/view.mjs";
-import worker, { keyFor } from "../worker/index.mjs";
 const base = "https://example.org/local/";
 test("all valid hours round trip across site mounts", () => {
   scene.times.forEach((_, h) => {
@@ -25,50 +24,6 @@ test("unsupported requests cannot silently open a wrong scene", () => {
   ])
     assert.throws(() => readView(base + "?" + q));
 });
-const path = "/v1/icon-ch1/2026121300/08/2608-1088.bin";
-test("reject unbounded and misaligned tile requests", () => {
-  assert.equal(keyFor(path), path.slice(1));
-  for (const bad of [
-    "/",
-    path.replace("2608", "2609"),
-    path.replace("08/", "40/"),
-    path.replace("1300", "1301"),
-    path.replace("1213", "0230"),
-  ])
-    assert.equal(keyFor(bad), null);
-});
-test("serve cached bytes and never store failed responses", async () => {
-  const store = new Map(),
-    req = new Request("https://example.org" + path);
-  const env = {
-    TILES: {
-      async get(k) {
-        if (store.has(k)) return { body: store.get(k) };
-      },
-      async put(k, v) {
-        store.set(k, v);
-      },
-    },
-  };
-  assert.equal((await worker.fetch(req, env)).status, 503);
-  env.PACKER = { fetch: async () => new Response("wrong") };
-  assert.equal((await worker.fetch(req, env)).status, 503);
-  assert.equal(store.size, 0);
-  env.PACKER = {
-    fetch: async () =>
-      new Response("abc", {
-        headers: {
-          "Content-Length": "3",
-          "X-Tile-Key": path.slice(1),
-          "Content-Type": "application/octet-stream",
-        },
-      }),
-  };
-  assert.equal(await (await worker.fetch(req, env)).text(), "abc");
-  delete env.PACKER;
-  assert.equal(await (await worker.fetch(req, env)).text(), "abc");
-});
-
 test("a single-hour pack restores its own viewpoint and valid time", () => {
   const pack = {
     ...scene,

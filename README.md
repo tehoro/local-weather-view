@@ -33,7 +33,7 @@ The views are simulations. A model grid cannot resolve every cloud, ridge or pat
 | **GitHub** | The `main` branch contains the viewer, data preparation tools, Worker source and tests. Release tags identify versions of the software. |
 | **GitHub Pages** | The [gh-pages branch](https://github.com/tehoro/local-weather-view/tree/gh-pages) serves the generated website, static scenery assets and the fixed Swiss demonstration forecast at `localweatherview.neilgordon.me`. |
 | **Forecast publishers** | GitHub Actions prepares and checks DWD ICON-EU, MeteoSwiss ICON-CH1 and Copernicus CAMS. The Mac Studio runs and publishes New Zealand WRF. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
-| **Cloudflare R2 and Workers** | R2 stores the changing forecast files. The [forecast Worker](worker/fields.mjs) serves manifests and individual tiles to browsers. It also retrieves IFS surface data from Weather Explorer. A [separate Worker](worker/linz.mjs) handles LINZ aerial imagery. |
+| **Cloudflare R2 and Workers** | R2 stores the changing forecast files. The [forecast Worker](worker/fields.mjs) serves manifests and individual tiles to browsers. It also retrieves IFS surface data from Weather Explorer and serves the Swiss demonstration forecast. A [LINZ Worker](worker/linz.mjs) proxies New Zealand aerial imagery with a per-client rate limit, and an [OpenAerialMap Worker](worker/oam.mjs) serves the survey catalogue. |
 | **Your browser** | Downloads data for the selected area, obtains terrain and imagery from the relevant providers, renders the scene and creates photos and videos on your device. |
 
 ## Hosting another instance
