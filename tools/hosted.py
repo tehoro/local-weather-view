@@ -19,7 +19,29 @@ def compare(model, folder, groups):
         remote = send(key)
         if local.startswith(b"\x1f\x8b"):
             local, remote = gzip.decompress(local), gzip.decompress(remote)
-        if local != remote:
+        if model == "cams":
+            # Linux and macOS float32 log1p can fall on opposite sides of
+            # a rounding boundary. Report the magnitude and frequency.
+            import numpy as np
+
+            dtype = "<u2" if group == "tiles" else "u1"
+            a = np.frombuffer(local, dtype).astype("i4")
+            b = np.frombuffer(remote, dtype).astype("i4")
+            if a.shape != b.shape or not a.size:
+                raise ValueError("Tile shape mismatch " + key)
+            delta = np.abs(a - b)
+            print(
+                key,
+                "max delta",
+                delta.max(),
+                "changed",
+                np.count_nonzero(delta),
+                "of",
+                a.size,
+            )
+            if delta.max() > 1 or np.count_nonzero(delta) > a.size * 0.001:
+                raise ValueError("Aerosol mismatch " + key)
+        elif local != remote:
             raise ValueError("Tile mismatch " + key)
         print("Matched", key)
 
