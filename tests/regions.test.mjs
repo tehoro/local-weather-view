@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { available, nearest, validTime } from "../selector/regions.js";
+import areas from "../selector/coverage.json" with { type: "json" };
+
+test("regional options are ordered by resolution and wrap the NZ grid", () => {
+  assert.deepEqual(available(areas, 46.624, 8.041), ["ch", "eu"]);
+  assert.deepEqual(available(areas, 51.5068, -0.078), ["eu"]);
+  assert.deepEqual(available(areas, -41.29, 174.78), ["cook", "nz"]);
+  assert.deepEqual(available(areas, -45.033, 168.66), ["nz"]);
+  assert.deepEqual(available(areas, -47, -179), ["nz"]);
+  assert.deepEqual(available(areas, 1.29, 103.85), []);
+});
+test("switching cycles uses valid time, including 20 minute WRF steps", () => {
+  const run = { run: "2026121518", minutes: 20, steps: [0, 1, 2, 3] };
+  const t = validTime({ run: "2026121512" }, 7);
+  assert.equal(nearest(run, t), 3);
+  assert.equal(nearest(run, t - 21 * 60000), 2);
+  assert.equal(nearest(run, t + 3600000), 3);
+});

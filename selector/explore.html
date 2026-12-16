@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Explore · Local Weather View</title>
+<link rel="stylesheet" href="/leaflet.css"><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><a href="./about.html">About &amp; credits</a><button id="extent">World map</button></header>
+<main>
+<section id="panel">
+<h1>Explore a location</h1>
+<form id="lookup"><label for="query">Place or coordinates</label><div class="flex"><input id="query" type="search" role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" spellcheck="false" placeholder="Place or latitude, longitude" autocomplete="off" required maxlength="80"><button>Search</button></div>
+<div id="results" role="listbox" aria-label="Matching places" hidden></div><div id="search-note" role="status" hidden></div></form>
+
+<div id="sheet">
+<button id="handle" aria-expanded="true">Explore</button>
+<div id="sheetBody">
+<div id="discover">
+<div id="shortcuts"><button data-site="0">Grindelwald</button><button data-site="1">Zermatt</button><button data-site="5">Wellington</button><button data-site="10">Queenstown</button><button data-site="15">London</button><button data-site="22">Giza pyramids</button></div>
+<details id="cameraList"><summary>Swiss webcams</summary>
+<select id="webcam" aria-label="Swiss webcam viewpoint"><option value="">Choose a camera…</option></select></details>
+<div id="library"></div>
+</div>
+<div id="selection" hidden>
+<div class="position"><b id="place"></b><span id="coords"></span></div>
+<button id="reset" aria-label="Choose another location" title="Choose another location">×</button>
+<div id="cameraTools" hidden><button id="latest">Latest webcam time</button></div>
+<div class="flex"><label for="bearing">Direction</label><output id="angle"></output><button id="aim">Aim on map</button></div>
+<input type="range" id="bearing" min="0" max="359" step="1">
+
+<div id="choices" hidden><h2>Weather model</h2><div id="models"></div>
+<label class="check" id="compareRow" hidden><input id="compare" type="checkbox"> Compare ICON models</label></div>
+<p id="description"></p>
+<div id="forecast">
+<label for="run">Model run · UTC</label><select id="run"></select>
+<label for="step">Forecast · Local time at viewpoint</label><select id="step"></select>
+</div>
+<div id="clear" hidden></div>
+<button id="go" disabled>Open weather view →</button>
+</div>
+<p id="status" role="status"></p>
+<details open id="coverage"><summary>Forecast coverage</summary>
+<div id="legend"></div>
+<p>Choose a region to zoom in. Global clear sky is available everywhere.</p></details>
+</div></div>
+</section>
+<div id="map" aria-label="Interactive world map"><div id="hint">Choose a point on the map</div></div>
+</main>
+<footer>Modified DWD ICON-EU · Source: MeteoSwiss · WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames and geo.admin.ch · <a href="./about.html#sources">All credits</a> · <a href="https://github.com/tehoro/local-weather-view">GitHub</a></footer>
+<script src="/leaflet.js"></script><script src="/selector.js"></script></body></html>

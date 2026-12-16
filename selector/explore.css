@@ -1,0 +1,395 @@
+[hidden] {
+  display: none !important;
+}
+body {
+  padding: 0 clamp(12px, 2vw, 42px);
+}
+main {
+  height: calc(100dvh - 136px);
+  min-height: 530px;
+  grid-template-columns: 380px minmax(0, 1fr);
+}
+#panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  z-index: 1001;
+}
+#panel h1 {
+  padding: 22px 20px 0;
+}
+#lookup {
+  padding: 0 20px 12px;
+  z-index: 2;
+  border-bottom: 1px solid #344956;
+}
+#lookup input {
+  font-size: 15px;
+}
+#lookup label {
+  margin: 12px 0 6px;
+  color: #bed0db;
+}
+#results,
+#search-note {
+  top: calc(100% - 8px);
+  inset-inline: 18px;
+}
+#sheet {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#handle {
+  display: none;
+}
+#sheetBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 20px 20px;
+}
+#shortcuts {
+  margin: 0 0 16px;
+  gap: 6px;
+}
+#shortcuts button {
+  padding: 7px 10px;
+}
+summary {
+  cursor: pointer;
+  color: #9fe2ff;
+  font-weight: 600;
+  font-size: 15px;
+  padding: 9px 0;
+}
+#library .studyOpen button {
+  margin: 4px 0;
+}
+#coverage {
+  margin-top: 15px;
+  padding-top: 8px;
+  border-top: 1px solid #344956;
+}
+#coverage summary {
+  color: #f0f6fa;
+}
+#coverage p,
+#description {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 8px 0 0;
+}
+#legend {
+  display: grid;
+  gap: 3px;
+}
+#legend button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #203644;
+  border: 1px solid transparent;
+  text-align: left;
+}
+#legend button:hover {
+  border-color: #95e6ed;
+}
+#legend button::before {
+  content: "";
+  border-radius: 4px;
+  width: 12px;
+  height: 12px;
+  background: var(--area);
+  border: 1px solid #ffffff85;
+}
+#legend span {
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 13px;
+  color: #c6dae3;
+}
+#selection {
+  position: relative;
+}
+.position {
+  margin: 0 34px 12px 0;
+}
+#place {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+#reset {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 22px;
+}
+#cameraTools {
+  margin: 8px 0 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+#latest {
+  font-size: 13px;
+  padding: 7px;
+}
+#bearing {
+  padding: 0;
+  margin: 7px 0;
+}
+h2 {
+  font-size: 14px;
+  margin: 8px 0;
+}
+#models {
+  display: flex;
+  gap: 5px;
+}
+#models button {
+  padding: 8px 4px;
+  flex: 1;
+}
+#models button span {
+  display: block;
+  font-weight: 500;
+  font-size: 12px;
+  margin-top: 2px;
+}
+#models [aria-pressed="true"] {
+  background: #95e6ed;
+  color: #0e2939;
+  border-color: #95e6ed;
+}
+#compareRow {
+  margin-top: 12px;
+}
+#clear .flex {
+  gap: 5px;
+}
+#clear button {
+  flex: 1;
+}
+#go {
+  margin-top: 14px;
+}
+#map .cameraPin {
+  background: #152b3f;
+  color: white;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 1px 6px #10202c80;
+  padding: 4px;
+}
+#map .cameraPin:hover {
+  background: #007289;
+}
+#map {
+  min-height: 0;
+}
+#hint {
+  font-size: 13px;
+}
+@media (max-width: 830px) {
+  body {
+    padding: 0;
+  }
+  header {
+    padding: 9px 12px;
+    gap: 7px;
+  }
+  header div {
+    gap: 5px;
+    font-size: 15px;
+  }
+  header button,
+  header a {
+    font-size: 12px;
+    padding: 6px;
+  }
+  main {
+    border: 0;
+    border-radius: 0;
+    height: calc(100dvh - 50px);
+    min-height: 410px;
+    position: relative;
+    display: grid;
+    grid-template-rows: 58px minmax(0, 1fr) auto;
+    grid-template-columns: 100%;
+  }
+  #panel {
+    display: contents;
+  }
+  #panel h1,
+  #lookup label {
+    display: none;
+  }
+  #lookup {
+    grid-row: 1;
+    z-index: 1100;
+    padding: 5px 10px 9px;
+  }
+  #lookup input {
+    font-size: 16px;
+  }
+  #map {
+    grid-row: 2;
+    order: 0;
+    height: 100%;
+  }
+  #hint {
+    font-size: 11px;
+    bottom: 25px;
+    padding: 5px 10px;
+    max-width: 95%;
+    white-space: normal;
+    text-align: center;
+  }
+  #sheet {
+    grid-row: 3;
+    max-height: min(52dvh, calc(100dvh - 285px));
+    min-height: 41px;
+  }
+  #handle {
+    display: block;
+    touch-action: none;
+    background: #203948;
+    border: 0;
+    border-radius: 0;
+    color: #95e6ed;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 41px;
+    flex: none;
+    padding: 8px 12px;
+  }
+  #handle::before {
+    content: "⌄";
+    margin-right: 10px;
+  }
+  #handle[aria-expanded="false"]::before {
+    content: "⌃";
+  }
+  .collapsed #sheetBody {
+    display: none;
+  }
+  #sheetBody {
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  }
+  #shortcuts button {
+    padding: 6px 8px;
+  }
+  #coverage {
+    margin-top: 8px;
+  }
+  footer {
+    padding: 12px;
+  }
+  .leaflet-control-attribution {
+    font-size: 9px;
+  }
+}
+@media (max-width: 370px) {
+  header svg {
+    display: none;
+  }
+  header a {
+    font-size: 11px;
+  }
+  header {
+    gap: 2px;
+    padding-inline: 6px;
+  }
+}
+#map .coverageLabel {
+  background: #112738;
+  color: #fff;
+  border: none;
+  box-shadow: 0 2px 6px #09172140;
+  font: 600 12px system-ui;
+  padding: 4px 8px;
+  border-radius: 7px;
+  pointer-events: none;
+}
+#map .coverageLabel::before {
+  border-top-color: #112738;
+}
+#map .cameraPin[hidden] {
+  display: none;
+}
+#lookup button {
+  flex: none;
+}
+#map {
+  background: #aad3df;
+}
+#go {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 9px 0 7px #172631;
+}
+@media (max-width: 830px) {
+  header {
+    flex-wrap: nowrap;
+    gap: 5px;
+    height: 50px;
+  }
+  header div {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  header a {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  header #extent {
+    font-size: 12px;
+    padding: 6px;
+    white-space: nowrap;
+  }
+  #sheet {
+    max-height: min(58dvh, calc(100dvh - 285px));
+  }
+  #hint {
+    width: max-content;
+  }
+  #go {
+    bottom: 0;
+  }
+  #sheetBody {
+    padding-top: 8px;
+  }
+  #legend button {
+    padding: 7px;
+  }
+  #selection {
+    display: flow-root;
+  }
+  #forecast label {
+    margin: 7px 0 4px;
+  }
+  .position {
+    margin-bottom: 6px;
+  }
+  #bearing {
+    margin: 3px 0;
+  }
+  #selection select {
+    padding: 7px;
+  }
+}
+@media (max-width: 350px) {
+  header div {
+    font-size: 13px;
+  }
+  header a {
+    font-size: 11px;
+  }
+}

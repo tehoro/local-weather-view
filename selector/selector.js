@@ -1,144 +1,52 @@
 const hosted = document.body.hasAttribute("data-hosted");
 const $ = (id) => document.getElementById(id);
-const world = hosted && new URLSearchParams(location.search).get("global")==="1";
-let refreshGlobal, clockTools;
-const requested = +new URL(location.href).searchParams.get("nz");
-const nz = !world && hosted && [1, 5].includes(requested) ? requested : 0;
-const paired = hosted && !nz && new URLSearchParams(location.search).get("pair")==="1";
-const eu = hosted && !nz && !paired && new URLSearchParams(location.search).get("icon") === "eu";
-const modelKey = nz || (paired ? "pair" : eu ? "eu" : "");
-const sources = hosted ? import("./icon.js") : null;
-const iconData = !world && hosted && !nz ? sources.then(({iconRuns,pairedRuns})=>paired ? pairedRuns() : iconRuns(eu ? "eu" : "ch")) : null;
-const nzRoot = nz
-  ? import("./nz.js").then((m) => m.dataset()).then((d) => d.base + nz + "/")
-  : null;
 const inside = (lat, lon) =>
-  world ? Math.abs(lat)<=85 && Math.abs(lon)<=180 :
-  nz
-    ? lat >= -49 && lat <= -33 && lon >= 165 && lon <= 180
-    : eu ? lat >= 24 && lat <= 72 && lon >= -26 && lon <= 65
+  hosted
+    ? Math.abs(lat) <= 85 && Math.abs(lon) <= 180
     : lat >= 42 && lat <= 51 && lon >= -1 && lon <= 18;
-const sites =
-  nz === 1
-    ? [
-        ["Ōtaki", -40.756, 175.15, 95],
-        ["Wellington", -41.29, 174.78, 48],
-        ["Paraparaumu", -40.917, 175.006, 305],
-        ["Masterton", -40.95, 175.66, 285],
-      ]
-    : nz === 5
-      ? [
-          ["Aoraki · valley view", -43.735, 170.096, 12],
-          ["Auckland", -36.85, 174.764, 8],
-          ["Queenstown", -45.033, 168.66, 100],
-          ["Christchurch", -43.53, 172.63, 158],
-          ["Dunedin", -45.87416, 170.50362, 107],
-        ]
-      : [
-          ["Grindelwald", 46.624, 8.041, 208],
-          ["Zermatt", 46.0195, 7.7484, 235],
-          ["Chamonix", 45.92375, 6.86933, 180],
-        ];
-if (hosted) {
-  if (!nz) sites.push(["Paris · Trocadéro", 48.86255, 2.288, 135]);
-  document.querySelector('[data-site="3"]').hidden = false;
-}
-if (hosted) {
-  const nav = document.createElement("nav");
-  nav.className = "models";
-  nav.setAttribute("aria-label", "Forecast model");
-  for (const [km, label] of [
-    [0, "ICON-CH1"],
-    [1, "Cook Strait 1 km"],
-    [5, "NZ 5 km"],
-  ]) {
-    const item = document.createElement(km === nz && !eu && !paired ? "strong" : "a");
-    if (km !== nz || eu || paired) item.href = km ? "?nz=" + km : "./";
-    item.textContent = label;
-    nav.append(item);
-  }
-  sources.then(({roots})=>{
-    if (!roots.eu) return;
-    const item = document.createElement(eu ? "strong" : "a");
-    if (!eu) item.href = "?icon=eu";
-    item.textContent = "ICON-EU";
-    if (eu) item.setAttribute("aria-current","page");
-    nav.firstChild.after(item);
-    if (roots.ch) {
-      const link = document.createElement(paired ? "strong" : "a");
-      if (!paired) link.href="?pair=1";
-      link.textContent="Compare ICON models";
-      if (paired) link.setAttribute("aria-current","page");
-      item.after(link);
-    }
-  });
-  if(world) {
-    sites.splice(0,sites.length,
-      ["New York City",40.705,-74.013,25],["Geneva",46.2053,6.147,199],
-      ["Wellington",-41.284,174.782,250],["Auckland",-36.842,174.765,188],
-      ["London",51.5068,-.078,320],["Canary Wharf",51.506,-.034,110],
-      ["Singapore",1.2901,103.857,219],["Rome",41.890,12.493,305],
-      ["Harbour Bridge",-36.8357,174.760,298],["Sky Tower",-36.8413,174.7654,201],["Jet d’Eau",46.204,6.152,39],
-      ["Giza pyramids",29.9747,31.1445,281],["Great Sphinx",29.97572,31.13824,230],["Cairo",30.0444,31.2357,281]);
-    while ($("shortcuts").children.length < sites.length) {
-      const button=document.createElement("button");
-      button.dataset.site=String($("shortcuts").children.length);
-      $("shortcuts").append(button);
-    }
-    for(const b of document.querySelectorAll("[data-site]")) b.textContent=sites[b.dataset.site][0];
-    const first=document.createElement("a");
-    first.href="./";first.textContent=nav.firstChild.textContent;nav.firstChild.replaceWith(first);
-  }
-  const globalLink=document.createElement(world?"strong":"a");
-  globalLink.textContent="Global";
-  if(!world) globalLink.href="?global=1";
-  nav.append(globalLink);
-  nav.querySelector("strong")?.setAttribute("aria-current","page");
-  document.querySelector("h1").before(nav);
-  if (paired) {
-    document.querySelector("h1").textContent="Compare ICON models";
-    document.querySelector("h1+p").textContent="Choose a viewpoint inside ICON-CH1 coverage. Switch between 1 km and 6.5 km during flight.";
-    document.querySelector("footer").prepend("Modified DWD ICON-EU · ");
-  }
-  if (eu) {
-    $("extent").textContent = "ICON-EU coverage ↗";
-    document.querySelector("section > small:last-child").textContent = "DWD ICON-EU · 6.5 km · Hourly forecasts. Rain and snow rates are for the surface only.";
-    document.querySelector("footer").textContent = "Modified DWD ICON-EU · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames and geo.admin.ch";
-  }
-}
-if (nz === 5) {
-  const button = document.createElement("button");
-  button.dataset.site = "4";
-  $("shortcuts").append(button);
-}
-if (nz) {
-  document.querySelector("h1+p").textContent =
-    "Click inside the outline or search for a place. LINZ aerial imagery loads automatically where available.";
-  $("extent").textContent = "WRF coverage ↗";
-  $("query").placeholder = nz === 1 ? "Ōtaki or −40.756, 175.15" : "Queenstown";
-  document.querySelector('label[for="step"]').textContent =
-    "Forecast · New Zealand time";
-  document.querySelector("section > small:last-child").textContent =
-    "WRF · up to 54 hours · 20-minute steps · WebGPU required. Terrain and forecast load on demand.";
-  document.querySelector("footer").innerHTML =
-    "WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames";
-  for (const b of document.querySelectorAll("[data-site]"))
-    b.textContent = sites[b.dataset.site][0];
-}
+const sites = [
+  ["Grindelwald", 46.624, 8.041, 208],
+  ["Zermatt", 46.0195, 7.7484, 235],
+  ["Chamonix", 45.92375, 6.86933, 180],
+];
+if (hosted)
+  sites.push(
+    ["Paris · Trocadéro", 48.86255, 2.288, 135],
+    ["Ōtaki", -40.756, 175.15, 95],
+    ["Wellington", -41.29, 174.78, 48],
+    ["Paraparaumu", -40.917, 175.006, 305],
+    ["Masterton", -40.95, 175.66, 285],
+    ["Aoraki · valley view", -43.735, 170.096, 12],
+    ["Auckland", -36.85, 174.764, 8],
+    ["Queenstown", -45.033, 168.66, 100],
+    ["Christchurch", -43.53, 172.63, 158],
+    ["Dunedin", -45.87416, 170.50362, 107],
+    ["New York City", 40.705, -74.013, 25],
+    ["Geneva", 46.2053, 6.147, 199],
+    ["London", 51.5068, -0.078, 320],
+    ["Canary Wharf", 51.506, -0.034, 110],
+    ["Singapore", 1.2901, 103.857, 219],
+    ["Rome", 41.89, 12.493, 305],
+    ["Harbour Bridge", -36.8357, 174.76, 298],
+    ["Sky Tower", -36.8413, 174.7654, 201],
+    ["Jet d’Eau", 46.204, 6.152, 39],
+    ["Giza pyramids", 29.9747, 31.1445, 281],
+    ["Great Sphinx", 29.97572, 31.13824, 230],
+    ["Cairo", 30.0444, 31.2357, 281],
+  );
 const map = L.map("map", {
-  worldCopyJump:world,
-  minZoom: world ? 1 : eu ? 2 : 5,
+  worldCopyJump: hosted,
+  zoomSnap: hosted ? 0.01 : 1,
+  minZoom: hosted ? 0 : 5,
   maxZoom: 17,
-  maxBounds: world ? undefined : nz
-    ? [
-        [-51, 161],
-        [-30, 185],
-      ]
-    : eu ? [[15,-40],[80,80]] : [
+  maxBounds: hosted
+    ? undefined
+    : [
         [36, -10],
         [57, 27],
       ],
 });
+if (hosted) map.setView([18, 68], 2);
 const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution:
     '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -165,9 +73,9 @@ let pin,
   area,
   runs = [],
   loading = false;
-const saved = JSON.parse(
-  sessionStorage.getItem("viewpoint" + (world ? "global" : modelKey)) || "null",
-);
+const saved =
+  !hosted && JSON.parse(sessionStorage.getItem("viewpoint") || "null");
+let explorer, earlyChoice;
 async function api(path, init) {
   const r = await fetch(path, init);
   if (!r.headers.get("content-type")?.includes("application/json"))
@@ -188,20 +96,31 @@ function aim(flag) {
       : "Click to place · Drag cone to aim";
 }
 function draw() {
+  if (!pin || (hosted && !map.hasLayer(dot))) return;
   const br = +$("bearing").value,
     angle = (br * Math.PI) / 180;
   $("angle").textContent =
     br +
     "° " +
-    "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ")[Math.round(br / 22.5) % 16];
+    "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ")[
+      Math.round(br / 22.5) % 16
+    ];
   // Keep a usable grab area even at country and world zoom.
   const centre = map.latLngToLayerPoint(pin);
-  const metresPerPixel = map.distance(pin, map.layerPointToLatLng(centre.add([100, 0]))) / 100;
-  const radius = Math.max(56, Math.min(map.getSize().x * .22, 8000 / metresPerPixel));
+  const metresPerPixel =
+    map.distance(pin, map.layerPointToLatLng(centre.add([100, 0]))) / 100;
+  const radius = Math.max(
+    56,
+    Math.min(map.getSize().x * 0.22, 8000 / metresPerPixel),
+  );
   const arc = [pin];
   for (let i = -33; i <= 33; i += 3) {
     const a = angle + (i * Math.PI) / 180;
-    arc.push(map.layerPointToLatLng(centre.add([radius * Math.sin(a), -radius * Math.cos(a)])));
+    arc.push(
+      map.layerPointToLatLng(
+        centre.add([radius * Math.sin(a), -radius * Math.cos(a)]),
+      ),
+    );
   }
   cone.setLatLngs(arc);
   dot.bringToFront();
@@ -222,71 +141,45 @@ function closeSuggestions() {
   list.replaceChildren();
   list.hidden = note.hidden = true;
 }
-let webcam;
-if (hosted && !world && !nz && !eu && !paired) {
-  $("shortcuts").insertAdjacentHTML("afterend",
-    '<label for="webcam">Swiss webcam viewpoints</label><select id="webcam"><option value="">Choose a camera…</option></select>');
-  const catalog = import("./webcam.js");
-  catalog.then(({cameras})=>{
-    for (const camera of cameras) $("webcam").add(new Option(camera.title,camera.id));
-  });
-  $("webcam").onchange = async () => {
-    if (!$("webcam").value) return clearCamera();
-    const module = await catalog;
-    if (!$("webcam").value) return;
-    const c = module.cameras.find(item=>item.id===$("webcam").value);
-    choose(c.title,c.lat,c.lon,c.bearing);
-    webcam = c;
-    const link = module.cameraLink(c, () => time($("run").value, +$("step").value));
-    link.id = "officialWebcam";
-    $("webcam").after(link);
-    $("webcam").value = c.id;
-    $("bearing").step = "0.1";
-    $("bearing").value = c.bearing;
-    $("coords").textContent += " · " + (c.estimated ? "≈" : "") + c.msl + " m MSL";
-    draw();
-  };
-}
-function clearCamera() {
-  if (!$("webcam")) return;
-  $("officialWebcam")?.remove();
-  webcam = null;
-  $("webcam").value = "";
-  $("bearing").step = "1";
-  $("coords").textContent = $("coords").textContent.split(" · ")[0];
-  draw();
-}
-function choose(name, lat, lon, br, zoom = true) {
+function choose(name, lat, lon, br, zoom = true, options = {}) {
   closeSuggestions();
   if (!inside(lat, lon))
-    return message(world ? "Choose a point between 85°S and 85°N." : "Outside model coverage. See the coverage outline.");
-  if ($("webcam")?.value) clearCamera();
-  pin = L.latLng(+lat.toFixed(5), +lon.toFixed(5));
+    return searchError(
+      hosted
+        ? "Choose a latitude from −85 to 85 and longitude from −180 to 180."
+        : "Outside model coverage. See the coverage outline.",
+    );
+  pin = options.camera
+    ? L.latLng(lat, lon)
+    : L.latLng(+lat.toFixed(5), +lon.toFixed(5));
+  $("bearing").step = options.camera ? "0.1" : "1";
   if (br !== undefined) $("bearing").value = br;
   $("place").textContent = name;
-  refreshGlobal?.();
-  if (clockTools && runs.length) {
-    const selected = $("step").value;
-    hours();
-    $("step").value = selected;
-  }
   $("coords").textContent = pin.lat.toFixed(5) + ", " + pin.lng.toFixed(5);
   $("query").value = "";
-  dot.setLatLng(pin);
+  if (hosted) queryBox.blur();
+  if (!loading) message("");
+  if (hosted && !explorer) earlyChoice = [pin, options];
+  explorer?.select(pin, options);
+  dot.setLatLng(pin).addTo(map);
   if (zoom) map.setView(pin, 11, { animate: false });
+  else if (hosted && matchMedia("(max-width: 830px)").matches) map.panTo(pin, {animate:false});
   aim(false);
   draw();
-  if (!loading) message("");
 }
-if (saved) {
-  choose(saved.name, saved.lat, saved.lon, saved.bearing);
-} else { choose(...sites[0]); if(world) map.fitWorld(); }
+if (!hosted) {
+  if (saved) choose(saved.name, saved.lat, saved.lon, saved.bearing);
+  else choose(...sites[0]);
+} else dot.remove();
 // Keep the grab offset so picking up either edge doesn't snap the cone.
 const wedge = cone.getElement();
-let grab, suppressClick = false;
+let grab,
+  suppressClick = false;
 function pointerBearing(e) {
   const d = map.mouseEventToLayerPoint(e).subtract(map.latLngToLayerPoint(pin));
-  return Math.hypot(d.x,d.y) < 10 ? null : Math.atan2(d.x,-d.y) * 180 / Math.PI;
+  return Math.hypot(d.x, d.y) < 10
+    ? null
+    : (Math.atan2(d.x, -d.y) * 180) / Math.PI;
 }
 function releaseCone() {
   if (!grab) return;
@@ -296,26 +189,38 @@ function releaseCone() {
   if (wedge.hasPointerCapture(grab.id)) wedge.releasePointerCapture(grab.id);
   grab = null;
 }
-$("map").addEventListener("pointerdown", e => {
-  suppressClick = false;
-  if (grab) { releaseCone(); return; }
-  if (e.target !== wedge || !e.isPrimary || e.button !== 0 || aiming) return;
-  const start = pointerBearing(e);
-  if (start === null) return;
-  grab = {id:e.pointerId, x:e.clientX, y:e.clientY, offset:+$("bearing").value-start};
-  function engage() {
-    grab.restorePan = map.dragging.enabled();
-    map.dragging.disable();
-    wedge.setPointerCapture(grab.id);
-    wedge.classList.add("turning");
-    grab.active = true;
-  }
-  if (e.pointerType === "touch") grab.timer = setTimeout(engage, 280);
-  else engage();
-}, true);
-window.addEventListener("pointermove", e => {
+$("map").addEventListener(
+  "pointerdown",
+  (e) => {
+    suppressClick = false;
+    if (grab) {
+      releaseCone();
+      return;
+    }
+    if (e.target !== wedge || !e.isPrimary || e.button !== 0 || aiming) return;
+    const start = pointerBearing(e);
+    if (start === null) return;
+    grab = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      offset: +$("bearing").value - start,
+    };
+    function engage() {
+      grab.restorePan = map.dragging.enabled();
+      map.dragging.disable();
+      wedge.setPointerCapture(grab.id);
+      wedge.classList.add("turning");
+      grab.active = true;
+    }
+    if (e.pointerType === "touch") grab.timer = setTimeout(engage, 280);
+    else engage();
+  },
+  true,
+);
+window.addEventListener("pointermove", (e) => {
   if (grab?.id !== e.pointerId) return;
-  const distance = Math.hypot(e.clientX-grab.x, e.clientY-grab.y);
+  const distance = Math.hypot(e.clientX - grab.x, e.clientY - grab.y);
   if (!grab.active) {
     if (distance > 4) releaseCone(); // an ordinary one-finger pan
     return;
@@ -327,28 +232,40 @@ window.addEventListener("pointermove", e => {
   $("bearing").value = (Math.round(angle + grab.offset) + 360) % 360;
   draw();
 });
-for (const type of ["pointerup","pointercancel","lostpointercapture"])
-  window.addEventListener(type, e => {
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+  window.addEventListener(type, (e) => {
     if (grab?.id === e.pointerId) releaseCone();
   });
 window.addEventListener("blur", releaseCone);
-wedge.addEventListener("contextmenu", e => e.preventDefault());
-$("map").addEventListener("click", e => {
-  if (suppressClick) {
-    e.stopImmediatePropagation();
-    suppressClick = false;
-  }
-}, true);
+wedge.addEventListener("contextmenu", (e) => e.preventDefault());
+$("map").addEventListener(
+  "click",
+  (e) => {
+    if (suppressClick) {
+      e.stopImmediatePropagation();
+      suppressClick = false;
+    }
+  },
+  true,
+);
 map.on("zoomend resize", draw);
 $("bearing").oninput = draw;
 $("aim").onclick = () => aim(!aiming);
 map.on("click", ({ latlng: t }) => {
-  if (world) t=t.wrap();
-  if (!aiming) return choose("Map point", t.lat, t.lng, undefined, false);
+  if (hosted) t = t.wrap();
+  if (!aiming)
+    return choose(
+      "Map point",
+      t.lat,
+      t.lng,
+      undefined,
+      hosted && map.getZoom() < 8,
+    );
   $("bearing").value =
     (Math.round(
       (Math.atan2(
-        (t.lng - pin.lng) * Math.cos((pin.lat * Math.PI) / 180),
+        (((t.lng - pin.lng + 540) % 360) - 180) *
+          Math.cos((pin.lat * Math.PI) / 180),
         t.lat - pin.lat,
       ) *
         180) /
@@ -359,47 +276,26 @@ map.on("click", ({ latlng: t }) => {
   aim(false);
   draw();
 });
-$("extent").onclick = () => world ? map.fitWorld() :
-  map.fitBounds(
-    area?.getBounds() || [
-      [42, -1],
-      [51, 18],
-    ],
-  );
-async function outline() {
-  if (eu) return api((await iconData)[0].base + "area.json");
-  if (!nz) return api("area.json");
-  const base = await nzRoot;
-  const { nx, ny } = await api(base + "manifest.json");
-  const response = await fetch(base + "grid.bin");
-  const data = new Float32Array(
-    await new Response(
-      response.body.pipeThrough(new DecompressionStream("gzip")),
-    ).arrayBuffer(),
-  );
-  const pt = (x, y) => [
-    data[x + y * nx],
-    (data[nx * ny + x + y * nx] + 360) % 360,
-  ];
-  const xs = Array.from({ length: nx }, (_, x) => x),
-    ys = Array.from({ length: ny }, (_, y) => y);
-  return [
-    ...xs.map((x) => pt(x, 0)),
-    ...ys.map((y) => pt(nx - 1, y)),
-    ...xs.reverse().map((x) => pt(x, ny - 1)),
-    ...ys.reverse().map((y) => pt(0, y)),
-  ];
+if (!hosted) {
+  $("extent").onclick = () =>
+    map.fitBounds(
+      area?.getBounds() || [
+        [42, -1],
+        [51, 18],
+      ],
+    );
+  api("area.json")
+    .then((a) => {
+      area = L.polygon(a, {
+        interactive: false,
+        fill: false,
+        color: "#125671",
+        weight: 3,
+        dashArray: "6 5",
+      }).addTo(map);
+    })
+    .catch(() => message("Coverage outline unavailable."));
 }
-if(!world) outline().then((a) => {
-  area = L.polygon(a, {
-    interactive: false,
-    fill: false,
-    color: "#125671",
-    weight: 3,
-    dashArray: "6 5",
-  }).addTo(map);
-  if (eu && !saved) map.fitBounds(area.getBounds());
-}).catch(()=>message("Coverage outline unavailable."));
 for (const b of document.querySelectorAll("[data-site]"))
   b.onclick = () => choose(...sites[b.dataset.site]);
 function highlight(index) {
@@ -433,6 +329,7 @@ if (hosted) {
     const z = map.getZoom(),
       bounds = map.getBounds(),
       size = map.getSize();
+    if (z < 8) return;
     const boxes = [];
     const gap = z < 9 ? 65 : z < 12 ? 36 : 16;
     for (const [name, lat, lon] of peaks) {
@@ -464,7 +361,10 @@ if (hosted) {
       }).addTo(labels);
     }
   }
-  api(nz ? "peaks-nz.json" : "peaks-eu.json")
+  Promise.all(
+    ["peaks-nz.json", "peaks-eu.json"].map((url) => api(url).catch(() => [])),
+  )
+    .then((parts) => parts.flat())
     .then((rows) => {
       peaks = rows.map(([name, y, x]) => [
         name,
@@ -504,6 +404,10 @@ function offer(row) {
   list.hidden = false;
   queryBox.setAttribute("aria-expanded", "true");
 }
+function searchError(text) {
+  note.textContent = text;
+  note.hidden = false;
+}
 function searchPlaces(submit = false) {
   closeSuggestions();
   const q = queryBox.value.trim();
@@ -514,22 +418,18 @@ function searchPlaces(submit = false) {
   }
   if (q.length < 2 || /^[\d.,+\s-]+$/.test(q)) {
     if (submit)
-      message("Enter at least two letters or a latitude and longitude.");
+      searchError("Enter at least two letters or a latitude and longitude.");
     return;
   }
   const prefix = fold(q);
   const presets = sites.filter((row) => fold(row[0]).startsWith(prefix));
-  const summitFirst = nz === 5 && presets.includes(sites[0]);
+  const summitFirst = hosted && prefix === "aoraki";
   if (!summitFirst) for (const row of presets) offer(row);
   const key = peakKey(q);
   if (key.length >= 3) {
     let n = 0;
     for (const [name, y, x, search] of peaks) {
-      if (
-        !search.includes(key) ||
-        (nz === 1 && area && !area.getBounds().contains([y, x]))
-      )
-        continue;
+      if (!search.includes(key)) continue;
       offer(["▲ " + name, y, x]);
       if (++n === 3) break;
     }
@@ -600,152 +500,110 @@ function time(run, k = 0) {
     +run.slice(4, 6) - 1,
     +run.slice(6, 8),
     +run.slice(8),
-    k * (runs.find(r=>r.run===run)?.minutes || 60),
+    k * (runs.find((r) => r.run === run)?.minutes || 60),
   );
 }
-function hourLabel() {
-  if (clockTools) return clockTools.localClock(clockTools.zone(pin.lat, pin.lng)).option;
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit",
-    timeZone:"Europe/Zurich", timeZoneName:"short",
-  }).format;
-}
 function hours() {
-  const format = hourLabel();
+  const format = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Zurich",
+    timeZoneName: "short",
+  }).format;
   const r = runs.find((r) => r.run === $("run").value);
-  if (hosted && !nz && !eu && !paired) {
-    document.querySelector("section > small:last-child").textContent =
-      r.run === "2026121300" ? "Archived forecast for 13 December 2026, 06:00–20:00 CET. Requires WebGPU." : "Requires WebGPU.";
-  }
   $("step").replaceChildren();
-  for (const k of r.steps)
-    $("step").add(new Option(format(time(r.run, k)), k));
+  for (const k of r.steps) $("step").add(new Option(format(time(r.run, k)), k));
   const day = new Date(time(r.run));
   day.setUTCHours(10);
-  const target = hosted
-    ? paired && r.preview ? time(r.run, r.steps[0]) : nz || r.run !== "2026121300"
-      ? Math.min(Date.now(), time(r.run, r.steps.at(-1)))
-      : time(r.run, 8)
-    : Math.max(Date.now(), day.getTime());
+  const target = Math.max(Date.now(), day.getTime());
   $("step").value = r.steps.find((k) => time(r.run, k) >= target) ?? r.steps[0];
   if (saved?.run === r.run) {
-    const step=Math.floor(saved.step*(saved.spacing || (nz===1?20:60))/(r.minutes || 60));
-    if(r.steps.includes(step)) $("step").value=step;
-  }
-}
-$("run").onchange = hours;
-async function refresh() {
-  try {
-    if (hosted) {
-      clockTools = await import("./global.js");
-      document.querySelector('label[for="step"]').textContent = "Forecast · Local time at viewpoint";
-    }
-    runs = hosted
-      ? nz ? [await api((await nzRoot) + "manifest.json")] : await iconData
-      : await api("/runs");
-    if (!runs.length) throw Error("No complete run found. Reload to retry.");
-    $("run").replaceChildren();
-    runs.forEach(({ run }, i) =>
-      $("run").add(
-        new Option(
-          new Date(time(run)).toISOString().slice(0, 13).replace("T", " ") +
-            ":00" +
-            (paired && runs[i].preview ? " · preview" : hosted && !nz && !eu && run === "2026121300" ? " · demo archive" : i ? "" : " · latest"),
-          run,
-        ),
-      ),
+    const step = Math.floor(
+      (saved.step * (saved.spacing || 60)) / (r.minutes || 60),
     );
-    if (hosted && !nz) {
-      const requested = new URLSearchParams(location.search).get("cycle");
-      if (runs.some(m=>m.run===requested)) $("run").value=requested;
-      if (paired) {
-        document.querySelector("section > small:last-child").textContent = runs[0].preview
-          ? "Preview while the full runs load. Reopen this map later for the full comparison."
-          : "Only shared forecast hours are shown. Times are local to the viewpoint.";
-      }
-    }
-    hours();
-    $("go").disabled = false;
-  } catch (e) {
-    message(e.message);
-    $("run").replaceChildren(new Option("Unavailable"));
+    if (r.steps.includes(step)) $("step").value = step;
   }
 }
-if(world) {
-  const build=new URL(document.querySelector('script[src*="selector"]').src).searchParams.get("v");
-  import("./global.js").then(({picker})=>{
-    refreshGlobal=picker(()=>({lat:pin.lat,lon:pin.lng,bearing:+$("bearing").value,name:$("place").textContent}),saved,build);
-  }).catch(e=>message(e.message));
-} else refresh();
-if(!world) $("go").onclick = async () => {
-  if (loading) return;
-  const p = {
-    lat: pin.lat,
-    lon: pin.lng,
-    bearing: +$("bearing").value,
-    name: $("place").textContent,
-    fine: true,
-    run: $("run").value,
-    step: +$("step").value,
-    spacing:runs.find(r=>r.run===$("run").value)?.minutes || 60,
+if (hosted) {
+  import("./explore.js")
+    .then(({ init }) => {
+      explorer = init({
+        map,
+        choose,
+        sites,
+        api,
+        message,
+        draw,
+        dot,
+        cone,
+        aim,
+      });
+      explorer.start(earlyChoice);
+    })
+    .catch((e) => message(e.message));
+} else {
+  $("run").onchange = hours;
+  api("/runs")
+    .then((data) => {
+      runs = data;
+      if (!runs.length) throw Error("No complete run found. Reload to retry.");
+      $("run").replaceChildren(
+        ...runs.map(
+          ({ run }, i) =>
+            new Option(
+              new Date(time(run)).toISOString().slice(0, 13).replace("T", " ") +
+                ":00" +
+                (i ? "" : " · latest"),
+              run,
+            ),
+        ),
+      );
+      hours();
+      $("go").disabled = false;
+    })
+    .catch((e) => message(e.message));
+  $("go").onclick = async () => {
+    if (loading) return;
+    const p = {
+      lat: pin.lat,
+      lon: pin.lng,
+      bearing: +$("bearing").value,
+      name: $("place").textContent,
+      fine: true,
+      run: $("run").value,
+      step: +$("step").value,
+      spacing: runs.find((r) => r.run === $("run").value)?.minutes || 60,
+    };
+    sessionStorage.setItem("viewpoint", JSON.stringify(p));
+    loading = true;
+    $("go").disabled = true;
+    $("go").textContent = "Preparing view…";
+    message("Checking coverage…");
+    try {
+      let job = await api("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(p),
+      });
+      const key = job.key;
+      while (job.state === "loading") {
+        message(job.message + "…");
+        await new Promise((r) => setTimeout(r, 900));
+        job = await api("/status/" + key);
+      }
+      if (job.state !== "ready") throw Error(job.message);
+      location.href = "/v/" + key + "/";
+    } catch (e) {
+      message(e.message);
+      loading = false;
+      $("go").disabled = false;
+      $("go").textContent = "Retry →";
+    }
   };
-  sessionStorage.setItem("viewpoint" + (world ? "global" : modelKey), JSON.stringify(p));
-  if (hosted) {
-    const url = new URL("view.html", location.href);
-    url.search = new URLSearchParams({
-      ...(nz ? { nz, cycle: p.run, spacing:p.spacing } : {cycle:p.run, ...(eu ? {icon:"eu"} : {}), ...(paired ? {pair:1, ...(runs.find(r=>r.run===p.run)?.preview ? {preview:1} : {})} : {})}),
-      lat: p.lat,
-      lon: p.lon,
-      axis: p.bearing,
-      step: p.step,
-      name: p.name,
-    });
-    if (webcam) {
-      url.searchParams.set("webcam",webcam.id);
-      // Keep full precision even though map pins round to five decimals.
-      url.searchParams.set("lat",webcam.lat);
-      url.searchParams.set("lon",webcam.lon);
-    }
-    if (nz === 5 && pin.lat === -45.87416 && pin.lng === 170.50362) {
-      url.searchParams.set("pitch", "-10");
-    }
-    if (pin.lat === 48.86255 && pin.lng === 2.288) {
-      url.searchParams.set("pitch", "8");
-      url.searchParams.set("fov", "72");
-    }
-    // A new map release should also open a fresh viewer document.
-    const build = new URL(
-      document.querySelector('script[src*="selector"]').src,
-    ).searchParams.get("v");
-    if (build) url.searchParams.set("v", build);
-    location.href = url;
-    return;
-  }
-  loading = true;
-  $("go").disabled = true;
-  $("go").textContent = "Preparing view…";
-  message("Checking coverage…");
-  try {
-    let job = await api("/build", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(p),
-    });
-    const key = job.key;
-    while (job.state === "loading") {
-      message(job.message + "…");
-      await new Promise((r) => setTimeout(r, 900));
-      job = await api("/status/" + key);
-    }
-    if (job.state !== "ready") throw Error(job.message);
-    location.href = "/v/" + key + "/";
-  } catch (e) {
-    message(e.message);
-    loading = false;
-    $("go").disabled = false;
-    $("go").textContent = "Retry →";
-  }
-};
+}
 window.onpageshow = (e) => {
   if (e.persisted) location.reload();
 };
@@ -764,19 +622,17 @@ async function publicSearch(q, signal) {
         c.longitude,
       ]),
     ),
-    nz || world
-      ? Promise.resolve([])
-      : api(
-          "https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=8&origins=zipcode,gazetteer,gg25&searchText=" +
-            query,
-          { signal },
-        ).then((x) =>
-          (x.results || []).map(({ attrs: c }) => [
-            c.label.replace(/<[^>]+>/g, ""),
-            c.lat,
-            c.lon,
-          ]),
-        ),
+    api(
+      "https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=8&origins=zipcode,gazetteer,gg25&searchText=" +
+        query,
+      { signal },
+    ).then((x) =>
+      (x.results || []).map(({ attrs: c }) => [
+        c.label.replace(/<[^>]+>/g, ""),
+        c.lat,
+        c.lon,
+      ]),
+    ),
   ]);
   if (results.every((r) => r.status === "rejected"))
     throw Error("Search unavailable. Enter coordinates or use the map.");

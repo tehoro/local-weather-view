@@ -20,6 +20,7 @@ export async function dataset(requested) {
   return {
     cycle,
     latest: run,
+    previous,
     base:
       root +
       cycle +

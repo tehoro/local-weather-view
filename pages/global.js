@@ -39,39 +39,35 @@ export function sunrise(start,lat,lon) {
   return null;
 }
 
-export function picker(pin,saved,build) {
+export function picker(pin,build,target) {
   const $=id=>document.getElementById(id);
   const start=startMinute();
   let offset, dawn;
-  $("extent").textContent="World map";
-  $("query").placeholder="New York or 40.71, -74.01";
-  document.querySelector("h1+p").textContent="Pick a launch point to explore the terrain and watch the sun and shadows move.";
-  document.querySelector("section > small:last-child").textContent="36 hours from now · Clear sky · IFS snow and sea ice · WebGPU required";
-  document.querySelector("footer").textContent="Terrain © Mapterhorn · Place search by Open-Meteo / GeoNames";
-  $("run").hidden=true;
-  document.querySelector('[for="run"]').style.display='none';
-  const label=document.querySelector('[for="step"]');
-  label.textContent="Time at viewpoint";
+  const label=document.createElement("label");
+  label.htmlFor="clearTime";
+  const steps=document.createElement("select");
+  steps.id="clearTime";
+  $("clear").replaceChildren(label,steps);
   const range=document.createElement("input");
   range.type="range"; range.min=0; range.max=duration; range.step=1;
   range.style.width="100%";
   range.setAttribute("aria-label","Time at viewpoint to the minute");
   const buttons=document.createElement("div");
   buttons.className="flex";
-  $("step").after(range,buttons);
+  steps.after(range,buttons);
   let optionLabel, timeZone;
   function select(minutes) {
     offset=minutes;
     range.value=offset;
     const time=optionLabel(start+offset*60000);
     range.setAttribute("aria-valuetext",time);
-    if($("step").lastElementChild?.dataset.custom) $("step").lastElementChild.remove();
+    if(steps.lastElementChild?.dataset.custom) steps.lastElementChild.remove();
     if(minutes%60) {
       const option=new Option(time,minutes);
       option.dataset.custom="1";
-      $("step").add(option);
+      steps.add(option);
     }
-    $("step").value=minutes;
+    steps.value=minutes;
   }
   for(const [text,at] of [["Now",()=>0],["Sunrise",()=>dawn],["Midday",()=>midday(start,timeZone)]]) {
     const button=document.createElement("button");
@@ -82,15 +78,16 @@ export function picker(pin,saved,build) {
     const p=pin();
     timeZone=zone(p.lat,p.lon);
     optionLabel=localClock(timeZone).option;
-    $("step").replaceChildren();
-    for(let i=0;i<=duration;i+=60) $("step").add(new Option(optionLabel(start+i*60000),i));
+    steps.replaceChildren();
+    for(let i=0;i<=duration;i+=60) steps.add(new Option(optionLabel(start+i*60000),i));
     dawn=sunrise(start,p.lat,p.lon);
     buttons.children[1].disabled=dawn===null;
     label.textContent=dawn===null?"Local time · No sunrise in these 36 hours":"Time at viewpoint";
-    select(dawn ?? midday(start,timeZone));
+    const requested = Math.round((target-start)/60000);
+    select(requested>=0 && requested<=duration ? requested : dawn ?? midday(start,timeZone));
   }
   refresh();
-  $("step").onchange=()=>select(+$("step").value);
+  steps.onchange=()=>select(+steps.value);
   range.oninput=()=>select(+range.value);
   $("go").disabled=false;
   $("go").textContent="Open drone view →";
@@ -98,13 +95,14 @@ export function picker(pin,saved,build) {
     const p=pin(), step=Math.floor(offset/60), minute=offset%60;
     sessionStorage.setItem("viewpointglobal",JSON.stringify({...p,step,minute}));
     const q=new URLSearchParams({global:1,start,step,minute,lat:p.lat,lon:p.lon,name:p.name,axis:p.bearing,height:30,pitch:-3,photo:1});
+    if(p.webcam){q.set("webcam",p.webcam);q.delete("height");q.delete("pitch");}
     if(+p.lat===-36.8413 && +p.lon===174.7654){ q.set("pitch","-2"); }
     if(+p.lat===29.9747 && +p.lon===31.1445){ q.set("pitch","-6"); q.set("fov","75"); }
     if(+p.lat===29.97572 && +p.lon===31.13824){ q.set("pitch","-16"); q.set("fov","75"); }
     if(build)q.set("v",build);
     location.href="view.html?"+q;
   };
-  return refresh;
+  return () => start + offset*60000;
 }
 
 export async function launch(url,adapter,status,terrain,streamTerrain,solar,study) {
@@ -148,10 +146,15 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
   const iso=step=>new Date(start+step*3600000).toISOString();
   const light=(step,east=0,north=0)=>solar(new Date(start+step*3600000),p.lat+north/111160,
     p.lon+east/(111320*Math.cos(p.lat*Math.PI/180)),a,b);
+  const cam=q.has("webcam") ? await import("./webcam.js") : null;
+  const camera=cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
+  const webcam=camera ? {camera,time:start+p.step*3600000+(+q.get("minute")||0)*60000} : null;
+  if(camera)$("titleBlock").append(cam.cameraLink(camera,()=>webcam.time));
   globalThis.localPack={
+    webcam,
     id:"pages",global:true,cover,light,request:p,place:p.name,target:"Initial view",lat:p.lat,lon:p.lon,
     model:"global",minutes:60,km:0,zone:zone(p.lat,p.lon),run:iso(0),times:[iso(p.step)],defaultHour:0,
-    steps:Array.from({length:37},(_,i)=>i),bearing:p.bearing,pitch:-3,fov:66,
+    steps:Array.from({length:37},(_,i)=>i),bearing:p.bearing,pitch:camera?.pitch??-3,fov:camera?cam.openingFov(camera,innerWidth/innerHeight):66,
     base:land.base,eye:land.base+4,modelHeights:[],patch:land.patch,
     streamTerrain:(publish,unavailable)=>streamTerrain({...p,detail},publish,unavailable),preparedTerrain:!!land.preset,
   };

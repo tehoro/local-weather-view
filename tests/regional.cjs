@@ -19,7 +19,7 @@ const assert = require("node:assert/strict");
     for (const model of process.argv.slice(3)) {
       const eu = model === "eu",
         demo = model === "demo";
-      await p.goto(base + (eu ? "?icon=eu" : demo ? "?cycle=2026121300" : ""), {
+      await p.goto(base + (eu ? "?icon=eu" : demo ? "?cycle=2026121300" : "?icon=ch"), {
         waitUntil: "domcontentloaded",
       });
       await p.waitForSelector("#go:enabled");

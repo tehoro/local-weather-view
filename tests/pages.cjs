@@ -33,7 +33,7 @@ const assert = require("node:assert/strict");
         await p.locator("#angle").innerText(),
       );
     }
-    await p.goto(base);
+    await p.goto(base+"?cycle=2026121300");
     await p.waitForSelector("#go:enabled");
     await p.selectOption("#step", "16");
     await p.click("#go");
@@ -56,7 +56,10 @@ const assert = require("node:assert/strict");
     await p.waitForURL((u) => u.searchParams.get("step") === "15");
     await ready();
     await p.click("#back");
+    await p.click("#reset");
     await p.click('[data-site="1"]');
+    await p.waitForSelector("#go:enabled");
+    await p.selectOption("#run","2026121300");
     await p.selectOption("#step", "8");
     await p.click("#go");
     await p.waitForURL("**/view.html?**");

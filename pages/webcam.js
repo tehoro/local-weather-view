@@ -79,17 +79,33 @@ export function closestImage(items, target) {
   return best;
 }
 
+// Look up metadata only. Imagery remains on the official site.
+async function listing(camera,date) {
+  const [year, month, day] = date.split("-");
+  const url = new URL("archive_sliderfeed.json", camera.site);
+  url.search = new URLSearchParams({range:"d", year, month:+month, day:+day});
+  const response = await fetch(url, {credentials:"omit", cache:"no-store", signal:AbortSignal.timeout(8000)});
+  if (!response.ok) throw Error("Archive unavailable");
+  return (await response.json()).slider_feed;
+}
+
+export async function latestImageTime(camera,now=Date.now()) {
+  for (const offset of [0,86400000]) {
+    const items = await listing(camera,swiss.format(now-offset).slice(0,10));
+    for (const item of items.sort((a,b)=>b.datetime-a.datetime)) {
+      for (const hours of [1,2]) {
+        const target=item.datetime*1000-hours*3600000;
+        if (target<=now && closestImage([item],target)?.t===target) return target;
+      }
+    }
+  }
+  throw Error("No recent webcam image available.");
+}
+
 async function lookup(camera, target) {
   if (!Number.isFinite(target) || target > Date.now()) return;
   const days = new Set([-limit, limit].map(offset => swiss.format(target + offset).slice(0,10)));
-  const results = await Promise.allSettled([...days].map(async date => {
-    const [year, month, day] = date.split("-");
-    const url = new URL("archive_sliderfeed.json", camera.site);
-    url.search = new URLSearchParams({range:"d", year, month:+month, day:+day});
-    const response = await fetch(url, {credentials:"omit", signal:AbortSignal.timeout(8000)});
-    if (!response.ok) throw Error("Archive unavailable");
-    return (await response.json()).slider_feed;
-  }));
+  const results = await Promise.allSettled([...days].map(date => listing(camera,date)));
   return closestImage(results.flatMap(r => Array.isArray(r.value) ? r.value : []), target);
 }
 

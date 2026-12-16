@@ -12,15 +12,15 @@ Open the map in a WebGPU-capable browser with an internet connection. There is n
 
 | View | What you can explore |
 | --- | --- |
-| [ICON-CH1](https://localweatherview.neilgordon.me/) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate window or revisit the 13 December 2026 demonstration forecast. |
+| [ICON-CH1](https://localweatherview.neilgordon.me/?icon=ch) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate window or revisit the 13 December 2026 demonstration forecast. |
 | [ICON-EU](https://localweatherview.neilgordon.me/?icon=eu) | European forecasts at about 6.5 km resolution for 36 hours. Surface precipitation rates only. |
 | [Compare ICON models](https://localweatherview.neilgordon.me/?pair=1) | Switch between Swiss and European forecasts at the same viewpoint, model run and time. |
 | [Cook Strait](https://localweatherview.neilgordon.me/?nz=1) | New Zealand WRF at 1 km resolution, with 20-minute forecast steps. |
 | [New Zealand](https://localweatherview.neilgordon.me/?nz=5) | Nationwide WRF at 5 km resolution, also at 20-minute steps. |
 | [Global](https://localweatherview.neilgordon.me/?global=1) | Explore terrain, sunlight, shadows and the Moon under clear skies. Snow and sea ice use IFS data where available. This mode has no regional cloud forecast. |
 
-1. Search for a place or select a point on the map. Drag the shaded cone to aim the camera.
-2. Choose a model run and local forecast time. Open the view, drag to look around and pinch or scroll to zoom.
+1. Search worldwide, choose a Swiss webcam or select a point on the map. The coloured outlines show regional forecast coverage. Select a region in the legend to zoom in. Drag the shaded cone to aim the camera.
+2. The map selects the finest regional model covering the point. Choose another model, run or local forecast time if desired. Global clear sky is available everywhere and opens around sunrise outside regional coverage. Open the view, drag to look around and pinch or scroll to zoom.
 3. Press **Play** to watch the forecast evolve. Use the drone button to fly, the camera to save a photo, or **Settings → Record video** to capture a sequence. Tap **?** for the controls.
 4. Save a bookmark to return to the viewpoint. To keep the weather after a run expires, use **Settings → Saved views & case studies** and download a `.lwv` file. Reopen it with **Open case study** on the map. The file includes the camera location and a limited area of weather data. Scenery still loads online.
 
@@ -45,6 +45,10 @@ A fork gives you the code. A working deployment also needs the static assets, fo
 3. Set `LWV_CH1_ROOT` and `LWV_EU_ROOT` to your Worker’s HTTPS URLs ending in `/ch1/` and `/eu/`. Replace the deployment-specific Worker URLs in the publisher and viewer code for New Zealand, CAMS and IFS. For LINZ imagery configure your own allowed origin, Worker URL and `LINZ_API_KEY` secret. Review the hostname checks in [aerial.js](web/aerial.js).
 4. Change the custom domain written by [tools/pages.mjs](tools/pages.mjs) to your own, or omit the CNAME for a standard Pages address. Run `node tools/pages.mjs` and publish the contents of `dist/site` to your own `gh-pages` branch. Configure GitHub Pages to serve that branch from its root over HTTPS.
 5. Test the archived example and a current run separately. Check that the map lists the expected times and the viewer can fetch the selected tiles. The website can remain available while a publisher is offline.
+
+### Map coverage maintenance
+
+When model grids change, refresh the fixed coverage outlines with `python3 tools/coverage.py` (NumPy and Requests) before building the Pages site. This uses the local Swiss outline and published European and New Zealand domains. Routine forecast updates do not require a rebuild.
 
 ## Sharing photos and videos
 

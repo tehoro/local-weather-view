@@ -60,6 +60,9 @@ for (const path of [
   "pages/paris.js",
   "pages/buildings.js",
   "selector/area.json",
+  "selector/explore.js",
+  "selector/regions.js",
+  "selector/explore.css",
   "selector/nz-lakes.bin",
   "pages/lakes.js",
   "selector/towns.json",
@@ -83,6 +86,7 @@ function dataRoot(value) {
   return value.replace(/\/+$/, "") + "/";
 }
 const roots = {preview:dataRoot(process.env.LWV_PAIR_PREVIEW),ch:dataRoot(process.env.LWV_CH1_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/ch1/"),eu:dataRoot(process.env.LWV_EU_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/eu/")};
+put("regions.js", text("selector/regions.js") + "\nexport const footprints = " + text("selector/coverage.json") + ";\n");
 put("icon.js", text("pages/icon.js").replace('{ ch: "", eu: "" }', JSON.stringify(roots)));
 put(".nojekyll", "");
 put("CNAME", "localweatherview.neilgordon.me");
@@ -106,18 +110,14 @@ for (const [name, path] of [
 const credit = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
 put(
   "index.html",
-  text("selector/index.html")
+  text("selector/explore.html")
     .replace(
       "</head>",
-      '<link rel="stylesheet" href="./saved.css"><script type="module" src="./saved.js"></script></head>',
+      '<link rel="stylesheet" href="./saved.css"><link rel="stylesheet" href="./explore.css"><script type="module" src="./saved.js"></script></head>',
     )
     .replace("<body>", "<body data-hosted>")
     .replaceAll('="/', '="./')
-    .replace("Terrain ©swisstopo and Copernicus GLO-30", "Terrain " + credit)
-    .replace(
-      /<small>Only the selected[\s\S]*?<\/small>/,
-      "<small>Requires WebGPU.</small>",
-    ),
+    .replace("Terrain © Mapterhorn", "Terrain " + credit),
 );
 put(
   "view.html",
@@ -199,7 +199,7 @@ const code = [
   "display.js",
   "saved.js",
   "saved.css",
-  "selector.js",
+  "selector.js", "explore.js", "regions.js", "explore.css",
   "style.css",
   "view.js",
   "app.js",
@@ -229,6 +229,7 @@ for (const name of [...files, "weather/manifest.json"])
     .update(text(root + name))
     .update("\0");
 hash.update(readFileSync(root + "controls.jpg"));
+
 const release = hash.digest("hex").slice(0, 12);
 for (const name of files) {
   const source = text(root + name);

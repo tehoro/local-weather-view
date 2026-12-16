@@ -157,7 +157,7 @@ if (document.querySelector("#lookup")) {
   const d = document.createElement("details");
   d.innerHTML =
     '<summary style="cursor:pointer;color:#9fe2ff;padding:8px 0">Saved views</summary><div class="saved"></div>';
-  document.querySelector("#lookup").before(d);
+  document.querySelector("#library").append(d);
   saved(d.lastChild);
   const slot = document.createElement("div");
   d.after(slot);
