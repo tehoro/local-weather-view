@@ -1,7 +1,7 @@
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=b88c39418938";
-import borders from "./orthoborders.js?v=b88c39418938";
-import rings from "./border.js?v=b88c39418938";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=556ff7a1962e";
+import borders from "./orthoborders.js?v=556ff7a1962e";
+import rings from "./border.js?v=556ff7a1962e";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
 export function inSwitzerland({ lat, lon }) {
@@ -345,6 +345,28 @@ function reusable(previous, layer, z, target) {
   return (!info || info.z === z) && centred(previous, layer, layerTarget(target, z));
 }
 
+// IGN returns valid JPEGs with opaque white margins over Lac Léman.
+// SWISSIMAGE extends across the water. Check only the affected lake area,
+// before clipping to the international boundary, so snow stays untouched.
+export function overlapsLeman(z, x, y) {
+  const n = 2 ** z;
+  return x < n*(.5+6.91/360) && x+1 > n*(.5+6.13/360) &&
+    y < n*mercator(46.20) && y+1 > n*mercator(46.54);
+}
+
+export function blankMargin(data) {
+  // Four consecutive pure white samples along a 32 px thumbnail edge.
+  for (const [start, step] of [[0,1],[992,1],[0,32],[31,32]]) {
+    let run = 0;
+    for (let i=0; i<32; i++) {
+      const k = (start+i*step)*4;
+      run = data[k]===255 && data[k+1]===255 && data[k+2]===255 ? run+1 : 0;
+      if (run >= 4) return true;
+    }
+  }
+  return false;
+}
+
 // Clip each provider independently. A border tile may need two photographs
 // and a satellite background. Upper layers leave holes for the wider layer.
 async function europeanLayer(
@@ -429,6 +451,13 @@ async function europeanLayer(
           scratch.globalCompositeOperation = "copy";
           scratch.drawImage(image, 0, 0, 256, 256);
           image.close();
+          if (source === "FRA" && overlapsLeman(z, west+x, north+y)) {
+            probe.drawImage(scratch.canvas, 0, 0, 32, 32);
+            if (blankMargin(probe.getImageData(0,0,32,32).data)) {
+              // Reuse the normal tile cache, attribution and satellite fallback.
+              return draw("Swiss", clip);
+            }
+          }
           if (clip) {
             scratch.globalCompositeOperation = "destination-in";
             scratch.drawImage(clip, x * 256, y * 256, 256, 256, 0, 0, 256, 256);
