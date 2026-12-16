@@ -1,0 +1,1 @@
+Orthophotos © IGN France, retrieved 13 December 2026. Licence Ouverte 2.0. https://www.data.gouv.fr/datasets/bd-ortho-r

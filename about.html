@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>About &amp; credits · Local Weather View</title>
+    <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #0c171f;
+        color: #e5eef4;
+        font: 17px/1.6 system-ui;
+      }
+      body {
+        max-width: 760px;
+        margin: auto;
+        padding: 24px clamp(18px, 4vw, 44px) 60px;
+      }
+      nav,
+      footer {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        font-size: 0.94rem;
+      }
+      a {
+        color: #97e1f1;
+        text-underline-offset: 4px;
+      }
+      a:hover {
+        color: white;
+      }
+      h1,
+      h2,
+      dt {
+        line-height: 1.18;
+        color: #f7fbff;
+      }
+      h1 {
+        font-size: clamp(2rem, 7vw, 3.3rem);
+        letter-spacing: -0.045em;
+        margin: 36px 0 16px;
+      }
+      h2,
+      footer {
+        margin-top: 34px;
+        border-top: 1px solid #354956;
+        padding-top: 22px;
+      }
+      h2 {
+        font-size: 1.4rem;
+      }
+      dt {
+        font-weight: 650;
+        margin: 24px 0 6px;
+      }
+      dd {
+        margin: 0;
+        color: #c5d7e3;
+      }
+      aside {
+        background: #182c39;
+        border-left: 3px solid #ffc078;
+        padding: 14px 19px;
+        margin-top: 22px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="./">← Choose a location</a
+      ><a href="#sources">Sources &amp; reuse ↓</a>
+    </nav>
+    <main>
+      <h1>Local Weather View</h1>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.3.1">Version 0.3.1</a> · Neil Gordon</p>
+      <p>
+        What might the weather look like from a particular hillside, village or
+        valley? Neil Gordon built this open-source experiment to explore that
+        question. Choose a viewpoint and hour, then turn the camera to see how
+        the forecast varies along the line of sight.
+      </p>
+      <aside>
+        The two latest complete 00 and 12 UTC Swiss forecasts appear alongside the
+        <strong>13 December 2026 forecast issued at 00 UTC</strong>, covering 06:00–20:00 CET. The
+        forecast updates depend on data availability. Check the run and forecast hour in the
+        viewer. These simulated views cannot establish actual visibility, snow
+        conditions or route safety.
+      </aside>
+      <h2>Using the viewer</h2>
+      <p>Swiss webcam viewpoints position the simulated camera. Choose “Open webcam in new window”
+        to see the nearest available image within 15 minutes of the selected time.
+        Future times and unavailable matches open the latest view. Your browser may use
+        a tab instead. Click again after moving the timeline to update the comparison. The simulated scene and its exports
+        do not contain webcam photographs.</p>
+      <p>Tap the scene to hide or restore the controls. Drag to turn, and pinch
+        or scroll to zoom. Slide two fingers together vertically to change height,
+        or hold Shift while dragging. Slide two fingers sideways to change time.
+        The chart button opens the meteogram. Settings include units, imagery,
+        playback and optional device motion. Start with the phone upright.
+        Motion is relative to the starting direction and can drift.</p>
+      <p>On the map, drag the shaded cone to turn the camera without moving it.
+        On a touchscreen, hold the cone briefly before dragging.</p>
+      <p>Blue buttons show active features. The cloud toggles forecast clouds and
+        precipitation. The tag shows up to six visible peak and place names.
+        The drone opens the flight controls. The camera saves the current view
+        with a caption, without controls or place labels. Choose PNG (lossless,
+        the default) or JPEG (95% quality) in Settings → Camera &amp; imagery → Photo format.
+        PNG, JPEG and MP4 files include a software credit for Local Weather View
+        by Neil Gordon and the website address. Sharing platforms may remove it.</p>
+      <p>Choose Settings → Saved views to save a camera view in this browser. Saved
+        views reopen at the same forecast lead on the latest available run.
+        The viewer checks coverage of the 1 km NZ grid first. Browser storage
+        is local, so clearing site data removes bookmarks. Unit defaults use
+        the browser time zone, then language if the time zone is unavailable.</p>
+      <h2>New Zealand trial</h2>
+      <p>Explore <a href="./?nz=1">Cook Strait at 1 km every 20 minutes</a>
+        or <a href="./?nz=5">New Zealand at 5 km every 20 minutes</a>.
+        Neil Gordon’s 49-level WRF forecast starts once both grids reach 30 hours and grows in whole hours up to 54 hours. Reopen the view for the latest available times. The viewer uses the latest published run when you open the map. It contains modified
+        <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF data</a>
+        © ECMWF 2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        ECMWF does not endorse this experiment.</p>
+      <p>Snow cover comes from WRF. The viewer estimates a local snowline where
+        there are enough bare and snowy model cells, using the same slope and
+        forest shading as in Switzerland. Coarse grids can miss peaks.
+        Historical EOX imagery can show old snow or clouds. Snowfall includes
+        graupel. Near the edge of either grid, distant weather can be missing.
+        Use the national view for wider coverage.</p>
+      <p>Once the first view appears, ICON-CH1 and both WRF grids automatically
+        download the full forecast for your viewpoint, even while paused.
+        The thin blue line under the timeline shows downloaded weather.
+        This can use tens of megabytes on the 1 km grid. To reduce data use,
+        turn off <strong>Preload entire forecast</strong> under Weather &amp; playback
+        → Playback settings. The viewer remembers your choice in this browser
+        and still loads ahead during playback. Recording downloads your selected range first.</p>
+      <p>New Zealand views initially request up to 80 aerial tiles from
+        <a href="https://basemaps.linz.govt.nz/">LINZ Basemaps</a> through a Cloudflare Worker.
+        The service receives the requested tile locations. No personal API key is needed.
+        The viewer applies simulated lighting and snow. Beyond the photographs
+        and with imagery off, simplified <a href="https://data.linz.govt.nz/layer/50293-nz-lake-polygons-topo-150k/">LINZ Topo50 lake polygons</a>
+        (Crown copyright, CC BY 4.0) show lakes of at least five hectares.
+        Shorelines are approximate and do not track lake level changes.
+        © <a href="https://www.linz.govt.nz/linz-copyright">LINZ CC BY 4.0</a>
+        © <a href="https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a>.</p>
+      <p>If the service is unavailable, the viewer tries EOX satellite imagery.
+        In central Dunedin the fallback includes <a href="https://data.linz.govt.nz/layer/119455-otago-01m-urban-aerial-photos-2023-2024/">Otago 0.1 m Urban Aerial Photos (2023–2024)</a>
+        © Otago Regional Council, captured by Woolpert and distributed by Toitū Te Whenua Land Information New Zealand,
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        We reprojected, reduced and compressed the photographs for the viewer.
+        Simulated light and snow are applied over the terrain. Roofs and trees are flat.
+        Outside the survey, the wider view uses EOX satellite imagery.</p>
+      <h2>How the view is made</h2>
+      <p>
+        Your browser uses WebGPU to trace rays through a three-dimensional
+        forecast of cloud, rain and falling snow until they reach terrain or sky. It
+        samples towards the sun to estimate cloud shadows. The sun moves with
+        location and time. Near sunrise and sunset, the viewer estimates how
+        much red, green and blue sunlight reaches clouds at different heights
+        above a curved Earth. High clouds can stay sunlit after sunset below.
+        In Settings, switch CAMS aerosols on to use the
+        <a href="https://ads.atmosphere.copernicus.eu/datasets/cams-global-atmospheric-composition-forecasts">Copernicus Atmosphere Monitoring Service global forecast</a>
+        for haze, the solar disc and low-angle sunlight on clouds. We interpolate three-hourly
+        optical depths at 645, 550 and 440 nm. Where available, 532 nm extinction at
+        the surface and 15 pressure levels gives a vertical profile of haze above sea level.
+        The viewer uses the column at the camera for all directions. The 0.4° grid
+        cannot resolve individual valleys. Older runs may use a profile estimated from
+        near-surface extinction and optical depth. The haze button hides the veil over
+        distant scenery while retaining sunlight and weather. Clear skies give shaded
+        slopes a cooler blue tint that weakens under cloud.
+        Switch CAMS off to compare with fixed haze and lighting. Fixed profiles also apply
+        when data are unavailable. Contains modified Copernicus Atmosphere Monitoring Service
+        information (2026), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        The public viewer draws terrain up to 160 km away when elevation tiles
+        are available. The outer ranges use a coarser elevation grid and account for Earth’s curvature. Beyond 30 km it adds haze only. The forecast cloud
+        and precipitation along the line of sight stop at 30 km.
+        Distant cloud and terrain beyond the local model view can block light
+        in ways the rendering misses. The shapes of the smaller clouds
+        and the motion of individual flakes are illustrative.
+      </p>
+      <p>
+        Play blends the 3D cloud, rain and snow fields, ground snow shading
+        and sunlight between adjacent forecast steps. This estimates how the view
+        might change. A cloud can fade in one place and appear in another.
+        Gentle cloud motion uses winds at three heights to move fine detail
+        at a deliberately reduced speed. Cloud banks can stay over the hills.
+        Both effects can be switched off in Playback settings.
+        The intermediate minutes are illustrative. The chart and readings show
+        the most recent model step at the closest grid cell beneath the camera.
+        Flying sideways can change the whole meteogram. Climbing in place leaves it unchanged.
+      </p>
+      <p>
+        The meteogram shows 2 m air temperature, 10 m wind and interval mean
+        precipitation rates. We subtract consecutive model accumulations
+        of rain and snow separately. Snow is expressed as water equivalent.
+        The renderer estimates how cloud water, ice, rain and falling snow dim the view
+        along each ray. The <strong>Rain haze and drops</strong> checkbox controls the effect of rain.
+        The viewer uses the three-dimensional rainwater field at the forecast time.
+        This can differ from the preceding interval’s rate on the chart. The flakes and faint rain streaks near the lens sample the 3D snow and rain
+        concentrations at camera height, blended through time. Below the model
+        ground they use the lowest represented layer. The display in Weather
+        &amp; playback gives the mass of precipitation per cubic metre of air.
+        It estimates drift between the local 10 m wind and three winds aloft,
+        holding the highest wind above its level. ICON winds aloft are averaged
+        over 0.1° boxes. Particle speeds are slowed for viewing.
+        Older offline and cached views may lack this field.
+      </p>
+      <p>
+        The viewer estimates flake sizes using the snow mass concentration and
+        air temperature at the camera. Colder flakes tend to be finer and settle
+        more slowly. Near −15°C some branching crystals can form larger clusters.
+        The model can still show snow above freezing. These sizes are illustrative.
+        Where available we interpolate temperatures between model levels at the
+        nearest cell and blend them through time. For older archives we start at
+        the model’s 2 m temperature and subtract 6.5°C per kilometre up to 11 km
+        above sea level. This estimate misses inversions and elevated warm layers.
+      </p>
+      <p>
+        Global mode follows the sun over 36 hours from the start of a session.
+        New viewpoints open in drone mode at the next sunrise over a level horizon.
+        Mountains can delay direct sunlight. If there is no sunrise, we use local midday.
+        The sky is cloud-free. Switch IFS snow and sea ice on in Settings to show
+        <a href="https://weatherexplorer.neilgordon.me/explore/">Weather Explorer</a> surface cover.
+        We interpolate three-hourly 0.1° IFS fields. Snow water equivalent controls
+        whitening, with full cover at 20 mm. Nearby snowy and bare model elevations
+        help estimate the snowline on detailed terrain. Positive model sea ice
+        thickness marks ice over water. These are illustrative boundaries.
+        Modified data © ECMWF 2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        If the forecast does not span the session, only the underlying terrain is shown. Time zones use approximate boundaries from tz-lookup.
+        Terrain and imagery coverage varies, particularly close to the poles.
+        The viewer streams aerial photography where available in Switzerland,
+        France, Austria, Spain and New Zealand. In both forecast and Global views,
+        the two finest layers follow the terrain in view. Turning, zooming or
+        flying can trigger additional downloads. In Europe the viewer loads finer tiles
+        near the ground and uses a 2016 satellite mosaic for gaps.
+        The photographs were taken on different dates and can contain old snow
+        and shadows. Trees are flat. The 3D building trial covers parts of Geneva, Wellington, Auckland, New York City, London, Singapore, Rome, Cairo, Giza and Paris.
+        The Paris model covers the area around the Eiffel Tower. Its buildings use simplified roof heights and
+        illustrative walls. The tower is a separate approximation. Turn off
+        <strong>Aerial imagery</strong> to compare the underlying terrain.
+      </p>
+      <p>
+        Hourly model snow cover and nearby elevations guide the snowline. Steep
+        slopes receive less white shading, and darker, greener areas help
+        estimate where woodland may show through. The model grid is roughly 1 km
+        across. The fine pattern on a cliff is an interpretation of the terrain.
+        The viewer does not predict snow movement or avalanches.
+      </p>
+      <h2>Recording a video</h2>
+      <p>On the public map, choose the view and playback settings, then select
+        <strong>Record video</strong>. Choose the start and end in local time or keep the full timeline.
+        Use the sliders to adjust by a minute with smooth transitions enabled.
+        Where supported, <strong>High</strong> renders a 30 fps MP4 one frame at a time.
+        This can take several times the length of the video. Allow about 90 MB per minute of video.
+        <strong>Quick</strong> records in real time and may skip frames on slower devices.
+        Select <strong>Start recording</strong> with the device in your preferred orientation.
+        The video keeps that framing and overlays the time, weather and credits.
+        The meteogram stays out of the recording. Keep the tab visible.
+        Select <strong>Save video</strong> to download the file or <strong>Share…</strong>
+        to open your device’s sharing menu where supported. Settings → Last video
+        lets you save it again until you reload, leave the page or finish another recording.
+        Desktop Chrome is recommended. Browser support determines whether you get
+        an MP4 or WebM file.</p>
+      <h2 id="sources">Sources &amp; reuse</h2>
+      <p>
+        Please keep “Local Weather View by Neil Gordon” on shared photos and videos.
+        Retain the required source credits for imagery and data. The software
+        and each dataset have separate terms. When sharing a view, include its
+        run, valid time and a link to this page.
+      </p>
+      <dl>
+        <dt>Forecast · Deutscher Wetterdienst (DWD)</dt>
+        <dd>
+          <a href="https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/">ICON-EU</a>
+          data adapted for this viewer
+          (<a href="https://www.dwd.de/copyright">DWD terms</a>,
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+          The European view covers 36 forecast hours at about 6.5 km spacing.
+          Rain and snowfall rates are available at the surface only.
+          Compare ICON models uses the same run and time on both grids.
+        </dd>
+        <dt>Forecast · Source: MeteoSwiss</dt>
+        <dd>
+          <a
+            href="https://opendatadocs.meteoswiss.ch/e-forecast-data/e2-e3-numerical-weather-forecasting-model"
+            >ICON-CH1-EPS</a
+          >
+          control forecast, 80 model levels. We subset, interpolate and render
+          the fields.
+          <a href="https://opendatadocs.meteoswiss.ch/general/terms-of-use"
+            >MeteoSwiss terms</a
+          >
+          ·
+          <a href="https://creativecommons.org/licenses/by/4.0/"
+            >Creative Commons Attribution 4.0 (CC BY 4.0)</a
+          >.
+        </dd>
+        <dt>Swiss imagery, boundaries and elevation · ©swisstopo</dt>
+        <dd>
+          <a href="https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10"
+            >SWISSIMAGE</a
+          >
+          background via
+          <a href="https://docs.geo.admin.ch/visualize-data/wmts.html"
+            >geo.admin.ch</a
+          >
+          (CNES, Spot Image, swisstopo, NPOC), a simplified swissBOUNDARIES3D
+          national outline and swissALTI3D elevation. We project and shade
+          imagery and resample heights.
+          <a
+            href="https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices"
+            >swisstopo open government data terms</a
+          >
+          require source attribution.
+        </dd>
+        <dt>Satellite imagery outside the local photography areas</dt>
+        <dd><a href="https://cloudless.eox.at/">EOxCloudless</a> by EOX IT Services GmbH
+          (contains modified Copernicus Sentinel data 2016). Maps from
+          <a href="https://maps.eox.at/">EOX Maps</a>, 2016 mosaic under
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+          The viewer drapes and relights this imagery.</dd>
+        <dt>Austria and Spain</dt>
+        <dd>Data source: <a href="https://basemap.at/">basemap.at</a> (Austria).
+          <a href="https://pnoa.ign.es/">PNOA © Instituto Geográfico Nacional de España</a>.
+          Imagery is clipped, draped and relit. Austrian data is available under
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+          and Spanish data under compatible terms. Approximate country masks
+          use public domain <a href="https://www.naturalearthdata.com/">Natural Earth</a> boundaries.</dd>
+        <dt id="building-data">3D buildings outside Paris</dt>
+        <dd>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,
+          <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>,
+          buildings release 2026-11-18.0. The simplified footprint tiles are available under
+          <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.
+          Download the <a href="./buildings-v1/index.json">tile index</a> and
+          <a href="./buildings-v1/buildings.py">reconstruction script</a>.
+          We use reported heights, then floor counts, then approximate heights based on use and size.
+          Unlabelled small houses in New Zealand default to one storey.
+          Roofs and walls are illustrative. Nearby tiles load up to 1,800 m above ground.
+          All trial cities except Paris also show a distant skyline (see the New York <a href="./buildings-v1/nyc/skyline.bin">data</a>)
+          from buildings at least 22 m tall across the survey up to 10,000 m above ground.
+          Building shadows follow the sun near the camera. Old shadows in aerial photographs remain visible.
+          Geneva’s <a href="https://www.geneve.com/en/see-do/attractions/the-jet-deau">140 m Jet d’Eau</a>
+          runs continuously in the simulation. Spray follows the local forecast surface wind where available.
+          The Giza pyramids and Great Sphinx use illustrative models aligned to mapped footprints.
+          The stone courses and carved details are approximations.
+          Auckland’s Sky Tower uses a custom model based on
+          <a href="https://www.engineeringnz.org/documents/897/Sky_Tower_-_Dale_Turkington.pdf">Dale Turkington’s engineering drawings</a>
+          and <a href="https://skycityauckland.co.nz/sky-tower/">SkyCity’s deck heights</a>.
+          The Auckland Harbour Bridge is an illustrative model using the Overture motorway alignment
+          and the <a href="https://www.nzta.govt.nz/assets/projects/ahb/docs/assessment-report.pdf">NZTA bridge assessment</a>.
+          Where available, mapped façade colours and materials guide the shading.
+          Other finishes, windows and glass reflections are illustrative.
+          Switch buildings off in Camera &amp; imagery for a clear view of the photography.</dd>
+        <dt>Moon</dt>
+        <dd>Position and orientation calculated with
+          <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> by Don Cross.
+          Lunar surface from the <a href="https://svs.gsfc.nasa.gov/4720/">NASA CGI Moon Kit</a>
+          (NASA Goddard Space Flight Center, Arizona State University).
+          Moonlight is illustrative. Night scenes retain ambient light for visibility.</dd>
+        <dt>Aerial coverage map and local photography</dt>
+        <dd>On the location map, select <b>Aerial coverage</b> for an overview.
+        Teal marks national and regional sources. Pink dots mark OpenAerialMap surveys.
+        Tap a pink dot to zoom to approximate survey bounds and check the reported capture date and source resolution. The viewer may display coarser imagery. A survey can contain gaps, and some
+        imagery may be unavailable. Boundaries use Natural Earth (public domain)
+        and ©swisstopo for Switzerland.</dd>
+        <dd>Selected parts of London (2007–08), Hull (2018) and the Severn estuary (2022)
+        use reprojected and resampled <a href="https://environment.data.gov.uk/dataset/dae203a8-ba24-4c54-bab0-866b9faadb58">Vertical Aerial Photography</a>.
+        © Environment Agency copyright and/or database right 2022. All rights reserved.
+        Licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3</a>.
+        Where available, the viewer looks up nearby surveys worldwide from
+        <a href="https://openaerialmap.org/about/">Open Imagery Network contributors via OpenAerialMap</a>,
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        The viewer sends a coarse grid cell to the survey service and requests small image tiles for the view. Images are draped over terrain and relit. Coverage is local and buildings can have changed.</dd>
+        <dt>French photography and Paris building geometry</dt>
+        <dd>© IGN France, <a href="https://www.data.gouv.fr/datasets/bd-ortho-r">BD ORTHO®</a>
+        and <a href="https://www.data.gouv.fr/datasets/bd-topo-r">BD TOPO®</a>
+        via Géoplateforme under the
+        <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte 2.0</a>.
+        We simplify footprints and extrude them using modelled heights.
+        The <a href="https://www.toureiffel.paris/en/the-monument/key-figures">Eiffel Tower</a>
+        is an illustrative geometric model.</dd>
+        <dt>Regional terrain</dt>
+        <dd>
+          <a href="https://mapterhorn.com/attribution/"
+            >© Mapterhorn and contributing elevation providers</a
+          >. The public viewer samples elevation tiles outside the two prepared
+          terrain views. Resolution and
+          <a href="https://download.mapterhorn.com/attribution.json"
+            >source licences</a
+          >
+          vary by region.
+        </dd>
+        <dd>
+          Regional terrain for prepared and local views produced using
+          <a
+            href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM"
+            >Copernicus WorldDEM-30</a
+          >
+          © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
+          provided under COPERNICUS by the European Union and ESA; all rights
+          reserved.
+        </dd>
+        <dt>Map and place search</dt>
+        <dd>
+          Map ©
+          <a href="https://www.openstreetmap.org/copyright"
+            >OpenStreetMap contributors</a
+          >
+          (database under ODbL). Swiss search via
+          <a href="https://www.geo.admin.ch/">geo.admin.ch</a> ©swisstopo.
+          International search via
+          <a href="https://open-meteo.com/en/docs/geocoding-api">Open-Meteo</a>
+          using
+          <a href="https://www.geonames.org/about.html">GeoNames</a> location
+          data under Creative Commons Attribution. Summit and place labels and search use
+          filtered, prioritised <a href="https://www.geonames.org/export/">GeoNames</a>
+          data (CC BY), with local name adjustments and the Taranaki Maunga position
+          from <a href="https://climbnz.org.nz/nz/ni/taranaki/taranaki-maunga">ClimbNZ</a>.
+          Locations are approximate. The optional viewer labels use GeoNames cities1000 and allCountries for towns and summits worldwide, with curated peak catalogues for New Zealand and the Alps. Zoom in to see more names.
+          <a href="https://leafletjs.com/">Leaflet</a> powers the map under its
+          <a href="https://github.com/Leaflet/Leaflet/blob/v1.9.4/LICENSE"
+            >BSD 2-Clause licence</a
+          >.
+        </dd>
+        <dt>Software · © 2026 Neil Gordon</dt>
+        <dd>
+          <a href="https://github.com/tehoro/local-weather-view"
+            >Local Weather View</a
+          >
+          is published under the
+          <a
+            href="https://github.com/tehoro/local-weather-view/blob/main/LICENSE"
+            >MIT licence</a
+          >. Snow shading builds on
+          <a href="https://weatherexplorer.neilgordon.me/">Weather Explorer</a>.
+        </dd>
+        <dt>Viewer and forecast software</dt>
+        <dd>
+          The viewer uses <a href="./mp4-muxer-license.txt">mp4-muxer by Vanilagy</a>
+          for MP4 output and <a href="https://github.com/darkskyapp/tz-lookup">tz-lookup</a>
+          for time zones. The forecast tools use ECMWF’s
+          <a href="https://github.com/ecmwf/cdsapi">cdsapi</a> for CAMS downloads and
+          <a href="https://github.com/ecmwf/eccodes">ecCodes</a> to read CAMS and ICON GRIB data.
+          Python Requests accesses the Swiss federal STAC catalogue for MeteoSwiss forecasts.
+          See the <a href="https://github.com/tehoro/local-weather-view#software-acknowledgements">software acknowledgements</a>.
+        </dd>
+      </dl>
+      <h2>What gets sent to other services?</h2>
+      <p>
+        Place suggestions send partial searches to geocoding services. Map,
+        weather, elevation and imagery requests reveal the area in view to the
+        providers. A shared link includes your selected coordinates, place label
+        and view settings.
+      </p>
+    </main>
+    <footer>
+      <a href="./">← Back to the map</a
+      ><a href="https://github.com/tehoro/local-weather-view/issues"
+        >Report a problem ↗</a
+      >
+    </footer>
+  </body>
+</html>

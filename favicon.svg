@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Local Weather View</title>
+  <rect width="64" height="64" rx="14" fill="#0b283e"/>
+  <circle cx="44" cy="20" r="12" fill="#ffb64e"/>
+  <path fill="#4fd5de" d="M3 50Q15 39 25 16Q26 14 28 16Q39 38 56 50Z"/>
+  <path fill="#208ab1" d="M27 16Q39 38 56 50H21L30 35Z"/>
+  <path fill="#fff" d="M15 34L25 15Q26.5 12 28 15L39 34L31 31L27 37L23 30Z"/>
+  <path fill="#f4fcff" d="M34 53a6 6 0 1 1 1-12 9 9 0 0 1 17 1 5.5 5.5 0 0 1 1 11Z"/>
+</svg>

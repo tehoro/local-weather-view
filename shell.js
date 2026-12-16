@@ -1,0 +1,521 @@
+import { pilotControls } from "./pilot.js?v=343f1fa3a2c4";
+import "./display.js?v=343f1fa3a2c4";
+import { saved } from "./saved.js?v=343f1fa3a2c4";
+const $ = (id) => document.getElementById(id);
+const path = {
+  expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
+  shrink: "M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5",
+  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
+  cloud: "M6 19a5 5 0 1 1 1-10 6 6 0 0 1 11.8 1A4.5 4.5 0 0 1 18 19Z",
+  haze: "M3 9h18M6 13h12M3 17h18M8 9a4 4 0 0 1 8 0",
+  tag: "M3 4h9l10 10-8 8L3 11z M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
+  drone:
+    "M8 10h8v5H8z M8 11H4V7m12 4h4V7M1 6h6m10 0h6M10 15l-2 4m6-4 2 4M12 12.5h.1",
+  camera: "M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  gear: "M10 2h4l.6 2.6 2 .9 2.5-1.1 2 3.4-2 1.9.1 3.4 2.1 1.9-2 3.6-2.7-.9-2 1.3-.6 3h-4l-.6-3-2-1.3-2.7.9-2-3.6 2.1-1.9.1-3.4-2-1.9 2-3.4 2.5 1.1 2-.9z M15.5 12a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0",
+  close: "M5 5l14 14M5 19L19 5",
+  temp: "M9 14V5a3 3 0 1 1 6 0v9a5 5 0 1 1-6 0M12 11v7",
+  wind: "M2 8h11a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M4 16h10a3 3 0 1 1-3 3",
+  rain: "M12 2C9 7 5 11 5 15a7 7 0 1 0 14 0c0-4-4-8-7-13Z",
+  snow: "M12 2v20M3 7l18 10M3 17L21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4M17 18l-1-4 4-1M4 13l4 1-1 4M17 6l-1 4 4 1",
+  chart: "M3 4v16h18M6 15l5-6 4 3 6-8",
+};
+const icon = (k) =>
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="' +
+  path[k] +
+  '"/></svg>';
+const button = (id, k, title) =>
+  '<button class="orb" id="' +
+  id +
+  '" title="' +
+  title +
+  '" aria-label="' +
+  title +
+  '">' +
+  icon(k) +
+  "</button>";
+const pref = (key, value) => {
+  try {
+    if (value === undefined) return localStorage.getItem("lwv." + key);
+    localStorage.setItem("lwv." + key, value);
+  } catch {}
+};
+const back = $("back"),
+  header = document.querySelector("header"),
+  nav = document.querySelector("nav"),
+  [direction, quality] = document.querySelectorAll("body>.row");
+const [about] = document.querySelectorAll("body>a:not(#back)");
+const extra = $("device").parentElement;
+const intro = document.createElement("div");
+intro.id = "top";
+intro.innerHTML =
+  '<div id="titleBlock"><strong id="placeTitle">Local Weather View</strong><span id="model"></span></div>' +
+  button("skySwitch", "cloud", "Clouds and precipitation") +
+  button("hazeSwitch", "haze", "Atmospheric haze") +
+  button("nameSwitch", "tag", "Peak and place names") +
+  button("fly", "drone", "Drone mode") +
+  '<button type="button" class="orb" id="qualitySwitch">A</button>' +
+  button("snapshot", "camera", "Save photo of current view") +
+  button("screenSwitch", "expand", "Enter full screen") +
+  '<button type="button" class="orb" id="help" aria-label="Controls guide" title="Controls guide" aria-haspopup="dialog">?</button>' +
+  button("gear", "gear", "Settings");
+intro.querySelector("#snapshot").disabled = true;
+intro.querySelector("#fly").disabled = true;
+intro.querySelector("#fly").setAttribute("aria-pressed", "false");
+back.innerHTML = icon("map");
+back.className = "orb";
+back.title = "Choose location";
+back.setAttribute("aria-label", back.title);
+intro.prepend(back);
+const bottom = document.createElement("div");
+bottom.id = "bottom";
+bottom.innerHTML =
+  '<div id="strip"><div id="when"><span id="day"></span></div><div id="stripCredits"></div><div id="readings">' +
+  ["temp", "wind", "rain", "snow"]
+    .map(
+      (k) =>
+        '<span title="' +
+        {
+          temp: "Surface air temperature",
+          wind: "Surface wind from",
+          rain: "Surface rain rate",
+          snow: "Surface snow rate in water equivalent",
+        }[k] +
+        '">' +
+        icon(k) +
+        '<b id="wx' +
+        k +
+        '">—</b></span>',
+    )
+    .join("") +
+  '</div><div id="direction"><div id="flightReadings" role="group" aria-label="At drone height">' +
+  '<span><span id="elevation"></span> · <span id="msl"></span></span><span id="flightWeather"><b id="flightTemp">—</b> · <b id="flightWind">—</b></span></div></div>' +
+  button("graph", "chart", "Meteogram") +
+  '</div><div id="transport"></div>';
+$("met").open = false;
+bottom.querySelector("#direction").prepend($("angle"));
+bottom.querySelector("#transport").append(nav, $("seek"));
+bottom.append($("met"));
+const panel = document.createElement("dialog");
+panel.id = "panel";
+panel.innerHTML =
+  '<div id="cap"><strong id="panelTitle">Settings</strong>' +
+  button("dismiss", "close", "Close") +
+  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone to fly. The left stick changes height and turns. The right stick moves forward, back and sideways. Drag the view to aim, pinch to zoom or double-tap to level. Tap the drone again to stay here and watch the weather.</small><small>Use WASD to move, Q/E to turn and R/F to climb or descend. Hold full lift to climb or descend faster. Shift temporarily boosts manual travel. C toggles cruise, Space brakes, Home resets and Esc leaves flight. Outside Drone mode, hold Space and drag to reposition or scroll to travel.</small><small>Hold MSL keeps altitude above sea level, climbing if needed to clear terrain. Follow terrain keeps height above ground. Tap Cruise to fly straight ahead or keep your current movement. Tap Cruise again to hover. The slider sets horizontal speed for cruise and manual flight in your selected wind units. AGL is height above ground. MSL is altitude above mean sea level. Release the height slider at its upper end to extend the range. Terrain loads ahead as you fly. Flight range depends on terrain and forecast coverage. Surface readings follow the nearest forecast cell below you. The temperature and wind beside AGL follow the drone. ≈ marks a temperature estimated from the surface. Wind is interpolated between model levels. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
+const toast = document.createElement("output");
+toast.id = "notice";
+toast.hidden = true;
+let hideToast;
+document.body.append(intro, bottom, panel, toast);
+// Keep the full-resolution reference off the initial weather download.
+const guideItems = [
+['map','Map','Choose a new viewpoint.'],
+['cloud','Clouds','Show or hide clouds, rain and falling snow.'],
+['haze','Haze','Toggle atmospheric haze.'],
+['tag','Labels','Identify visible peaks and places.'],
+['drone','Drone','Tap to fly. Tap again to stay at this viewpoint.'],
+['A','Quality','Cycle from adaptive (A) to 720, 1440 or 1920 px.'],
+['camera','Photo','Save the view with time, location and weather.'],
+['expand','Full screen','Enter or exit full screen on supported browsers.'],
+['?','Help','Open this guide, enlarge it or save a copy.'],
+['gear','Settings','Choose units, imagery and playback options.'],
+['chart','Forecast chart','Show or hide the forecast graph.']];
+const guide = document.createElement("dialog");
+guide.id = "guide";
+guide.setAttribute("aria-label", "Main screen and drone controls");
+guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
+<a href="controls.jpg?v=343f1fa3a2c4" download="Local Weather View controls.jpg">Save</a>
+<button id="closeGuide" autofocus>Close</button></div>
+<section><img alt="Local Weather View main screen and drone controls cheat sheet">
+<article id="guideText">
+<p>Tap the scenery to hide or restore the toolbar. Drag to look around, pinch or scroll to zoom, and double-tap to level the view.</p>
+<p>Swipe the drone handle down to fold the panel or up to reopen it. You can also click or tap the handle.</p>
+<h2>Buttons</h2>
+${guideItems.map(([key,title,desc]) =>
+  `<p><span>${["A","?"].includes(key) ? key : icon(key)}</span><b>${title}</b> ${desc}</p>`
+).join("")}
+<article><h2>Set up your flight</h2>
+<p><b>Speed slider</b> Set manual and cruise speed up to 2,000 km/h or 1,250 mph. Uses wind units.</p>
+<p><b>Hold MSL</b> Keep altitude above mean sea level. The drone climbs to clear terrain.</p>
+<p><b>Hold AGL</b> Follow the terrain at a set height above ground.</p>
+<p><b>Cruise</b> Fly straight ahead from hover or continue moving. Tap again to hover.</p>
+<p><b>Home</b> Return to your starting view.</p></article>
+<article><h2>Fly and aim</h2>
+<p><b>Left stick</b> Drag up or down to climb or descend. Drag sideways to turn.</p>
+<p><b>Right stick</b> Drag to fly forward, backward or sideways without turning.</p>
+<p><b>Tilt</b> Point the camera up or down without changing altitude.</p>
+<p><b>Below the sticks</b> Read your heading, AGL and MSL, flight speed, and the temperature and wind at drone height.</p>
+<p><b>≈</b> Temperature estimated from the surface.</p></article>
+<article><h2>Explore the forecast</h2>
+<p><b>Clock</b> Local date and time at the viewpoint. The model run at top left uses UTC.</p>
+<p><b>Surface</b> Temperature, wind, rain and snow below you. Snow rate is in water equivalent.</p>
+<p><b>▶ / Ⅱ</b> Play or pause the forecast. Use the − and + buttons to step back or forward by the interval shown.</p>
+<p><b>Timeline</b> Drag the white handle to a time. The thin blue line underneath shows downloaded weather data.</p></article>
+<p>Slide two fingers sideways on the scenery to change time.</p>
+</article></section>`;
+document.body.append(guide);
+const paper = guide.querySelector("section");
+$("help").onclick = () => {
+  paper.firstElementChild.src = guide.querySelector("a").href;
+  guide.showModal();
+  zoomGuide(false);
+};
+function zoomGuide(large) {
+  paper.classList.toggle("large",large);
+  $("zoomGuide").textContent = large ? "Fit" : "Enlarge";
+  paper.scrollTo(0,0);
+}
+$("zoomGuide").onclick = () => zoomGuide(!paper.classList.contains("large"));
+$("closeGuide").onclick = () => guide.close();
+guide.onclick = e => { if(e.target === guide) guide.close(); };
+
+const options = $("options"),
+  quick = $("quick");
+$("when").prepend($("clock"));
+
+// Reuse the live source links in the space freed by moving heading into the deck.
+const portraitPhone = matchMedia("(max-width:530px) and (orientation:portrait)");
+const sceneFrame = $("view").parentElement;
+function placeCredits() {
+  const inline = portraitPhone.matches && document.body.matches(".piloting:not(.clearView)") && !$("met").open;
+  const target = inline ? $("stripCredits") : sceneFrame;
+  for (const id of ["linzCredit", "aerialCredit", "buildingCredit"]) {
+    const credit = $(id);
+    if (credit && credit.parentElement !== target) target.append(credit);
+  }
+}
+portraitPhone.addEventListener("change", placeCredits);
+const creditsObserver = new MutationObserver(placeCredits);
+creditsObserver.observe(sceneFrame, {childList:true});
+creditsObserver.observe(document.body, {attributeFilter:["class"]});
+creditsObserver.observe($("met"), {attributeFilter:["open"]});
+placeCredits();
+// Allow for wrapped credits, the safe area and the shorter Global footer.
+new ResizeObserver(() => {
+  const strip = $("strip");
+  if (strip.offsetHeight)
+    document.body.style.setProperty("--flight-bottom", (bottom.offsetHeight - strip.offsetTop + 10) + "px");
+}).observe(bottom);
+
+quick.insertAdjacentHTML("afterbegin", '<button id="book">Saved views &amp; case studies</button>');
+quick.append($("share"), $("reset"));
+quick.insertAdjacentHTML("afterend", '<label><input type="checkbox" id="names"> Show mountain peaks and place names</label>');
+$("view").insertAdjacentHTML("afterend", '<div id="landmarks" hidden aria-hidden="true"></div>');
+quick.after($("camsOption"), $("camsNote"), $("ifsOption"), $("ifsNote"));
+$("camera").append(direction, $("trial"));
+$("camera").prepend(quality.firstElementChild);
+$("camera").append($("camera").firstElementChild);
+$("weather").append($("clouds"), $("village").lastElementChild, $("playback"));
+$("more").append(
+  header,
+  $("village"),
+  $("line"),
+  quality,
+  $("stats"),
+  extra,
+  document.querySelector("footer"),
+);
+$("line").open = false;
+options.append(about);
+$("weather").prepend($("hours"));
+$("village").querySelector("strong").textContent = "Start point";
+$("rain").parentElement.lastChild.textContent = " Rain haze and drops";
+$("weather").append($("label"), $("rate"));
+document.body.append($("movieDialog"));
+$("movie").insertAdjacentHTML(
+  "beforebegin",
+  `<form id="clip" hidden>
+${[
+  ["start", "Start"],
+  ["stop", "End"],
+]
+  .map(
+    ([name, label]) => `<div class="bound">
+<label for="clip${name}">${label}</label>
+<button type="button" name="${name}Current">Use current time</button>
+<select id="clip${name}" name="${name}"></select>
+<input type="range" name="${name}Minute" aria-label="Adjust ${label.toLowerCase()} time" min="0">
+</div>`,
+  )
+  .join("")}
+<div class="actions"><button type="button" id="allMovie">Full timeline</button><button type="submit" id="startMovie">Start recording</button></div></form>`,
+);
+$("movieDialog").setAttribute("aria-label", "Record video");
+$("quick").append($("record"));
+$("record").insertAdjacentHTML(
+  "afterend",
+  '<button type="button" id="lastMovie" hidden>Last video</button>',
+);
+$("lastMovie").addEventListener("click", () => panel.close());
+function openPanel(book) {
+  panel.querySelector(".saved").hidden = !book;
+  options.hidden = book;
+  $("panelTitle").textContent = book ? "Saved views & cases" : "Settings";
+  if (!panel.open) panel.showModal();
+  panel.scrollTop = 0;
+}
+$("gear").onclick = () => openPanel(false);
+$("book").onclick = () => openPanel(true);
+$("dismiss").onclick = () => panel.close();
+panel.onclick = (e) => {
+  if (e.target === panel && e.clientX < panel.getBoundingClientRect().left)
+    panel.close();
+};
+$("record").addEventListener("click", () => panel.close());
+const met = $("met");
+function showGraph(on, save = true) {
+  met.hidden = !on;
+  met.open = on;
+  $("graph").setAttribute("aria-pressed", on);
+  $("chartSwitch").checked = on;
+  if (save) pref("graph", on ? "1" : "0");
+}
+showGraph(pref("graph") === "1");
+$("graph").onclick = () => showGraph(!met.open);
+$("chartSwitch").onchange = () => showGraph($("chartSwitch").checked);
+met.addEventListener("toggle", () => {
+  if (!met.open && !met.hidden) showGraph(false);
+});
+const root = document.documentElement;
+const standard = document.fullscreenEnabled && root.requestFullscreen && document.exitFullscreen;
+const supported = standard || (document.webkitFullscreenEnabled &&
+  root.webkitRequestFullscreen && document.webkitExitFullscreen);
+const screenButton = $("screenSwitch");
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function syncScreen() {
+  const active=isFull();
+  root.classList.toggle("viewerFullscreen",active);
+  const label=active ? "Exit full screen" : "Enter full screen";
+  screenButton.title = $("full").textContent = label;
+  screenButton.setAttribute("aria-label",label);
+  screenButton.innerHTML=icon(active ? "shrink" : "expand");
+}
+screenButton.hidden = $("full").hidden = !supported;
+if (supported) {
+  screenButton.onclick = $("full").onclick = async () => {
+    if (panel.open) panel.close();
+    try {
+      if (isFull()) await (standard ? document.exitFullscreen() : document.webkitExitFullscreen());
+      else await (standard ? root.requestFullscreen() : root.webkitRequestFullscreen());
+    } catch {
+      globalThis.viewerUI.feedback("Full screen unavailable");
+    }
+    syncScreen();
+  };
+  document.addEventListener("fullscreenchange",syncScreen);
+  document.addEventListener("webkitfullscreenchange",syncScreen);
+  syncScreen();
+}
+for (const [k, title] of Object.entries({
+  temperature: "Temperature",
+  height: "Height",
+  wind: "Wind & drone speed",
+  rain: "Rain & snow",
+})) {
+  const label = document.createElement("label"),
+    select = document.createElement("select");
+  label.dataset.unit = k;
+  label.textContent = title;
+  const choices = Units.CHOICES[k];
+  select.add(
+    new Option(
+      "Auto · " + choices.find(([v]) => v === Units.DEVICE[k])[1],
+      "auto",
+    ),
+  );
+  for (const [v, name] of choices) select.add(new Option(name, v));
+  select.value = Units.choice(k);
+  select.onchange = () => {
+    Units.setChoice(k, select.value);
+    dispatchEvent(new Event("unitschange"));
+  };
+  label.append(select);
+  $("units").append(label);
+}
+function rememberSetting(key, el) {
+  const field = el.type === "checkbox" ? "checked" : "value",
+    val = pref(key);
+  if (val != null) {
+    // Assigning a stale option to a select clears its current selection.
+    if (el.options && !Array.from(el.options).some((o) => o.value === val))
+      pref(key, el.value);
+    else el[field] = field === "checked" ? val === "true" : val;
+  }
+  el.addEventListener("change", () => pref(key, el[field]));
+}
+$("camera").querySelector("summary").insertAdjacentHTML(
+  "afterend",
+  '<label>Photo format <select id="photoFormat"><option value="png">PNG · lossless</option><option value="jpeg">JPEG · 95% quality</option></select></label>',
+);
+for (const key of [
+  "photoFormat",
+  "names",
+  "invertAltitude",
+  "speed",
+  "quality",
+  "smooth",
+  "spectral",
+  "cams",
+  "ifsCover",
+  "drift",
+]) {
+  rememberSetting(key, $(key));
+}
+// Keep 640 and 960 available in Settings and for older saved studies.
+const qualitySteps = ["auto","720","1440","1920"];
+const qualityMenu = $("quality"), qualitySwitch = $("qualitySwitch");
+function nextQuality() {
+  return qualitySteps[(qualitySteps.indexOf(qualityMenu.value)+1)%qualitySteps.length];
+}
+function showQuality() {
+  const value = qualityMenu.value, next = nextQuality();
+  const label = v => v==="auto" ? "Adaptive" : v+" px";
+  qualitySwitch.textContent = value==="auto" ? "A" : value;
+  qualitySwitch.title = "Quality · "+label(value)+" · Tap for "+label(next);
+  qualitySwitch.setAttribute("aria-label",qualitySwitch.title);
+  qualitySwitch.classList.toggle("adaptive",value==="auto");
+}
+qualitySwitch.onclick = () => {
+  qualityMenu.value = nextQuality();
+  qualityMenu.dispatchEvent(new Event("change",{bubbles:true}));
+};
+qualityMenu.addEventListener("change",showQuality);
+showQuality();
+function showNamesState() {
+  const enabled = $("names").checked;
+  $("nameSwitch").setAttribute("aria-pressed", String(enabled));
+  $("nameSwitch").title = enabled ? "Hide peak and place names" : "Show peak and place names";
+}
+showNamesState();
+$("names").addEventListener("change", showNamesState);
+$("nameSwitch").onclick = () => {
+  $("names").click();
+  globalThis.viewerUI.feedback($("names").checked ? "Peak and place names on" : "Names off");
+};
+$("book").disabled = true;
+globalThis.viewerUI = {
+  rememberSetting,
+  pilotControls,
+  showNamesState,
+  graphForFlight(active) {
+    if (active) {
+      this.restoreGraph = met.open;
+      if (met.open) showGraph(false, false);
+    } else if (this.restoreGraph && pref("graph") === "1")
+      showGraph(true, false);
+  },
+  sky(show, haze) {
+    const mist = $("hazeSwitch");
+    if (mist.getAttribute("aria-pressed") !== String(haze)) {
+      mist.setAttribute("aria-pressed", String(haze));
+      mist.title = haze ? "Hide atmospheric haze" : "Show atmospheric haze";
+    }
+    const btn = $("skySwitch");
+    if (btn.getAttribute("aria-pressed") === String(show)) return;
+    btn.setAttribute("aria-pressed", String(show));
+    btn.title = show
+      ? "Hide clouds, rain and falling snow"
+      : "Restore forecast weather";
+  },
+  init(scene, snapshot, rotate) {
+    showQuality();
+    $("book").disabled = false;
+    saved(panel.querySelector(".saved"), snapshot);
+    motion(rotate);
+    const fmt = new Intl.DateTimeFormat("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: scene.zone,
+    });
+    this.time = (ms, alt, msl) => {
+      const date = fmt.format(ms);
+      if ($("day").textContent !== date) $("day").textContent = date;
+      $("elevation").textContent = alt + " AGL";
+      $("msl").textContent = msl + " MSL";
+    };
+  },
+  feedback(msg) {
+    toast.textContent = msg;
+    toast.hidden = false;
+    clearTimeout(hideToast);
+    hideToast = setTimeout(() => (toast.hidden = true), 1100);
+  },
+  time() {},
+};
+function motion(rotate) {
+  const btn = $("motion"),
+    note = $("motionNote"),
+    sensor = window.DeviceOrientationEvent;
+  let prev,
+    timeout,
+    active = false;
+  function stop(msg = "") {
+    active = false;
+    prev = null;
+    clearTimeout(timeout);
+    window.removeEventListener("deviceorientation", orient);
+    btn.textContent = "Enable motion";
+    note.textContent = msg;
+  }
+  function orient({ alpha, beta, gamma }) {
+    if (!active || ![alpha, beta, gamma].every(Number.isFinite)) return;
+    const r = Math.PI / 180,
+      a = alpha * r,
+      b = beta * r,
+      g = gamma * r;
+    // Rear camera looks along the negative screen normal, independent of screen rotation.
+    const x =
+        -Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g),
+      y = -Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g);
+    const yaw = Math.atan2(x, y) / r,
+      tilt =
+        Math.asin(Math.max(-1, Math.min(1, -Math.cos(b) * Math.cos(g)))) / r;
+    if (Math.abs(tilt) > 83) {
+      prev = null;
+      return;
+    }
+    if (!prev) {
+      clearTimeout(timeout);
+      prev = [yaw, tilt];
+      note.textContent = "Motion on. Turn or tilt to look around.";
+      panel.close();
+      return;
+    }
+    if (document.querySelector("dialog[open]") || document.hidden) {
+      prev = [yaw, tilt];
+      return;
+    }
+    const dx = ((yaw - prev[0] + 540) % 360) - 180,
+      dy = tilt - prev[1];
+    if (Math.hypot(dx, dy) < 0.25) return;
+    prev = [yaw, tilt];
+    if (Math.abs(dx) < 45) rotate(dx, dy);
+  }
+  btn.onclick = async () => {
+    if (active) return stop();
+    if (!sensor) return stop("Motion sensors unavailable on this device.");
+    try {
+      if (
+        sensor.requestPermission &&
+        (await sensor.requestPermission()) !== "granted"
+      )
+        return stop(
+          "Motion permission declined. Tap the image to hide or restore the controls. Drag to look around.",
+        );
+      active = true;
+      btn.textContent = "Disable motion";
+      note.textContent = "Hold the device upright…";
+      timeout = setTimeout(
+        () => stop("No orientation readings. Try holding the device upright."),
+        5000,
+      );
+      window.addEventListener("deviceorientation", orient);
+    } catch {
+      stop(
+        "Motion unavailable. Tap the image to hide or restore the controls. Drag to look around.",
+      );
+    }
+  };
+}

@@ -1,0 +1,82 @@
+.saved form,
+.saved .entries > div {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.saved form input,
+.saved .entries button:first-child {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.saved button {
+  width: auto;
+  font-size: 14px;
+  margin: 0;
+}
+.saved p,
+.saved small {
+  font-size: 14px;
+  color: #b2c8d7;
+}
+.studyOpen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.studyOpen button,
+.study button {
+  cursor: pointer;
+  color: #9fe2ff;
+  padding: 9px 12px;
+  font-size: 14px;
+  width: auto;
+}
+.studyOpen small:empty,
+.study small:empty {
+  display: none;
+}
+.study {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 16px 0;
+  border-block: 1px solid #a4dcff40;
+}
+.study p {
+  margin: 0;
+  line-height: 1.4;
+}
+.study select,
+.study input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 9px;
+  border: 1px solid #497080;
+  border-radius: 8px;
+  background: #102331;
+  color: white;
+}
+.study img {
+  width: 100%;
+  border-radius: 8px;
+}
+.study #saveStudy {
+  background: #97e5ec;
+  color: #112632;
+  font-weight: 650;
+  width: 100%;
+  border-radius: 10px;
+}
+.study .estimate {
+  color: #a6e5ed;
+  line-height: 1.5;
+}

@@ -1,0 +1,536 @@
+// Overture Maps buildings, ODbL. See tools/buildings.py for the tile layout.
+export const attribution =
+  "© OpenStreetMap contributors, Overture Maps Foundation";
+const rad = Math.PI / 180;
+export function district(areas, scene) {
+  // Include launches outside the survey that can fly into it.
+  return areas.find(
+    (a) =>
+      Math.abs(a.lat - scene.lat) * 111.16 < a.radius + 24 &&
+      Math.abs(a.lon - scene.lon) * 111.32 * Math.cos(scene.lat * rad) <
+        a.radius + 24,
+  );
+}
+export function nearby(area, scene, east, north, height) {
+  if (height > 1800) return [];
+  const scale = Math.cos(scene.lat * rad) / Math.cos(area.lat * rad);
+  const ox = (area.lon - scene.lon) * 111320 * Math.cos(scene.lat * rad);
+  const oy = (area.lat - scene.lat) * 111160;
+  const cx = (east - ox) / (1000 * scale),
+    cy = (north - oy) / 1000;
+  const tiles = [];
+  for (let i = Math.floor(cx) - 2; i <= Math.floor(cx) + 2; i++) {
+    for (let j = Math.floor(cy) - 2; j <= Math.floor(cy) + 2; j++) {
+      const key = i + "_" + j;
+      const distance = Math.hypot(i + 0.5 - cx, j + 0.5 - cy);
+      if (distance <= 2.15 && area.tiles.includes(key))
+        tiles.push({
+          key,
+          x: ox + i * 1000 * scale,
+          y: oy + j * 1000,
+          scale,
+          distance,
+        });
+    }
+  }
+  return tiles.sort((a, b) => a.distance - b.distance);
+}
+
+// SkyCity heights above street level and the pod section in D. Turkington,
+// Sky Tower (Engineering NZ). Cladding, bracing and antenna details are
+// illustrative. Keep the same centre in the survey and the rotating view.
+export function skyTower(x, y, base) {
+  const out = [];
+  const concrete=40, silver=41, glass=42, dark=43, white=44, red=45;
+  const tau = 2*Math.PI;
+  const polar = (r,a,z) => [r*Math.cos(a),r*Math.sin(a),z];
+  function face(a,b,c,d,material) {
+    for(const p of [a,b,c,a,c,d]) out.push(x+p[0],y+p[1],base+p[2],material);
+  }
+  // Each row gives the upper rim height, radius and finish of a band.
+  function turn(profile, sides=64) {
+    for(let j=1;j<profile.length;j++) {
+      const [z,r]=profile[j-1], [h,s,m]=profile[j];
+      for(let i=0;i<sides;i++) {
+        const a=tau*i/sides, b=tau*(i+1)/sides;
+        face(polar(r,a,z),polar(r,b,z),polar(s,b,h),polar(s,a,h),m);
+      }
+    }
+  }
+  // Round sloping members between horizontal cross sections.
+  function rod(a,b,r,m,sides=6) {
+    const rim=(p,i)=>[p[0]+r*Math.cos(tau*i/sides),p[1]+r*Math.sin(tau*i/sides),p[2]];
+    for(let i=0;i<sides;i++) face(rim(a,i),rim(a,i+1),rim(b,i+1),rim(b,i),m);
+  }
+  turn([[-6,6],[140,6,concrete]]);
+  for(let i=0;i<8;i++) {
+    const a=(i+.5)*tau/8;
+    rod(polar(11,a,-5),polar(6.55,a,42),1.22,concrete,12);
+    rod(polar(5.86,a,44),polar(5.86,a,138),.32,silver);
+  }
+  turn([[36,6],[38,8.15,concrete],[42,8.15,concrete],[45,6,concrete]]);
+  // Vertical lift glazing and fins beneath the equipment floors.
+  for(let i=0;i<3;i++) {
+    const a=tau*i/3;
+    face(polar(6.12,a-.13,45),polar(6.12,a+.13,45),
+         polar(6.12,a+.13,140),polar(6.12,a-.13,140),glass);
+  }
+  for(let i=0;i<16;i++) {
+    const a=tau*i/16;
+    for(const side of [-.02,.02])
+      face(polar(5.94,a+side,108),polar(6.1,a+side,108),
+           polar(9.5,a+side,140),polar(5.94,a+side,140),concrete);
+    face(polar(6.1,a-.02,108),polar(6.1,a+.02,108),
+         polar(9.5,a+.02,140),polar(9.5,a-.02,140),silver);
+  }
+  turn([[139,6],[140,9.55,dark],[141,9.6,silver],[157,10.35,silver],
+    [157,10.45,dark],[165,10.65,dark],[165,10.7,silver],[176,11.2,silver],
+    [180,12.5,dark],[181,13.2,white],[185.7,15.3,glass],[186,16.2,silver],
+    [186.4,16.25,white],[187,15.5,dark],[191,17.2,glass],[191.45,18,silver],
+    [192,17.35,dark],[195.2,18.9,glass],[195.55,20.1,white],[196,20.1,silver],
+    [196,13.1,dark],[199,11.4,dark],[201,9.1,silver],[215.5,7.65,silver],
+    [216,9.4,dark],[217,9.5,white],[221.8,10.8,glass],[222,11.9,white],
+    [222.6,11.9,silver],[223,7.3,dark],[233.8,5.45,silver],[234,7.2,dark],
+    [235.4,7.2,white],[235.4,2,silver]]);
+  // Mullions and the external observation ring.
+  for(const [z,r,h,s,count] of [[181,13.2,185.7,15.3,48],[187,15.5,191,17.2,56],
+      [192,17.35,195.2,18.9,64],[217,9.5,221.8,10.8,40]]) {
+    for(let i=0;i<count;i++) {
+      const a=tau*i/count;
+      rod(polar(r,a,z),polar(s,a,h),.11,silver,4);
+    }
+  }
+  for(let i=0;i<32;i++) {
+    const a=tau*i/32;
+    rod(polar(17.8,a,191.4),polar(20,a,195.5),.105,white);
+    rod(polar(19.8,a,196),polar(19.8,a,197.2),.065,silver,4);
+  }
+  turn([[197.1,19.8],[197.25,19.8,silver]]);
+  // Five mast sections, service platforms and warning lights.
+  turn([[235.4,2],[251,2,white],[251,1.7,silver],[273,1.7,dark],
+    [273,1.4,silver],[288,1.4,silver],[288,1,white],[303,1,white],
+    [303,.45,silver],[327.5,.25,white],[327.5,.45,red],[328,.45,red],[328,0,red]],24);
+  for(const [z,r] of [[251,3.5],[273,4.7],[288,3.5],[303,2.4]]) {
+    turn([[z-.6,.4],[z,r,dark],[z+.5,r,silver],[z+.5,.4,silver]],24);
+    for(let i=0;i<6;i++) {
+      const a=tau*i/6;
+      rod(polar(r-.25,a,z),polar(r-.25,a,z+2.3),.13,white);
+    }
+  }
+  for(let i=0;i<8;i++) {
+    const a=tau*i/8;
+    rod(polar(1.82,a,252),polar(1.82,a,273),.22,silver);
+  }
+  return new Float32Array(out);
+}
+
+export function mesh(data, tile, ground) {
+  // Coordinates are in metres relative to the launch, heights in metres MSL.
+  // Each wall meets the lowest sampled ground, including on steep streets.
+  let size = 0, landmark = -1, tower;
+  for (let i = 0; i < data.length;) {
+    const rings = data[i],
+      n = data[i + 1],
+      indices = data[i + 2];
+    if (
+      !rings ||
+      !n ||
+      !indices ||
+      i + 5 + rings + n * 2 + indices > data.length
+    )
+      throw Error("Invalid building tile");
+    // Replace only the Auckland footprint whose first point falls on
+    // the pod rim. Do so before allocating either level of detail.
+    if (tile.tower && data[i+3] === 3280) {
+      const {x,y} = tile.tower;
+      const first = i + 5 + rings;
+      if (Math.hypot(tile.x + data[first]*.1*tile.scale - x,
+                     tile.y + data[first+1]*.1 - y) < 24) {
+        landmark = i;
+        tower = skyTower(x,y,ground(x,y));
+      }
+    }
+    size += i === landmark ? tower.length : 4 * (6 * n + indices);
+    i += 5 + rings + 2 * n + indices;
+  }
+  const out = new Float32Array(size);
+  let offset = 0;
+  for (let i = 0; i < data.length;) {
+    const rings = data[i],
+      n = data[i + 1],
+      indices = data[i + 2],
+      height = data[i + 3] / 10;
+    const ends = i + 5,
+      xy = ends + rings,
+      roof = xy + 2 * n;
+    if (i === landmark) {
+      out.set(tower,offset);
+      offset += tower.length;
+      i = roof + indices;
+      continue;
+    }
+    const x = (k) => tile.x + data[xy + 2 * k] * 0.1 * tile.scale;
+    const y = (k) => tile.y + data[xy + 2 * k + 1] * 0.1;
+    let low = Infinity,
+      high = -Infinity,
+      sum = 0;
+    for (let k = 0; k < n; k++) {
+      const z = ground(x(k), y(k));
+      low = Math.min(low, z);
+      high = Math.max(high, z);
+      sum += z;
+    }
+    const top = Math.max(sum / n + height, high + Math.min(1.5, height * 0.4));
+    const bottom = low - 3;
+    // Identical seed for skyline and detailed meshes. Negative kinds encode
+    // facade RGB, material, height class and seed exactly in a float32.
+    const seed = (data[xy]*31 + data[xy+1]*17 + data[i+3]*13) & 127;
+    const tier = height >= 100 ? 3 : height >= 50 ? 2 : height >= 22 ? 1 : 0;
+    const shade = -1 - (((data[i+4] & 65535) >>> 2)*512 + tier*128 + seed);
+    function vertex(k, z, kind) {
+      out[offset++] = x(k);
+      out[offset++] = y(k);
+      out[offset++] = z;
+      out[offset++] = kind;
+    }
+    let a = 0;
+    for (let r = 0; r < rings; r++) {
+      const end = data[ends + r];
+      for (let k = a; k < end; k++) {
+        const j = k + 1 === end ? a : k + 1;
+        vertex(k, bottom, shade);
+        vertex(j, bottom, shade);
+        vertex(k, top, shade);
+        vertex(k, top, shade);
+        vertex(j, bottom, shade);
+        vertex(j, top, shade);
+      }
+      a = end;
+    }
+    for (let k = 0; k < indices; k++) vertex(data[roof + k], top, 10 + seed % 7);
+    i = roof + indices;
+  }
+  return out;
+}
+
+// A single skyline buffer spans the survey. Skip whole ranges when a
+// detailed replacement arrives, and restore them as soon as it leaves.
+export function skylineMesh(data, tile, ground) {
+  const ranges = [], parts = [];
+  let count = 0;
+  for (let i = 0; i < data.length;) {
+    const x = data[i], y = data[i+1];
+    const words = (data[i+2] & 65535) + (data[i+3] & 65535) * 65536;
+    i += 4;
+    if (!words || i + words > data.length) throw Error("Invalid skyline section");
+    const part = mesh(data.subarray(i, i+words), {
+      x: tile.x + x * 1000 * tile.scale, y: tile.y + y * 1000, scale: tile.scale, tower: tile.tower,
+    }, ground);
+    parts.push(part);
+    ranges.push({ key: x+"_"+y, first: count, count: part.length/4 });
+    count += part.length/4;
+    i += words;
+  }
+  const vertices = new Float32Array(count*4);
+  parts.forEach((part, i) => vertices.set(part, ranges[i].first*4));
+  return { vertices, ranges };
+}
+
+// Approximate Auckland Harbour Bridge in metres MSL. The motorway centreline
+// follows Overture transportation. Span layout follows NZTA's 2025 assessment,
+// figure 1-1. The deck profile and truss details are illustrative.
+export function harbourBridge(scene, ground) {
+  const scale = 111320 * Math.cos(scene.lat * rad);
+  const route = [
+    [174.74235,-36.835646],[174.74972,-36.82449],[174.75007,-36.82383],
+    [174.75027,-36.82332],[174.750345,-36.822766],
+  ].map(([lon,lat]) => [(lon-scene.lon)*scale,(lat-scene.lat)*111160]);
+  const stations = [0];
+  for (let i=1; i<route.length; i++) {
+    stations.push(stations[i-1]+Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]));
+  }
+  const length=stations.at(-1);
+  const south=ground(...route[0]), north=ground(...route.at(-1));
+  function point(d, offset, z) {
+    let i=1;
+    while (i<stations.length-1 && stations[i]<d) i++;
+    const [x,y]=route[i-1], span=stations[i]-stations[i-1];
+    const dx=(route[i][0]-x)/span, dy=(route[i][1]-y)/span;
+    return [x+dx*(d-stations[i-1])+dy*offset,y+dy*(d-stations[i-1])-dx*offset,z];
+  }
+  function deck(d) {
+    return 51 - (51-(d<820?south:north)) * ((d-820)/(d<820?820:length-820))**2;
+  }
+  const out=[];
+  // Closed rectangular beams with horizontal transverse and vertical axes.
+  function beam(a,b,width,depth,kind) {
+    const [x,y,z]=a, dx=b[0]-x, dy=b[1]-y, dz=b[2]-z;
+    const len=Math.hypot(dx,dy,dz), flat=Math.hypot(dx,dy);
+    const u=flat ? -dy/flat : 1, v=flat ? dx/flat : 0;
+    const corners=[];
+    for (const c of [a,b]) for(const i of [-width/2,width/2]) for(const j of [-depth/2,depth/2])
+      corners.push([c[0]+u*i-v*dz*j/len,c[1]+v*i+u*dz*j/len,c[2]+flat*j/len,kind]);
+    function quad(i,j,k,l) {
+      for (const q of [i,j,k,i,k,l]) out.push(...corners[q]);
+    }
+    quad(0,1,3,2);quad(4,5,7,6);quad(0,4,5,1);quad(2,6,7,3);quad(0,4,6,2);quad(1,5,7,3);
+  }
+  // 30 asphalt, 31 steel, 32 concrete, 33 road markings.
+  for(let d=0;d<length;d+=12){
+    const e=Math.min(length,d+12);
+    function strip(y,h,w,t,k){
+      beam(point(d-.15,y,deck(d)+h),point(e+.15,y,deck(e)+h),w,t,k);
+    }
+    strip(0,-.6,33,1.2,30);
+    for(const side of [-1,1]){
+      strip(side*12,-2.1,8,2.1,31);
+      strip(side*16,.45,.48,1,32);
+      strip(side*7.9,.48,.48,1,32);
+      for(const lane of [4,12])
+        beam(point(d,side*lane,deck(d)+.035),point(d+4,side*lane,deck(d+4)+.035),.16,.05,33);
+    }
+    strip(0,.35,.44,.85,32);
+  }
+  const supports=[108,208,308,408,508,696,939.8,1128];
+  function pier(d,main){
+    const h=deck(d)-3;
+    if(h<1)return;
+    for (const side of [-1,1]){
+      const y=side*(main?6:9);
+      beam(point(d,y,-4),point(d,y,h),main?7:3,main?8:3,32);
+    }
+    beam(point(d,-15,h-.8),point(d,15,h-.8),main?7:3,2.4,32);
+    if(main)beam(point(d,-11,.4),point(d,11,.4),10,3.6,32);
+  }
+  for(const d of supports)pier(d,true);
+  for(let d=25;d<108;d+=24)pier(d,false);
+  for(let d=1158;d<length;d+=30)pier(d,false);
+  for(let i=1;i<supports.length;i++){
+    const a=supports[i-1], b=supports[i], panels=Math.ceil((b-a)/12);
+    function chord(j,side,top){
+      const d=a+(b-a)*j/panels;
+      const arch=Math.max(0,1-((d-818)/288)**2);
+      const z=top ? deck(d)-1+34*arch : deck(d)-9+5*arch-5*Math.abs(2*j/panels-1)**3;
+      return point(d,side*7.9,z);
+    }
+    for(let j=0;j<panels;j++){
+      for(const side of [-1,1]){
+        const lo=chord(j,side,false),hi=chord(j,side,true);
+        beam(hi,chord(j+1,side,true),1.15,1.28,31);
+        beam(lo,chord(j+1,side,false),1.05,1.1,31);
+        beam(lo,hi,.73,.8,31);
+        beam(j%2?hi:lo,chord(j+1,side,!(j%2)),.76,.86,31);
+      }
+      if(chord(j,1,true)[2]>deck(a+(b-a)*j/panels)+7){
+        beam(chord(j,-1,true),chord(j,1,true),.7,.8,31);
+        beam(chord(j,-1,true),chord(j+1,1,true),.46,.5,31);
+      }
+    }
+  }
+  return new Float32Array(out);
+}
+
+// Approximate present-day silhouettes. Coordinates in east/north metres.
+// Sample the perimeter because the DEM already contains parts of the pyramids.
+export function giza(scene,ground) {
+  const out=[];
+  const east=lon=>(lon-scene.lon)*111320*Math.cos(scene.lat*rad);
+  const north=lat=>(lat-scene.lat)*111160;
+  function join(a,b,k){
+    for(let i=0;i<a.length;i++){
+      const j=(i+1)%a.length;
+      out.push(...a[i],k,...a[j],k,...b[i],k,...b[i],k,...a[j],k,...b[j],k);
+    }
+  }
+  function pyramid(lon,lat,width,h,original,cap=2,granite=0){
+    const x=east(lon), y=north(lat);
+    const ring=(r,z)=>[[x-r,y-r,z],[x+r,y-r,z],[x+r,y+r,z],[x-r,y+r,z]];
+    const levels=ring(.55*width,0).map(([a,b])=>ground(a,b)).sort((a,b)=>a-b);
+    const z=(levels[1]+levels[2])/2+2;
+    let edge=ring(width/2,z);
+    join(ring(width/2,z-14),edge,50);
+    // Keep distant faces continuous. The shader resolves individual courses
+    // only when close enough to avoid shimmer at sub-pixel spacing.
+    for (const fraction of [granite,cap,1].filter(t=>t>0&&t<=1)){
+      const next=ring(width/2*(1-fraction*h/original),z+fraction*h);
+      join(edge,next,fraction<=granite?52:fraction>cap?51:50);
+      edge=next;
+    }
+    out.push(...edge[0],50,...edge[1],50,...edge[2],50,...edge[0],50,...edge[2],50,...edge[3],50);
+  }
+  pyramid(31.134212,29.97917,230.3,138.5,146.6);
+  pyramid(31.130736,29.975992,215.3,136.4,143.5,.82);
+  pyramid(31.128262,29.97251,104.6,61,65,2,.18);
+  for(let i=0;i<3;i++) pyramid(31.13621-i*.00001,29.97835-i*.00049,46,27,31);
+
+  // Great Sphinx facing east. Each cross-section gives height, centre
+  // along the body, half-length and half-width.
+  const x=east(31.13760), y=north(29.97528), z=ground(x,y);
+  function loft(rows,offset=0,k=53){
+    let last;
+    for(const [h,c,a,b] of rows){
+      const ring=Array.from({length:32},(_,i)=>{
+        const t=i*Math.PI/16;
+        return [x+c+a*Math.cos(t),y+offset+b*Math.sin(t),z+h];
+      });
+      if(last)join(last,ring,k);
+      last=ring;
+    }
+  }
+  loft([[-5,-8,28,9],[2,-8,28,8.8],[5,-7,26,7],[7,-6,24,6.5],[8,-4,20,5],[8.5,0,0,0]]);
+  for(const sign of [-1,1]){
+    loft([[-4,-24,12,4],[2,-24,12,4],[5,-24,10,3.8],[7,-25,7,3],[8,-25,0,0]],sign*5.5);
+    loft([[-4,21,15,2.7],[1,21,15,2.7],[2.6,20,14,2.4],[4,14,6,2],[5,12,0,0]],sign*5);
+    for(let i=-1;i<=1;i++)loft([[-2,34,2.5,.88],[1,34,2.5,.88],[2.3,34,1,.7],[2.6,33,0,0]],sign*5+i*1.65);
+  }
+  loft([[-3,11,9,7],[6,11,8,7],[10,12,6,5],[12,12,4.2,3.5],[15,12,3.5,3]]);
+  loft([[9,11,4,5],[11,11,4,4],[15,11,4,6.7],[18,11,4.5,5.8],[20,11,3,3.3],[20.2,11,0,0]]);
+  loft([[12,15,1,1],[12.5,15,2.4,1.8],[14,15,2.7,2.5],[16,15,2.9,3],[17,15,2.7,3],[18.5,14,3.4,3],[19,14,0,0]],0,54);
+  for(const sign of [-1,1]){
+    loft([[7,15,2,2],[10,15,1.7,1.8],[15.5,14,1.7,2.6],[17,13,0,0]],sign*4);
+    loft([[15.6,17.5,0,0],[15.9,17.5,.45,.76],[16.1,17.5,0,0]],sign*1.15,52);
+    loft([[16.1,17.5,0,0],[16.45,17.5,.66,1.15],[16.8,17.5,0,0]],sign*1.15,54);
+  }
+  loft([[14.6,17.6,.35,.55],[15,17.6,.85,.48],[16.5,17.6,.32,.28]],0,54);
+  loft([[13.35,17.4,0,0],[13.7,17.4,.6,1.1],[14,17.4,0,0]],0,54);
+  return new Float32Array(out);
+}
+
+export function stream(device, area, scene, ground, redraw, status) {
+  const loaded = new Map(),
+    pending = new Map(),
+    retries = new Map();
+  let queue = [],
+    last,
+    epoch = 0,
+    terrainVersion = 0;
+  const tower = area.name === "auckland" ? {
+    x: (174.762184 - scene.lon) * 111320 * Math.cos(scene.lat * rad),
+    y: (-36.848466 - scene.lat) * 111160,
+  } : undefined;
+  function upload(tile, data) {
+    tile.tower = tower;
+    const { vertices, ranges } = tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
+      ? { vertices: harbourBridge(scene, ground) }
+      : tile.key === "skyline"
+      ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
+    const buffer = device.createBuffer({
+      size: vertices.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(buffer, 0, vertices);
+    loaded.get(tile.key)?.buffer.destroy();
+    loaded.set(tile.key, {
+      buffer,
+      count: vertices.length / 4,
+      ranges,
+      data,
+      tile,
+      terrainVersion,
+    });
+  }
+  async function load(tile) {
+    const { key } = tile;
+    const ctl = new AbortController();
+    pending.set(key, ctl);
+    try {
+      const response = await fetch(
+        "./buildings-v1/" + area.name + "/" + key + ".bin",
+        {
+          signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(12000)]),
+        },
+      );
+      if (!response.ok) throw Error("Missing building tile");
+      const bytes = await new Response(
+        response.body.pipeThrough(new DecompressionStream("gzip")),
+      ).arrayBuffer();
+      if (ctl.signal.aborted) return;
+      upload(tile, new Int16Array(bytes));
+      retries.delete(key);
+      redraw();
+    } catch (error) {
+      if (!ctl.signal.aborted) {
+        retries.set(key, Date.now() + 20000);
+        console.warn("Building tile unavailable", key, error);
+      }
+    } finally {
+      pending.delete(key);
+      if (ctl.signal.aborted && last?.tiles.some((t) => t.key === key))
+        queue.push(tile);
+      pump();
+    }
+  }
+  function pump() {
+    while (queue.length && pending.size < 3) {
+      const tile = queue.shift();
+      if (
+        !loaded.has(tile.key) &&
+        !pending.has(tile.key) &&
+        (retries.get(tile.key) || 0) <= Date.now()
+      )
+        load(tile);
+    }
+    status(
+      loaded.size,
+      pending.size,
+      last?.tiles.some((t) => retries.has(t.key)),
+    );
+  }
+  return {
+    loaded,
+    follow(east, north, height, enabled, detail) {
+      const active = enabled && height <= 1800;
+      const skyline = enabled && area.skyline && height <= 10000;
+      if (
+        last &&
+        last.active === active && last.skyline === skyline &&
+        last.detail === detail &&
+        Math.hypot(east - last.east, north - last.north) < 150
+      )
+        return;
+      const tiles = active ? nearby(area, scene, east, north, height) : [];
+      if (skyline) {
+        const cos = Math.cos(scene.lat * rad);
+        tiles.unshift({
+          key: "skyline",
+          x: (area.lon - scene.lon) * 111320 * cos,
+          y: (area.lat - scene.lat) * 111160,
+          scale: cos / Math.cos(area.lat * rad),
+        });
+      }
+      if (skyline && area.name === "auckland") {
+        const bridge = { key: "bridge" };
+        if (!loaded.has(bridge.key)) upload(bridge);
+        tiles.push(bridge);
+      }
+      if (skyline && area.name === "cairo") {
+        const tile={key:"giza"};
+        if(!loaded.has(tile.key)) upload(tile);
+        tiles.push(tile);
+      }
+      const wanted = new Set(tiles.map((t) => t.key));
+      for (const [key, ctl] of pending) if (!wanted.has(key)) ctl.abort();
+      if (last?.detail !== detail) terrainVersion++;
+      const version = ++epoch;
+      const refresh = [];
+      for (const [key, entry] of loaded) {
+        if (!wanted.has(key)) {
+          entry.buffer.destroy();
+          loaded.delete(key);
+        } else if (!entry.ranges && entry.terrainVersion !== terrainVersion) refresh.push(entry);
+      }
+      last = { east, north, active, skyline, detail, tiles };
+      // Spread re-grounding work over frames when flight terrain changes.
+      function adjust() {
+        if (epoch !== version || !refresh.length) return;
+        const item = refresh.pop();
+        upload(item.tile, item.data);
+        redraw();
+        if (refresh.length) requestAnimationFrame(adjust);
+      }
+      if (refresh.length) requestAnimationFrame(adjust);
+      queue = tiles.slice();
+      pump();
+    },
+  };
+}

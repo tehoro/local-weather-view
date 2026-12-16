@@ -1,0 +1,1509 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><title>Explore · Local Weather View</title>
+<style>/* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+.lvml {
+	behavior: url(#default#VML);
+	display: inline-block;
+	position: absolute;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-control-layers-toggle {
+	background-image: url(images/layers.png);
+	width: 36px;
+	height: 36px;
+	}
+.leaflet-retina .leaflet-control-layers-toggle {
+	background-image: url(images/layers-2x.png);
+	background-size: 26px 26px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+/* Default icon URLs */
+.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
+	background-image: url(images/marker-icon.png);
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+</style><style>* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  font:
+    16px system-ui,
+    sans-serif;
+  background: #0e1821;
+  color: #f0f6fa;
+}
+body {
+  margin: 0 auto;
+  max-width: 1780px;
+  padding: 0 3vw;
+}
+header,
+header div,
+.flex,
+#shortcuts,
+.position,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  justify-content: space-between;
+  padding: 19px 0;
+  font-size: 21px;
+  font-weight: 650;
+}
+main {
+  display: grid;
+  grid-template-columns: 368px 1fr;
+  border: 1px solid #364858;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #172631;
+}
+section {
+  padding: 24px;
+  position: relative;
+}
+h1 {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+  margin: 0;
+}
+p {
+  margin: 6px 0 14px;
+  color: #c0ced8;
+  font-size: 15px;
+}
+button,
+input,
+select {
+  font: inherit;
+  border-radius: 8px;
+  border: 1px solid #496070;
+  background: #10202c;
+  color: inherit;
+  padding: 10px;
+  min-width: 0;
+}
+button {
+  background: #243e51;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+button:hover {
+  border-color: #8be0ed;
+}
+input,
+select,
+#go {
+  width: 100%;
+}
+input {
+  accent-color: #84e3eb;
+}
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 14px 0 6px;
+}
+.flex label {
+  margin: 0;
+}
+output {
+  color: #94e6f4;
+  font-weight: 600;
+}
+#aim {
+  margin-left: auto;
+}
+#aim[aria-pressed="true"],
+#go {
+  background: #96e8ed;
+  color: #112e35;
+}
+#go {
+  padding: 13px;
+  margin-top: 13px;
+  font-size: 16px;
+}
+#go:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+#shortcuts {
+  gap: 5px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+#shortcuts button {
+  font-size: 13px;
+  padding: 6px 8px;
+}
+#lookup {
+  position: relative;
+}
+#results,
+#search-note {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline: 0;
+  z-index: 10;
+  max-height: min(264px, 36vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+  background: #10202c;
+  border: 1px solid #567686;
+  box-shadow: 0 10px 22px #06101875;
+  padding: 4px;
+}
+#search-note {
+  padding: 12px;
+  color: #c0ced8;
+  font-size: 14px;
+}
+#results button {
+  overflow-wrap: anywhere;
+  display: block;
+  text-align: left;
+  width: 100%;
+  min-height: 42px;
+  background: transparent;
+  border: 0;
+  font-weight: 500;
+}
+#results button:hover,
+#results button[aria-selected="true"] {
+  background: #245164;
+  color: #c1fbff;
+}
+.position {
+  margin: 19px 0 12px;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+#coords,
+small,
+footer {
+  font-size: 13px;
+  color: #b2c2cf;
+  line-height: 1.5;
+}
+.check {
+  font-size: 14px;
+  font-weight: 400;
+}
+.check input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
+#map {
+  min-height: 450px;
+  cursor: crosshair;
+  background: #b8ced4;
+}
+#hint {
+  position: absolute;
+  z-index: 600;
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 24px;
+  padding: 10px 16px;
+  background: #0e2234ee;
+  color: white;
+  pointer-events: none;
+  white-space: nowrap;
+  font: 600 14px system-ui;
+}
+#status {
+  color: #ffda9a;
+  margin: 10px 0;
+}
+footer {
+  padding: 16px 0;
+}
+a {
+  color: #98dfee;
+}
+@media (max-width: 830px) {
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+  #map {
+    order: -1;
+    min-height: 325px;
+    height: 42vh;
+  }
+  section {
+    padding: 16px;
+  }
+  header {
+    font-size: 16px;
+  }
+  header button {
+    font-size: 12px;
+    max-width: 116px;
+  }
+  #hint {
+    top: auto;
+    bottom: 26px;
+  }
+  header svg {
+    width: 29px;
+  }
+}
+header {
+  flex-wrap: wrap;
+}
+header a {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+#map .summit {
+  color: #502c22;
+  text-align: center;
+  white-space: nowrap;
+  font:
+    bold 12px/16px system-ui,
+    sans-serif;
+  text-shadow:
+    -1px -1px 1px white,
+    1px -1px 1px white,
+    -1px 1px 1px white,
+    1px 1px 1px white,
+    0 0 4px white;
+}
+#map .summit::before {
+  content: "▲";
+  display: block;
+  font: 13px/12px sans-serif;
+}
+
+#map .viewCone { cursor: grab; -webkit-touch-callout: none; }
+#map .viewCone.turning { cursor: grabbing; fill-opacity: .36; }
+
+.models {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 4px -7px 14px;
+  font-size: 15px;
+}
+.models > * {
+  padding: 5px 7px;
+  white-space: nowrap;
+}
+.models strong {
+  background: #95e6ed;
+  color: #0e2939;
+  border-radius: 7px;
+}
+</style><style>.saved form,
+.saved .entries > div {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.saved form input,
+.saved .entries button:first-child {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.saved button {
+  width: auto;
+  font-size: 14px;
+  margin: 0;
+}
+.saved p,
+.saved small {
+  font-size: 14px;
+  color: #b2c8d7;
+}
+.studyOpen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.studyOpen button,
+.study button {
+  cursor: pointer;
+  color: #9fe2ff;
+  padding: 9px 12px;
+  font-size: 14px;
+  width: auto;
+}
+.studyOpen small:empty,
+.study small:empty {
+  display: none;
+}
+.study {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 16px 0;
+  border-block: 1px solid #a4dcff40;
+}
+.study p {
+  margin: 0;
+  line-height: 1.4;
+}
+.study select,
+.study input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 9px;
+  border: 1px solid #497080;
+  border-radius: 8px;
+  background: #102331;
+  color: white;
+}
+.study img {
+  width: 100%;
+  border-radius: 8px;
+}
+.study #saveStudy {
+  background: #97e5ec;
+  color: #112632;
+  font-weight: 650;
+  width: 100%;
+  border-radius: 10px;
+}
+.study .estimate {
+  color: #a6e5ed;
+  line-height: 1.5;
+}
+</style><style>[hidden] {
+  display: none !important;
+}
+body {
+  padding: 0 clamp(12px, 2vw, 42px);
+}
+main {
+  height: calc(100dvh - 136px);
+  min-height: 530px;
+  grid-template-columns: 380px minmax(0, 1fr);
+}
+#panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  z-index: 1001;
+}
+#panel h1 {
+  padding: 22px 20px 0;
+}
+#lookup {
+  padding: 0 20px 12px;
+  z-index: 2;
+  border-bottom: 1px solid #344956;
+}
+#lookup input {
+  font-size: 15px;
+}
+#lookup label {
+  margin: 12px 0 6px;
+  color: #bed0db;
+}
+#results,
+#search-note {
+  top: calc(100% - 8px);
+  inset-inline: 18px;
+}
+#sheet {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#handle {
+  display: none;
+}
+#sheetBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 20px 20px;
+}
+#shortcuts {
+  margin: 0 0 16px;
+  gap: 6px;
+}
+#shortcuts button {
+  padding: 7px 10px;
+}
+summary {
+  cursor: pointer;
+  color: #9fe2ff;
+  font-weight: 600;
+  font-size: 15px;
+  padding: 9px 0;
+}
+#library .studyOpen button {
+  margin: 4px 0;
+}
+#coverage {
+  margin-top: 15px;
+  padding-top: 8px;
+  border-top: 1px solid #344956;
+}
+#coverage summary {
+  color: #f0f6fa;
+}
+#coverage p,
+#description {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 8px 0 0;
+}
+#legend {
+  display: grid;
+  gap: 3px;
+}
+#legend button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #203644;
+  border: 1px solid transparent;
+  text-align: left;
+}
+#legend button:hover {
+  border-color: #95e6ed;
+}
+#legend button::before {
+  content: "";
+  border-radius: 4px;
+  width: 12px;
+  height: 12px;
+  background: var(--area);
+  border: 1px solid #ffffff85;
+}
+#legend span {
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 13px;
+  color: #c6dae3;
+}
+#selection {
+  position: relative;
+}
+.position {
+  margin: 0 34px 12px 0;
+}
+#place {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+#reset {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 22px;
+}
+#cameraTools {
+  margin: 8px 0 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+#latest {
+  font-size: 13px;
+  padding: 7px;
+}
+#bearing {
+  padding: 0;
+  margin: 7px 0;
+}
+h2 {
+  font-size: 14px;
+  margin: 8px 0;
+}
+#models {
+  display: flex;
+  gap: 5px;
+}
+#models button {
+  padding: 8px 4px;
+  flex: 1;
+}
+#models button span {
+  display: block;
+  font-weight: 500;
+  font-size: 12px;
+  margin-top: 2px;
+}
+#models [aria-pressed="true"] {
+  background: #95e6ed;
+  color: #0e2939;
+  border-color: #95e6ed;
+}
+#compareRow {
+  margin-top: 12px;
+}
+#clear .flex {
+  gap: 5px;
+}
+#clear button {
+  flex: 1;
+}
+#go {
+  margin-top: 14px;
+}
+#map .cameraPin {
+  background: #152b3f;
+  color: white;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 1px 6px #10202c80;
+  padding: 4px;
+}
+#map .cameraPin:hover {
+  background: #007289;
+}
+#map {
+  min-height: 0;
+}
+#hint {
+  font-size: 13px;
+}
+@media (max-width: 830px) {
+  body {
+    padding: 0;
+  }
+  header {
+    padding: 9px 12px;
+    gap: 7px;
+  }
+  header div {
+    gap: 5px;
+    font-size: 15px;
+  }
+  header button,
+  header a {
+    font-size: 12px;
+    padding: 6px;
+  }
+  main {
+    border: 0;
+    border-radius: 0;
+    height: calc(100dvh - 50px);
+    min-height: 410px;
+    position: relative;
+    display: grid;
+    grid-template-rows: 58px minmax(0, 1fr) auto;
+    grid-template-columns: 100%;
+  }
+  #panel {
+    display: contents;
+  }
+  #panel h1,
+  #lookup label {
+    display: none;
+  }
+  #lookup {
+    grid-row: 1;
+    z-index: 1100;
+    padding: 5px 10px 9px;
+  }
+  #lookup input {
+    font-size: 16px;
+  }
+  #map {
+    grid-row: 2;
+    order: 0;
+    height: 100%;
+  }
+  #hint {
+    font-size: 11px;
+    bottom: 25px;
+    padding: 5px 10px;
+    max-width: 95%;
+    white-space: normal;
+    text-align: center;
+  }
+  #sheet {
+    grid-row: 3;
+    max-height: min(52dvh, calc(100dvh - 285px));
+    min-height: 41px;
+  }
+  #handle {
+    display: block;
+    touch-action: none;
+    background: #203948;
+    border: 0;
+    border-radius: 0;
+    color: #95e6ed;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 41px;
+    flex: none;
+    padding: 8px 12px;
+  }
+  #handle::before {
+    content: "⌄";
+    margin-right: 10px;
+  }
+  #handle[aria-expanded="false"]::before {
+    content: "⌃";
+  }
+  .collapsed #sheetBody {
+    display: none;
+  }
+  #sheetBody {
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  }
+  #shortcuts button {
+    padding: 6px 8px;
+  }
+  #coverage {
+    margin-top: 8px;
+  }
+  footer {
+    padding: 12px;
+  }
+  .leaflet-control-attribution {
+    font-size: 9px;
+  }
+}
+@media (max-width: 370px) {
+  header svg {
+    display: none;
+  }
+  header a {
+    font-size: 11px;
+  }
+  header {
+    gap: 2px;
+    padding-inline: 6px;
+  }
+}
+#map .coverageLabel {
+  background: #112738;
+  color: #fff;
+  border: none;
+  box-shadow: 0 2px 6px #09172140;
+  font: 600 12px system-ui;
+  padding: 4px 8px;
+  border-radius: 7px;
+  pointer-events: none;
+}
+#map .coverageLabel::before {
+  border-top-color: #112738;
+}
+#map .cameraPin[hidden] {
+  display: none;
+}
+#lookup button {
+  flex: none;
+}
+#map {
+  background: #aad3df;
+}
+#go {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 9px 0 7px #172631;
+}
+@media (max-width: 830px) {
+  header {
+    flex-wrap: nowrap;
+    gap: 5px;
+    height: 50px;
+  }
+  header div {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  header a {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  header #extent {
+    font-size: 12px;
+    padding: 6px;
+    white-space: nowrap;
+  }
+  #sheet {
+    max-height: min(58dvh, calc(100dvh - 285px));
+  }
+  #hint {
+    width: max-content;
+  }
+  #go {
+    bottom: 0;
+  }
+  #sheetBody {
+    padding-top: 8px;
+  }
+  #legend button {
+    padding: 7px;
+  }
+  #selection {
+    display: flow-root;
+  }
+  #forecast label {
+    margin: 7px 0 4px;
+  }
+  .position {
+    margin-bottom: 6px;
+  }
+  #bearing {
+    margin: 3px 0;
+  }
+  #selection select {
+    padding: 7px;
+  }
+}
+@media (max-width: 350px) {
+  header div {
+    font-size: 13px;
+  }
+  header a {
+    font-size: 11px;
+  }
+}
+
+#map .surveyControl {
+  color: #f4fbff;
+  background: #102330f5;
+  border-radius: 10px;
+  font: 13px/1.35 system-ui;
+  box-shadow: 0 1px 5px #0004;
+}
+#showSurveys { width: 100%; padding: 10px 13px; font-size: 13px; }
+#showSurveys[aria-pressed="true"] { background:#91e6eb; color:#112836; }
+#surveyKey { padding: 8px 10px; }
+#surveyKey span { display:block; margin-bottom:4px; }
+#surveyKey span::before {
+  content:""; display:inline-block; width:10px; height:10px; margin-right:7px;
+  background:#008472; border:1px solid #83eadd; border-radius:2px;
+}
+#surveyKey span + span::before { background:#bc276f; border-color:#ffadd7; border-radius:50%; }
+#surveyKey small { color:#c1d4df; }
+@container (max-width: 710px) {
+  #map #hint { top:auto; bottom:35px; }
+}
+#map { container-type:inline-size; }
+@media(max-width:830px) {
+  #map .surveyControl { font-size:11px; }
+  #surveyKey { padding:5px 7px; }
+  #surveyKey span { margin-bottom:1px; }
+  #showSurveys { padding:9px 11px; }
+}
+#map.overSurvey {cursor:pointer}
+.surveyDetails {width:208px; padding:10px 12px; box-sizing:border-box;}
+.surveyDetails button {float:right; padding:0; height:28px; width:28px; font-size:20px; line-height:1; margin:0 0 4px 5px;}
+.surveyDetails strong {display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere;}
+.surveyDetails dl {clear:both;margin:6px 0 0;}
+.surveyDetails dt {font-size:11px;color:#bed3de;margin-top:6px;}
+.surveyDetails dd {margin:0;font-size:14px;font-weight:600;color:#91e6eb;}
+.surveyDetails select {width:calc(100% - 34px);padding:4px;margin-bottom:6px;font-size:12px;}
+</style><script type="module" src="./saved.js?v=343f1fa3a2c4"></script></head>
+<body data-hosted>
+<header><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><a href="./about.html">About &amp; credits</a><button id="extent">World map</button></header>
+<main>
+<section id="panel">
+<h1>Explore a location</h1>
+<form id="lookup"><label for="query">Place or coordinates</label><div class="flex"><input id="query" type="search" role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" spellcheck="false" placeholder="Place or latitude, longitude" autocomplete="off" required maxlength="80"><button>Search</button></div>
+<div id="results" role="listbox" aria-label="Matching places" hidden></div><div id="search-note" role="status" hidden></div></form>
+
+<div id="sheet">
+<button id="handle" aria-expanded="true">Explore</button>
+<div id="sheetBody">
+<div id="discover">
+<div id="shortcuts"><button data-site="0">Grindelwald</button><button data-site="1">Zermatt</button><button data-site="5">Wellington</button><button data-site="10">Queenstown</button><button data-site="15">London</button><button data-site="22">Giza pyramids</button></div>
+<details id="cameraList"><summary>Swiss webcams</summary>
+<select id="webcam" aria-label="Swiss webcam viewpoint"><option value="">Choose a camera…</option></select></details>
+<div id="library"></div>
+</div>
+<div id="selection" hidden>
+<div class="position"><b id="place"></b><span id="coords"></span></div>
+<button id="reset" aria-label="Choose another location" title="Choose another location">×</button>
+<div id="cameraTools" hidden><button id="latest">Latest webcam time</button></div>
+<div class="flex"><label for="bearing">Direction</label><output id="angle"></output><button id="aim">Aim on map</button></div>
+<input type="range" id="bearing" min="0" max="359" step="1">
+
+<div id="choices" hidden><h2>Weather model</h2><div id="models"></div>
+<label class="check" id="compareRow" hidden><input id="compare" type="checkbox"> Compare ICON models</label></div>
+<p id="description"></p>
+<div id="forecast">
+<label for="run">Model run · UTC</label><select id="run"></select>
+<label for="step">Forecast · Local time at viewpoint</label><select id="step"></select>
+</div>
+<div id="clear" hidden></div>
+<button id="go" disabled>Open weather view →</button>
+</div>
+<p id="status" role="status"></p>
+<details open id="coverage"><summary>Forecast coverage</summary>
+<div id="legend"></div>
+<p>Choose a region to zoom in. Global clear sky is available everywhere.</p></details>
+</div></div>
+</section>
+<div id="map" aria-label="Interactive world map"><div id="hint">Choose a point on the map</div></div>
+</main>
+<footer>Modified DWD ICON-EU · Source: MeteoSwiss · WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain <a href="https://mapterhorn.com/attribution">© Mapterhorn</a> · Place search by Open-Meteo / GeoNames and geo.admin.ch · <a href="./about.html#sources">All credits</a> · <a href="https://github.com/tehoro/local-weather-view">GitHub</a></footer>
+<script src="./leaflet.js"></script><script src="./selector.js?v=343f1fa3a2c4"></script></body></html>
