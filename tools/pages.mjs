@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
+import { buildSync } from "esbuild";
 import {
   existsSync,
   cpSync,
   mkdirSync,
   copyFileSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 const root = (process.env.LWV_SITE_DIR || "dist/site") + "/";
@@ -74,13 +76,34 @@ for (const path of [
   "selector/peaks-eu.json",
   "selector/selector.js",
   "selector/style.css",
-  "node_modules/mp4-muxer/build/mp4-muxer.mjs",
   "node_modules/leaflet/dist/leaflet.css",
   "node_modules/leaflet/dist/leaflet.js",
   "LICENSE",
 ])
   copyFileSync(path, root + path.split("/").at(-1));
-put("mp4-muxer-license.txt", text("node_modules/mp4-muxer/LICENSE"));
+// Bundle only the MP4 writer parts of Mediabunny for movie.js.
+const mediabunny = JSON.parse(text("node_modules/mediabunny/package.json")).version;
+buildSync({
+  stdin: {
+    contents:
+      'export { Output, Mp4OutputFormat, StreamTarget, EncodedVideoPacketSource, EncodedPacket } from "mediabunny";',
+    resolveDir: ".",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  minify: true,
+  legalComments: "none",
+  banner: {
+    js: `/* Mediabunny ${mediabunny} by Vanilagy, MPL-2.0. Licence: mediabunny-license.txt. Source: https://github.com/Vanilagy/mediabunny/tree/v${mediabunny} */`,
+  },
+  outfile: root + "mediabunny.mjs",
+});
+put("mediabunny-license.txt", text("node_modules/mediabunny/LICENSE"));
+// Drop the files of the former MP4 muxer from existing site checkouts.
+for (const f of ["mp4-muxer.mjs", "mp4-muxer-license.txt"])
+  rmSync(root + f, { force: true });
 put("leaflet-license.txt", text("node_modules/leaflet/LICENSE"));
 // Hosts may use same-origin paths or a separate HTTPS object store with CORS.
 function dataRoot(value) {
@@ -215,7 +238,7 @@ const code = [
   "meteogram.js",
   "movie.js",
   "export-credit.js",
-  "mp4-muxer.mjs",
+  "mediabunny.mjs",
   "aerial.js", "ea-index.js", "surveys.js",
   "border.js",
   "orthoborders.js",

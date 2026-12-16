@@ -189,14 +189,13 @@ export async function fixedEncoder(canvas, count) {
   const config = await videoConfig(width, height);
   if (!config)
     throw Error("30 fps unavailable for this size. Try Quick recording.");
-  const { Muxer, StreamTarget } = await import("./mp4-muxer.mjs");
+  const { Output, Mp4OutputFormat, StreamTarget, EncodedVideoPacketSource, EncodedPacket } =
+    await import("./mediabunny.mjs");
   // Keep encoded media in Blob chunks. The muxer updates the MP4 header
   // after the last sample, without a second full-size JS buffer.
   let file = new Blob([], { type: "video/mp4" });
-  const target = new StreamTarget({
-    chunked: true,
-    chunkSize: 2 ** 21,
-    onData(data, pos) {
+  const writable = new WritableStream({
+    write({ data, position: pos }) {
       const gap =
         pos > file.size ? new Uint8Array(pos - file.size) : new Uint8Array();
       file = new Blob(
@@ -205,11 +204,15 @@ export async function fixedEncoder(canvas, count) {
       );
     },
   });
-  const muxer = new Muxer({
-    target,
-    video: { codec: "avc", width, height, frameRate: fps },
-    fastStart: false,
+  const output = new Output({
+    format: new Mp4OutputFormat({ fastStart: false }),
+    target: new StreamTarget(writable, { chunked: true, chunkSize: 2 ** 21 }),
   });
+  const video = new EncodedVideoPacketSource("avc");
+  output.addVideoTrack(video, { frameRate: fps });
+  await output.start();
+  // The encoder calls output() synchronously; add packets to the muxer in order.
+  let muxing = Promise.resolve();
   let error,
     written = 0;
   const stamp = (n) => Math.round((n * 1e6) / fps);
@@ -218,7 +221,8 @@ export async function fixedEncoder(canvas, count) {
       try {
         if (Math.abs(chunk.timestamp - stamp(written)) > 1)
           throw Error("The encoder skipped a frame. Try Quick recording.");
-        muxer.addVideoChunk(chunk, meta);
+        const packet = EncodedPacket.fromEncodedChunk(chunk);
+        muxing = muxing.then(() => video.add(packet, meta));
         written++;
       } catch (e) {
         error ??= e;
@@ -236,6 +240,7 @@ export async function fixedEncoder(canvas, count) {
         await new Promise((r) => setTimeout(r, 8));
       }
       if (error) throw error;
+      await muxing;
       const frame = new VideoFrame(canvas, {
         timestamp: stamp(index),
         duration: stamp(index + 1) - stamp(index),
@@ -249,13 +254,15 @@ export async function fixedEncoder(canvas, count) {
     async finish() {
       await codec.flush();
       if (error) throw error;
+      await muxing;
       if (written !== count)
         throw Error("Incomplete MP4. Try Quick recording.");
-      muxer.finalize();
+      await output.finalize();
       return file;
     },
     close() {
       if (codec.state !== "closed") codec.close();
+      if (output.state === "started") output.cancel().catch(() => {});
     },
   };
 }
