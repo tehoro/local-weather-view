@@ -16,7 +16,7 @@ Open the map in a WebGPU-capable browser with an internet connection. There is n
 | [ICON over New Zealand](https://localweatherview.neilgordon.me/?icon=nz) | DWD global ICON at about 13 km. Hourly to 36 hours from 00 and 12 UTC. Surface precipitation rates only. |
 | [ICON-EU](https://localweatherview.neilgordon.me/?icon=eu) | European forecasts at about 6.5 km resolution for 36 hours. Surface precipitation rates only. |
 | [Compare ICON models](https://localweatherview.neilgordon.me/?pair=1) | Switch between Swiss and European forecasts at the same viewpoint, model run and time. |
-| [Cook Strait](https://localweatherview.neilgordon.me/?nz=1) | New Zealand WRF at 1 km resolution, with 20-minute forecast steps. |
+| [Lower North Island](https://localweatherview.neilgordon.me/?nz=1) | New Zealand WRF at 1 km resolution, with 20-minute forecast steps. |
 | [New Zealand](https://localweatherview.neilgordon.me/?nz=5) | Nationwide WRF at 5 km resolution, also at 20-minute steps. |
 | [Global](https://localweatherview.neilgordon.me/?global=1) | Explore terrain, sunlight, shadows and the Moon under clear skies. Snow and sea ice use IFS data where available. This mode has no regional cloud forecast. |
 

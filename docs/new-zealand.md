@@ -1,6 +1,6 @@
 # New Zealand WRF forecasts
 
-[Cook Strait at 1 km](https://localweatherview.neilgordon.me/?nz=1) has up to 163 times at 20-minute intervals. [National coverage at 5 km](https://localweatherview.neilgordon.me/?nz=5) also has up to 163 times at 20-minute intervals. Both include T+0. Publication starts at T+30 or the latest complete whole hour if later. Reopen the view to pick up extensions through T+54. The viewer uses Pacific/Auckland time and plays at three seconds per forecast hour by default. The 14 December 2026 06 UTC run used about 925 MB on Pages at T+54 including the Dunedin assets. The browser fetches nearby 24 × 24 cell tiles with three forecast times per volume file.
+[Lower North Island at 1 km](https://localweatherview.neilgordon.me/?nz=1) has up to 163 times at 20-minute intervals. [National coverage at 5 km](https://localweatherview.neilgordon.me/?nz=5) also has up to 163 times at 20-minute intervals. Both include T+0. Publication starts at T+30 or the latest complete whole hour if later. Reopen the view to pick up extensions through T+54. The viewer uses Pacific/Auckland time and plays at three seconds per forecast hour by default. The 14 December 2026 06 UTC run used about 925 MB on Pages at T+54 including the Dunedin assets. The browser fetches nearby 24 × 24 cell tiles with three forecast times per volume file.
 
 ## Publication
 
@@ -17,12 +17,12 @@ A local compression trial used a single forecast from 12 December 2026 18 UTC. E
 | Domain | Hourly | 30 minutes | 10 minutes |
 |---|---:|---:|---:|
 | National 5 km, 261 × 341 | 115.0 | 226.5 | 672.5 |
-| Cook Strait 1 km, 145 × 180 | 38.5 | 76.0 | 225.9 |
+| Lower North Island 1 km, 145 × 180 | 38.5 | 76.0 | 225.9 |
 | Both | 153.5 | 302.5 | 898.4 |
 
 Each test encoded 49 levels with metre heights and logarithmically quantised cloud, snow and rain. The trial combined graupel with snow for size estimation. It also included three pairs of layer winds and nine surface fields. Tiles used gzip compression and measured 24 × 24 cells nationally or 48 × 48 in the nest. These are sizing trials. Separate graupel, higher precision precipitation accumulations, number concentrations, metadata and source credits may increase the final size. Static terrain and imagery should be cached independently of forecast cycles.
 
-Start with hourly national data and half-hourly Cook Strait data (191 MB). Ten-minute output in the nest raises that to 341 MB. A 64 km square in the nest may require several 48 km tiles. Load adjacent hours on demand, retain a small rolling buffer and use a separate small meteogram file. The public Swiss player's full-day GPU cache would be too large for 217 times. A ten-minute source interval should still mean three seconds per **hour** at default playback speed. Check the countrywide projection across the date line, destagger and rotate winds, and use Pacific/Auckland time. Select the nest only where viewport coverage permits, with the parent grid around its edge.
+Start with hourly national data and half-hourly Lower North Island data (191 MB). Ten-minute output in the nest raises that to 341 MB. A 64 km square in the nest may require several 48 km tiles. Load adjacent hours on demand, retain a small rolling buffer and use a separate small meteogram file. The public Swiss player's full-day GPU cache would be too large for 217 times. A ten-minute source interval should still mean three seconds per **hour** at default playback speed. Check the countrywide projection across the date line, destagger and rotate winds, and use Pacific/Auckland time. Select the nest only where viewport coverage permits, with the parent grid around its edge.
 
 ## Imagery and snow
 

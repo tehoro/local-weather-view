@@ -35,7 +35,7 @@ const models = {
   eu: ["ICON-EU", "6.5 km", "Europe", "#1468be"],
   ch: ["ICON-CH1", "1 km", "Swiss Alps", "#8835b8"],
   nz: ["WRF", "5 km", "New Zealand", "#007756"],
-  cook: ["WRF", "1 km", "Cook Strait", "#c45307"],
+  cook: ["WRF", "1 km", "Lower North Island", "#c45307"],
   global: ["Global", "Clear sky"],
 };
 const grids = { cook: 1, nz: 5 };
