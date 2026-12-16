@@ -25,11 +25,21 @@ const assert = require("node:assert/strict");
           xMargin = Math.min(xMargin, x, width - x - 1);
           yMargin = Math.min(yMargin, y, height - y - 1);
         }
-        return { width, height, xMargin, yMargin };
+        // Sample a clear strip of white sky away from the lettering.
+        const sky = view.getContext("2d");
+        sky.fillStyle = "white";
+        sky.fillRect(0, 0, width, height);
+        draw(view, { hidden: true }, 0, Date.UTC(2026, 11, 13, 7), "08:00 CET");
+        const strip = canvas.getContext("2d").getImageData(0, 0, 1, Math.floor(height / 2)).data;
+        const red = strip.filter((_, i) => i % 4 === 0);
+        const end = red.findIndex(value => value >= 254);
+        return { width, height, xMargin, yMargin, top: red[0], tail: red[Math.floor(end * 0.9)] };
       });
     });
-    for (const { width, height, xMargin, yMargin } of results) {
-      console.log(width, height, xMargin, yMargin);
+    for (const { width, height, xMargin, yMargin, top, tail } of results) {
+      console.log(width, height, xMargin, yMargin, top, tail);
+      assert(top > 120 && top < 190, "Title backing should remain translucent");
+      assert(tail >= 242, "Title shading should taper gently into the sky");
       assert(xMargin >= Math.floor(width * 0.05) && xMargin < width);
       assert(yMargin >= Math.floor(height * 0.05) && yMargin < height);
     }

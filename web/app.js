@@ -9,6 +9,7 @@ import {
   surfaceCell,
   particleField,
   sampleParticles,
+  flakeAmount,
   particleWind,
   flightTemperature,
   snowAppearance,
@@ -499,12 +500,7 @@ function sync() {
           : "—",
       ),
     );
-  $("angle").textContent =
-    (latched ? Math.round(az) % 360 : az.toFixed(1)) +
-    "° " +
-    "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ")[Math.round(az / 22.5) % 16] +
-    (latched ? "" : "  ·  " +
-    tiltText());
+  $("angle").textContent = headingText(latched) + (latched ? "" : "  ·  " + tiltText());
   $("az").value = az;
   $("bearing").textContent = az.toFixed(1) + "°";
   $("zoom").value = fov;
@@ -2939,15 +2935,16 @@ function cameraWeather() {
   const a = Math.sin(home * deg),
     b = Math.cos(home * deg);
   // Illustrative particle density. The HUD keeps the model interval rates.
+  const temperature = flightTemperature(
+    frames.get(current())?.thermal,
+    following?.thermal,
+    f,
+    cell,
+    z,
+  );
   return {
-    temperature: flightTemperature(
-      frames.get(current())?.thermal,
-      following?.thermal,
-      f,
-      cell,
-      z,
-    ),
-    amount: solid * 3.6,
+    temperature,
+    amount: flakeAmount(solid, temperature?.value),
     rain: $("rain").checked ? water : 0,
     x: u * a + v * b,
     y: -u * b + v * a,
@@ -2985,7 +2982,7 @@ function cameraLabel() {
                 : " (model profile)") +
               " · "
             : "") +
-          "Snow " +
+          (scene.km ? "Snow + graupel " : "Snow ") +
           mass(solid) +
           " g/m³ · Rain " +
           mass(water) +
@@ -3213,13 +3210,18 @@ function makeFlakes(dev, fmt) {
   };
 }
 
+function headingText(wholeDegrees) {
+  const degrees = wholeDegrees ? Math.round(az) % 360 : az.toFixed(1);
+  const point = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ")[Math.round(az / 22.5) % 16];
+  return degrees + "° " + point;
+}
 function tiltText() {
   const degrees = Math.round(pitch);
   return (degrees > 0 ? "+" : "") + degrees + "°";
 }
 function cameraCaption() {
   return (show || scene.global ? "" : "Terrain only · ") +
-    $("angle").textContent + (latched ? " · " + tiltText() : "") +
+    headingText(true) + " · " + tiltText() +
     " · " + heightText(altitude) + " AGL · " + heightText(cameraMSL()) + " MSL";
 }
 function viewCredits() {

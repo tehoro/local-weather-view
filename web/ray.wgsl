@@ -461,15 +461,23 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
    let e=vec2f(delta,0.);
    let n=normalize(vec3f(relief(x-e)-relief(x+e),relief(x-e.yx)-relief(x+e.yx),2.*delta));
    surface=shore*smoothstep(.985,.9999,n.z);
-   var bright=max(0.,dot(n,sun));
+   // Alpine slopes can see the solar disc below the horizontal. Trace
+   // shadows for the entire direct-light interval, including that part of
+   // twilight. Switching them on at zero elevation flashes whole valleys.
+   let altitude=max(0.,hit.z);
+   let dip=sqrt(altitude*(12742.+altitude))/(6371.+altitude);
+   let visible=smoothstep(-.00465,.00465,sun.z+dip);
+   var bright=max(0.,dot(n,sun))*visible;
    var shade=0.;
-   if(bright>0. && sun.z>0.){
+   if(bright>0. && light.x>0.){
     for(var k=.025;k<14.;k+=select(.027,.06,low)+k*.028){
      let q=hit+sun*k;
      if(q.z>9. || max(abs(q.x),abs(q.y))>extent){break;}
      if(q.z<height(q.xy)-.007){bright*=.025;break;}
     }
-    bright*=citySun(vec3f(hit.xy-eye.xy,height(hit.xy)),n);
+    // The city shadow atlas is available only above the horizontal.
+    let cityVisibility=citySun(vec3f(hit.xy-eye.xy,hit.z),n);
+    bright*=mix(1.,cityVisibility,smoothstep(0.,.0093,sun.z));
     // Do not project the last forecast cell over distant ranges.
     if(weatherEdge(hit)<51.){
      for(var k=.2;k<19.;k+=.48){

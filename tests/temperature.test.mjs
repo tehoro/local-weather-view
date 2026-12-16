@@ -5,6 +5,7 @@ import {
   airTemperature,
   flightTemperature,
   snowAppearance,
+  flakeAmount,
 } from "../web/view.mjs";
 
 test("both grids interpolate an inversion, in the correct cell and level order", () => {
@@ -61,4 +62,14 @@ test("cold flakes are finer and slower, with a dendritic tail and no phase cutof
   assert(snowAppearance(-15, 0.2).clusters > 0.39);
   assert(snowAppearance(-15, 0.4).scale > snowAppearance(-15, 0.2).scale);
   assert.equal(snowAppearance(-60, 0.2).scale, snowAppearance(-40, 0.2).scale);
+});
+
+test("warm rain cannot activate flakes from residual solid mass", () => {
+  assert.equal(flakeAmount(0.00011375, 14.68), 0);
+  assert.equal(flakeAmount(0.04, 5), 0);
+  assert.equal(flakeAmount(0.04, 3), 0.04 * 3.6 / 2);
+  for (const t of [-15, 0, 1, undefined]) {
+    assert.equal(flakeAmount(0.04, t), 0.04 * 3.6);
+  }
+  assert.equal(flakeAmount(0, -10), 0);
 });

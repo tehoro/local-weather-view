@@ -65,7 +65,14 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
     return g;
   }
   const baseline = H - inset - ((still ? 12 : 4) + lines.length * 12) * u;
-  const top = shade(0, inset + (portrait ? 118 : 88) * u);
+  // Keep the title legible without a visible line across a smooth sky.
+  // Ease the opacity to zero over a longer distance below the lettering.
+  const top = ctx.createLinearGradient(0, inset, 0, inset + (portrait ? 144 : 120) * u);
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    const opacity = 0.46 * (1 - t * t * (3 - 2 * t));
+    top.addColorStop(t, `rgba(5,20,34,${opacity})`);
+  }
   const bottom = shade(H, baseline - H - (portrait ? 116 : 76) * u);
   return (view, flakes, index, when, clock) => {
     ctx.drawImage(view, 0, 0, W, H);
@@ -92,7 +99,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = bottom;
       ctx.fillRect(0, 0, W, H);
-      ctx.shadowColor = "#000a";
+      ctx.shadowColor = "#000d";
       ctx.shadowBlur = 2 * u;
       text(
         scene.place,
@@ -122,6 +129,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
         portrait ? "left" : "right",
         portrait ? W - 2 * pad : W * 0.31,
       );
+      ctx.shadowColor = "#000a";
       const data = readings[index];
       const y = baseline - (portrait ? 46 : 24) * u;
       const timeWidth = portrait ? W - 2 * pad : W * 0.26;
