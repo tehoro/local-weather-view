@@ -11,6 +11,7 @@ from scipy.spatial import cKDTree
 
 from icon_eu_source import LAYERS, WINDS, N
 from temperature import encode_temperature
+import wind_tiles
 
 TILE = 2
 
@@ -105,7 +106,7 @@ def write_winds(folder, tiles, lat, lon, heights, winds):
         np.add.at(out[:, 1:4], bins, heights[:, ix].T)
         np.add.at(out[:, 4:], bins, winds[:, :, ix].reshape(-1, len(ix)).T)
         out[:, 1:] /= counts[:, None]
-        out.tofile(folder / (name + ".bin"))
+        (folder / (name + ".bin")).write_bytes(wind_tiles.encode(out))
 
 
 def export(source, folder, scratch, hours):
@@ -166,6 +167,7 @@ def export(source, folder, scratch, hours):
         precipitationProfiles=False,
         snowCover="estimated from SWE",
         source="DWD ICON-EU, modified",
+        wind=wind_tiles.FORMAT,
     )
     (folder / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")))
 
@@ -205,12 +207,14 @@ def validate(site, run, steps):
         count += n
         if extra or not n or len(read("series")) != 10 * n * len(steps):
             raise ValueError("Incomplete EU grid or series " + tile)
-        wind = np.fromfile(folder / "wind" / name, "<f4").reshape(
-            -1, 4 + 6 * len(steps)
-        )
+        try:
+            wind = wind_tiles.decode(
+                (folder / "wind" / name).read_bytes(), len(steps), m.get("wind")
+            )
+        except ValueError:
+            raise ValueError("Invalid EU wind profile " + tile)
         if (
-            not len(wind)
-            or not np.isfinite(wind).all()
+            not np.isfinite(wind).all()
             or wind[:, 0].min() < 0
             or wind[:, 0].max() >= (TILE * 10) ** 2
             or len(set(wind[:, 0])) != len(wind)

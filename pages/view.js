@@ -1,5 +1,5 @@
 import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js";
-import { field, mountFields } from "./fields.js";
+import { field, mountFields, windRows } from "./fields.js";
 import { launch, zone } from "./global.js";
 import { iconRun, pairedRun, archive } from "./icon.js";
 import { dataset } from "./nz.js";
@@ -122,7 +122,7 @@ async function pointSeries({ tile, index, count }, { steps, base: iconBase }) {
 async function cloudWind(
   { tile },
   p,
-  { steps, base: iconBase, tileDegrees = 1 },
+  { steps, base: iconBase, tileDegrees = 1, wind: format },
 ) {
   const windColumns = tileDegrees * 10;
   const data = await cachedTile(iconBase + "wind" + tile, async () => {
@@ -130,7 +130,7 @@ async function cloudWind(
       iconBase + "wind/" + tile + ".bin?hours=" + steps.join("-"),
     );
     if (!response.ok) throw Error("Cloud winds unavailable");
-    return new Float32Array(await response.arrayBuffer());
+    return windRows(await response.arrayBuffer(), steps.length, format);
   });
   const stride = 4 + steps.length * 6;
   if (!data.length || data.length % stride)
