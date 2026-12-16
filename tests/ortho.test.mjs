@@ -127,3 +127,17 @@ test("local British and Irish surveys use only indexed small tiles", async t => 
   assert.equal(surveyTile(13,4093,5448),undefined);
   assert.equal(nearAerialSurvey({imagery:"Europe",lat:53.35,lon:-6.26},{east:0,north:0}),false);
 });
+
+test("Lake Geneva detects both blank IGN tiles and cut-off shores", async () => {
+  const { overlapsLeman, blankMargin } = await import("../web/aerial.js");
+  assert.ok(overlapsLeman(13,4239,2901));
+  assert.ok(overlapsLeman(16,33913,23211));
+  assert.ok(!overlapsLeman(13,4240,2800));
+  const data = new Uint8ClampedArray(32*32*4);
+  assert.ok(!blankMargin(data));
+  data.fill(255, 400, 440); // interior highlight
+  assert.ok(!blankMargin(data));
+  for (let i=0; i<4; i++) data.fill(255,(i*32+31)*4,(i*32+32)*4);
+  assert.ok(blankMargin(data));
+  assert.ok(blankMargin(data.fill(255)));
+});
