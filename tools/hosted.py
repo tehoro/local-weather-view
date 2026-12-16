@@ -11,9 +11,9 @@ from types import SimpleNamespace
 from fields import publish, send
 
 
-def compare(model, folder, groups):
+def compare(model, folder, groups, sample="*.bin"):
     for group in groups:
-        path = next((folder / group).glob("*.bin"))
+        path = min((folder / group).glob(sample))
         key = f"{model}/{folder.name}/{group}/{path.name}"
         local = path.read_bytes()
         remote = send(key)
@@ -61,7 +61,8 @@ def main(model, trial):
                 cams.download(run, profiles=True)
                 cams.tiles(cams.decode(run), folder)
                 cams.tiles(cams.profile_grid(run), folder, "2")
-                compare(model, folder, ["tiles", "2"])
+                for tile in ("3_10.bin", "27_2.bin", "0_14.bin", "17_4.bin"):
+                    compare(model, folder, ["tiles", "2"], tile)
         return
 
     if model == "eu":
