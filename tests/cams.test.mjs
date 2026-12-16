@@ -74,3 +74,29 @@ test("CAMS profiles preserve elevated layers at fixed sea-level heights in saved
   assert.deepEqual(sunlight(3,.2,a),sunlight(3,.2,b));
   assert.ok(sunlight(5,.2,b)[1]>sunlight(3,.2,b)[1]);
 });
+
+test("Birg uses an older valid CAMS profile until the new one arrives", async t=>{
+  const recent="2026121600", previous="2026121512", origin=Date.UTC(2026,11,16,12);
+  const fields=gzipSync(new Uint16Array(21*26*26*4).fill(encode(.065)));
+  const profile=gzipSync(new Uint8Array(21*26*26*33).fill(50));
+  t.mock.method(globalThis,"fetch",async url=>url.endsWith(".json")
+    ? Response.json({version:1,runs:[recent,previous],profiles:[previous]})
+    : new Response(url.includes("/2/") ? profile : fields));
+  let refresh;
+  const sample=camsSampler(()=>refresh());
+  async function get(hours){
+    for(let n=0;n<5;n++){
+      const ready=new Promise(resolve=>{refresh=resolve});
+      const a=sample(46.56235,7.85823,origin+hours*3600000,origin);
+      if(a.values)return a;
+      await ready;
+    }
+    assert.fail("No CAMS values");
+  }
+  const birg=await get(4);
+  assert.ok(birg.levels);
+  assert.match(birg.status,/12-15 12 UTC/);
+  // T+37 is outside the previous run's 60 hours.
+  const late=await get(37);
+  assert.match(late.status,/estimated profile.*12-16 00 UTC/);
+});

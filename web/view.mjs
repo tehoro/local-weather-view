@@ -501,10 +501,13 @@ export function camsSampler(refresh, replay, remember){
       if(path==="latest.json"){
         const meta=await r.json();
         if(meta.version!==1 || !Array.isArray(meta.runs))throw Error("CAMS version");
-        entry.value=meta.runs;
         entry.profiles=meta.profiles ?? [];
-        remember?.(meta.runs,entry.profiles);
-        entry.expires=Date.now()+1800000;
+        // Totals arrive first. Prefer a complete forecast valid at this
+        // time, keeping extinction and optical depth from the same run.
+        const complete=run=>entry.profiles.includes(run);
+        entry.value=[...meta.runs].sort((a,b)=>complete(b)-complete(a));
+        remember?.(entry.value,entry.profiles);
+        entry.expires=Date.now()+(complete(meta.runs[0]) ? 1800000 : 300000);
       }else{
         const bytes=await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
         const profile=path.includes("/2/");
@@ -519,17 +522,26 @@ export function camsSampler(refresh, replay, remember){
     const index=read("latest.json");
     if(!index.value)return index;
     const point=camsPoint(lat,lon);
+    let fallback;
     for(const run of index.value){
       const start=Date.UTC(+run.slice(0,4),+run.slice(4,6)-1,+run.slice(6,8),+run.slice(8));
       const hour=(when-start)/3600000;
       if(start>origin || hour<0 || hour>60)continue;
       const entry=read(run+"/tiles/"+point.tile+".bin");
       const profile=index.profiles.includes(run) ? read(run+"/2/"+point.tile+".bin") : null;
-      if(!entry.value)return entry;
+      if(!entry.value){
+        if(entry.status.startsWith("Loading"))return entry;
+        fallback ??= entry;
+        continue;
+      }
+      // Do not flash a dense surface estimate while the profile is loading.
+      if(profile && !profile.value && profile.status.startsWith("Loading"))return profile;
       const levels=profile?.value ? camsValues(profile.value,point,hour,true) : null;
       const values=camsValues(entry.value,point,hour);
-      return {values,levels,status:"AOD 550 nm "+values[1].toFixed(3)+(levels?" · vertical profile":" · estimated profile")+" · "+new Date(start).toISOString().slice(5,13).replace("T"," ")+" UTC"};
+      const result={values,levels,status:"AOD 550 nm "+values[1].toFixed(3)+(levels?" · vertical profile":" · estimated profile")+" · "+new Date(start).toISOString().slice(5,13).replace("T"," ")+" UTC"};
+      if(levels || !profile)return result;
+      fallback=result;
     }
-    return {status:"Outside CAMS forecast · fixed haze"};
+    return fallback ?? {status:"Outside CAMS forecast · fixed haze"};
   };
 }

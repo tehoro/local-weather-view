@@ -560,6 +560,9 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   stop=mix(stop,water.y*.001,water.x);
  }
  let haze=sky(d,day,warm,true,.055,eye.z);
+ // Clear air already scatters the adapted horizon colour. Keep the extra
+ // twilight exposure for cloud and precipitation alone.
+ let weatherExposure=1.+(2.6-1.85*adapt)*(1.-smoothstep(-.1,.04,sun.z));
  // Keep the forecast march within its original 30 km volume. Beyond it
  // attenuate distant terrain with clear-air haze only.
  if(stop>airEnd && s.hideHaze==0.){
@@ -654,13 +657,11 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   if(total<=0.){dist+=step;continue;}
   cloudPath+=(ext+snowExt+rainExt)*step;
   let op=1.-exp(-total*step);
-  col+=tr*op*(ext*scatter+fog*haze+snowExt*snowLight+rainExt*rainLight)/total;
+  col+=tr*op*(fog*haze+weatherExposure*(ext*scatter+snowExt*snowLight+rainExt*rainLight))/total;
   tr*=1.-op;
   dist+=step;
  }
- // Reduce the old atmospheric boost as the whole scene adapts. Lift
- // midtones before the filmic shoulder so illuminated clouds keep detail.
- col*=1.+(2.6-1.85*adapt)*(1.-smoothstep(-.1,.04,sun.z));
+ // Lift midtones before the filmic shoulder so illuminated clouds keep detail.
  col=pow(max(vec3f(0.),(col+tr*bg+disc*100.*s.solarBeam.rgb*exp(-cloudPath))*(1.04-.125*dot(uv,uv))),vec3f(1.13-.24*adapt));
  col=col*(1.+col*.16)/(1.+col*.89);
  return vec4f(pow(clamp(col,vec3f(0.),vec3f(1.)),vec3f(.4545)),1.);

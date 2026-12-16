@@ -386,13 +386,12 @@ async function aerosolJobs(scene, visible, signal) {
   const start = Date.parse(scene.run),
     from = start + visible[0] * scene.minutes * 60000;
   const { runs, profiles = [] } = scene.camsIndex ?? await (await fetch(camsRoot + "latest.json", { signal })).json();
-  for (const run of runs) {
-    const stamp = Date.UTC(
-      +run.slice(0, 4),
-      +run.slice(4, 6) - 1,
-      +run.slice(6, 8),
-      +run.slice(8),
-    );
+  // Prefer a complete profile, provided it covers the saved interval.
+  const end = start + visible.at(-1) * scene.minutes * 60000;
+  const timestamp = run => Date.UTC(+run.slice(0,4), +run.slice(4,6)-1, +run.slice(6,8), +run.slice(8));
+  const rank = run => (end - timestamp(run) <= 60 * 3600000 ? 2 : 0) + Number(profiles.includes(run));
+  for (const run of [...runs].sort((a,b) => rank(b) - rank(a))) {
+    const stamp = timestamp(run);
     if (stamp > start || from - stamp > 60 * 3600000) continue;
     // Include every 10 degree tile touching the rotated flight square.
     const keys = new Set();
