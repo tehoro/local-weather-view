@@ -1,17 +1,17 @@
-import { countVisit } from "./usage.js?v=8cb9606414d9";
-import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=8cb9606414d9";
-import { field, mountFields, windRows } from "./fields.js?v=8cb9606414d9";
-import { launch, zone } from "./global.js?v=8cb9606414d9";
-import { iconRun, pairedRun, archive } from "./icon.js?v=8cb9606414d9";
-import { dataset } from "./nz.js?v=8cb9606414d9";
-import "./shell.js?v=8cb9606414d9";
+import { countVisit } from "./usage.js?v=bab3a43e1b80";
+import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=bab3a43e1b80";
+import { field, mountFields, windRows } from "./fields.js?v=bab3a43e1b80";
+import { launch, zone } from "./global.js?v=bab3a43e1b80";
+import { iconRun, pairedRun, archive } from "./icon.js?v=bab3a43e1b80";
+import { dataset } from "./nz.js?v=bab3a43e1b80";
+import "./shell.js?v=bab3a43e1b80";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
 const sources = {};
 let study;
 function forecastLoader(p, manifest, run, model) {
   const source = {manifest};
   if (!p.center) sources[model] = source;
-  const worker = new Worker("./forecast-worker.js?v=8cb9606414d9", { type: "module" });
+  const worker = new Worker("./forecast-worker.js?v=bab3a43e1b80", { type: "module" });
   if (study) worker.postMessage({files:study.files});
   const pending = new Map();
   let failure;
@@ -82,7 +82,7 @@ function forecastLoader(p, manifest, run, model) {
   };
   return load;
 }
-import { terrain, streamTerrain } from "./terrain.js?v=8cb9606414d9";
+import { terrain, streamTerrain } from "./terrain.js?v=bab3a43e1b80";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 // A one-degree tile contains many native cells. Decode it once per visit.
 
@@ -211,10 +211,10 @@ async function start() {
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
     Object.assign(scene,{sources,studyControls,countVisit});
-    return import("./app.js?v=8cb9606414d9");
+    return import("./app.js?v=bab3a43e1b80");
   }
   if(q.get("global")==="1"){
-    const {solar} = await import("./weather.js?v=8cb9606414d9");
+    const {solar} = await import("./weather.js?v=bab3a43e1b80");
     await launch(url,adapter,status,terrain,streamTerrain,solar,study);
     await finish();
     return;
@@ -225,31 +225,34 @@ async function start() {
   const source = nz ? (study ? {cycle:requested,base:"https://archive.invalid/run/grid/"} : await dataset(requested)) : null;
   const base = nz ? source.base + nz + "/" : "";
   const eu = !nz && q.get("icon") === "eu";
+  const iconNZ = !nz && q.get("icon") === "nz";
+  const model = nz ? "wrf" : iconNZ ? "icon-nz" : eu ? "icon-eu" : "icon-ch1";
   const pair =
-    !nz && q.get("pair") === "1"
+    !nz && !iconNZ && q.get("pair") === "1"
       ? await pairedRun(requested, q.has("preview"))
       : null;
   const manifest = study?.meta.manifest ?? (pair
     ? pair[eu ? "eu" : "ch"]
     : nz
       ? await (await fetch(base + "manifest.json")).json()
-      : await iconRun(eu ? "eu" : "ch", requested || archive));
+      : await iconRun(iconNZ ? "iconz" : eu ? "eu" : "ch", requested || archive));
   const steps = study?.meta.visible ?? pair?.steps ?? manifest.steps;
-  const label = eu
+  const label = iconNZ ? "ICON · 13 km" : eu
     ? "ICON-EU"
     : manifest.run === archive
       ? "Archived ICON-CH1"
       : "ICON-CH1";
   if (!nz) {
     document.querySelector("#back").href =
-      "./?" + (eu ? "icon=eu&" : "") + "cycle=" + manifest.run;
-    if (eu) {
+      "./?" + (iconNZ ? "icon=nz&" : eu ? "icon=eu&" : "") + "cycle=" + manifest.run;
+    if (eu || iconNZ) {
+      document.querySelector("#metAxis span").textContent = "Local time";
       document.querySelector("footer").textContent =
-        "Modified DWD ICON-EU · Terrain © Mapterhorn";
+        "Modified DWD " + label + " · Terrain © Mapterhorn";
       document.querySelector("#met summary b").textContent =
-        "ICON-EU meteogram";
+        label + " meteogram";
       document.querySelector("#met small").textContent =
-        "Local time · Nearest ICON-EU cell · Surface precipitation only";
+        "Local time · Nearest " + label + " cell · Surface precipitation only";
     }
   }
   if (pair) {
@@ -299,6 +302,7 @@ async function start() {
   if (!(
     (nz
       ? p.lat >= -49 && p.lat <= -33 && ((p.lon >= 163 && p.lon <= 180) || (p.lon >= -180 && p.lon <= -178))
+      : iconNZ ? p.lat >= -48 && p.lat <= -33 && p.lon >= 165 && p.lon <= 179.5
       : eu
         ? p.lat >= 24 && p.lat <= 72 && p.lon >= -26 && p.lon <= 65
         : p.lat >= 42 && p.lat <= 51 && p.lon >= -1 && p.lon <= 18) &&
@@ -340,7 +344,7 @@ async function start() {
       : "Reading nearby " + label + " columns…",
   );
   const center = study?.meta.center;
-  forecastLoader(center ? {...p,center} : p, manifest, run,nz?"wrf":eu?"icon-eu":"icon-ch1").activate();
+  forecastLoader(center ? {...p,center} : p, manifest, run,model).activate();
   const air = await globalThis.loadForecast(p.step, true);
   function locationAt(cell) {
     const angle = (p.bearing * Math.PI) / 180;
@@ -401,7 +405,7 @@ async function start() {
           : {}),
       };
     });
-  const cam = !nz && q.has("webcam") ? await import("./webcam.js?v=8cb9606414d9") : null;
+  const cam = !nz && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=bab3a43e1b80") : null;
   const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam = camera ? {camera, time: +time} : null;
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));
@@ -412,7 +416,7 @@ async function start() {
     center,
     forecastWind,
     nextForecast: !study && !pair && !eu
-      ? center => forecastLoader({...p,center},manifest,run,nz ? "wrf" : "icon-ch1")
+      ? center => forecastLoader({...p,center},manifest,run,model)
       : null,
     driftOffset:offset,
     windProfile,
@@ -424,7 +428,7 @@ async function start() {
     target: "Initial view",
     lat: p.lat,
     lon: p.lon,
-    model: nz ? "wrf" : eu ? "icon-eu" : "icon-ch1",
+    model,
     spacingKm: manifest.spacingKm,
     minutes: manifest.minutes || 60,
     km: nz,

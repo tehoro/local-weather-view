@@ -1,6 +1,6 @@
 // Deployment opt-in. Only the publisher changes latest.json. An open view
 // reads all fields from the immutable cycle selected on the map.
-export const roots = {"preview":"","ch":"https://lwv-fields.neilgordon.workers.dev/ch1/","eu":"https://lwv-fields.neilgordon.workers.dev/eu/"};
+export const roots = {"iconz":"https://lwv-fields.neilgordon.workers.dev/iconz/","preview":"","ch":"https://lwv-fields.neilgordon.workers.dev/ch1/","eu":"https://lwv-fields.neilgordon.workers.dev/eu/"};
 export const archive = "2026121300";
 async function json(path) {
   const response = await fetch(path, {
@@ -29,7 +29,8 @@ export async function iconRun(model, run, root = roots[model]) {
     ) ||
     (manifest.minutes ?? 60) !== 60 ||
     manifest.km ||
-    (model === "eu" && !(manifest.spacingKm > 0 && manifest.levels > 1))
+    (model === "iconz" && (manifest.model !== "icon-nz" || manifest.spacingKm !== 13 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 36)) ||
+    (model !== "ch" && !(manifest.spacingKm > 0 && manifest.levels > 1))
   )
     throw Error("Inconsistent forecast manifest. Choose another run.");
   return { ...manifest, base };
@@ -47,7 +48,7 @@ export async function iconRuns(model, root = roots[model]) {
       for (const item of available)
         if (item.status === "fulfilled") runs.push(item.value);
     } catch (e) {
-      if (model === "eu") throw e;
+      if (model !== "ch") throw e;
     }
   }
   if (model === "ch" && !runs.some((m) => m.run === archive)) {

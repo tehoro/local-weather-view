@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=8cb9606414d9";
+import { countVisit } from "./usage.js?v=bab3a43e1b80";
 countVisit();
 import {
   available,
@@ -6,14 +6,15 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=8cb9606414d9";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=8cb9606414d9";
-import { dataset } from "./nz.js?v=8cb9606414d9";
-import { localClock, zone, picker } from "./global.js?v=8cb9606414d9";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=8cb9606414d9";
+} from "./regions.js?v=bab3a43e1b80";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=bab3a43e1b80";
+import { dataset } from "./nz.js?v=bab3a43e1b80";
+import { localClock, zone, picker } from "./global.js?v=bab3a43e1b80";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=bab3a43e1b80";
 
 const $ = (id) => document.getElementById(id);
 const models = {
+  iconz: ["ICON", "13 km", "New Zealand", "#6939b8"],
   eu: ["ICON-EU", "6.5 km", "Europe", "#1468be"],
   ch: ["ICON-CH1", "1 km", "Swiss Alps", "#8835b8"],
   nz: ["WRF", "5 km", "New Zealand", "#007756"],
@@ -25,6 +26,7 @@ const keys = {
   cook: "1",
   nz: "5",
   ch: "",
+  iconz: "iconz",
   eu: "eu",
   pair: "pair",
   global: "global",
@@ -40,6 +42,7 @@ const requested = query.has("global")
       ? "nz"
       : query.has("pair")
         ? "pair"
+        : query.get("icon") === "nz" ? "iconz"
         : query.get("icon") === "eu"
           ? "eu"
           : query.has("cycle") || query.get("icon") === "ch"
@@ -69,6 +72,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     generation = 0,
     clearTime;
   const areas = { ...footprints };
+  if (!roots.iconz) delete areas.iconz;
   if (!roots.eu) delete areas.eu;
   const boundaries = [];
   const cameraPins = L.layerGroup();
@@ -134,7 +138,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=8cb9606414d9");
+            const {overlay} = await import("./aerial-coverage.js?v=bab3a43e1b80");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
@@ -189,7 +193,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       boundaries.push(shape);
       shape.bindTooltip(name + " · " + res, {
         permanent: true,
-        direction: "top",
+        direction: key === "iconz" ? "bottom" : "top",
         className: "coverageLabel",
         opacity: 0.95,
       });
@@ -199,7 +203,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           map.latLngToLayerPoint(bounds.getNorthEast()).x -
           map.latLngToLayerPoint(bounds.getNorthWest()).x;
         if (width > 105 && map.getZoom() < 8)
-          shape.openTooltip([bounds.getNorth(), bounds.getCenter().lng]);
+          shape.openTooltip([key === "iconz" ? bounds.getSouth() : bounds.getNorth(), bounds.getCenter().lng]);
         else shape.closeTooltip();
       };
       map.on("zoomend", showLabel);
@@ -283,7 +287,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           c.title === saved?.name,
       );
       const [name, lat, lon, bearing] =
-        sites[{ cook: 4, nz: 8, global: 13 }[requested] ?? 0];
+        sites[{ cook: 4, nz: 8, iconz: 8, global: 13 }[requested] ?? 0];
       const p = saved || { name, lat, lon, bearing };
       choose(p.name, p.lat, p.lon, p.bearing, true, {
         model: requested,
@@ -398,6 +402,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         ? choices.length
           ? "Clear sky · Sun, shadows and snow cover"
           : "Global · Clear sky only. No regional forecast here."
+        : mode === "iconz" ? "DWD global ICON · Hourly to 36 h · Surface rain and snow rates only"
         : mode === "eu"
           ? "Hourly · Surface rain and snow rates only"
           : grids[mode]
@@ -535,6 +540,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       q.set("nz", km);
       q.set("spacing", p.spacing);
     }
+    if (mode === "iconz") q.set("icon", "nz");
     if (mode === "eu") q.set("icon", "eu");
     if (pair) {
       q.set("pair", 1);
