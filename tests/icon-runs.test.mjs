@@ -77,3 +77,17 @@ test("comparison picks the same UTC run and keeps native series strides", async 
   assert.equal(pair.ch.steps.length, 33);
   assert.deepEqual(pairRuns([sample(archive)], [sample(archive)]), []);
 });
+
+test("NZ ICON requires the complete global subset and never substitutes Swiss data", async (t) => {
+  const run = "2026121600";
+  const m = {run, model: "icon-nz", steps: Array.from({length:36}, (_, i) => i + 1),
+    levels:74, spacingKm:13, tiles:["174_-42"]};
+  t.mock.method(globalThis, "fetch", async url =>
+    Response.json(url.endsWith("latest.json") ? {run} : m));
+  assert.equal((await iconRuns("iconz", "nz/"))[0].steps.at(-1), 36);
+  m.model = "icon-eu";
+  await assert.rejects(iconRuns("iconz", "nz/"), /No complete/);
+  m.model = "icon-nz";
+  m.steps.pop();
+  await assert.rejects(iconRuns("iconz", "nz/"), /No complete/);
+});

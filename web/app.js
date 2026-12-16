@@ -69,7 +69,7 @@ function viewerError(error, file) {
 }
 addEventListener("unhandledrejection", (e) => viewerError(e.reason));
 addEventListener("error", (e) => viewerError(e.error || e.message, e.filename));
-const { formatTime, zoneAt, option: localOption } = localClock(scene.zone, scene.km ? "en-NZ" : "en-GB");
+const { formatTime, zoneAt, option: localOption } = localClock(scene.zone, scene.km || scene.model === "icon-nz" ? "en-NZ" : "en-GB");
 const live = scene.request;
 const hosted = scene.id === "pages";
 const camera = !!live && typeof bundle === "undefined";
@@ -157,7 +157,7 @@ function moveEye(x, y, holdMSL = false) {
     if (weatherDistance(pos,weatherCenter) > forecastRadius*1000)
       weatherStop = scene.nextForecast ? "forecast" : "Edge of saved forecast";
     else if (!surfaceCell(scene.locations,pos,cellKm))
-      weatherStop = !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
+      weatherStop = scene.model === "icon-nz" ? "Edge of NZ ICON coverage" : !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
     if (weatherStop) {
       followWeather();
       return;
@@ -370,7 +370,7 @@ if (live) {
 
   $("back").onclick = () =>
     sessionStorage.setItem(
-      "viewpoint" + (scene.global ? "global" : scene.km || (models ? "pair" : scene.model === "icon-eu" ? "eu" : "")),
+      "viewpoint" + (scene.global ? "global" : scene.km || (models ? "pair" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "")),
       JSON.stringify(live),
     );
   cv.parentElement.append(hourStatus);
@@ -1180,7 +1180,7 @@ function selectFrame(step, frame) {
   updateDate();
   try {
     sessionStorage.setItem(
-      "viewpoint" + (scene.global ? "global" : scene.km || (models ? "pair" : scene.model === "icon-eu" ? "eu" : "")),
+      "viewpoint" + (scene.global ? "global" : scene.km || (models ? "pair" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "")),
       JSON.stringify(live),
     );
   } catch {}
@@ -2081,7 +2081,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (camera) {
     try {
       const module = await import("./aerial.js");
-      if (hosted && (scene.km || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
+      if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
         credit.id = "linzCredit";
@@ -3231,7 +3231,7 @@ function viewCredits() {
       "Local Weather View by Neil Gordon  ·  " +
       (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
-        : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
+        : scene.model === "icon-nz" ? "Modified DWD ICON · CC BY 4.0" : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
       (scene.preparedTerrain
         ? " · ©swisstopo / COP-DEM"
         : " · Terrain © Mapterhorn") +

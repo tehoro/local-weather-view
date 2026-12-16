@@ -36,16 +36,16 @@ async function resolve(view) {
   for (const km of q.has("nz") ? [1, 5] : [0]) {
     try {
       const dir = km ? source.base + km + "/" : "";
-      const eu = q.get("icon") === "eu";
+      const key = q.get("icon") === "nz" ? "iconz" : q.get("icon") === "eu" ? "eu" : "ch";
       const m = km
         ? await (
             await fetch(dir + "manifest.json", { cache: "no-cache" })
           ).json()
         : q.has("pair")
           ? (await pairedRuns())[0]
-          : !eu && q.get("cycle") === archive
+          : key === "ch" && q.get("cycle") === archive
             ? await iconRun("ch", archive)
-            : (await iconRuns(eu ? "eu" : "ch"))[0];
+            : (await iconRuns(key))[0];
       if (!km) q.set("cycle", m.run);
       if (m.preview) q.set("preview", "1");
       else q.delete("preview");

@@ -6,8 +6,8 @@ import areas from "../selector/coverage.json" with { type: "json" };
 test("regional options are ordered by resolution and wrap the NZ grid", () => {
   assert.deepEqual(available(areas, 46.624, 8.041), ["ch", "eu"]);
   assert.deepEqual(available(areas, 51.5068, -0.078), ["eu"]);
-  assert.deepEqual(available(areas, -41.29, 174.78), ["cook", "nz"]);
-  assert.deepEqual(available(areas, -45.033, 168.66), ["nz"]);
+  assert.deepEqual(available(areas, -41.29, 174.78), ["cook", "nz", "iconz"]);
+  assert.deepEqual(available(areas, -45.033, 168.66), ["nz", "iconz"]);
   assert.deepEqual(available(areas, -47, -179), ["nz"]);
   assert.deepEqual(available(areas, 1.29, 103.85), []);
 });

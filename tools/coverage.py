@@ -36,7 +36,9 @@ if __name__ == "__main__":
     nz = get("nz/latest.json").json()
     base = f"nz/{nz['run']}/m20/h{nz['hours']}/"
     eu = get("eu/latest.json").json()["run"]
+    iconz = get("iconz/latest.json").json()["run"]
     areas = {
+        "iconz": get(f"iconz/{iconz}/area.json").json(),
         "eu": get(f"eu/{eu}/area.json").json(),
         "ch": json.loads((selector / "area.json").read_text()),
         "nz": wrf(base + "5/"),

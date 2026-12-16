@@ -13,6 +13,7 @@ Open the map in a WebGPU-capable browser with an internet connection. There is n
 | View | What you can explore |
 | --- | --- |
 | [ICON-CH1](https://localweatherview.neilgordon.me/?icon=ch) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate window or revisit the 13 December 2026 demonstration forecast. |
+| [ICON over New Zealand](https://localweatherview.neilgordon.me/?icon=nz) | DWD global ICON at about 13 km. Hourly to 36 hours from 00 and 12 UTC. Surface precipitation rates only. |
 | [ICON-EU](https://localweatherview.neilgordon.me/?icon=eu) | European forecasts at about 6.5 km resolution for 36 hours. Surface precipitation rates only. |
 | [Compare ICON models](https://localweatherview.neilgordon.me/?pair=1) | Switch between Swiss and European forecasts at the same viewpoint, model run and time. |
 | [Cook Strait](https://localweatherview.neilgordon.me/?nz=1) | New Zealand WRF at 1 km resolution, with 20-minute forecast steps. |
@@ -32,7 +33,7 @@ The views are simulations. A model grid cannot resolve every cloud, ridge or pat
 | --- | --- |
 | **GitHub** | The `main` branch contains the viewer, data preparation tools, Worker source and tests. Release tags identify versions of the software. |
 | **GitHub Pages** | The [gh-pages branch](https://github.com/tehoro/local-weather-view/tree/gh-pages) serves the generated website, static scenery assets and the fixed Swiss demonstration forecast at `localweatherview.neilgordon.me`. |
-| **Forecast publishers** | GitHub Actions prepares and checks DWD ICON-EU, MeteoSwiss ICON-CH1 and Copernicus CAMS. The Mac Studio runs and publishes New Zealand WRF. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
+| **Forecast publishers** | GitHub Actions prepares and checks DWD global ICON over New Zealand, ICON-EU, MeteoSwiss ICON-CH1 and Copernicus CAMS. The Mac Studio runs and publishes New Zealand WRF. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
 | **Cloudflare R2 and Workers** | R2 stores the changing forecast files. The [forecast Worker](worker/fields.mjs) serves manifests and individual tiles to browsers. It also retrieves IFS surface data from Weather Explorer and serves the Swiss demonstration forecast. A [LINZ Worker](worker/linz.mjs) proxies New Zealand aerial imagery with a per-client rate limit, and an [OpenAerialMap Worker](worker/oam.mjs) serves the survey catalogue. |
 | **Your browser** | Downloads data for the selected area, obtains terrain and imagery from the relevant providers, renders the scene and creates photos and videos on your device. |
 
@@ -79,6 +80,7 @@ The browser and the forecast preparation jobs use different software. You do not
 | Map and viewer | [Leaflet](https://github.com/Leaflet/Leaflet) (BSD-2-Clause) draws the map. [tz-lookup](https://github.com/darkskyapp/tz-lookup) (CC0) estimates the local time zone. [Mediabunny](https://github.com/Vanilagy/mediabunny) by Vanilagy (MPL-2.0) packages encoded video into MP4. |
 | Moon | The [lunar module](web/moon-data.mjs) includes code from Don Cross’s [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), bundled using esbuild. The lunar surface image comes from NASA GSFC / ASU LROC. |
 | CAMS | The [aerosol publisher](tools/cams.py) uses ECMWF’s [cdsapi](https://github.com/ecmwf/cdsapi) to retrieve forecasts from the Copernicus Atmosphere Data Store. |
+| ICON over NZ | [GitHub Actions](docs/forecast-fields.md) extracts the New Zealand region and publishes the latest two runs to R2. |
 | ICON-EU | The [European publisher](docs/icon-eu.md) retrieves native GRIB data from DWD Open Data. |
 | ICON-CH1 | The [Swiss publisher](tools/publish_ch1.py) uses Python Requests to query the [Swiss federal STAC API](https://data.geo.admin.ch/api/stac/v1) for MeteoSwiss forecasts and download the data. |
 | GRIB decoding | Both pipelines use ECMWF’s [ecCodes](https://github.com/ecmwf/eccodes) through its [Python bindings](https://github.com/ecmwf/eccodes-python). These ECMWF libraries and cdsapi use Apache-2.0. |
@@ -93,7 +95,7 @@ The [MIT licence](LICENSE) covers Neil Gordon’s software. The credit request a
 * [EOxCloudless](https://cloudless.eox.at/) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0 via [EOX Maps](https://maps.eox.at/).
 * Contiguous US imagery from USDA NAIP via [USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer). Map services and data available from U.S. Geological Survey, National Geospatial Program. We clip imagery to an approximate Natural Earth boundary and shade it over terrain.
 * © IGN France, December 2026. [BD ORTHO®](https://www.data.gouv.fr/datasets/bd-ortho-r) and [BD TOPO®](https://www.data.gouv.fr/datasets/bd-topo-r), Licence Ouverte 2.0. Photographs are reprojected and shaded. Buildings are simplified.
-* Modified [DWD ICON-EU](https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/) · [DWD terms](https://www.dwd.de/copyright) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+* Modified [DWD global ICON](https://opendata.dwd.de/weather/nwp/v1/m/icon/p/) and [DWD ICON-EU](https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/) · [DWD terms](https://www.dwd.de/copyright) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 * Source: [MeteoSwiss](https://opendatadocs.meteoswiss.ch/general/terms-of-use) — ICON-CH1-EPS under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), processed and rendered by Local Weather View
 * [©swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) — SWISSIMAGE background (CNES, Spot Image, swisstopo, NPOC), swissBOUNDARIES3D and swissALTI3D
 * Regional terrain [COP-DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
