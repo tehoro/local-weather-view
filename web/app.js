@@ -2274,11 +2274,80 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     names.onchange = toggleNames;
     toggleNames();
   }
-  let bound, left, right, prior, later;
-  function bind(a, b, before, after) {
-    if (left === a && right === b && prior === before && later === after) return bound;
-    prior = before;
-    later = after;
+  // Blend the cloud volume between forecast samples once per frame. The
+  // ray march then reads one texture per lookup instead of four.
+  const blendModule = dev.createShaderModule({ code: `
+@group(0) @binding(0) var a:texture_3d<f32>;
+@group(0) @binding(1) var b:texture_3d<f32>;
+@group(0) @binding(2) var before:texture_3d<f32>;
+@group(0) @binding(3) var after:texture_3d<f32>;
+@group(0) @binding(4) var blended:texture_storage_3d<rgba16float,write>;
+@group(0) @binding(5) var<uniform> time:vec4f;
+// PCHIP on equally spaced fourth-root cloud densities. Thin cloud fades
+// gradually, while sample times, local extrema and the snow channel are preserved.
+fn cloudSlope(a:f32,b:f32)->f32{
+ if(a*b<=0.){return 0.;}
+ return 2.*a*b/(a+b);
+}
+@compute @workgroup_size(4,4,4) fn blend(@builtin(global_invocation_id) id:vec3u){
+ if(any(id>=textureDimensions(blended))){return;}
+ let p=vec3i(id);
+ let x=textureLoad(a,p,0).xy;
+ let y=textureLoad(b,p,0).xy;
+ let t=time.x;
+ var v=mix(x,y,t);
+ if(x.x!=y.x){
+   let r=sqrt(sqrt(max(vec4f(0.),vec4f(textureLoad(before,p,0).x,x.x,y.x,textureLoad(after,p,0).x))));
+   let d=r.z-r.y;
+   let m=cloudSlope(r.y-r.x,d);
+   let n=cloudSlope(d,r.w-r.z);
+   let h=mix(r.y,r.z,t*t*(3.-2.*t))+t*(1.-t)*((1.-t)*m-t*n);
+   v.x=clamp(h*h*h*h,min(x.x,y.x),max(x.x,y.x));
+ }
+ textureStore(blended,id,vec4f(v,0.,0.));
+}` });
+  const blendPipe = dev.createComputePipeline({
+    layout: "auto",
+    compute: { module: blendModule, entryPoint: "blend" },
+  });
+  const blendTexture = dev.createTexture({
+    size: [64, 64, 121],
+    dimension: "3d",
+    format: "rgba16float",
+    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const blendedView = blendTexture.createView();
+  const blendTime = dev.createBuffer({
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  let blendGroup, blendInputs = [], blendKey = [];
+  function blendVolumes(cmd, inputs, f) {
+    // Skip repeated frames at the same blend, such as camera moves while paused mid-hour.
+    const key = [...inputs, f];
+    if (key.every((v, i) => v === blendKey[i])) return;
+    blendKey = key;
+    if (!inputs.every((v, i) => v === blendInputs[i])) {
+      blendInputs = inputs;
+      blendGroup = dev.createBindGroup({
+        layout: blendPipe.getBindGroupLayout(0),
+        entries: [
+          ...inputs.map((resource, binding) => ({ binding, resource })),
+          { binding: 4, resource: blendedView },
+          { binding: 5, resource: { buffer: blendTime } },
+        ],
+      });
+    }
+    q.writeBuffer(blendTime, 0, new Float32Array([f, 0, 0, 0]));
+    const pass = cmd.beginComputePass();
+    pass.setPipeline(blendPipe);
+    pass.setBindGroup(0, blendGroup);
+    pass.dispatchWorkgroups(16, 16, Math.ceil(121 / 4));
+    pass.end();
+  }
+  let bound, left, right;
+  function bind(a, b) {
+    if (left === a && right === b) return bound;
     left = a;
     right = b;
     entries = [
@@ -2291,18 +2360,20 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       a.vol,
       a.snowtex,
       photoView,
-      b.vol,
+      blendedView,
       b.snowtex,
       a.rain,
       b.rain,
       cityView,
       distant,
       movingView,
-      before,
-      after,
+      null,
+      null,
       cityView === noCity ? noShadow : city.shadow,
       compare,
-    ].map((resource, binding) => ({ binding, resource }));
+    ]
+      .map((resource, binding) => ({ binding, resource }))
+      .filter((entry) => entry.resource);
     entries.push({ binding: 21, resource: { buffer: lunarBuffer } });
     return (bound = dev.createBindGroup({layout: pipe.getBindGroupLayout(0), entries}));
   }
@@ -2472,6 +2543,14 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       left = null;
       cityView = surface;
     }
+    const a = live ? frames.get(live.step).group : groups[h];
+    const b = f ? (live ? following.group : groups[h + 1]) : a;
+    $("rainOption").hidden = a.rain === noRain && b.rain === noRain;
+    if (f) {
+      const before = live ? following.before : groups[h - 1]?.vol;
+      const after = live ? following.after : groups[h + 2]?.vol;
+      blendVolumes(cmd, [a.vol, b.vol, before || a.vol, after || b.vol], f);
+    }
     const pass = cmd.beginRenderPass({
       colorAttachments: [
         {
@@ -2483,12 +2562,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       ],
     });
     pass.setPipeline(pipe);
-    const a = live ? frames.get(live.step).group : groups[h];
-    const b = f ? (live ? following.group : groups[h + 1]) : a;
-    $("rainOption").hidden = a.rain === noRain && b.rain === noRain;
-    const before = f && (live ? following.before : groups[h - 1]?.vol);
-    const after = f && (live ? following.after : groups[h + 2]?.vol);
-    pass.setBindGroup(0, bind(a, b, before || a.vol, after || b.vol));
+    pass.setBindGroup(0, bind(a, b));
     pass.draw(3);
     pass.end();
     q.submit([cmd.finish()]);

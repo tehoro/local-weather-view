@@ -292,7 +292,7 @@ export async function landmarks(dev, scene, source, constants) {
     last = performance.now();
     try {
       const entries = latest.entries.filter((e) =>
-        [0, 1, 2, 3, 4, 5, 6, 9, 14, 15, 16, 17].includes(e.binding),
+        [0, 1, 2, 3, 4, 5, 6, 9, 14, 15].includes(e.binding),
       );
       entries.push({ binding: 20, resource: { buffer: data } });
       const group = dev.createBindGroup({

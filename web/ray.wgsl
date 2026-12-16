@@ -11,7 +11,7 @@ struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4
 @group(0) @binding(6) var atm:texture_3d<f32>;
 @group(0) @binding(7) var ground:texture_3d<f32>;
 @group(0) @binding(8) var aerial:texture_2d_array<f32>;
-@group(0) @binding(9) var nextAir:texture_3d<f32>;
+@group(0) @binding(9) var blendedAir:texture_3d<f32>;
 @group(0) @binding(10) var nextGround:texture_3d<f32>;
 @group(0) @binding(11) var rain:texture_3d<f32>;
 @group(0) @binding(12) var nextRain:texture_3d<f32>;
@@ -137,32 +137,12 @@ fn rainExtinction(p:vec3f)->f32{
  if(s.geo.w>0.){mass=mix(mass,textureSampleLevel(nextRain,lin,point,0.).x,s.geo.w);}
  return 2.24*pow(max(0.,mass),.75);
 }
-@group(0) @binding(16) var prevAir:texture_3d<f32>;
-@group(0) @binding(17) var afterAir:texture_3d<f32>;
-// PCHIP on equally spaced fourth-root cloud densities. Thin cloud fades
-// gradually, while sample times, local extrema and the snow channel are preserved.
-fn cloudSlope(a:f32,b:f32)->f32{
- if(a*b<=0.){return 0.;}
- return 2.*a*b/(a+b);
-}
+// Between forecast samples, blendedAir holds this frame's time-interpolated
+// volume, prepared once per frame by the blend pass in app.js.
 fn volume(p:vec3f)->vec2f{
  let point=coordinates(p);
- let a=textureSampleLevel(atm,lin,point,0.).xy;
- if(s.geo.w==0.){return a*s.sun.w;}
- let b=textureSampleLevel(nextAir,lin,point,0.).xy;
- let t=s.geo.w;
- var v=mix(a,b,t);
- if(a.x!=b.x){
-   let prev=textureSampleLevel(prevAir,lin,point,0.).x;
-   let next=textureSampleLevel(afterAir,lin,point,0.).x;
-   let r=sqrt(sqrt(max(vec4f(0.),vec4f(prev,a.x,b.x,next))));
-   let d=r.z-r.y;
-   let m=cloudSlope(r.y-r.x,d);
-   let n=cloudSlope(d,r.w-r.z);
-   let h=mix(r.y,r.z,t*t*(3.-2.*t))+t*(1.-t)*((1.-t)*m-t*n);
-   v.x=clamp(h*h*h*h,min(a.x,b.x),max(a.x,b.x));
- }
- return v*s.sun.w;
+ if(s.geo.w==0.){return textureSampleLevel(atm,lin,point,0.).xy*s.sun.w;}
+ return textureSampleLevel(blendedAir,lin,point,0.).xy*s.sun.w;
 }
 fn cloud(p:vec3f)->f32{
  let q=volume(p);return q.x+.11*q.y*s.screen.z;
