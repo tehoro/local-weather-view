@@ -1,6 +1,6 @@
-import { fieldSizes, mountFields } from "./fields.js?v=343f1fa3a2c4";
-import { pack, wrfSurface } from "./wrf.js?v=343f1fa3a2c4";
-import { atmosphere, halves } from "./weather.js?v=343f1fa3a2c4";
+import { fieldSizes, mountFields } from "./fields.js?v=b88c39418938";
+import { pack, wrfSurface } from "./wrf.js?v=b88c39418938";
+import { atmosphere, halves } from "./weather.js?v=b88c39418938";
 self.onmessage = async ({
   data: { request, manifest, time, warm, surface, id, files },
 }) => {

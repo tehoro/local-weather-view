@@ -1,4 +1,4 @@
-import { volumeRoot, surfaceRoot } from "./fields.js?v=343f1fa3a2c4";
+import { volumeRoot, surfaceRoot } from "./fields.js?v=b88c39418938";
 
 // The native grid and surface series keep their original time indices.
 // Fetch one extra cloud sample either side of a smooth interval.
@@ -58,7 +58,8 @@ export function planFields(m, sizes, support) {
         add(
           name,
           m.base + name + "?hours=" + m.steps.join("-"),
-          m.steps.length * (dir === "wind/" ? 2400 : cells * 6),
+          m.steps.length *
+            (dir === "wind/" ? (m.wind === "f16" ? 1200 : 2400) : cells * 6),
         );
       }
       for (const prefix of m.precipitationProfiles === false

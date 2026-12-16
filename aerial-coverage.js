@@ -1,9 +1,9 @@
-import {surveyDetails} from "./survey-details.js?v=343f1fa3a2c4";
-import boundaries from "./orthoborders.js?v=343f1fa3a2c4";
-import swiss from "./border.js?v=343f1fa3a2c4";
-import nz from "./nz-coast.js?v=343f1fa3a2c4";
-import england from "./ea-index.js?v=343f1fa3a2c4";
-import index from "./aerial-index.js?v=343f1fa3a2c4";
+import {surveyDetails} from "./survey-details.js?v=b88c39418938";
+import boundaries from "./orthoborders.js?v=b88c39418938";
+import swiss from "./border.js?v=b88c39418938";
+import nz from "./nz-coast.js?v=b88c39418938";
+import england from "./ea-index.js?v=b88c39418938";
+import index from "./aerial-index.js?v=b88c39418938";
 
 const national = "#008472",
   local = "#bc276f";
