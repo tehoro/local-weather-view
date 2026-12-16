@@ -66,7 +66,7 @@ The browser and the forecast preparation jobs use different software. You do not
 
 | Where | Software and purpose |
 | --- | --- |
-| Map and viewer | [Leaflet](https://github.com/Leaflet/Leaflet) (BSD-2-Clause) draws the map. [tz-lookup](https://github.com/darkskyapp/tz-lookup) (CC0) estimates the local time zone. [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) by Vanilagy (MIT) packages encoded video into MP4. |
+| Map and viewer | [Leaflet](https://github.com/Leaflet/Leaflet) (BSD-2-Clause) draws the map. [tz-lookup](https://github.com/darkskyapp/tz-lookup) (CC0) estimates the local time zone. [Mediabunny](https://github.com/Vanilagy/mediabunny) by Vanilagy (MPL-2.0) packages encoded video into MP4. |
 | Moon | The [lunar module](web/moon-data.mjs) includes code from Don Cross’s [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), bundled using esbuild. The lunar surface image comes from NASA GSFC / ASU LROC. |
 | CAMS | The [aerosol publisher](tools/cams.py) uses ECMWF’s [cdsapi](https://github.com/ecmwf/cdsapi) to retrieve forecasts from the Copernicus Atmosphere Data Store. |
 | ICON-EU | The [European publisher](docs/icon-eu.md) retrieves native GRIB data from DWD Open Data. |
@@ -74,7 +74,7 @@ The browser and the forecast preparation jobs use different software. You do not
 | GRIB decoding | Both pipelines use ECMWF’s [ecCodes](https://github.com/ecmwf/eccodes) through its [Python bindings](https://github.com/ecmwf/eccodes-python). These ECMWF libraries and cdsapi use Apache-2.0. |
 | Preparation and rendering | [Python dependencies](tools/requirements.txt) include NumPy, SciPy, Rasterio and pyproj. The WRF exporter reads NetCDF with netCDF4. Snow shading and unit display build on Neil Gordon’s [Weather Explorer](https://weatherexplorer.neilgordon.me/). |
 
-See the [JavaScript dependency lockfile](package-lock.json) for exact versions. The deployed site includes the [Leaflet](https://localweatherview.neilgordon.me/leaflet-license.txt) and [mp4-muxer](https://localweatherview.neilgordon.me/mp4-muxer-license.txt) notices. The Astronomy Engine notice is in the lunar module.
+See the [JavaScript dependency lockfile](package-lock.json) for exact versions. The deployed site includes the [Leaflet](https://localweatherview.neilgordon.me/leaflet-license.txt) and [Mediabunny](https://localweatherview.neilgordon.me/mediabunny-license.txt) notices. The Astronomy Engine notice is in the lunar module.
 
 ## Licence and data
 
