@@ -1,5 +1,5 @@
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { nearIslandSurvey, surveyTile } from "./surveys.js";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js";
 import borders from "./orthoborders.js";
 import rings from "./border.js";
 const rad = Math.PI / 180;
@@ -250,6 +250,11 @@ const bounds = Object.entries(regions).map(([source, paths]) => {
     }
   return { source, paths, left, right, top, bottom };
 });
+export function discoverSurveys(scene,target,changed) {
+  const scale = 1 / (360 * Math.cos(scene.lat * rad));
+  return discover(0.5 + scene.lon/360 + target.east*scale/111.32,
+    mercator(scene.lat) - target.north*(1+target.north*0.000083)*scale/111.16, changed);
+}
 // Skip terrain tracing and detail refreshes far from aerial surveys in
 // Global mode. Use the same projected coordinates as the tile requests,
 // with space for the look-ahead and the wider of the two detail layers.
@@ -260,7 +265,7 @@ export function nearAerialSurvey(scene, target) {
   const x = 0.5 + scene.lon / 360 + target.east * scale / 111.32;
   const y = mercator(scene.lat) - target.north * (1 + target.north * 0.000083) * scale / 111.16;
   const margin = 1.8 * scale / 111.16 + 5 / 2 ** 15;
-  return nearIslandSurvey(x,y,margin) || bounds.some(b => x >= b.left - margin && x <= b.right + margin &&
+  return nearSurvey(x,y,margin) || bounds.some(b => x >= b.left - margin && x <= b.right + margin &&
     y >= b.top - margin && y <= b.bottom + margin);
 }
 
@@ -269,7 +274,7 @@ export const credits = {
   EA2008: ["© Environment Agency 2022 · 2007–08 survey · OGL v3", eaSource],
   EA2018: ["© Environment Agency 2022 · 2018 survey · OGL v3", eaSource],
   EA2022: ["© Environment Agency 2022 · 2022 survey · OGL v3", eaSource],
-  OAM: ["© Open Imagery Network contributors · CC BY 4.0", "https://openaerialmap.org/about/"],
+  OAM: ["© Open Imagery Network contributors · adapted · CC BY 4.0", "https://openaerialmap.org/about/"],
   FRA: ["© IGN France · BD ORTHO®", "https://www.data.gouv.fr/datasets/bd-ortho-r"],
   ESP: [
     "PNOA © Instituto Geográfico Nacional de España",
@@ -327,14 +332,16 @@ function levels(scene, target, previous) {
   if (z > 16) {
     const aim = target.focus ?? target;
     const scale = 1 / (360 * Math.cos(scene.lat * rad));
-    if (nearIslandSurvey(0.5 + scene.lon/360 + aim.east*scale/111.32,
-      mercator(scene.lat) - aim.north*(1+aim.north*0.000083)*scale/111.16, 5/2**16))
+    const x=0.5 + scene.lon/360 + aim.east*scale/111.32;
+    const y=mercator(scene.lat) - aim.north*(1+aim.north*0.000083)*scale/111.16;
+    if (nearSurvey(x,y,5/2**16) && !bounds.some(b=>x>=b.left && x<=b.right && y>=b.top && y<=b.bottom))
       return [13,16,17];
   }
   return [13, z === 16 ? 15 : 16, z];
 }
 function reusable(previous, layer, z, target) {
   const info = previous?.info?.[layer];
+  if (z >= 15 && (info?.revision ?? 0) !== (target.revision ?? 0)) return false;
   return (!info || info.z === z) && centred(previous, layer, layerTarget(target, z));
 }
 
@@ -397,16 +404,17 @@ async function europeanLayer(
     }
   }
   for (const job of jobs) {
-    const survey = surveyTile(z, west+job.x, north+job.y);
-    if (survey) job.sources.push({source:survey.source, full:true});
+    if (!job.sources.some(s=>s.full))
+      job.surveys = surveyTiles(z,west+job.x,north+job.y);
   }
+  let surveyTimeouts = 0;
   const used = new Set(),
     errors = new Map();
   async function worker() {
     const scratch = new OffscreenCanvas(256, 256).getContext("2d");
     while (jobs.length) {
       signal.throwIfAborted();
-      const { i, x, y, sources } = jobs.shift();
+      const { i, x, y, sources, surveys } = jobs.shift();
       async function draw(source, clip) {
         if (errors.get(source) >= 5) return false;
         try {
@@ -433,6 +441,36 @@ async function europeanLayer(
           errors.set(source, (errors.get(source) || 0) + 1);
           return false;
         }
+      }
+      // Newer flights fill first. Older flights can show through gaps.
+      // Draw official country imagery last so it always has priority.
+      if (surveys?.length) {
+        const mosaic = scratch;
+        mosaic.clearRect(0,0,256,256);
+        mosaic.globalCompositeOperation = "destination-over";
+        for (const {source,url} of surveys) {
+          if (source === "OAM" && surveyTimeouts >= 4) break;
+          try {
+            const image = await createImageBitmap(await tile(z,west+x,north+y,source,url));
+            mosaic.drawImage(image,0,0,256,256);
+            image.close();
+            probe.clearRect(0,0,32,32);
+            probe.drawImage(mosaic.canvas,0,0,32,32);
+            const data = probe.getImageData(0,0,32,32).data;
+            let any=false, full=true;
+            for (let k=3;k<data.length;k+=4) {
+              if (data[k]) any=true;
+              if (data[k]!==255) full=false;
+            }
+            if (any) used.add(source);
+            if (full) break;
+          } catch (error) {
+            signal.throwIfAborted();
+            if (source !== "OAM") errors.set(source,1);
+            else if (error.name === "TimeoutError" || error.name === "TypeError") surveyTimeouts++;
+          }
+        }
+        ctx.drawImage(mosaic.canvas,x*256,y*256);
       }
       if (sources.length === 1 && sources[0].full) {
         if (!(await draw(sources[0].source)) && z === 13) await draw("EOX");
@@ -475,8 +513,8 @@ export async function loadAerial(
     total = 0,
     failures = 0;
   // Keep request starts below the WMTS fair-use rate, including near tile boundaries.
-  async function tile(z, x, y, source = scene.imagery) {
-    const key = [source, z, x, y].join("/");
+  async function tile(z, x, y, source = scene.imagery, url) {
+    const key = url ?? [source, z, x, y].join("/");
     if (recent.has(key)) return remember(key, recent.get(key));
     const start = Math.max(performance.now(), next);
     next = start + 70;
@@ -485,7 +523,7 @@ export async function loadAerial(
     );
     signal.throwIfAborted();
     if (basemaps && failures >= 10) throw Error("LINZ unavailable");
-    const r = await fetch(tileURL(source, z, x, y), {
+    const r = await fetch(url ?? tileURL(source, z, x, y), {
       signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
     });
     if (source === "Basemaps" && [400, 401, 403, 429].includes(r.status)) failures = 10;
@@ -537,7 +575,7 @@ export async function loadAerial(
       )
         upload(dev, texture, layer, result.canvas);
       total += result.sources.length;
-      info[layer] = { z, sources: result.sources };
+      info[layer] = { z, sources: result.sources, revision: target.revision };
       maps.splice(
         4 * layer,
         4,

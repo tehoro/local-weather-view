@@ -142,7 +142,13 @@ The converter uses [ecw2tiff](https://github.com/itamarwe/ecw2tiff) offline.
 Survey data is covered by the [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 © Environment Agency copyright and/or database right 2022. All rights reserved.
 
-`web/surveys.js` also lists selected OpenAerialMap flights. Each entry stores
-the coverage rectangle and imagery object identifier. Request only overlapping
-WebP tiles from HOT's tile service. Keep attribution to Open Imagery Network
-contributors under CC BY 4.0 in the viewer and exports.
+### Worldwide aerial discovery
+
+Deploy the read-only catalogue with `wrangler deploy -c worker/oam.toml`.
+It queries [OpenAerialMap](https://openaerialmap.org/about/) by buffered
+zoom-10 cell. The edge and browser cache the compact index for one day.
+The worker has no storage bindings or secrets. The viewer requests WebP
+tiles directly from HOT and keeps recently used tiles in its bounded
+memory cache. No original TIFFs are requested. Keep Open Imagery Network
+attribution, the link to CC BY 4.0 and the notice about modifications.
+Change the endpoint version when changing the catalogue licence filters.

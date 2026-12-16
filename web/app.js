@@ -2562,6 +2562,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         east: (flight.x * Math.sin(a) - flight.y * Math.cos(a)) / 1000,
         north: (flight.x * Math.cos(a) + flight.y * Math.sin(a)) / 1000,
       };
+      if (hosted && scene.imagery === "Europe")
+        target.revision = imagery.discoverSurveys(scene, target, followPhoto);
       if (groundBits && regionalBits && imagery.nearAerialSurvey(scene, target)) {
         const angle = (home - az) * deg;
         const distance = imagery.aerialFocus(cameraMSL(), pitch, fov, d => {

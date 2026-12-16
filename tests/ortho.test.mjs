@@ -96,8 +96,15 @@ test("European detail moves with a turn even at high altitude, with satellite ba
   }
 });
 
-test("local British and Irish surveys use only indexed small tiles", async () => {
-  const { surveyTile } = await import("../web/surveys.js");
+test("local British and Irish surveys use only indexed small tiles", async t => {
+  const { surveyTile, discover } = await import("../web/surveys.js");
+  t.mock.method(globalThis,"fetch",async()=>Response.json([
+    [-6.345,54.169,-6.331,54.181,"newry"],
+    [-6.933,52.850,-6.898,52.871,"oak"],
+    [-5.978,57.211,-5.941,57.228,"skye"],
+    [-4.462,53.193,-4.437,53.202,"anglesey"]
+  ]));
+  await new Promise(resolve=>discover(.48,.32,resolve));
   for (const [lat,lon,source] of [
     [51.49915,-0.10694,"EA2008"], [53.78652,-0.35464,"EA2018"],
     [51.5767,-2.759,"EA2022"], [54.175,-6.338,"OAM"],
