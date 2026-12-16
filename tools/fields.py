@@ -34,9 +34,9 @@ def send(key, data=None):
     headers = {}
     method = "GET"
     if data is not None:
-        headers["Authorization"] = (
-            "Bearer "
-            + (os.environ.get("LWV_FIELDS_KEY") or (Path.home() / ".config/local-weather-view/fields").read_text().strip())
+        headers["Authorization"] = "Bearer " + (
+            os.environ.get("LWV_FIELDS_KEY")
+            or (Path.home() / ".config/local-weather-view/fields").read_text().strip()
         )
         method = "DELETE" if data is False else "PUT"
         if method == "PUT":
@@ -88,7 +88,12 @@ def publish(model, folder, state):
     for path in folder.glob("*/*.bin"):
         x = int(path.stem.removeprefix("rain-").split("_")[0])
         bundles.setdefault(
-            prefix + path.parent.name + "/" + str(abs(x) // (2 if model == "eu" else 1) % 8) + ".pack", []
+            prefix
+            + path.parent.name
+            + "/"
+            + str(abs(x) // (2 if model == "eu" else 1) % 8)
+            + ".pack",
+            [],
         ).append(path)
     if not bundles:
         raise ValueError("Empty field set")
@@ -128,9 +133,11 @@ def publish(model, folder, state):
             if not re.fullmatch(r"\d{10}", expired):
                 raise ValueError(expired)
             old = f"{model}/{expired}/"
-            dirs = ["tiles", "2"] if model == "cams" else [
-                "grid", "wind", "series", *range(1, state["hours"] + 1)
-            ]
+            dirs = (
+                ["tiles", "2"]
+                if model == "cams"
+                else ["grid", "wind", "series", *range(1, state["hours"] + 1)]
+            )
             keys = [old + f"{d}/{i}.pack" for d in dirs for i in range(8)]
             keys.append(old + "manifest.json")
             if model == "eu":

@@ -226,7 +226,12 @@ def publish_profiles(run):
         receipt = ROOT / "remote" / run
         receipt.parent.mkdir(parents=True, exist_ok=True)
         if not receipt.exists():
-            receipt.write_text(json.dumps([f"cams/{run}/tiles/{i}.pack" for i in range(8)] + [f"cams/{run}/manifest.json"]))
+            receipt.write_text(
+                json.dumps(
+                    [f"cams/{run}/tiles/{i}.pack" for i in range(8)]
+                    + [f"cams/{run}/manifest.json"]
+                )
+            )
         receipt.write_text(
             json.dumps(sorted(set(json.loads(receipt.read_text()) + keys)))
         )

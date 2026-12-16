@@ -1,6 +1,9 @@
 name: Publish viewer forecasts
 run-name: Forecast ${{ inputs.model || github.event.schedule }}
 on:
+  schedule:
+    # UTC. Repeat checks for late upstream cycles or delayed runners.
+    - cron: '17 4,5,7,10,16,17,19,22 * * *' # eu
   workflow_dispatch:
     inputs:
       model:
@@ -18,9 +21,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    concurrency: forecast-${{ inputs.model }}
+    concurrency: forecast-${{ inputs.model || startsWith(github.event.schedule, '17 ') && 'eu' || startsWith(github.event.schedule, '37 ') && 'ch1' || 'cams' }}
     env:
-      MODEL: ${{ inputs.model }}
+      MODEL: ${{ inputs.model || startsWith(github.event.schedule, '17 ') && 'eu' || startsWith(github.event.schedule, '37 ') && 'ch1' || 'cams' }}
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
     steps:
@@ -40,5 +43,5 @@ jobs:
       - name: Build and verify forecast tiles
         env:
           LWV_FIELDS_KEY: ${{ secrets.LWV_FIELDS_KEY }}
-          CDSAPI_KEY: ${{ inputs.model == 'cams' && secrets.CDSAPI_KEY || '' }}
+          CDSAPI_KEY: ${{ env.MODEL == 'cams' && secrets.CDSAPI_KEY || '' }}
         run: python -u tools/hosted.py "$MODEL" ${{ inputs.trial && '--trial' || '' }}
