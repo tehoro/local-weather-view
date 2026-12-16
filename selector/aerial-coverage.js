@@ -50,7 +50,7 @@ export function overlay(map, notice, expand) {
       },
     ).addTo(layer);
   }
-  const canvas = L.DomUtil.create("canvas", "leaflet-zoom-hide");
+  const canvas = L.DomUtil.create("canvas", "leaflet-zoom-animated");
   const ctx = canvas.getContext("2d");
   const attribution =
     '<a href="./about.html#sources" target="_blank" rel="noopener">Aerial coverage · OIN contributors CC BY 4.0 &amp; others</a>';
@@ -204,6 +204,16 @@ export function overlay(map, notice, expand) {
     });
     return true;
   }
+  // Keep the painted pixels anchored in projected space until moveend.
+  // Pinches send zoom events, animated steps supply their target in zoomanim.
+  let paintedOrigin, paintedZoom;
+  function transform(e) {
+    const zoom = e.zoom ?? map.getZoom();
+    const scale = map.getZoomScale(zoom, paintedZoom);
+    const target = map.getPixelBounds(e.center, zoom).min;
+    const offset = paintedOrigin.multiplyBy(scale).subtract(target);
+    L.DomUtil.setTransform(canvas, map.containerPointToLayerPoint(offset), scale);
+  }
   function refresh() {
     const current = ++version;
     clearTimeout(timer);
@@ -211,6 +221,8 @@ export function overlay(map, notice, expand) {
       zoom = map.getZoom(),
       scale = map.options.crs.scale(zoom);
     const origin = map.getPixelBounds().min;
+    paintedOrigin = origin;
+    paintedZoom = zoom;
     const left = origin.x / scale,
       top = origin.y / scale;
     const right = left + size.x / scale,
@@ -315,6 +327,7 @@ export function overlay(map, notice, expand) {
       layer.addTo(map);
       pane.append(canvas);
       map.attributionControl.addAttribution(attribution);
+      map.on("zoom zoomanim", transform);
       map.on("moveend resize", refresh);
       refresh();
     } else {
@@ -323,6 +336,7 @@ export function overlay(map, notice, expand) {
       map.getContainer().classList.remove("overSurvey");
       version++;
       clearTimeout(timer);
+      map.off("zoom zoomanim", transform);
       map.off("moveend resize", refresh);
       layer.remove();
       canvas.remove();

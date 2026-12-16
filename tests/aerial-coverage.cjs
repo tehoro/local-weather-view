@@ -44,6 +44,35 @@ const { chromium } = require("playwright-core"),
         0,
       );
       await t.click();
+      if (mobile) {
+        // Compare the overlay with Leaflet's vector layer before releasing the pinch.
+        const session = await p.context().newCDPSession(p);
+        const box = await p.locator("#map").boundingBox();
+        const pinch = (type, radius) => session.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: radius ? [-1, 1].map((sign, id) => ({
+            id, x: box.x + box.width * 0.4 + sign * radius,
+            y: box.y + box.height / 2,
+          })) : [],
+        });
+        await pinch("touchStart", 40);
+        for (const radius of [60, 80, 35]) {
+          await pinch("touchMove", radius);
+          await p.waitForFunction((scale) => {
+            const pane = document.querySelector(".leaflet-aerialSurveys-pane");
+            return ["canvas", "svg"].every((tag) => {
+              const style = getComputedStyle(pane.querySelector(tag));
+              return style.visibility === "visible" &&
+                Math.abs(new DOMMatrix(style.transform).a - scale) < 0.02;
+            });
+          }, radius / 40, { timeout: 2500 });
+        }
+        await pinch("touchEnd");
+        await p.waitForFunction(() => {
+          const c = document.querySelector(".leaflet-aerialSurveys-pane canvas");
+          return new DOMMatrix(getComputedStyle(c).transform).a === 1;
+        }, null, { timeout: 2500 });
+      }
       await p.fill("#query", "54.175, -6.338");
       await p.keyboard.press("Enter");
       await p.waitForFunction(
