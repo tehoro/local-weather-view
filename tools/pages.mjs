@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 const root = (process.env.LWV_SITE_DIR || "dist/site") + "/";
 mkdirSync(root, { recursive: true });
+if (existsSync(".cache/ea-v1")) cpSync(".cache/ea-v1", root+"ea-v1", {recursive:true});
 // Generate with uv run tools/buildings.py. Keep pre-existing Pages
 // tiles when rebuilding without a local copy of the source extracts.
 if (existsSync(".cache/cities/buildings-v1/index.json")) {
@@ -45,7 +46,7 @@ for (const path of [
   "web/meteogram.js",
   "web/movie.js",
   "web/export-credit.js",
-  "web/aerial.js",
+  "web/aerial.js", "web/ea-index.js", "web/surveys.js",
   "web/border.js",
   "web/orthoborders.js",
   "selector/about.html",
@@ -216,7 +217,7 @@ const code = [
   "movie.js",
   "export-credit.js",
   "mp4-muxer.mjs",
-  "aerial.js",
+  "aerial.js", "ea-index.js", "surveys.js",
   "border.js",
   "orthoborders.js",
 ];

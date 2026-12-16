@@ -130,3 +130,19 @@ With both horizon bands available, Global flight extends 144 km along either lau
 
 
 On live WRF flights, the next weather volume starts loading after 14 km along either axis from the current centre. If the drone reaches 28 km before it is ready, Cruise waits up to 30 seconds and resumes when the forecast arrives. The forecast run and selected time carry across. When the timeline is paused, full forecast preloading resumes three seconds after you stop moving. Case studies stay within the saved weather volume.
+
+### UK and Irish aerial photography
+
+Keep the `ea-v1/` folder from the existing Pages site when building a new
+deployment. These are small WebP tiles for three historical English surveys.
+The website never requests Environment Agency survey archives. To regenerate
+the tiles from already available local ZIP files, see `tools/ea_tiles.py`.
+It creates `.cache/ea-v1/` and `web/ea-index.js` together. Publish both together.
+The converter uses [ecw2tiff](https://github.com/itamarwe/ecw2tiff) offline.
+Survey data is covered by the [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+© Environment Agency copyright and/or database right 2022. All rights reserved.
+
+`web/surveys.js` also lists selected OpenAerialMap flights. Each entry stores
+the coverage rectangle and imagery object identifier. Request only overlapping
+WebP tiles from HOT's tile service. Keep attribution to Open Imagery Network
+contributors under CC BY 4.0 in the viewer and exports.

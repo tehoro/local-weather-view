@@ -1,4 +1,5 @@
 // SWISSIMAGE ©swisstopo. See about.html for source details.
+import { nearIslandSurvey, surveyTile } from "./surveys.js";
 import borders from "./orthoborders.js";
 import rings from "./border.js";
 const rad = Math.PI / 180;
@@ -259,11 +260,16 @@ export function nearAerialSurvey(scene, target) {
   const x = 0.5 + scene.lon / 360 + target.east * scale / 111.32;
   const y = mercator(scene.lat) - target.north * (1 + target.north * 0.000083) * scale / 111.16;
   const margin = 1.8 * scale / 111.16 + 5 / 2 ** 15;
-  return bounds.some(b => x >= b.left - margin && x <= b.right + margin &&
+  return nearIslandSurvey(x,y,margin) || bounds.some(b => x >= b.left - margin && x <= b.right + margin &&
     y >= b.top - margin && y <= b.bottom + margin);
 }
 
+const eaSource = "https://environment.data.gov.uk/dataset/dae203a8-ba24-4c54-bab0-866b9faadb58";
 export const credits = {
+  EA2008: ["© Environment Agency 2022 · 2007–08 survey · OGL v3", eaSource],
+  EA2018: ["© Environment Agency 2022 · 2018 survey · OGL v3", eaSource],
+  EA2022: ["© Environment Agency 2022 · 2022 survey · OGL v3", eaSource],
+  OAM: ["© Open Imagery Network contributors · CC BY 4.0", "https://openaerialmap.org/about/"],
   FRA: ["© IGN France · BD ORTHO®", "https://www.data.gouv.fr/datasets/bd-ortho-r"],
   ESP: [
     "PNOA © Instituto Geográfico Nacional de España",
@@ -281,6 +287,7 @@ export const credits = {
 };
 export function tileURL(source, z, x, y) {
   x=((x%2**z)+2**z)%2**z;
+  if (source === "OAM" || source.startsWith("EA")) return surveyTile(z,x,y)?.url;
   const query = `&SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/jpeg&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`;
   switch (source) {
     case "FRA":
@@ -315,7 +322,15 @@ function levels(scene, target, previous) {
   // independently without uncovering bare terrain during flight.
   if (scene.imagery === "Basemaps") return [10, 12, 14, 16, 18];
   if (scene.imagery !== "Europe") return [14, 16, 18];
-  const z = detailZoom(target.height, previous?.info?.[2]?.z);
+  const last = previous?.info?.[2]?.z;
+  const z = detailZoom(target.height, last === 17 ? 18 : last);
+  if (z > 16) {
+    const aim = target.focus ?? target;
+    const scale = 1 / (360 * Math.cos(scene.lat * rad));
+    if (nearIslandSurvey(0.5 + scene.lon/360 + aim.east*scale/111.32,
+      mercator(scene.lat) - aim.north*(1+aim.north*0.000083)*scale/111.16, 5/2**16))
+      return [13,16,17];
+  }
   return [13, z === 16 ? 15 : 16, z];
 }
 function reusable(previous, layer, z, target) {
@@ -380,6 +395,10 @@ async function europeanLayer(
       if (any)
         job.sources.push({ source, coverage: full ? null : coverage, full });
     }
+  }
+  for (const job of jobs) {
+    const survey = surveyTile(z, west+job.x, north+job.y);
+    if (survey) job.sources.push({source:survey.source, full:true});
   }
   const used = new Set(),
     errors = new Map();

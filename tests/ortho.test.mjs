@@ -95,3 +95,28 @@ test("European detail moves with a turn even at high altitude, with satellite ba
     assert.equal(needsAerial(scene,maps,target),true);
   }
 });
+
+test("local British and Irish surveys use only indexed small tiles", async () => {
+  const { surveyTile } = await import("../web/surveys.js");
+  for (const [lat,lon,source] of [
+    [51.49915,-0.10694,"EA2008"], [53.78652,-0.35464,"EA2018"],
+    [51.5767,-2.759,"EA2022"], [54.175,-6.338,"OAM"],
+    [52.863,-6.918,"OAM"], [57.22,-5.96,"OAM"], [53.198,-4.45,"OAM"],
+  ]) {
+    const scene={imagery:"Europe",lat,lon};
+    const target={height:30,east:0,north:0};
+    assert.ok(nearAerialSurvey(scene,target));
+    const maps=[13,16,17].flatMap(()=>[.5,.5,1,1]);
+    maps.info=[13,16,17].map(z=>({z}));
+    assert.equal(needsAerial(scene,maps,target),false);
+    for (const z of [15,16,17]) {
+      const x=Math.floor((lon/360+.5)*2**z);
+      const y=Math.floor((.5-Math.asinh(Math.tan(lat*Math.PI/180))/(2*Math.PI))*2**z);
+      assert.equal(surveyTile(z,x,y)?.source,source);
+      assert.match(tileURL(source,z,x,y),source==="OAM" ? /^https:\/\/titiler\.hotosm\.org\// : /^\.\/ea-v1\/.*\.webp$/);
+    }
+  }
+  assert.equal(surveyTile(17,0,0),undefined);
+  assert.equal(surveyTile(13,4093,5448),undefined);
+  assert.equal(nearAerialSurvey({imagery:"Europe",lat:53.35,lon:-6.26},{east:0,north:0}),false);
+});
