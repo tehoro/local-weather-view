@@ -1831,17 +1831,37 @@ fn sunClip(p:vec3f,detail:bool)->vec4f {
  let uv=vec2f(dot(q,right),dot(q,up))/span+(grid-round(grid))/size;
  return vec4f(2.*uv,.5-dot(q,light)/16.,1.);
 }
+// The texel grid rotates with the sun during playback. A tent of nine
+// filtered comparisons softens the stair-stepped edges so they no longer crawl.
+// The outer taps reach a texel and a half across the receiver, so lower the
+// reference depth by that span along the receiver's slope to the light.
+fn cityShadow(uv:vec2f,depth:f32,texelKm:f32,slope:f32)->f32 {
+ let texel=1./vec2f(2048.,3584.);
+ let reference=depth-1.5*texelKm*slope/16.;
+ var sum=0.;
+ for(var y=-1;y<=1;y++){
+  for(var x=-1;x<=1;x++){
+   let w=f32((2-abs(x))*(2-abs(y)));
+   sum+=w*textureSampleCompareLevel(cityDepth,cityCompare,uv+vec2f(f32(x),f32(y))*texel,reference);
+  }
+ }
+ return sum/16.;
+}
 fn citySun(p:vec3f,n:vec3f)->f32 {
  if(s.sun.z<=0. || textureDimensions(cityDepth).x==1u){return 1.;}
  // Offset the receiver along its normal, especially at grazing angles.
- let bias=.00055+.0017*(1.-clamp(dot(n,s.sun.xyz),0.,1.));
+ let facing=clamp(dot(n,s.sun.xyz),0.,1.);
+ let bias=.00055+.0017*(1.-facing);
+ // Tangent of the angle between the receiver normal and the sun.
+ let slope=min(6.,sqrt(1.-facing*facing)/max(facing,.1));
+ let h=max(0.,s.sun.z);
  // Two viewports in one depth atlas. Blend before reaching either edge.
  let local=sunClip(p+n*bias*.095,true);
  let margin=max(abs(local.x),abs(local.y));
  var nearVis=1.;
  if(margin<.99){
    let uv=(vec2f(768.,2816.)+local.xy*vec2f(768.,-768.))/vec2f(2048.,3584.);
-   nearVis=textureSampleCompareLevel(cityDepth,cityCompare,uv,local.z-.000002);
+   nearVis=cityShadow(uv,local.z-.000002,max(.4,.068+.34*h)/1536.,slope);
    if(margin<=.74){return nearVis;}
  }
  let clip=sunClip(p+n*bias,false);
@@ -1849,7 +1869,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
  var farVis=1.;
  if(edge<1. && clip.z>0. && clip.z<1.){
    let uv=(clip.xy*vec2f(.5,-.5)+.5)*vec2f(1.,2048./3584.);
-   let visible=textureSampleCompareLevel(cityDepth,cityCompare,uv,clip.z-.00002);
+   let visible=cityShadow(uv,clip.z-.00002,max(5.6,1.45+4.15*h)/2048.,slope);
    farVis=mix(visible,1.,smoothstep(.95,1.,edge));
  }
  return mix(nearVis,farVis,smoothstep(.74,.99,margin));
