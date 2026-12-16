@@ -1,5 +1,5 @@
 name: Publish viewer forecasts
-run-name: Forecast ${{ inputs.model || github.event.schedule }}
+run-name: Forecast ${{ inputs.model || 'scheduled catch-up' }}
 on:
   schedule:
     # UTC. Repeat checks for late upstream cycles or delayed runners.
@@ -11,7 +11,7 @@ on:
     inputs:
       model:
         type: choice
-        options: [eu, ch1, cams, iconz]
+        options: [eu, ch1, cams, iconz, due]
         required: true
       trial:
         type: boolean
@@ -20,13 +20,32 @@ on:
 permissions:
   contents: read
 jobs:
-  forecast:
+  select:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    outputs:
+      models: ${{ steps.plan.outputs.models }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          REQUEST: ${{ inputs.model || 'due' }}
+        run: python3 tools/forecast_due.py "$REQUEST" | tee -a "$GITHUB_OUTPUT"
+        shell: bash
+  forecast:
+    needs: select
+    if: needs.select.outputs.models != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(needs.select.outputs.models) }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 150
-    concurrency: forecast-${{ inputs.model || startsWith(github.event.schedule, '27 ') && 'iconz' || startsWith(github.event.schedule, '17 ') && 'eu' || startsWith(github.event.schedule, '37 ') && 'ch1' || 'cams' }}
+    concurrency: forecast-${{ matrix.model }}
     env:
-      MODEL: ${{ inputs.model || startsWith(github.event.schedule, '27 ') && 'iconz' || startsWith(github.event.schedule, '17 ') && 'eu' || startsWith(github.event.schedule, '37 ') && 'ch1' || 'cams' }}
+      MODEL: ${{ matrix.model }}
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
     steps:
