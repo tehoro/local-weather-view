@@ -5,6 +5,7 @@
 # dependencies = ["pyarrow", "shapely>=2.1", "numpy", "mapbox-earcut"]
 # ///
 import gzip, math, struct, json, urllib.request
+import socket
 from pathlib import Path
 from collections import defaultdict, Counter
 
@@ -14,6 +15,8 @@ import pyarrow.dataset as ds
 import pyarrow.fs as fs
 import pyarrow.parquet as pq
 import shapely
+
+socket.setdefaulttimeout(120)  # Bound every download.
 
 release = "2026-11-18.0"
 cities = [

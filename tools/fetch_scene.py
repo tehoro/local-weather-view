@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
-from time import monotonic
+from time import monotonic, sleep
 import requests
 from probe import url_for
 
@@ -30,6 +30,7 @@ def download(job):
                 return target.stat().st_size
         except (requests.RequestException, ValueError, KeyError):
             temp.unlink(missing_ok=True)
+            sleep(5 * 2**attempt)
     raise RuntimeError(f"Unable to retrieve {name}")
 
 

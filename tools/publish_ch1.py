@@ -11,6 +11,8 @@ import re
 import shutil
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 import export_area
 import export_meteogram
@@ -26,6 +28,11 @@ ARCHIVE = "2026121300"
 END = 33
 CELLS = 1_147_980
 STAC = "https://data.geo.admin.ch/api/stac/v1"
+# The catalogue search is read-only, so retry it like a GET.
+stac = requests.Session()
+stac.mount("https://", HTTPAdapter(max_retries=Retry(
+    total=4, backoff_factor=3, status_forcelist=[429, 500, 502, 503, 504], allowed_methods=None,
+)))
 VOLUME = "QC QI QS QR T".split()
 SURFACE = (
     "TQC TQI TQS TQR W_SNOW SNOWC SNOW_GSP RAIN_GSP H_SNOW T_2M U_10M V_10M".split()
@@ -34,7 +41,7 @@ SURFACE = (
 
 def catalog(run, variable):
     start = cycle_time(run)
-    response = requests.post(
+    response = stac.post(
         STAC + "/search",
         json={
             "collections": [collection],

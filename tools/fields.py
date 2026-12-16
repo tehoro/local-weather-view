@@ -74,6 +74,12 @@ def pack(paths):
     return bytes(result)
 
 
+def write_pointer(pointer, state):
+    send(pointer, json.dumps(state).encode())
+    if json.loads(send(pointer)) != state:
+        raise RuntimeError("Index verification failed")
+
+
 def publish(model, folder, state):
     run = folder.name
     if not re.fullmatch(r"\d{10}", run) or state["run"] != run:
@@ -125,26 +131,39 @@ def publish(model, folder, state):
             runs = [r for r in runs if r == ARCHIVE or r in runs[:10]]
         if runs[0] != run:
             state = current
-        state = {**state, "runs": runs, "previous": runs[1] if len(runs) > 1 else None}
-        send(pointer, json.dumps(state).encode())
-        if json.loads(send(pointer)) != state:
-            raise RuntimeError("Index verification failed")
+        # Runs leave the index before their files are deleted. Keep them in
+        # "expired" until deletion succeeds, so a failure is retried by the
+        # next publish instead of orphaning the packs on hosted runners.
+        expired = sorted(
+            (set(history) | set(current.get("expired", []))) - set(runs) - {ARCHIVE}
+        )
+        state = {
+            **state,
+            "runs": runs,
+            "previous": runs[1] if len(runs) > 1 else None,
+            "expired": expired,
+        }
+        write_pointer(pointer, state)
         # Hosted runners start without local receipts. Reconstruct the old
         # cycle's complete key set from the fixed pack layout.
-        for expired in set(history) - set(runs) - {ARCHIVE}:
-            if not re.fullmatch(r"\d{10}", expired):
-                raise ValueError(expired)
-            old = f"{model}/{expired}/"
+        for gone in expired:
+            if not re.fullmatch(r"\d{10}", gone):
+                raise ValueError(gone)
+            old = f"{model}/{gone}/"
+            # Use the expired run's own steps while its manifest remains.
+            listed = send(old + "manifest.json")
+            steps = json.loads(listed).get("steps") if listed else None
             dirs = (
                 ["tiles", "2"]
                 if model == "cams"
-                else ["grid", "wind", "series", *range(1, state["hours"] + 1)]
+                else ["grid", "wind", "series",
+                      *(steps or range(1, max(state["hours"], 60) + 1))]
             )
             keys = [old + f"{d}/{i}.pack" for d in dirs for i in range(8)]
             keys.append(old + "manifest.json")
             if model == "eu":
                 keys.append(old + "area.json")
-            (receipts / expired).write_text(json.dumps(keys))
+            (receipts / gone).write_text(json.dumps(keys))
         for receipt in receipts.glob("[0-9]" * 10):
             if receipt.name in runs or receipt.name == ARCHIVE:
                 continue
@@ -153,6 +172,9 @@ def publish(model, folder, state):
                 raise ValueError("Unexpected key")
             list(pool.map(lambda k: send(k, False), files))
             receipt.unlink()
+        if expired:
+            state = {**state, "expired": []}
+            write_pointer(pointer, state)
     print("Published", state, flush=True)
 
 

@@ -3,12 +3,15 @@ Run from the project root with Shapely 2 installed.
 Source https://data.linz.govt.nz/layer/50293-nz-lake-polygons-topo-150k/
 """
 import gzip
+import socket
 import json
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlretrieve
 
 from shapely.geometry import shape, box
+
+socket.setdefaulttimeout(120)  # Bound every download.
 
 url = ("https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/"
        "NZ_Lake_Polygons_Topo_1_50k/FeatureServer/0/query")

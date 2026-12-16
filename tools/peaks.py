@@ -2,10 +2,13 @@
 Run from the repo root. Remove .cache/peaks to refresh the source files.
 """
 import json
+import socket
 import re
 import urllib.request
 import zipfile
 from pathlib import Path
+
+socket.setdefaulttimeout(120)  # Bound every download.
 
 cache = Path(".cache/peaks")
 cache.mkdir(exist_ok=True, parents=True)

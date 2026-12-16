@@ -1,8 +1,11 @@
 """Build viewer place labels from GeoNames cities1000 (CC BY)."""
 import json
+import socket
 from pathlib import Path
 import urllib.request
 import zipfile
+
+socket.setdefaulttimeout(120)  # Bound every download.
 
 path = Path(".cache/peaks/cities1000.zip")
 path.parent.mkdir(parents=True, exist_ok=True)

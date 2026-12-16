@@ -1,10 +1,13 @@
 """Build viewer-only 5 degree GeoNames tiles. Run after tools/towns.py."""
 import gzip
+import socket
 import json
 from pathlib import Path
 import urllib.request
 import zipfile
 from collections import defaultdict
+
+socket.setdefaulttimeout(120)  # Bound every download.
 
 cache = Path(".cache/peaks")
 cache.mkdir(parents=True, exist_ok=True)
