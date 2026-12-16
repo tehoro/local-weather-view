@@ -7,6 +7,7 @@ test("CH1 keeps its demo separate from rolling runs and survives a missing feed"
   const current = "2026121412",
     previous = "2026121400";
   const files = {
+    ["ch/" + archive + "/manifest.json"]: sample(archive),
     "weather/manifest.json": sample(archive),
     "ch/latest.json": { run: current, previous },
     ["ch/" + current + "/manifest.json"]: sample(current),
@@ -20,7 +21,9 @@ test("CH1 keeps its demo separate from rolling runs and survives a missing feed"
     all.map((r) => r.run),
     [current, previous, archive],
   );
-  assert.equal(all.at(-1).base, "weather/");
+  // The demo is read from the data root, with weather/ only for local builds.
+  assert.equal(all.at(-1).base, "ch/" + archive + "/");
+  assert.equal((await iconRun("ch", archive, "")).base, "weather/");
   delete files["ch/latest.json"];
   assert.deepEqual(
     (await iconRuns("ch", "ch/")).map((r) => r.run),

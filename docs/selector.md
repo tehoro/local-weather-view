@@ -42,7 +42,7 @@ python3 -m http.server 18749 --bind 127.0.0.1 --directory dist/site
 
 With Chrome and playwright-core installed, run `node tests/pages.cjs http://127.0.0.1:18749/`. The test opens a shared view, steps the hour, checks both presets, searches for Chamonix, clicks the map and aims across the valley.
 
-To recreate the forecast archive from the original inputs, use `python tools/export_area.py .cache/2026121300 dist/site/weather 5 19` followed by `python tools/export_meteogram.py .cache/2026121300 dist/site/weather` before building. Include RAIN_GSP and SNOW_GSP from steps 4 through 19. Also run `python tools/export_rain.py .cache/2026121300 dist/site/weather` with QR and TQR for steps 5 through 19. The archive inputs follow the local server's naming conventions and can expire upstream. The static labels and links assume that specific cycle. Keep published snapshots stable. Recurring forecasts are published separately from this archive.
+The Swiss demonstration forecast is served from R2 under `ch1/2026121300/`, not from the Pages branch. To recreate it from the original inputs, use `python tools/export_area.py .cache/2026121300 .cache/archive 5 19` followed by `python tools/export_meteogram.py .cache/2026121300 .cache/archive`. Include RAIN_GSP and SNOW_GSP from steps 4 through 19. Also run `python tools/export_rain.py .cache/2026121300 .cache/archive` with QR and TQR for steps 5 through 19. Publish it with `.venv/bin/python tools/publish_archive.py .cache/archive`. The archive inputs follow the local server's naming conventions and can expire upstream. The static labels and links assume that specific cycle. Keep published snapshots stable. Recurring forecasts are published separately from this archive.
 
 ## Playback and the hourly meteogram
 

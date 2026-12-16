@@ -94,10 +94,6 @@ put("regions.js", text("selector/regions.js") + "\nexport const footprints = " +
 put("icon.js", text("pages/icon.js").replace('{ ch: "", eu: "" }', JSON.stringify(roots)));
 put(".nojekyll", "");
 put("CNAME", "localweatherview.neilgordon.me");
-put(
-  "weather/README.txt",
-  "Source: MeteoSwiss. Derived ICON-CH1-EPS control fields for 13 December 2026 00 UTC. https://opendatadocs.meteoswiss.ch/general/terms-of-use",
-);
 for (const [name, path] of [
   ["zermatt", "web/examples/zermatt"],
   ["grindelwald", ".cache/maps/46.62400_8.04100_208_1"],
@@ -226,7 +222,7 @@ const code = [
 ];
 const files = [...entryPoints, ...code];
 const hash = createHash("sha256");
-for (const name of [...files, "weather/manifest.json"])
+for (const name of files)
   hash
     .update(name)
     .update("\0")
@@ -239,10 +235,6 @@ for (const name of files) {
   const source = text(root + name);
   const updated = source
     .replaceAll('href="controls.jpg"', 'href="controls.jpg?v=' + release + '"')
-    .replaceAll(
-      '"weather/manifest.json"',
-      '"weather/manifest.json?v=' + release + '"',
-    )
     .replace(
       /(["'])(\.\/)?([\w-]+\.(?:js|mjs|wgsl|css))\1/g,
       (match, quote, prefix, file) =>

@@ -15,6 +15,8 @@ from urllib3.util.retry import Retry
 
 BASE = "https://lwv-fields.neilgordon.workers.dev/"
 CACHE = Path(__file__).resolve().parents[1] / ".cache"
+# Fixed demonstration cycle. Its CH1 and CAMS packs are never expired.
+ARCHIVE = "2026121300"
 thread = threading.local()
 
 
@@ -120,7 +122,7 @@ def publish(model, folder, state):
         if model in ("ch1", "eu"):
             runs = runs[:2]
         else:
-            runs = [r for r in runs if r == "2026121300" or r in runs[:10]]
+            runs = [r for r in runs if r == ARCHIVE or r in runs[:10]]
         if runs[0] != run:
             state = current
         state = {**state, "runs": runs, "previous": runs[1] if len(runs) > 1 else None}
@@ -129,7 +131,7 @@ def publish(model, folder, state):
             raise RuntimeError("Index verification failed")
         # Hosted runners start without local receipts. Reconstruct the old
         # cycle's complete key set from the fixed pack layout.
-        for expired in set(history) - set(runs):
+        for expired in set(history) - set(runs) - {ARCHIVE}:
             if not re.fullmatch(r"\d{10}", expired):
                 raise ValueError(expired)
             old = f"{model}/{expired}/"
@@ -144,7 +146,7 @@ def publish(model, folder, state):
                 keys.append(old + "area.json")
             (receipts / expired).write_text(json.dumps(keys))
         for receipt in receipts.glob("[0-9]" * 10):
-            if receipt.name in runs:
+            if receipt.name in runs or receipt.name == ARCHIVE:
                 continue
             files = json.loads(receipt.read_text())
             if any(not k.startswith(model + "/" + receipt.name + "/") for k in files):

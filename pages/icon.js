@@ -16,10 +16,10 @@ export async function iconRun(model, run, root = roots[model]) {
   const demo = model === "ch" && run === archive;
   if (!/^\d{10}$/.test(run) || (!demo && !root))
     throw Error("This forecast is unavailable. Choose a run on the map.");
-  const base = demo ? "weather/" : root + run + "/";
-  const manifest = await json(
-    demo ? "weather/manifest.json" : base + "manifest.json",
-  );
+  // The demonstration archive lives with the live runs in R2. Local builds
+  // without a data root still read a copy in weather/.
+  const base = demo && !root ? "weather/" : root + run + "/";
+  const manifest = await json(base + "manifest.json");
   if (
     manifest.run !== run ||
     !manifest.steps?.length ||
@@ -52,7 +52,7 @@ export async function iconRuns(model, root = roots[model]) {
   }
   if (model === "ch" && !runs.some((m) => m.run === archive)) {
     try {
-      runs.push(await iconRun("ch", archive));
+      runs.push(await iconRun("ch", archive, root));
     } catch (e) {
       if (!runs.length) throw e;
     }

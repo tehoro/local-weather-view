@@ -1,6 +1,6 @@
 # Rolling ICON-CH1 forecasts
 
-The viewer retains MeteoSwiss's 13 December 2026 00 UTC demonstration in the original `weather/` tree. The publisher operates in `.cache/ch1/` and never writes to the demonstration tree. The rolling feed has its own root. The map lists the most recent two complete runs and the demonstration when the feed is configured.
+The viewer retains MeteoSwiss's 13 December 2026 00 UTC demonstration in R2 under `ch1/2026121300/`, published once from the original `weather/` tree with `tools/publish_archive.py`. Builds without a CH1 data root read a local `weather/` copy instead. The publisher operates in `.cache/ch1/` and never expires the demonstration cycle. The rolling feed has its own root. The map lists the most recent two complete runs and the demonstration when the feed is configured.
 
 ## Cadence and size
 

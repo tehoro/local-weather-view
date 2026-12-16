@@ -1,6 +1,6 @@
 # Forecast fields on Local Weather View
 
-The public viewer uses the read-only tile URLs under https://lwv-fields.neilgordon.workers.dev/ for the rolling European, Swiss and New Zealand forecasts and CAMS. The 13 December 2026 MeteoSwiss demo stays on GitHub Pages under weather/. Old Swiss links without a cycle still open the demo. The comparison uses matching European and Swiss cycles.
+The public viewer uses the read-only tile URLs under https://lwv-fields.neilgordon.workers.dev/ for the rolling European, Swiss and New Zealand forecasts and CAMS. The 13 December 2026 MeteoSwiss demo is stored in the same R2 layout under ch1/2026121300/. It is published once with tools/publish_archive.py, never listed in latest.json and never expired by the publishers. Old Swiss links without a cycle still open the demo. The comparison uses matching European and Swiss cycles.
 
 ## Hosted forecasts
 
@@ -26,4 +26,4 @@ For runs listed in the CAMS index's `profiles` array, `<run>/2/<x>_<y>.bin` supp
 
 The Worker configuration is worker/fields.toml. Its WRITE secret must match the restricted file ~/.config/local-weather-view/fields on the publishing Mac. Never include this file in a build. R2 stores groups of nearby tiles with an 8192-byte JSON offset table. The uploader checks SHA-256 on write, reads back a sample from each group, then changes latest.json. Hosted jobs reconstruct expired pack keys from the previous index after verifying the new one. Keep WRF publication receipts in .cache/nzmirror.
 
-For a public UI build run node tools/pages.mjs with LWV_SITE_DIR pointing to a staging directory containing weather/manifest.json. Use the default CH1 and EU roots and leave the preview root unset. Copy the resulting viewer assets to the gh-pages checkout while preserving its data folders.
+For a public UI build run node tools/pages.mjs with LWV_SITE_DIR pointing to a staging directory. Use the default CH1 and EU roots and leave the preview root unset. Copy the resulting viewer assets to the gh-pages checkout while preserving its data folders.
