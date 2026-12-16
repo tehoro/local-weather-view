@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=ca3b436e7b11";
+import { countVisit } from "./usage.js?v=5cfaae9bd478";
 countVisit();
 import {
   available,
@@ -6,11 +6,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=ca3b436e7b11";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=ca3b436e7b11";
-import { dataset } from "./nz.js?v=ca3b436e7b11";
-import { localClock, zone, picker } from "./global.js?v=ca3b436e7b11";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=ca3b436e7b11";
+} from "./regions.js?v=5cfaae9bd478";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=5cfaae9bd478";
+import { dataset } from "./nz.js?v=5cfaae9bd478";
+import { localClock, zone, picker } from "./global.js?v=5cfaae9bd478";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=5cfaae9bd478";
 
 const $ = (id) => document.getElementById(id);
 const models = {
@@ -138,7 +138,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=ca3b436e7b11");
+            const {overlay} = await import("./aerial-coverage.js?v=5cfaae9bd478");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";

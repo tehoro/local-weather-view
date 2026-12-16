@@ -529,7 +529,7 @@ function hours() {
   }
 }
 if (hosted) {
-  import("./explore.js?v=ca3b436e7b11")
+  import("./explore.js?v=5cfaae9bd478")
     .then(({ init }) => {
       explorer = init({
         map,

@@ -1,8 +1,8 @@
-import { encodePhoto, creditVideo } from "./export-credit.js?v=ca3b436e7b11";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=ca3b436e7b11";
-import { localClock } from "./time.mjs?v=ca3b436e7b11";
-import { movie, movieSize } from "./movie.js?v=ca3b436e7b11";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=ca3b436e7b11";
+import { encodePhoto, creditVideo } from "./export-credit.js?v=5cfaae9bd478";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=5cfaae9bd478";
+import { localClock } from "./time.mjs?v=5cfaae9bd478";
+import { movie, movieSize } from "./movie.js?v=5cfaae9bd478";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=5cfaae9bd478";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -23,7 +23,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=ca3b436e7b11";
+} from "./view.mjs?v=5cfaae9bd478";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -1822,7 +1822,7 @@ async function start() {
   ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
   const code =
     typeof bundle === "undefined"
-      ? await (await fetch("ray.wgsl?v=ca3b436e7b11")).text()
+      ? await (await fetch("ray.wgsl?v=5cfaae9bd478")).text()
       : bundle.shader;
   // All three passes use the same sun projection. Coordinates are in km
   // along/across the launch bearing, with z above mean sea level.
@@ -1995,7 +1995,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=ca3b436e7b11");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=5cfaae9bd478");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2083,7 +2083,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   let imagery;
   if (camera) {
     try {
-      const module = await import("./aerial.js?v=ca3b436e7b11");
+      const module = await import("./aerial.js?v=5cfaae9bd478");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
@@ -2137,7 +2137,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=ca3b436e7b11")
+    import("./lakes.js?v=5cfaae9bd478")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
       .then(loaded => {
         if (!loaded) return;
@@ -2223,7 +2223,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=ca3b436e7b11");
+      const { paris } = await import("./paris.js?v=5cfaae9bd478");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -2249,13 +2249,13 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution }, response] = await Promise.all([
-        import("./buildings.js?v=ca3b436e7b11"),
+        import("./buildings.js?v=5cfaae9bd478"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }),
       ]);
       if (!response.ok) throw Error("Building index unavailable");
       const area = district(await response.json(), scene);
       if (!area) return;
-      const { renderer } = await import("./paris.js?v=ca3b436e7b11");
+      const { renderer } = await import("./paris.js?v=5cfaae9bd478");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         const pos = flightPosition(scene.patch, e*a+n*b, -e*b+n*a);
@@ -2304,7 +2304,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=ca3b436e7b11");
+        const { landmarks } = await import("./landmarks.js?v=5cfaae9bd478");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants);
       } catch (e) {
         console.warn(e);
@@ -3350,7 +3350,7 @@ $("record").onclick = async () => {
       videoConfig,
       fixedEncoder,
       fps,
-    } = await import("./movie.js?v=ca3b436e7b11");
+    } = await import("./movie.js?v=5cfaae9bd478");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));
