@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=5cfaae9bd478";
+import { countVisit } from "./usage.js?v=43753f0b3004";
 countVisit();
 import {
   available,
@@ -6,13 +6,30 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=5cfaae9bd478";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=5cfaae9bd478";
-import { dataset } from "./nz.js?v=5cfaae9bd478";
-import { localClock, zone, picker } from "./global.js?v=5cfaae9bd478";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=5cfaae9bd478";
+} from "./regions.js?v=43753f0b3004";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=43753f0b3004";
+import { dataset } from "./nz.js?v=43753f0b3004";
+import { localClock, zone, picker } from "./global.js?v=43753f0b3004";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=43753f0b3004";
 
 const $ = (id) => document.getElementById(id);
+const tour = $("tour");
+if (tour?.showModal) {
+  const video = tour.querySelector("video");
+  $("tourLink").onclick = (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    tour.showModal();
+    video.src = $("tourLink").href;
+    video.play().catch(() => {}); // Native controls remain available if playback needs another tap.
+  };
+  tour.onclose = () => {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  };
+}
+
 const models = {
   iconz: ["ICON", "13 km", "New Zealand", "#6939b8"],
   eu: ["ICON-EU", "6.5 km", "Europe", "#1468be"],
@@ -138,7 +155,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=5cfaae9bd478");
+            const {overlay} = await import("./aerial-coverage.js?v=43753f0b3004");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";

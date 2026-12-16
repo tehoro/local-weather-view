@@ -429,3 +429,56 @@ h2 {
 .surveyDetails dt {font-size:11px;color:#bed3de;margin-top:6px;}
 .surveyDetails dd {margin:0;font-size:14px;font-weight:600;color:#91e6eb;}
 .surveyDetails select {width:calc(100% - 34px);padding:4px;margin-bottom:6px;font-size:12px;}
+
+#tourLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px;
+  margin-bottom: 14px;
+  background: linear-gradient(90deg, #081e31 0%, #092338bb 48%, transparent 83%),
+    url("./tour.jpg") center 35% / cover;
+  border: 1px solid #71cee4;
+  border-radius: 12px;
+  color: white;
+  text-decoration: none;
+  font-size: 17px;
+  font-weight: 700;
+}
+#tourLink span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding-left: 3px;
+  border-radius: 50%;
+  background: #94ebf4;
+  color: #092238;
+}
+#tourLink small {
+  margin-left: auto;
+  background: #051726db;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-variant-numeric: tabular-nums;
+}
+#tourLink:hover, #tourLink:focus-visible { outline: 2px solid #94ebf4; }
+#tour {
+  width: min(96vw, 1440px, calc((96dvh - 56px) * 16 / 9));
+  max-width: 96vw;
+  max-height: 96dvh;
+  padding: 0;
+  border: 1px solid #496070;
+  border-radius: 12px;
+  background: #091c2b;
+  color: white;
+}
+#tour::backdrop { background: #020b14de; }
+#tour form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 6px 5px 14px;
+}
+#tour button { font-size: 24px; width: 44px; height: 44px; padding: 0; }
+#tour video { display: block; width: 100%; aspect-ratio: 16/9; background: black; }
