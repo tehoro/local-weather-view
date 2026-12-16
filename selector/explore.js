@@ -13,6 +13,23 @@ import { localClock, zone, picker } from "./global.js";
 import { cameras, cameraLink, latestImageTime } from "./webcam.js";
 
 const $ = (id) => document.getElementById(id);
+const tour = $("tour");
+if (tour?.showModal) {
+  const video = tour.querySelector("video");
+  $("tourLink").onclick = (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    tour.showModal();
+    video.src = $("tourLink").href;
+    video.play().catch(() => {}); // Native controls remain available if playback needs another tap.
+  };
+  tour.onclose = () => {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  };
+}
+
 const models = {
   iconz: ["ICON", "13 km", "New Zealand", "#6939b8"],
   eu: ["ICON-EU", "6.5 km", "Europe", "#1468be"],

@@ -26,6 +26,8 @@ const text = (f) => readFileSync(f, "utf8"),
 put("zones.js",text("node_modules/tz-lookup/tz.js")+"\nexport default tzlookup;\n");
 for (const path of [
   "pages/controls.jpg",
+  "pages/tour.jpg",
+  "pages/tour.mp4",
   "pages/global.js",
   "pages/fields.js",
   "pages/study.js",
