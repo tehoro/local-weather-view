@@ -89,6 +89,13 @@ test("portable ICON case round trip, corruption checks and isolated replay", asy
   await assert.rejects(decodeStudy(blob.slice(0, -1)));
   await assert.rejects(decodeStudy(new Blob([blob.slice(0, -1), "!"])));
   files.delete("6/rain-6_46.bin");
+  const tiles = Array.from({length:1080}, (_, i) =>
+    (2 * (i % 45) - 26) + "_" + (24 + 2 * Math.floor(i / 45)));
+  const eu = await decodeStudy(await encodeStudy({
+    ...meta, model: "icon-eu",
+    manifest: {...m, tiles, precipitationProfiles:false, tileDegrees:2, spacingKm:6.5, levels:74},
+  }, files));
+  assert.equal(studyURL(eu.meta, "local", "https://example.org/").searchParams.get("icon"), "eu");
   await assert.rejects(decodeStudy(await encodeStudy(meta, files)));
   t.mock.method(globalThis, "fetch", () =>
     assert.fail("unexpected live request"),

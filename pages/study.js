@@ -218,7 +218,7 @@ function validate(meta, files) {
     check(
       ["icon-ch1", "icon-eu"].includes(model) &&
         Array.isArray(m.tiles) &&
-        m.tiles.length <= 500 &&
+        m.tiles.length <= (model === "icon-eu" ? 1080 : 500) &&
         m.tiles.every((k) => /^-?\d+(?:\.\d+)?_-?\d+(?:\.\d+)?$/.test(k)) &&
         integer(m.levels ?? 80, 160) &&
         (m.minutes ?? 60) === 60,
@@ -579,6 +579,7 @@ export function studyControls(scene, readCamera, preview) {
       );
       meta.credits = [
         "Local Weather View by Neil Gordon · https://localweatherview.neilgordon.me/about.html#sources",
+        ...(meta.model === "icon-eu" ? ["Modified DWD ICON-EU · https://www.dwd.de/copyright · https://creativecommons.org/licenses/by/4.0/"] : []),
         ...(meta.model === "icon-ch1" ? ["Source: MeteoSwiss · adapted ICON-CH1-EPS · https://opendatadocs.meteoswiss.ch/general/terms-of-use · https://creativecommons.org/licenses/by/4.0/"] : []),
         ...(cams.runs.length ? ["Modified Copernicus CAMS · https://doi.org/10.24381/04a0b097 · https://creativecommons.org/licenses/by/4.0/"] : []),
       ];

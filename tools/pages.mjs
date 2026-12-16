@@ -81,7 +81,7 @@ function dataRoot(value) {
     throw Error("Expected HTTPS or a site-relative ICON data directory");
   return value.replace(/\/+$/, "") + "/";
 }
-const roots = {preview:dataRoot(process.env.LWV_PAIR_PREVIEW),ch:dataRoot(process.env.LWV_CH1_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/ch1/"),eu:dataRoot(process.env.LWV_EU_ROOT)};
+const roots = {preview:dataRoot(process.env.LWV_PAIR_PREVIEW),ch:dataRoot(process.env.LWV_CH1_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/ch1/"),eu:dataRoot(process.env.LWV_EU_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/eu/")};
 put("icon.js", text("pages/icon.js").replace('{ ch: "", eu: "" }', JSON.stringify(roots)));
 put(".nojekyll", "");
 put("CNAME", "localweatherview.neilgordon.me");

@@ -15,6 +15,10 @@ The sample writes to `.cache/icon-eu/smoke-2/site/`. A sample cannot be uploaded
 
 ## Routine operation
 
+[GitHub Actions](forecast-fields.md) publishes the complete 00 and 12 UTC cycles to R2. The map uses the two most recent verified runs. The viewer requests tiles from the Worker under `/eu/`. Set `LWV_EU_ROOT` to an empty string to omit Europe and the comparison from a build.
+
+## Optional local operation
+
 ```sh
 python3 tools/publish_icon_eu.py --every 12
 python3 tools/publish_icon_eu.py --every 12 --plist
@@ -24,7 +28,7 @@ The first command does a single update in `.cache/icon-eu/routine/site/`. The se
 
 Discovery checks lead-time availability. The downloader verifies each message's time, variable, grid, level and validity before packing. It reuses completed downloads on retry. All tiles are re-read before the staged directory is renamed and `latest.json` is replaced. The index retains the previous cycle, and the local publisher deletes older generated cycles and successful raw downloads. An incomplete run leaves the existing index available.
 
-For publication, configure one writer with a dedicated rclone prefix ending in `/eu`. Append `--remote store:bucket/eu` to either routine command, replacing the example with the configured remote. Credentials stay in rclone's configuration. The static host needs HTTPS and GET access from the viewer origin. Serve compressed `.bin` files as binary payloads without an HTTP gzip content encoding. Set `LWV_EU_ROOT` to the public directory containing `latest.json` only after checking the uploaded cycle.
+For an alternative static host, configure one writer with a dedicated rclone prefix ending in `/eu`. Append `--remote store:bucket/eu` to either routine command, replacing the example with the configured remote. Credentials stay in rclone's configuration. The static host needs HTTPS and GET access from the viewer origin. Serve compressed `.bin` files as binary payloads without an HTTP gzip content encoding. Set `LWV_EU_ROOT` to the public directory containing `latest.json` only after checking the uploaded cycle.
 
 ## Data and limitations
 
