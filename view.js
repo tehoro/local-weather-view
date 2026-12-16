@@ -1,17 +1,17 @@
-import { countVisit } from "./usage.js?v=bab3a43e1b80";
-import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=bab3a43e1b80";
-import { field, mountFields, windRows } from "./fields.js?v=bab3a43e1b80";
-import { launch, zone } from "./global.js?v=bab3a43e1b80";
-import { iconRun, pairedRun, archive } from "./icon.js?v=bab3a43e1b80";
-import { dataset } from "./nz.js?v=bab3a43e1b80";
-import "./shell.js?v=bab3a43e1b80";
+import { countVisit } from "./usage.js?v=ca3b436e7b11";
+import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=ca3b436e7b11";
+import { field, mountFields, windRows } from "./fields.js?v=ca3b436e7b11";
+import { launch, zone } from "./global.js?v=ca3b436e7b11";
+import { iconRun, pairedRun, archive } from "./icon.js?v=ca3b436e7b11";
+import { dataset } from "./nz.js?v=ca3b436e7b11";
+import "./shell.js?v=ca3b436e7b11";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
 const sources = {};
 let study;
 function forecastLoader(p, manifest, run, model) {
   const source = {manifest};
   if (!p.center) sources[model] = source;
-  const worker = new Worker("./forecast-worker.js?v=bab3a43e1b80", { type: "module" });
+  const worker = new Worker("./forecast-worker.js?v=ca3b436e7b11", { type: "module" });
   if (study) worker.postMessage({files:study.files});
   const pending = new Map();
   let failure;
@@ -82,7 +82,7 @@ function forecastLoader(p, manifest, run, model) {
   };
   return load;
 }
-import { terrain, streamTerrain } from "./terrain.js?v=bab3a43e1b80";
+import { terrain, streamTerrain } from "./terrain.js?v=ca3b436e7b11";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 // A one-degree tile contains many native cells. Decode it once per visit.
 
@@ -211,10 +211,10 @@ async function start() {
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
     Object.assign(scene,{sources,studyControls,countVisit});
-    return import("./app.js?v=bab3a43e1b80");
+    return import("./app.js?v=ca3b436e7b11");
   }
   if(q.get("global")==="1"){
-    const {solar} = await import("./weather.js?v=bab3a43e1b80");
+    const {solar} = await import("./weather.js?v=ca3b436e7b11");
     await launch(url,adapter,status,terrain,streamTerrain,solar,study);
     await finish();
     return;
@@ -243,8 +243,6 @@ async function start() {
       ? "Archived ICON-CH1"
       : "ICON-CH1";
   if (!nz) {
-    document.querySelector("#back").href =
-      "./?" + (iconNZ ? "icon=nz&" : eu ? "icon=eu&" : "") + "cycle=" + manifest.run;
     if (eu || iconNZ) {
       document.querySelector("#metAxis span").textContent = "Local time";
       document.querySelector("footer").textContent =
@@ -256,7 +254,6 @@ async function start() {
     }
   }
   if (pair) {
-    document.querySelector("#back").href = "./?pair=1&cycle=" + manifest.run;
     document.querySelector("#metAxis span").textContent = "Local time";
     document.querySelector("footer").textContent =
       "MeteoSwiss · Modified DWD ICON-EU · Terrain © Mapterhorn";
@@ -277,7 +274,6 @@ async function start() {
     q.set("cycle", manifest.run);
     history.replaceState(null, "", url);
     manifest.base = base;
-    document.querySelector("#back").href = "./?nz=" + nz;
     document.querySelector("footer").innerHTML =
       '<a href="./about.html">About &amp; credits</a> · WRF by Neil Gordon · Contains modified <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF data</a> © ECMWF 2026 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Terrain <a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
     document.querySelector("#met small").textContent =
@@ -405,7 +401,7 @@ async function start() {
           : {}),
       };
     });
-  const cam = !nz && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=bab3a43e1b80") : null;
+  const cam = !nz && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=ca3b436e7b11") : null;
   const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam = camera ? {camera, time: +time} : null;
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));

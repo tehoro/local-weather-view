@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=bab3a43e1b80";
+import { countVisit } from "./usage.js?v=ca3b436e7b11";
 countVisit();
 import {
   available,
@@ -6,11 +6,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=bab3a43e1b80";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=bab3a43e1b80";
-import { dataset } from "./nz.js?v=bab3a43e1b80";
-import { localClock, zone, picker } from "./global.js?v=bab3a43e1b80";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=bab3a43e1b80";
+} from "./regions.js?v=ca3b436e7b11";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=ca3b436e7b11";
+import { dataset } from "./nz.js?v=ca3b436e7b11";
+import { localClock, zone, picker } from "./global.js?v=ca3b436e7b11";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=ca3b436e7b11";
 
 const $ = (id) => document.getElementById(id);
 const models = {
@@ -138,7 +138,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=bab3a43e1b80");
+            const {overlay} = await import("./aerial-coverage.js?v=ca3b436e7b11");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
@@ -277,6 +277,16 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       return;
     }
     if (requested) {
+      restore(requested);
+    } else {
+      try {
+        const key = sessionStorage.getItem("lastViewpointKey");
+        const model = Object.keys(keys).find((id) => keys[id] === key);
+        if (model && sessionStorage.getItem("viewpoint" + key))
+          button($("shortcuts"), "Last location", () => restore(model));
+      } catch {} // The full chooser is available without session storage.
+    }
+    function restore(requested) {
       const saved = JSON.parse(
         sessionStorage.getItem("viewpoint" + keys[requested]) || "null",
       );
@@ -524,10 +534,11 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       };
     const pair = $("compare").checked;
     const km = grids[mode];
-    sessionStorage.setItem(
-      "viewpoint" + keys[pair ? "pair" : mode],
-      JSON.stringify(p),
-    );
+    const key = keys[pair ? "pair" : mode];
+    try {
+      sessionStorage.setItem("viewpoint" + key, JSON.stringify(p));
+      sessionStorage.setItem("lastViewpointKey", key);
+    } catch {}
     const q = new URLSearchParams({
       lat: p.lat,
       lon: p.lon,
