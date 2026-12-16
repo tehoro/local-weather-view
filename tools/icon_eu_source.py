@@ -66,7 +66,7 @@ def stamp(cycle):
     return datetime.strptime(cycle, "%Y%m%d%H").strftime("%Y-%m-%dT%H%%3A00")
 
 
-def latest(hours, cadence):
+def latest(hours, cadence, prefix=prefix):
     # New runs appear before their requested lead time is ready.
     directory = fetch(prefix("QC", LAYERS)).decode()
     cycles = set(re.findall(r'href="(\d{4}-\d\d-\d\dT\d\d)(?:%3A|:)00/"', directory))
@@ -117,7 +117,7 @@ def jobs(hour):
     yield from ((f, l) for l in range(1, LAYERS + 1) for f in ("QC", "QI", "T"))
 
 
-def decode(data, cycle, hour, field, level):
+def decode(data, cycle, hour, field, level, points=N):
     g = ec.codes_new_from_message(data)
     try:
         get = lambda key: ec.codes_get(g, key)
@@ -126,7 +126,7 @@ def decode(data, cycle, hour, field, level):
         if (
             get("totalLength") != len(data)
             or get("gridType") != "unstructured_grid"
-            or get("numberOfPoints") != N
+            or get("numberOfPoints") != points
             or get("numberOfMissing") != 0
             or get("shortName") != SHORT[field]
             or get("dataDate") != int(cycle[:8])

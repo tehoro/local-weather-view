@@ -5,7 +5,7 @@
 // run started by both schedulers costs only a short no-op job.
 
 // Cron minute to model, as in .github/workflows/forecast.yml.
-const models = { 17: "eu", 37: "ch1", 47: "cams" };
+const models = { 17: "eu", 37: "ch1", 47: "cams", 27: "iconz" };
 
 export function model(cron) {
   return models[cron.trim().split(/\s+/)[0]];

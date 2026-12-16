@@ -109,7 +109,7 @@ def write_winds(folder, tiles, lat, lon, heights, winds):
         (folder / (name + ".bin")).write_bytes(wind_tiles.encode(out))
 
 
-def export(source, folder, scratch, hours):
+def export(source, folder, scratch, hours, *, area=None):
     folder.mkdir(parents=True, exist_ok=True)
     scratch.mkdir(parents=True, exist_ok=True)
     steps = list(range(1, hours + 1))
@@ -117,7 +117,7 @@ def export(source, folder, scratch, hours):
     lat, lon, land = (source.read(0, k) for k in ("CLAT", "CLON", "FR_LAND"))
     tiles = partition(lat, lon)
     (folder / "area.json").write_text(
-        json.dumps(outline(lat, lon), separators=(",", ":"))
+        json.dumps(area or outline(lat, lon), separators=(",", ":"))
     )
     zc = np.empty((LAYERS, len(lat)), dtype="f4")
     top = source.read(0, "HHL", 1)
@@ -157,22 +157,22 @@ def export(source, folder, scratch, hours):
     write_winds(folder / "wind", tiles, lat, lon, zc[np.array(WINDS) - 1] / 1000, winds)
     manifest = dict(
         run=source.cycle,
-        model="icon-eu",
+        model="icon-nz" if area else "icon-eu",
         tileDegrees=TILE,
-        spacingKm=6.5,
+        spacingKm=13 if area else 6.5,
         levels=LAYERS,
         minutes=60,
         steps=steps,
         tiles=list(tiles),
         precipitationProfiles=False,
         snowCover="estimated from SWE",
-        source="DWD ICON-EU, modified",
+        source="DWD ICON global, modified" if area else "DWD ICON-EU, modified",
         wind=wind_tiles.FORMAT,
     )
     (folder / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")))
 
 
-def validate(site, run, steps):
+def validate(site, run, steps, *, model="icon-eu", points=None):
     """Re-read every compressed tile before updating a local or remote index."""
 
     folder = site / run
@@ -180,7 +180,7 @@ def validate(site, run, steps):
     tiles = m["tiles"]
     ring = json.loads((folder / "area.json").read_text())
     if (
-        m["model"] != "icon-eu"
+        m["model"] != model
         or m["run"] != run
         or m["steps"] != steps
         or m["levels"] != LAYERS
@@ -194,7 +194,7 @@ def validate(site, run, steps):
         raise ValueError("Invalid EU manifest or outline")
     count = 0
     for tile in tiles:
-        if not re.fullmatch(r"-?\d+_\d+", tile) or any(
+        if not re.fullmatch(r"-?\d+_-?\d+", tile) or any(
             int(x) % TILE for x in tile.split("_")
         ):
             raise ValueError("Invalid EU tile name")
@@ -223,5 +223,6 @@ def validate(site, run, steps):
         for k in steps:
             if len(read(k)) != n * (16 + 3 * LAYERS):
                 raise ValueError(f"Incomplete EU tile {tile} T+{k}")
-    if count != N:
-        raise ValueError(f"Expected {N} grid cells, got {count}")
+    N_expected = N if points is None else points
+    if count != N_expected:
+        raise ValueError(f"Expected {N_expected} grid cells, got {count}")

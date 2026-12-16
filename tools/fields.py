@@ -99,7 +99,7 @@ def publish(model, folder, state):
             prefix
             + path.parent.name
             + "/"
-            + str(abs(x) // (2 if model == "eu" else 1) % 8)
+            + str(abs(x) // (2 if model in ("eu", "iconz") else 1) % 8)
             + ".pack",
             [],
         ).append(path)
@@ -119,13 +119,13 @@ def publish(model, folder, state):
         for i, _ in enumerate(pool.map(upload, sorted(bundles))):
             if i % 40 == 0:
                 print("Verified", i + 1, flush=True)
-        if model == "eu":
+        if model in ("eu", "iconz"):
             send(prefix + "area.json", (folder / "area.json").read_bytes())
         key = prefix + "manifest.json"
         send(key, (folder / "manifest.json").read_bytes())
         (receipts / run).write_text(json.dumps([*bundles, key]))
         runs = sorted(set(history + [run]), reverse=True)
-        if model in ("ch1", "eu"):
+        if model in ("ch1", "eu", "iconz"):
             runs = runs[:2]
         else:
             runs = [r for r in runs if r == ARCHIVE or r in runs[:10]]
@@ -161,7 +161,7 @@ def publish(model, folder, state):
             )
             keys = [old + f"{d}/{i}.pack" for d in dirs for i in range(8)]
             keys.append(old + "manifest.json")
-            if model == "eu":
+            if model in ("eu", "iconz"):
                 keys.append(old + "area.json")
             (receipts / gone).write_text(json.dumps(keys))
         for receipt in receipts.glob("[0-9]" * 10):

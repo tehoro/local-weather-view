@@ -65,7 +65,11 @@ def main(model, trial):
                     compare(model, folder, ["tiles", "2"], tile)
         return
 
-    if model == "eu":
+    if model == "iconz":
+        import icon_nz as source
+
+        run = source.latest(source.END, 12)
+    elif model == "eu":
         import publish_icon_eu as source
 
         run = source.latest(source.END, 12)
@@ -91,7 +95,7 @@ def main(model, trial):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("model", choices=["eu", "ch1", "cams"])
+    parser.add_argument("model", choices=["iconz", "eu", "ch1", "cams"])
     parser.add_argument("--trial", action="store_true", help="Rebuild even if current")
     args = parser.parse_args()
     main(args.model, args.trial)

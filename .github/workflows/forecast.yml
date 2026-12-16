@@ -6,11 +6,12 @@ on:
     - cron: '17 4,5,7,10,16,17,19,22 * * *' # eu
     - cron: '37 2,3,4,6,9,14,15,16,18,21 * * *' # ch1
     - cron: '47 9,10,11,21,22,23 * * *' # cams
+    - cron: '27 3,5,15,17 * * *' # iconz
   workflow_dispatch:
     inputs:
       model:
         type: choice
-        options: [eu, ch1, cams]
+        options: [eu, ch1, cams, iconz]
         required: true
       trial:
         type: boolean
@@ -23,9 +24,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    concurrency: forecast-${{ inputs.model || startsWith(github.event.schedule, '17 ') && 'eu' || startsWith(github.event.schedule, '37 ') && 'ch1' || 'cams' }}
+    concurrency: forecast-${{ inputs.model || startsWith(github.event.schedule, '27 ') && 'iconz' || startsWith(github.event.schedule, '17 ') && 'eu' || startsWith(github.event.schedule, '37 ') && 'ch1' || 'cams' }}
     env:
-      MODEL: ${{ inputs.model || startsWith(github.event.schedule, '17 ') && 'eu' || startsWith(github.event.schedule, '37 ') && 'ch1' || 'cams' }}
+      MODEL: ${{ inputs.model || startsWith(github.event.schedule, '27 ') && 'iconz' || startsWith(github.event.schedule, '17 ') && 'eu' || startsWith(github.event.schedule, '37 ') && 'ch1' || 'cams' }}
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
     steps:

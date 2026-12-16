@@ -17,7 +17,7 @@ const crons = (path) =>
 test("Cloudflare and GitHub schedules match and each names a model", () => {
   const cloudflare = crons("worker/dispatch.toml");
   assert.deepEqual(cloudflare, crons(".github/workflows/forecast.yml"));
-  assert.deepEqual(cloudflare.map(model), ["eu", "ch1", "cams"]);
+  assert.deepEqual(cloudflare.map(model), ["eu", "ch1", "cams", "iconz"]);
 });
 
 test("a scheduled event dispatches its model on main", async (t) => {
