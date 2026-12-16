@@ -71,6 +71,8 @@ addEventListener("unhandledrejection", (e) => viewerError(e.reason));
 addEventListener("error", (e) => viewerError(e.error || e.message, e.filename));
 const { formatTime, zoneAt, option: localOption } = localClock(scene.zone, scene.km || scene.model === "icon-nz" ? "en-NZ" : "en-GB");
 const live = scene.request;
+const viewpointKey = scene.global ? "global" : scene.km || (scene.models ? "pair" :
+  scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "");
 const hosted = scene.id === "pages";
 const camera = !!live && typeof bundle === "undefined";
 const grindelwald =
@@ -368,11 +370,12 @@ if (live) {
   timeline.onchange = () => hour(+timeline.value - live.step);
   $("hours").after(timeline);
 
-  $("back").onclick = () =>
-    sessionStorage.setItem(
-      "viewpoint" + (scene.global ? "global" : scene.km || (models ? "pair" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "")),
-      JSON.stringify(live),
-    );
+  $("back").onclick = () => {
+    try {
+      sessionStorage.setItem("viewpoint" + viewpointKey, JSON.stringify(live));
+      sessionStorage.setItem("lastViewpointKey", viewpointKey);
+    } catch {} // Storage can be disabled. The map link still works.
+  };
   cv.parentElement.append(hourStatus);
   updateDate();
   controls();
@@ -1180,7 +1183,7 @@ function selectFrame(step, frame) {
   updateDate();
   try {
     sessionStorage.setItem(
-      "viewpoint" + (scene.global ? "global" : scene.km || (models ? "pair" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "")),
+      "viewpoint" + viewpointKey,
       JSON.stringify(live),
     );
   } catch {}

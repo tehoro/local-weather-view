@@ -93,7 +93,10 @@ export function picker(pin,build,target) {
   $("go").textContent="Open drone view →";
   $("go").onclick=()=>{
     const p=pin(), step=Math.floor(offset/60), minute=offset%60;
-    sessionStorage.setItem("viewpointglobal",JSON.stringify({...p,step,minute}));
+    try {
+      sessionStorage.setItem("viewpointglobal",JSON.stringify({...p,step,minute}));
+      sessionStorage.setItem("lastViewpointKey","global");
+    } catch {}
     const q=new URLSearchParams({global:1,start,step,minute,lat:p.lat,lon:p.lon,name:p.name,axis:p.bearing,height:30,pitch:-3,photo:1});
     if(p.webcam){q.set("webcam",p.webcam);q.delete("height");q.delete("pitch");}
     if(+p.lat===-36.8413 && +p.lon===174.7654){ q.set("pitch","-2"); }
@@ -125,7 +128,6 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
   document.title="Global · "+p.name;
   $("placeTitle").textContent=p.name;
   $("model").textContent="Global · Sun and shadows";
-  $("back").href="./?global=1";
   document.body.classList.add("globalView");
   const style=document.createElement("style");
   style.textContent=`#readings,#flightWeather,#graph,#skySwitch,#met,#units [data-unit="temperature"],#units [data-unit="rain"],#clouds,#village,#line,#label,#driftOption,#rainOption,#fall,#pause,#quick label:has(#chartSwitch){display:none!important}

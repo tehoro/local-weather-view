@@ -243,8 +243,6 @@ async function start() {
       ? "Archived ICON-CH1"
       : "ICON-CH1";
   if (!nz) {
-    document.querySelector("#back").href =
-      "./?" + (iconNZ ? "icon=nz&" : eu ? "icon=eu&" : "") + "cycle=" + manifest.run;
     if (eu || iconNZ) {
       document.querySelector("#metAxis span").textContent = "Local time";
       document.querySelector("footer").textContent =
@@ -256,7 +254,6 @@ async function start() {
     }
   }
   if (pair) {
-    document.querySelector("#back").href = "./?pair=1&cycle=" + manifest.run;
     document.querySelector("#metAxis span").textContent = "Local time";
     document.querySelector("footer").textContent =
       "MeteoSwiss · Modified DWD ICON-EU · Terrain © Mapterhorn";
@@ -277,7 +274,6 @@ async function start() {
     q.set("cycle", manifest.run);
     history.replaceState(null, "", url);
     manifest.base = base;
-    document.querySelector("#back").href = "./?nz=" + nz;
     document.querySelector("footer").innerHTML =
       '<a href="./about.html">About &amp; credits</a> · WRF by Neil Gordon · Contains modified <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF data</a> © ECMWF 2026 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Terrain <a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
     document.querySelector("#met small").textContent =

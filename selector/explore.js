@@ -277,6 +277,16 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       return;
     }
     if (requested) {
+      restore(requested);
+    } else {
+      try {
+        const key = sessionStorage.getItem("lastViewpointKey");
+        const model = Object.keys(keys).find((id) => keys[id] === key);
+        if (model && sessionStorage.getItem("viewpoint" + key))
+          button($("shortcuts"), "Last location", () => restore(model));
+      } catch {} // The full chooser is available without session storage.
+    }
+    function restore(requested) {
       const saved = JSON.parse(
         sessionStorage.getItem("viewpoint" + keys[requested]) || "null",
       );
@@ -524,10 +534,11 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       };
     const pair = $("compare").checked;
     const km = grids[mode];
-    sessionStorage.setItem(
-      "viewpoint" + keys[pair ? "pair" : mode],
-      JSON.stringify(p),
-    );
+    const key = keys[pair ? "pair" : mode];
+    try {
+      sessionStorage.setItem("viewpoint" + key, JSON.stringify(p));
+      sessionStorage.setItem("lastViewpointKey", key);
+    } catch {}
     const q = new URLSearchParams({
       lat: p.lat,
       lon: p.lon,
