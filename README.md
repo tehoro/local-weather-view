@@ -12,7 +12,7 @@ Open the map in a WebGPU-capable browser with an internet connection. There is n
 
 | View | What you can explore |
 | --- | --- |
-| [ICON-CH1](https://localweatherview.neilgordon.me/) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate tab or revisit the 13 December 2026 demonstration forecast. |
+| [ICON-CH1](https://localweatherview.neilgordon.me/) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate window or revisit the 13 December 2026 demonstration forecast. |
 | [ICON-EU](https://localweatherview.neilgordon.me/?icon=eu) | European forecasts at about 6.5 km resolution for 36 hours. Surface precipitation rates only. |
 | [Compare ICON models](https://localweatherview.neilgordon.me/?pair=1) | Switch between Swiss and European forecasts at the same viewpoint, model run and time. |
 | [Cook Strait](https://localweatherview.neilgordon.me/?nz=1) | New Zealand WRF at 1 km resolution, with 20-minute forecast steps. |
@@ -54,7 +54,7 @@ Please keep **Local Weather View by Neil Gordon** in the credits when sharing a 
 
 ### Swiss webcam viewpoints
 
-The selector and viewer link to each operator’s official Roundshot site. The link aims the panorama towards the preset using the current window shape. Framing and automatic panning are controlled by the operator. Select the matching time on the official site. The site does not retrieve or include those photographs in exports. The experimental comparison module is kept outside the Pages build pending permission.
+The selector and viewer request a separate window for the operator’s official Roundshot site. The browser may use a tab instead. On click, the viewer uses the public archive listing to find the nearest finished image within 15 minutes of the selected time. Future times and unavailable matches open the latest view. The link aims the panorama towards the preset. The operator controls framing and automatic panning. Webcam images stay on the official site. The experimental comparison module is kept outside the Pages build pending permission.
 
 ## Software acknowledgements
 

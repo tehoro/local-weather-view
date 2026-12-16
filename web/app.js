@@ -743,6 +743,7 @@ $("seekStart").textContent = formatTime(origin);
 $("seekEnd").textContent = formatTime(origin + endMinute * 60000);
 function positionBar(value) {
   const t = origin + value * 60000;
+  if (scene.webcam) scene.webcam.time = t;
   const label = formatTime(t);
   bar.value = value;
   bar.setAttribute("aria-valuetext", label + " " + zoneAt(t));

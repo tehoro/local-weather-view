@@ -44,7 +44,9 @@ if (hosted) {
   document.querySelector('[data-site="3"]').hidden = false;
 }
 if (hosted) {
-  const nav = document.createElement("p");
+  const nav = document.createElement("nav");
+  nav.className = "models";
+  nav.setAttribute("aria-label", "Forecast model");
   for (const [km, label] of [
     [0, "ICON-CH1"],
     [1, "Cook Strait 1 km"],
@@ -53,7 +55,6 @@ if (hosted) {
     const item = document.createElement(km === nz && !eu && !paired ? "strong" : "a");
     if (km !== nz || eu || paired) item.href = km ? "?nz=" + km : "./";
     item.textContent = label;
-    if (nav.childNodes.length) nav.append("  ·  ");
     nav.append(item);
   }
   sources.then(({roots})=>{
@@ -61,12 +62,14 @@ if (hosted) {
     const item = document.createElement(eu ? "strong" : "a");
     if (!eu) item.href = "?icon=eu";
     item.textContent = "ICON-EU";
-    nav.firstChild.after(" · ", item);
+    if (eu) item.setAttribute("aria-current","page");
+    nav.firstChild.after(item);
     if (roots.ch) {
       const link = document.createElement(paired ? "strong" : "a");
       if (!paired) link.href="?pair=1";
       link.textContent="Compare ICON models";
-      item.after(" · ", link);
+      if (paired) link.setAttribute("aria-current","page");
+      item.after(link);
     }
   });
   if(world) {
@@ -89,7 +92,8 @@ if (hosted) {
   const globalLink=document.createElement(world?"strong":"a");
   globalLink.textContent="Global";
   if(!world) globalLink.href="?global=1";
-  nav.append(" · ",globalLink);
+  nav.append(globalLink);
+  nav.querySelector("strong")?.setAttribute("aria-current","page");
   document.querySelector("h1").before(nav);
   if (paired) {
     document.querySelector("h1").textContent="Compare ICON models";
@@ -233,7 +237,7 @@ if (hosted && !world && !nz && !eu && !paired) {
     const c = module.cameras.find(item=>item.id===$("webcam").value);
     choose(c.title,c.lat,c.lon,c.bearing);
     webcam = c;
-    const link = module.cameraLink(c);
+    const link = module.cameraLink(c, () => time($("run").value, +$("step").value));
     link.id = "officialWebcam";
     $("webcam").after(link);
     $("webcam").value = c.id;

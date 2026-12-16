@@ -267,3 +267,21 @@ header a {
 
 #map .viewCone { cursor: grab; -webkit-touch-callout: none; }
 #map .viewCone.turning { cursor: grabbing; fill-opacity: .36; }
+
+.models {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 4px -7px 14px;
+  font-size: 15px;
+}
+.models > * {
+  padding: 5px 7px;
+  white-space: nowrap;
+}
+.models strong {
+  background: #95e6ed;
+  color: #0e2939;
+  border-radius: 7px;
+}

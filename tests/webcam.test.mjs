@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cameras,openingFov,gorn,cameraURL} from "../pages/webcam.js";
+import {cameras,openingFov,gorn,cameraURL,closestImage} from "../pages/webcam.js";
 import {forecastFor,frameAge,archiveFrame,matchFrame,project} from "../pages/webcam-comparison.js";
 
 function item(date,hm="09-20") {
@@ -79,7 +79,7 @@ test("Live reports elapsed time even across midnight and daylight saving",()=>{
   assert.equal(frameAge(Date.parse("2026-10-25T00:45Z"),Date.parse("2026-10-25T02:05Z")),"1 h 20 min ago");
 });
 
-test("official webcam links centre the calibrated panorama in a new tab", () => {
+test("official webcam links centre the calibrated panorama in a new window", () => {
   for (const camera of cameras) {
     for (const aspect of [393/690, 1000/700, 16/9]) {
       const url = new URL(cameraURL(camera, aspect));
@@ -90,4 +90,15 @@ test("official webcam links centre the calibrated panorama in a new tab", () => 
       assert.ok(Math.abs(centre - camera.centre) <= 0.00051);
     }
   }
+});
+
+test("official archive links use Swiss capture times and a bounded nearest match", () => {
+  const frame = (wall,id=1) => ({datetime:Date.parse(wall+"Z")/1000,id,status:"finished"});
+  const winter = Date.parse("2026-12-13T10:34Z");
+  const image = closestImage([frame("2026-12-13T11:40"),frame("2026-12-13T11:30",242992429)],winter);
+  assert.equal(image.id,242992429);
+  assert.match(cameraURL(gorn,1.5,image.id), /&imgid=242992429$/);
+  assert.equal(closestImage([frame("2026-12-13T11:50")],winter),undefined);
+  assert.equal(closestImage([frame("2026-07-01T12:00")],Date.parse("2026-07-01T10:00Z")).diff,0);
+  assert.equal(closestImage([frame("2026-10-25T02:30")],Date.parse("2026-10-25T00:30Z")),undefined);
 });

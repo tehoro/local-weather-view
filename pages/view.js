@@ -402,8 +402,8 @@ async function start() {
     });
   const cam = !nz && !eu && !pair && q.has("webcam") ? await import("./webcam.js") : null;
   const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
-  const webcam = camera ? {camera} : null;
-  if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera));
+  const webcam = camera ? {camera, time: +time} : null;
+  if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));
   globalThis.localPack = {
     webcam,
     id: "pages",
