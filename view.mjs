@@ -419,9 +419,18 @@ export function flightTemperature(a, b, f, cell, z) {
   };
 }
 
+// Display heuristic only. The solid field can include graupel and traces
+// of melting precipitation. Keep the raw mass available in the diagnostics.
+export function flakeAmount(solid, temperature) {
+  const amount = solid * 3.6;
+  if (!Number.isFinite(temperature) || temperature <= 1) return amount;
+  if (temperature >= 5) return 0;
+  const t = (5 - temperature) / 4;
+  return amount * t * t * (3 - 2 * t);
+}
+
 // WSM-style size scaling at fixed mass density. Reference content and the
 // optional large-aggregate tail around -15 C are appearance heuristics.
-// The model determines precipitation phase even above freezing.
 export function snowAppearance(t, solid) {
   if (!Number.isFinite(t) || !(solid > 0))
     return { scale: 1, clusters: 0, fall: 1, count: 1 };

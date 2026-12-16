@@ -4,11 +4,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=bd4d06428cbd";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=bd4d06428cbd";
-import { dataset } from "./nz.js?v=bd4d06428cbd";
-import { localClock, zone, picker } from "./global.js?v=bd4d06428cbd";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=bd4d06428cbd";
+} from "./regions.js?v=c6013dbfdb72";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=c6013dbfdb72";
+import { dataset } from "./nz.js?v=c6013dbfdb72";
+import { localClock, zone, picker } from "./global.js?v=c6013dbfdb72";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=c6013dbfdb72";
 
 const $ = (id) => document.getElementById(id);
 const models = {
@@ -132,7 +132,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=bd4d06428cbd");
+            const {overlay} = await import("./aerial-coverage.js?v=c6013dbfdb72");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
