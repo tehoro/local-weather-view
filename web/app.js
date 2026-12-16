@@ -1,3 +1,4 @@
+import { encodePhoto, creditVideo } from "./export-credit.js";
 import { lunarSky, lunarPixels } from "./moon.mjs";
 import { localClock } from "./time.mjs";
 import { movie, movieSize } from "./movie.js";
@@ -3133,12 +3134,11 @@ if (snapshot) snapshot.onclick = async () => {
     // Both WebGPU layers must be copied in the same task as submission.
     await render(canvas.width, canvas.height, false, () =>
       compose(cv, $("flakes"), live ? steps.indexOf(current()) : h, when, $("clock").textContent));
-    const blob = await new Promise(resolve => canvas.toBlob(resolve));
-    if (!blob) throw Error("No image");
+    const blob = await encodePhoto(canvas, $("photoFormat")?.value);
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = photo.place.replace(/[^a-z0-9._-]+/gi, "-") + "-" +
-      new Date(when).toISOString().slice(0,16).replace(":", "") + "Z.png";
+      new Date(when).toISOString().slice(0,16).replace(":", "") + (blob.type === "image/jpeg" ? "Z.jpg" : "Z.png");
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     globalThis.viewerUI.feedback("Photo downloaded");
@@ -3369,6 +3369,7 @@ $("record").onclick = async () => {
       finish = null;
       blob = await done();
     }
+    blob = await creditVideo(blob);
     check();
     const previousURL = movieURL;
     movieURL = URL.createObjectURL(blob);

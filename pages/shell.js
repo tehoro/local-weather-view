@@ -343,7 +343,12 @@ function rememberSetting(key, el) {
   }
   el.addEventListener("change", () => pref(key, el[field]));
 }
+$("camera").querySelector("summary").insertAdjacentHTML(
+  "afterend",
+  '<label>Photo format <select id="photoFormat"><option value="png">PNG · lossless</option><option value="jpeg">JPEG · 95% quality</option></select></label>',
+);
 for (const key of [
+  "photoFormat",
   "names",
   "invertAltitude",
   "speed",
