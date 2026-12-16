@@ -1,5 +1,5 @@
 // Open Imagery Network contributors via OpenAerialMap. CC BY 4.0.
-import ea from "./ea-index.js?v=556ff7a1962e";
+import ea from "./ea-index.js?v=bd4d06428cbd";
 const mercator = (lat) =>
   0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI);
 const project = ([w, s, e, n, id]) => ({

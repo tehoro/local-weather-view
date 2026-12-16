@@ -1,6 +1,6 @@
-import { openStudies } from "./study.js?v=556ff7a1962e";
-import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=556ff7a1962e";
-import { dataset } from "./nz.js?v=556ff7a1962e";
+import { openStudies } from "./study.js?v=bd4d06428cbd";
+import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=bd4d06428cbd";
+import { dataset } from "./nz.js?v=bd4d06428cbd";
 const key = "lwv.views.1";
 function views() {
   try {

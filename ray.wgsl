@@ -181,10 +181,33 @@ fn skylight(hit:vec3f,direct:f32)->vec3f{
  let blue=mix(base,vec3f(.078,.147,.32),clear*(.48+.52*alpine));
  return mix(base,mix(blue,vec3f(.235,.263,.315),overcast),exposure);
 }
-fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool,h:f32)->vec3f {
+// Approximate the antisolar twilight arch in clear air. At a representative
+// scattering distance, compare the solar ray's tangent altitude with Earth.
+// Distances in km. The broad transition represents the spread of scattering
+// distances and extinction along grazing solar rays, not a hard shadow edge.
+fn twilightSky(base:vec3f,d:vec3f,eyeZ:f32)->vec3f{
+ let sun=s.sun.xyz;
+ let away=-dot(sun.xy,d.xy);
+ let strength=smoothstep(-.135,-.055,sun.z)*(1.-smoothstep(-.012,.015,sun.z))
+   *smoothstep(.12,.94,away)*(1.-smoothstep(.15,.38,d.z));
+ if(strength<=0.){return base;}
+ let range=155.;
+ let altitude=eyeZ+range*d.z+dot(d.xy,d.xy)*range*range/12742.;
+ let localSun=min(0.,sun.z-away*range/6371.);
+ let clearance=altitude-3185.5*localSun*localSun;
+ let shadow=1.-smoothstep(-4.,4.,clearance);
+ let offset=(clearance-5.)/7.;
+ let belt=exp(-.5*offset*offset);
+ let blue=vec3f(.20,.42,.86);
+ let pink=vec3f(1.15,.62,.86);
+ let dusk=mix(mix(base,vec3f(.56,.67,1.08),.68),pink,.85*belt);
+ return mix(base,mix(dusk,blue,shadow),strength);
+}
+fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool,h:f32,eyeZ:f32)->vec3f {
  let mu=clamp(dot(d,s.sun.xyz),0.,1.);
  var b=mix(vec3f(.62,.81,1.1),vec3f(.009,.15,.46),1.-exp(-5.*h));
  b=mix(b,vec3f(.96,.485,.234)*(.47+.6*mu)+vec3f(.1,.06,.09),exp(-abs(s.sun.z)*6.-5.*h));
+ if(!diffuseOnly){b=twilightSky(b,d,eyeZ);}
  var glow=mix(vec3f(1.,.97,.86),vec3f(1.,.42,.125),warm);
  if(s.aerosol.w>0.){glow=s.solarBeam.rgb;}
  // Haze takes its colour from the horizon, but scattering follows the
@@ -385,14 +408,18 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
  let d=normalize(vec3f(dir*(cos(s.cam.y)+uv.y*sin(s.cam.y))+vec2f(dir.y,-dir.x)*uv.x,sin(s.cam.y)-uv.y*cos(s.cam.y)));
  let eye=vec3f(s.flight.xy,eyeHeight+s.screen.w);
  let sun=s.sun.xyz;
- let day=.065+.935*smoothstep(-.105,.135,sun.z);
+ // Diffuse twilight increases rapidly through civil dawn. Use a smooth
+ // exposure envelope driven by solar elevation, independent of framing.
+ // These are relative display levels, not calibrated illuminance in lux.
+ let adapt=smoothstep(-.155,-.048,sun.z)*(1.-smoothstep(-.015,.12,sun.z));
+ let day=.065+.935*smoothstep(-.105,.135,sun.z)+.25*adapt;
  let warm=exp(-max(0.,sun.z)*6.);
  let light=mix(vec3f(1.,.976,.92),vec3f(1.35,.57,.23),warm)*smoothstep(-.035,.16,sun.z);
  let mu=max(0.,dot(sun,d));
  let low=s.cam.w>0.;
  // Above the boundary layer the blue deepens closer to the horizon.
  let highClear=smoothstep(.5,3.5,eye.z)*(1.-smoothstep(.02,.10,hazeExt(eye.z,warm)))*smoothstep(.03,.22,sun.z);
- var bg=sky(d,day,warm,false,max(0.,d.z)*(1.+.85*highClear))+moonDisc(d);
+ var bg=sky(d,day,warm,false,max(0.,d.z)*(1.+.85*highClear),eye.z)+moonDisc(d);
  // The spectral beam already includes the full aerosol and molecular path.
  // Only solid surfaces, spray and forecast hydrometeors should mask it again.
  var disc=s.aerosol.w*smoothstep(.999979,.999993,mu);
@@ -524,7 +551,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   bg=mix(bg,white,water.x);disc*=1.-water.x;
   stop=mix(stop,water.y*.001,water.x);
  }
- let haze=sky(d,day,warm,true,.055);
+ let haze=sky(d,day,warm,true,.055,eye.z);
  // Keep the forecast march within its original 30 km volume. Beyond it
  // attenuate distant terrain with clear-air haze only.
  if(stop>airEnd && s.hideHaze==0.){
@@ -546,7 +573,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
    // Let the distant surface approach the horizon colour without
    // reflecting the solar disc or drawing a hard line at tangency.
    let limb=sqrt(max(0.,eye.z*(12742.+eye.z)));
-   let distantHaze=sky(d,day,warm,true,0.);
+   let distantHaze=sky(d,day,warm,true,0.,eye.z);
    bg=mix(bg,distantHaze,surface*.9*smoothstep(.35,1.,stop/max(.001,limb))*smoothstep(30.,85.,stop));
   }
  }
@@ -623,8 +650,10 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   tr*=1.-op;
   dist+=step;
  }
- col*=1.+2.6*(1.-smoothstep(-.1,.04,sun.z));
- col=pow(max(vec3f(0.),(col+tr*bg+disc*100.*s.solarBeam.rgb*exp(-cloudPath))*(1.04-.125*dot(uv,uv))),vec3f(1.13));
+ // Reduce the old atmospheric boost as the whole scene adapts. Lift
+ // midtones before the filmic shoulder so illuminated clouds keep detail.
+ col*=1.+(2.6-1.85*adapt)*(1.-smoothstep(-.1,.04,sun.z));
+ col=pow(max(vec3f(0.),(col+tr*bg+disc*100.*s.solarBeam.rgb*exp(-cloudPath))*(1.04-.125*dot(uv,uv))),vec3f(1.13-.24*adapt));
  col=col*(1.+col*.16)/(1.+col*.89);
  return vec4f(pow(clamp(col,vec3f(0.),vec3f(1.)),vec3f(.4545)),1.);
 }

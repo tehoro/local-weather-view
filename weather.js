@@ -1,5 +1,5 @@
-import { field } from "./fields.js?v=556ff7a1962e";
-import { wrf, readings } from "./wrf.js?v=556ff7a1962e";
+import { field } from "./fields.js?v=bd4d06428cbd";
+import { wrf, readings } from "./wrf.js?v=bd4d06428cbd";
 // Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
