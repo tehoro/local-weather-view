@@ -92,6 +92,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     };
   }
   function clear() {
+    surveys?.dismiss();
     generation++;
     camera = point = mode = clearTime = null;
     runList = [];
@@ -110,6 +111,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     sheet(true);
     $("hint").textContent = "Search or choose a point";
   }
+  let surveys;
   function start(earlyChoice) {
     const aerial = L.control({position:"topright"});
     aerial.onAdd = () => {
@@ -121,22 +123,22 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         <small role="status"></small></div>`;
       const toggle = box.querySelector("button"), key = box.querySelector("#surveyKey");
       const notice = key.querySelector("small");
-      let layer;
+
       toggle.onclick = async () => {
-        key.hidden = !key.hidden;
+        key.hidden = toggle.getAttribute("aria-pressed") === "true";
         if (!key.hidden && small.matches) sheet(false);
         toggle.setAttribute("aria-pressed", String(!key.hidden));
-        if (!key.hidden && !layer) {
+        if (!key.hidden && !surveys) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
             const {overlay} = await import("./aerial-coverage.js");
-            layer = overlay(map,notice);
+            surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
           } finally { toggle.disabled = false; }
         }
-        layer?.(!key.hidden);
+        surveys?.show(!key.hidden);
       };
       return box;
     };
@@ -292,6 +294,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     choose(c.title, c.lat, c.lon, c.bearing, true, { camera: c });
   }
   function select(pin, options) {
+    surveys?.dismiss();
     camera = options.camera;
     point = pin;
     $("selection").hidden = false;
@@ -545,5 +548,5 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     if (build) q.set("v", build);
     location.href = "view.html?" + q;
   }
-  return { start, select };
+  return { start, select, inspectSurvey: point => surveys?.inspect(point) };
 }

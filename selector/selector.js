@@ -251,7 +251,8 @@ $("map").addEventListener(
 map.on("zoomend resize", draw);
 $("bearing").oninput = draw;
 $("aim").onclick = () => aim(!aiming);
-map.on("click", ({ latlng: t }) => {
+map.on("click", ({ latlng: t, containerPoint }) => {
+  if (!aiming && explorer?.inspectSurvey(containerPoint)) return;
   if (hosted) t = t.wrap();
   if (!aiming)
     return choose(

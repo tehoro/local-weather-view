@@ -63,3 +63,30 @@ test("only current discovery refreshes imagery, overlaps and cache are bounded",
   assert.equal(discover(0.5, 0.5, change), 1);
   assert.equal(requests.length, 2);
 });
+
+test("survey details use acquisition dates and ground sample distance, including absent values", async () => {
+  const { surveyDetails } = await import("../selector/survey-details.js");
+  const row = photograph({
+    ...photo,
+    acquisition_start: "2025-05-06T00:00:00Z",
+    acquisition_end: "2025-05-07T17:10:00Z",
+    gsd: 0.03243,
+  });
+  assert.match(surveyDetails(row).date, /6.*7.*May.*2025/);
+  assert.equal(surveyDetails(row).resolution, "3.2 cm/pixel");
+  assert.equal(
+    surveyDetails(
+      photograph({
+        ...photo,
+        properties: { ...photo.properties, resolution_in_meters: 1.5 },
+      }),
+    ).resolution,
+    "1.5 m/pixel",
+  );
+  assert.deepEqual(surveyDetails(photograph(photo)), {
+    title: "Park",
+    date: "Not reported",
+    resolution: "Not reported",
+  });
+  assert.ok(searchBox("/v3/493/327"));
+});

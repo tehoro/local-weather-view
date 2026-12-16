@@ -1,3 +1,4 @@
+import {surveyDetails} from "./survey-details.js";
 import boundaries from "./orthoborders.js";
 import swiss from "./border.js";
 import nz from "./nz-coast.js";
@@ -28,7 +29,7 @@ const ea = Object.keys(england)
     return [x, y, x + 1, y + 1].map((v) => v / 2 ** 17);
   });
 
-export function overlay(map, notice) {
+export function overlay(map, notice, expand) {
   const pane = map.createPane("aerialSurveys");
   pane.style.zIndex = 365;
   pane.style.pointerEvents = "none";
@@ -61,14 +62,14 @@ export function overlay(map, notice) {
       if (cache.size >= 32) cache.delete(cache.keys().next().value);
       cache.set(
         key,
-        fetch("https://lwv-oam.neilgordon.workers.dev/v2/" + key, {
+        fetch("https://lwv-oam.neilgordon.workers.dev/v3/" + key, {
           signal: AbortSignal.timeout(12000),
         })
           .then((r) => {
             if (!r.ok) throw Error();
             return r.json();
           })
-          .then((rows) => rows.map(extent))
+
           .catch(() => {
             cache.delete(key);
             return null;
@@ -76,6 +77,131 @@ export function overlay(map, notice) {
       );
     }
     return cache.get(key);
+  }
+  const key = notice.parentElement;
+  const card = L.DomUtil.create("div", "surveyDetails", key.parentElement);
+  card.hidden = true;
+  card.innerHTML = `<button type="button" aria-label="Close survey details">×</button>
+    <div aria-live="polite"></div>`;
+  const content = card.lastElementChild;
+  let selection = 0,
+    hits = [],
+    enabled = false;
+  const highlight = L.rectangle(
+    [
+      [0, 0],
+      [0, 0],
+    ],
+    {
+      color: local,
+      weight: 3,
+      fill: false,
+      interactive: false,
+    },
+  );
+  function dismiss() {
+    selection++;
+    highlight.remove();
+    card.hidden = true;
+    key.hidden = !enabled;
+  }
+  card.querySelector("button").onclick = dismiss;
+  function nearest(point) {
+    let best,
+      limit = L.Browser.touch ? 16 : 9;
+    for (const hit of hits) {
+      const distance = Math.hypot(hit.x - point.x, hit.y - point.y);
+      if (distance < limit) {
+        limit = distance;
+        best = hit;
+      }
+    }
+    return best;
+  }
+  function hover(e) {
+    map
+      .getContainer()
+      .classList.toggle(
+        "overSurvey",
+        document.getElementById("aim").getAttribute("aria-pressed") !==
+          "true" && !!nearest(e.containerPoint),
+      );
+  }
+  function inspect(point) {
+    if (!enabled) return false;
+    const hit = nearest(point);
+    if (!hit) {
+      dismiss();
+      return false;
+    }
+    const { box, copy } = hit;
+    const [w, n, e, s] = box;
+    const bounds = L.latLngBounds(
+      map.unproject([(w + copy) * 256, n * 256], 0),
+      map.unproject([(e + copy) * 256, s * 256], 0),
+    );
+    // A second tap on the highlighted footprint can place the camera.
+    if (!card.hidden && highlight.getBounds().equals(bounds, 0.000011)) {
+      dismiss();
+      return false;
+    }
+    const token = ++selection;
+    expand();
+    key.hidden = true;
+    card.hidden = false;
+    content.textContent = "Checking survey…";
+    highlight.setBounds(bounds).addTo(map);
+    requestAnimationFrame(() => {
+      if (token !== selection) return;
+      map.invalidateSize({ animate: false });
+      const size = map.getSize();
+      map.fitBounds(bounds, {
+        animate: false,
+        maxZoom: 17,
+        paddingTopLeft: [26, size.x < 620 ? Math.min(218, size.y * 0.4) : 48],
+        paddingBottomRight: [size.x < 620 ? 26 : 245, 65],
+      });
+    });
+    const col = Math.floor((w + e) * 512),
+      row = Math.floor((n + s) * 512);
+    cell(col, row).then((rows) => {
+      if (token !== selection) return;
+      // The overview rounds coordinates to five decimal places. Match the
+      // footprint, not the nearest neighbouring flight in a dense cluster.
+      const matches = rows?.filter(
+        ([west, south, east, north]) =>
+          Math.abs(bounds.getWest() - copy * 360 - west) < 0.0000051 &&
+          Math.abs(bounds.getEast() - copy * 360 - east) < 0.0000051 &&
+          Math.abs(bounds.getNorth() - north) < 0.0000051 &&
+          Math.abs(bounds.getSouth() - south) < 0.0000051,
+      );
+      if (!matches?.length) {
+        content.textContent = rows
+          ? "Survey details no longer listed."
+          : "Survey details unavailable.";
+        return;
+      }
+      content.innerHTML = `<strong></strong><dl><dt>Reported capture (UTC)</dt><dd></dd>
+        <dt>Ground resolution</dt><dd></dd></dl>`;
+      const display = (i) => {
+        const info = surveyDetails(matches[i]);
+        content.querySelector("strong").textContent = info.title;
+        const fields = content.querySelectorAll("dd");
+        fields[0].textContent = info.date;
+        fields[1].textContent = info.resolution;
+      };
+      if (matches.length > 1) {
+        const menu = document.createElement("select");
+        menu.setAttribute("aria-label", "Surveys covering this area");
+        matches.forEach((r, i) =>
+          menu.add(new Option(i + 1 + " · " + surveyDetails(r).date, i)),
+        );
+        menu.onchange = () => display(menu.selectedIndex);
+        content.prepend(menu);
+      }
+      display(0);
+    });
+    return true;
   }
   function refresh() {
     const current = ++version;
@@ -96,11 +222,13 @@ export function overlay(map, notice) {
     L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]));
     ctx.scale(ratio, ratio);
     function paint(rows) {
+      hits = [];
       ctx.clearRect(0, 0, size.x, size.y);
       function draw(boxes, color) {
         const dots = new Set();
         ctx.beginPath();
-        for (const [w, n, e, s] of boxes) {
+        for (const box of boxes) {
+          const [w, n, e, s] = box;
           if (n > bottom || s < top) continue;
           for (let copy = Math.ceil(left - e); copy <= right - w; copy++) {
             const x = (w + copy - left) * scale,
@@ -117,6 +245,14 @@ export function overlay(map, notice) {
               ctx.moveTo(a + radius, b);
               ctx.arc(a, b, radius, 0, Math.PI * 2);
             } else ctx.rect(x, y, width, height);
+            if (color === local)
+              hits.push({
+                x: x + width / 2,
+                y: y + height / 2,
+                box,
+                copy,
+                large: Math.max(width, height) >= 6,
+              });
           }
         }
         ctx.fillStyle = color;
@@ -129,9 +265,18 @@ export function overlay(map, notice) {
       }
       draw(ea, national);
       draw(rows, local);
+      for (const hit of hits) {
+        if (!hit.large) continue;
+        ctx.beginPath();
+        ctx.arc(hit.x, hit.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "white";
+        ctx.stroke();
+      }
     }
     paint(overview);
-    notice.textContent = "Zoom for detail";
+    notice.textContent = "Tap a dot for details";
     if (zoom < 11) return;
     const cells = [];
     for (let x = Math.floor(left * 1024); x <= right * 1024; x++)
@@ -152,19 +297,29 @@ export function overlay(map, notice) {
       }
       // Adjacent catalogue cells overlap around their edges.
       paint([
-        ...new Map(groups.flat().map((box) => [box.join(), box])).values(),
+        ...new Map(
+          groups
+            .flat()
+            .map(extent)
+            .map((box) => [box.join(), box]),
+        ).values(),
       ]);
-      notice.textContent = "Approximate areas";
+      notice.textContent = "Tap a dot for details";
     }, 260);
   }
-  return (visible) => {
+  function show(visible) {
+    enabled = visible;
     if (visible) {
+      map.on("mousemove", hover);
       layer.addTo(map);
       pane.append(canvas);
       map.attributionControl.addAttribution(attribution);
       map.on("moveend resize", refresh);
       refresh();
     } else {
+      dismiss();
+      map.off("mousemove", hover);
+      map.getContainer().classList.remove("overSurvey");
       version++;
       clearTimeout(timer);
       map.off("moveend resize", refresh);
@@ -172,5 +327,6 @@ export function overlay(map, notice) {
       canvas.remove();
       map.attributionControl.removeAttribution(attribution);
     }
-  };
+  }
+  return { show, inspect, dismiss };
 }

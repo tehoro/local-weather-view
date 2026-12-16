@@ -49,7 +49,7 @@ const { chromium } = require("playwright-core"),
       await p.waitForFunction(
         () =>
           document.querySelector("#surveyKey small").textContent ===
-          "Approximate areas",
+          "Tap a dot for details",
         null,
         { timeout: 18000 },
       );
@@ -70,9 +70,29 @@ const { chromium } = require("playwright-core"),
       assert(!requests.some((u) => u.includes("titiler.hotosm.org")));
       const rect = await p.locator("#map").boundingBox();
       const before = await p.innerText("#coords");
+      const input = mobile ? p.touchscreen : p.mouse;
+      if (mobile)
+        await input.tap(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      else await input.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      await p.waitForSelector(".surveyDetails dd", { timeout: 9000 });
+      console.log(await p.innerText(".surveyDetails"));
+      await p.waitForTimeout(350);
+      assert.match(await p.innerText(".surveyDetails"), /cm\/pixel/);
+      assert.ok(
+        await p.locator(".leaflet-aerialSurveys-pane canvas").evaluate((c) => {
+          const ctx = c.getContext("2d"),
+            data = ctx.getImageData(0, 0, c.width, c.height).data;
+          let count = 0;
+          for (let i = 3; i < data.length; i += 4) if (data[i]) count++;
+          return count > c.width * c.height * 0.025;
+        }),
+      );
+      assert.equal(await p.innerText("#coords"), before);
+      await p.click(".surveyDetails button");
+      const zoomed = await p.locator("#map").boundingBox();
       await p.mouse.click(
-        rect.x + rect.width * 0.4,
-        rect.y + rect.height * 0.55,
+        zoomed.x + zoomed.width * 0.4,
+        zoomed.y + zoomed.height * 0.55,
       );
       await p.waitForTimeout(250);
       console.log(before, await p.innerText("#coords"));

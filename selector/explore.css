@@ -421,3 +421,11 @@ h2 {
   #surveyKey span { margin-bottom:1px; }
   #showSurveys { padding:9px 11px; }
 }
+#map.overSurvey {cursor:pointer}
+.surveyDetails {width:208px; padding:10px 12px; box-sizing:border-box;}
+.surveyDetails button {float:right; padding:0; height:28px; width:28px; font-size:20px; line-height:1; margin:0 0 4px 5px;}
+.surveyDetails strong {display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere;}
+.surveyDetails dl {clear:both;margin:6px 0 0;}
+.surveyDetails dt {font-size:11px;color:#bed3de;margin-top:6px;}
+.surveyDetails dd {margin:0;font-size:14px;font-weight:600;color:#91e6eb;}
+.surveyDetails select {width:calc(100% - 34px);padding:4px;margin-bottom:6px;font-size:12px;}

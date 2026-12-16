@@ -1,12 +1,12 @@
 // Read-only discovery for a fixed Web Mercator cell and a surrounding
-// buffer. Return only tile identifiers, dates and bounds, never contacts.
+// buffer. Return only public survey details, never contacts.
 const origin = "https://localweatherview.neilgordon.me";
 const size = 1024;
 const lon = (x) => (x / size) * 360 - 180;
 const lat = (y) =>
   (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / size))) * 180) / Math.PI;
 export function searchBox(path) {
-  const match = /^\/v2\/(\d{1,4})\/(\d{1,4})$/.exec(path);
+  const match = /^\/v[23]\/(\d{1,4})\/(\d{1,4})$/.exec(path);
   if (!match) return;
   const x = +match[1],
     y = +match[2];
@@ -59,10 +59,16 @@ export function photograph(row) {
       row.properties?.tms,
     );
   if (!match) return;
+  const resolution = [row.gsd, row.properties.resolution_in_meters].find(
+    (value) => Number.isFinite(value) && value > 0,
+  );
   return [
     ...box,
     match[1],
     Date.parse(row.acquisition_end || row.acquisition_start) || 0,
+    Date.parse(row.acquisition_start) || 0,
+    resolution ?? null,
+    typeof row.title === "string" ? row.title.trim().slice(0, 140) : "",
   ];
 }
 
@@ -106,7 +112,12 @@ export default {
     try {
       const rows = await catalogue(box);
       headers["Cache-Control"] = "public, max-age=86400";
-      const response = Response.json(rows, { headers });
+      const response = Response.json(
+        url.pathname.startsWith("/v2/")
+          ? rows.map((row) => row.slice(0, 6))
+          : rows,
+        { headers },
+      );
       ctx.waitUntil(caches.default.put(key, response.clone()));
       return response;
     } catch {
