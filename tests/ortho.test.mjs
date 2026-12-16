@@ -49,6 +49,8 @@ test("imagery addresses respect each grid and row order", () => {
     assert.equal(q.get("TILEROW"), "456");
     assert.equal(q.get("TILECOL"), "123");
   }
+  assert.equal(tileURL("USA", 16, 123, 456),
+    "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/16/456/123");
   assert.match(tileURL("AUT", 19, 123, 456), /google3857\/19\/456\/123.jpeg$/);
   assert.match(tileURL("Swiss", 16, 123, 456), /3857\/16\/123\/456.jpeg$/);
   assert.match(tileURL("Basemaps", 18, 123, 456), /aerial\/18\/123\/456.webp$/);
@@ -70,10 +72,10 @@ test("LINZ detail follows the hillside across water and recentres when turning",
   assert.equal(needsAerial(scene,maps,{...target,focus:{east:.7,north:0}}),true);
 });
 
-test("Global follows local surveys in Europe and NZ, leaving EOX-only areas alone", () => {
+test("Global follows local surveys in Europe, the US and NZ, leaving EOX-only areas alone", () => {
   const check = (lat, lon, east = 0) =>
     nearAerialSurvey({ imagery: "Europe", global: true, lat, lon }, { east, north: 0 });
-  for (const [lat, lon] of [[46.624,8.041], [48.86,2.29], [41.38,2.17], [47.27,11.4]])
+  for (const [lat, lon] of [[40.377,-105.522], [36.057,-112.135], [46.624,8.041], [48.86,2.29], [41.38,2.17], [47.27,11.4]])
     assert.ok(check(lat, lon));
   assert.ok(!check(1.29, 103.85));
   assert.ok(check(46.6, 13.5, -450));

@@ -1,3 +1,5 @@
+import { countVisit } from "./usage.js";
+countVisit();
 import {
   available,
   footprints,

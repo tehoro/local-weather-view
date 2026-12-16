@@ -36,6 +36,16 @@ The views are simulations. A model grid cannot resolve every cloud, ridge or pat
 | **Cloudflare R2 and Workers** | R2 stores the changing forecast files. The [forecast Worker](worker/fields.mjs) serves manifests and individual tiles to browsers. It also retrieves IFS surface data from Weather Explorer and serves the Swiss demonstration forecast. A [LINZ Worker](worker/linz.mjs) proxies New Zealand aerial imagery with a per-client rate limit, and an [OpenAerialMap Worker](worker/oam.mjs) serves the survey catalogue. |
 | **Your browser** | Downloads data for the selected area, obtains terrain and imagery from the relevant providers, renders the scene and creates photos and videos on your device. |
 
+## Usage statistics
+
+The hosted viewer collects **private daily counts** to help Neil Gordon decide which areas and forecast models to improve. The map and viewer count a visit once per browser tab per UTC day using a date in session storage. This estimates visits. One person may open several tabs, and browsers that block storage can still count model opens. The totals cannot identify unique visitors.
+
+Each successfully opened view or model switch counts against that model and the selected destination. The browser rounds latitude and longitude to 0.05° before sending them. We exclude case study replays, drone movements, search terms, precise coordinates and forecast times. Global Privacy Control and Do Not Track disable collection. Offline builds and other hosts do not report.
+
+The statistics Worker accepts only fixed model codes, integer grid coordinates and a visit flag. It updates private daily aggregates in Cloudflare R2 with no public read endpoint. We retain these totals until deleted. We store no IP addresses, cookies, device identifiers, referrers or individual events in these statistics. GitHub, Cloudflare and external data providers process network requests under their own policies.
+
+The owner can run `node tools/usage.mjs YYYY-MM-DD` with authenticated Cloudflare access for a private daily report. Nearby town names are estimates from the local GeoNames catalogue. For example, around Reading in England each grid cell spans about 3.5 km east–west and 5.6 km north–south. No destination is sent to a geocoding service for this report.
+
 ## Hosting another instance
 
 A fork gives you the code. A working deployment also needs the static assets, forecast feeds and permission to use the external services. The following describes the setup used here.
@@ -81,6 +91,7 @@ See the [JavaScript dependency lockfile](package-lock.json) for exact versions. 
 The [MIT licence](LICENSE) covers Neil Gordon’s software. The credit request above is voluntary. Third-party libraries, forecasts, imagery, terrain, building data and webcam images have their own terms. Retain applicable source acknowledgements and check the [full source list and reuse conditions](https://localweatherview.neilgordon.me/about.html#sources) before redistributing material.
 
 * [EOxCloudless](https://cloudless.eox.at/) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0 via [EOX Maps](https://maps.eox.at/).
+* Contiguous US imagery from USDA NAIP via [USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer). Map services and data available from U.S. Geological Survey, National Geospatial Program. We clip imagery to an approximate Natural Earth boundary and shade it over terrain.
 * © IGN France, December 2026. [BD ORTHO®](https://www.data.gouv.fr/datasets/bd-ortho-r) and [BD TOPO®](https://www.data.gouv.fr/datasets/bd-topo-r), Licence Ouverte 2.0. Photographs are reprojected and shaded. Buildings are simplified.
 * Modified [DWD ICON-EU](https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/) · [DWD terms](https://www.dwd.de/copyright) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 * Source: [MeteoSwiss](https://opendatadocs.meteoswiss.ch/general/terms-of-use) — ICON-CH1-EPS under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), processed and rendered by Local Weather View

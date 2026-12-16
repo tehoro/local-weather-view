@@ -40,7 +40,7 @@ for (const path of [
     "landmarks.js",
     "shell.css",
     "display.js",
-    "saved.js",
+    "saved.js", "usage.js",
     "saved.css",
   ].map((f) => "pages/" + f),
   "web/app.js",
@@ -50,7 +50,7 @@ for (const path of [
   "web/export-credit.js",
   "web/aerial.js", "web/ea-index.js", "web/surveys.js",
   "web/border.js",
-  "web/orthoborders.js",
+  "web/orthoborders.js", "web/us-border.js",
   "selector/about.html",
   "web/view.mjs", "web/moon.mjs", "web/moon-data.mjs",
   "web/ray.wgsl",
@@ -220,7 +220,7 @@ const code = [
   "lakes.js",
   "shell.css",
   "display.js",
-  "saved.js",
+  "saved.js", "usage.js",
   "saved.css",
   "selector.js", "explore.js", "nz-coast.js", "aerial-index.js", "aerial-coverage.js", "survey-details.js", "regions.js", "explore.css",
   "style.css",
@@ -241,7 +241,7 @@ const code = [
   "mediabunny.mjs",
   "aerial.js", "ea-index.js", "surveys.js",
   "border.js",
-  "orthoborders.js",
+  "orthoborders.js", "us-border.js",
 ];
 const files = [...entryPoints, ...code];
 const hash = createHash("sha256");

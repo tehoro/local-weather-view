@@ -1,3 +1,4 @@
+import { countVisit } from "./usage.js";
 import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js";
 import { field, mountFields, windRows } from "./fields.js";
 import { launch, zone } from "./global.js";
@@ -209,7 +210,7 @@ async function start() {
   function finish(){
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
-    Object.assign(scene,{sources,studyControls});
+    Object.assign(scene,{sources,studyControls,countVisit});
     return import("./app.js");
   }
   if(q.get("global")==="1"){

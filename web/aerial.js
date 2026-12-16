@@ -1,5 +1,6 @@
 // SWISSIMAGE ©swisstopo. See about.html for source details.
 import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js";
+import usa from "./us-border.js";
 import borders from "./orthoborders.js";
 import rings from "./border.js";
 const rad = Math.PI / 180;
@@ -232,7 +233,7 @@ function centred(maps, layer, target) {
       maps[i + 1] - target.north * (1 + target.north * 0.000083) * maps[i + 3];
   return Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < 0.22;
 }
-const regions = { ...borders, Swiss: rings };
+const regions = { ...borders, Swiss: rings, USA: usa };
 // Reject distant countries before allocating a full-size mask on mobile.
 const bounds = Object.entries(regions).map(([source, paths]) => {
   let left = 1,
@@ -271,6 +272,7 @@ export function nearAerialSurvey(scene, target) {
 
 const eaSource = "https://environment.data.gov.uk/dataset/dae203a8-ba24-4c54-bab0-866b9faadb58";
 export const credits = {
+  USA: ["USDA NAIP · USGS The National Map", "https://www.usgs.gov/programs/national-geospatial-program/national-map"],
   EA2008: ["© Environment Agency 2022 · 2007–08 survey · OGL v3", eaSource],
   EA2018: ["© Environment Agency 2022 · 2018 survey · OGL v3", eaSource],
   EA2022: ["© Environment Agency 2022 · 2022 survey · OGL v3", eaSource],
@@ -295,6 +297,8 @@ export function tileURL(source, z, x, y) {
   if (source === "OAM" || source.startsWith("EA")) return surveyTile(z,x,y)?.url;
   const query = `&SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/jpeg&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`;
   switch (source) {
+    case "USA":
+      return `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`;
     case "FRA":
       return (
         "https://data.geopf.fr/wmts?LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM" +
@@ -334,6 +338,10 @@ function levels(scene, target, previous) {
     const scale = 1 / (360 * Math.cos(scene.lat * rad));
     const x=0.5 + scene.lon/360 + aim.east*scale/111.32;
     const y=mercator(scene.lat) - aim.north*(1+aim.north*0.000083)*scale/111.16;
+    // The National Map tile cache ends at 1:9028 (zoom 16).
+    // Keep z17 for higher-resolution OpenAerialMap flights where available.
+    if (bounds.some(b=>b.source==="USA" && x>=b.left && x<=b.right && y>=b.top && y<=b.bottom))
+      return nearSurvey(x,y,5/2**16) ? [13,16,17] : [13,15,16];
     if (nearSurvey(x,y,5/2**16) && !bounds.some(b=>x>=b.left && x<=b.right && y>=b.top && y<=b.bottom))
       return [13,16,17];
   }
@@ -394,6 +402,7 @@ async function europeanLayer(
   const n = 2 ** z;
   for (const { source, paths, left, right, top, bottom } of bounds) {
     if (
+      (source === "USA" && z > 16) ||
       left * n >= west + side ||
       right * n <= west ||
       top * n >= north + side ||
@@ -451,6 +460,10 @@ async function europeanLayer(
           scratch.globalCompositeOperation = "copy";
           scratch.drawImage(image, 0, 0, 256, 256);
           image.close();
+          if (source === "USA") {
+            probe.drawImage(scratch.canvas, 0, 0, 32, 32);
+            if (blankMargin(probe.getImageData(0,0,32,32).data)) return false;
+          }
           if (source === "FRA" && overlapsLeman(z, west+x, north+y)) {
             probe.drawImage(scratch.canvas, 0, 0, 32, 32);
             if (blankMargin(probe.getImageData(0,0,32,32).data)) {

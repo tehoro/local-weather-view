@@ -35,7 +35,7 @@ const { chromium } = require("playwright-core"),
       assert.equal(await t.getAttribute("aria-pressed"), "true");
       assert.equal(
         await p.locator(".leaflet-aerialSurveys-pane svg path").count(),
-        5,
+        6,
       );
       console.log(mobile, await p.innerText("#surveyKey"), errors);
       await t.click();

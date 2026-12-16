@@ -1,0 +1,38 @@
+// Write only. A separate private bucket holds a single aggregate per UTC day.
+const origin = "https://localweatherview.neilgordon.me";
+const models = new Set(["wrf1", "wrf5", "icon-eu", "icon-ch1", "global"]);
+const reply = status => new Response(null, {status, headers: {
+  "Access-Control-Allow-Origin": origin, "Cache-Control": "no-store"
+}});
+
+export default {
+  async fetch(request, env) {
+    if (request.method !== "POST" || new URL(request.url).pathname !== "/count" ||
+        request.headers.get("Origin") !== origin) return reply(403);
+    if (request.headers.get("Sec-GPC") === "1" || request.headers.get("DNT") === "1") return reply(204);
+    const size = Number(request.headers.get("Content-Length"));
+    if (size < 3 || size > 48 || !Number.isInteger(size)) return reply(400);
+    const data = await request.json().catch(() => null);
+    if (!Array.isArray(data)) return reply(400);
+    const [visit, model, lat, lon] = data;
+    if (!(data.length === 1 && visit === 1) &&
+        !(data.length === 4 && (visit === 0 || visit === 1) && models.has(model) &&
+          Number.isInteger(lat) && Math.abs(lat) <= 1800 &&
+          Number.isInteger(lon) && Math.abs(lon) <= 3600)) return reply(400);
+    const key = new Date().toISOString().slice(0,10) + ".json";
+    // Conditional writes prevent two visits overwriting each other.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const old = await env.DATA.get(key);
+      const totals = old ? await old.json() : {visits:0, views:{}};
+      totals.visits += visit;
+      if (model) {
+        const area = lat + "," + lon;
+        const counts = totals.views[model] ??= {};
+        counts[area] = (counts[area] ?? 0) + 1;
+      }
+      const onlyIf = old ? {etagMatches:old.etag} : {etagDoesNotMatch:"*"};
+      if (await env.DATA.put(key, JSON.stringify(totals), {onlyIf})) return reply(204);
+    }
+    return reply(503);
+  }
+};

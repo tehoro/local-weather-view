@@ -1099,6 +1099,7 @@ async function changeModel(target) {
     followSurface();
     history.replaceState(null,"",viewLink(step, Math.floor(fraction()*intervalMinutes+1e-8)));
     hourMessage("");
+    scene.countVisit?.(scene);
   } catch (error) {
     hourMessage(error.message);
   } finally {
@@ -2626,6 +2627,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
   if (failed) return;
   $("msg").textContent = "";
   document.body.classList.add("rendered");
+  scene.countVisit?.(scene);
   animate = makeFlakes(dev, fmt);
   ready = true;
   if (scene.nextForecast) followWeather();
