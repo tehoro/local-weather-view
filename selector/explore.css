@@ -393,3 +393,31 @@ h2 {
     font-size: 11px;
   }
 }
+
+#map .surveyControl {
+  color: #f4fbff;
+  background: #102330f5;
+  border-radius: 10px;
+  font: 13px/1.35 system-ui;
+  box-shadow: 0 1px 5px #0004;
+}
+#showSurveys { width: 100%; padding: 10px 13px; font-size: 13px; }
+#showSurveys[aria-pressed="true"] { background:#91e6eb; color:#112836; }
+#surveyKey { padding: 8px 10px; }
+#surveyKey span { display:block; margin-bottom:4px; }
+#surveyKey span::before {
+  content:""; display:inline-block; width:10px; height:10px; margin-right:7px;
+  background:#008472; border:1px solid #83eadd; border-radius:2px;
+}
+#surveyKey span + span::before { background:#bc276f; border-color:#ffadd7; border-radius:50%; }
+#surveyKey small { color:#c1d4df; }
+@container (max-width: 710px) {
+  #map #hint { top:auto; bottom:35px; }
+}
+#map { container-type:inline-size; }
+@media(max-width:830px) {
+  #map .surveyControl { font-size:11px; }
+  #surveyKey { padding:5px 7px; }
+  #surveyKey span { margin-bottom:1px; }
+  #showSurveys { padding:9px 11px; }
+}

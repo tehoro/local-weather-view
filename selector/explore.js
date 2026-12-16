@@ -111,6 +111,36 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     $("hint").textContent = "Search or choose a point";
   }
   function start(earlyChoice) {
+    const aerial = L.control({position:"topright"});
+    aerial.onAdd = () => {
+      const box = L.DomUtil.create("div","surveyControl");
+      L.DomEvent.disableClickPropagation(box);
+      L.DomEvent.disableScrollPropagation(box);
+      box.innerHTML = `<button id="showSurveys" aria-pressed="false" aria-controls="surveyKey">Aerial coverage</button>
+        <div id="surveyKey" hidden><span>National &amp; regional</span><span>OpenAerialMap</span>
+        <small role="status"></small></div>`;
+      const toggle = box.querySelector("button"), key = box.querySelector("#surveyKey");
+      const notice = key.querySelector("small");
+      let layer;
+      toggle.onclick = async () => {
+        key.hidden = !key.hidden;
+        if (!key.hidden && small.matches) sheet(false);
+        toggle.setAttribute("aria-pressed", String(!key.hidden));
+        if (!key.hidden && !layer) {
+          notice.textContent = "Loading overview…";
+          toggle.disabled = true;
+          try {
+            const {overlay} = await import("./aerial-coverage.js");
+            layer = overlay(map,notice);
+          } catch {
+            notice.textContent = "Coverage unavailable";
+          } finally { toggle.disabled = false; }
+        }
+        layer?.(!key.hidden);
+      };
+      return box;
+    };
+    aerial.addTo(map);
     new ResizeObserver(() =>
       map.invalidateSize({ pan: true, animate: false }),
     ).observe($("map"));

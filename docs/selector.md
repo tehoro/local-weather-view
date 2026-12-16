@@ -152,3 +152,12 @@ tiles directly from HOT and keeps recently used tiles in its bounded
 memory cache. No original TIFFs are requested. Keep Open Imagery Network
 attribution, the link to CC BY 4.0 and the notice about modifications.
 Change the endpoint version when changing the catalogue licence filters.
+
+The selector loads its aerial overlay only when enabled. Refresh the world
+overview with `node tools/aerial-index.mjs` before rebuilding Pages. It stores
+rounded extents only, filtered by the same eligibility rules as the worker.
+The close-up overlay checks the current catalogue at zoom 11 and above for
+views spanning up to 12 cells and falls back to the overview on service errors.
+The national outlines use the viewer boundaries plus the mainland New Zealand
+coastline from Natural Earth 1:10m countries. English coverage uses the local
+zoom-17 tile index. All are approximate.
