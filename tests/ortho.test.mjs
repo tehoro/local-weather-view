@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { linzFocus, detailZoom, needsAerial, tileURL } from "../web/aerial.js";
+import { aerialFocus, nearAerialSurvey, detailZoom, needsAerial, tileURL } from "../web/aerial.js";
 
 test("near photography changes on vertical flight without bouncing at thresholds", () => {
   assert.equal(detailZoom(60), 19);
@@ -56,16 +56,42 @@ test("imagery addresses respect each grid and row order", () => {
 
 test("LINZ detail follows the hillside across water and recentres when turning", () => {
   const shore = d => d < 580 ? 0 : (d - 580) * 0.5;
-  const range = linzFocus(222, -15, 29, shore);
+  const range = aerialFocus(222, -15, 29, shore);
   assert.ok(range >= 660 && range <= 680);
-  assert.equal(linzFocus(30, 3, 66, d => d < 1500 ? 0 : 5), 1500);
-  assert.equal(linzFocus(222, -15, 29, () => 0), 830);
-  assert.equal(linzFocus(222, 0, 66, () => 0), 0);
-  assert.equal(linzFocus(100, -45, 60, () => 10), 90);
+  assert.equal(aerialFocus(30, 3, 66, d => d < 1500 ? 0 : 5), 1500);
+  assert.equal(aerialFocus(222, -15, 29, () => 0), 830);
+  assert.equal(aerialFocus(222, 0, 66, () => 0), 0);
+  assert.equal(aerialFocus(100, -45, 60, () => 10), 90);
   const scene = {imagery:"Basemaps"};
   const maps = [.5,.5,.01,.01, .5,.5,.03,.03, .5,.5,.14,.14,
                 .5,.15,.5,.5, .5,-.9,2,2];
   const target = {east:0,north:0,focus:{east:0,north:-.7}};
   assert.equal(needsAerial(scene,maps,target),false);
   assert.equal(needsAerial(scene,maps,{...target,focus:{east:.7,north:0}}),true);
+});
+
+test("Global follows local surveys in Europe and NZ, leaving EOX-only areas alone", () => {
+  const check = (lat, lon, east = 0) =>
+    nearAerialSurvey({ imagery: "Europe", global: true, lat, lon }, { east, north: 0 });
+  for (const [lat, lon] of [[46.624,8.041], [48.86,2.29], [41.38,2.17], [47.27,11.4]])
+    assert.ok(check(lat, lon));
+  assert.ok(!check(1.29, 103.85));
+  assert.ok(check(46.6, 13.5, -450));
+  assert.ok(nearAerialSurvey({ imagery:"Basemaps", global:true }, {}));
+});
+
+test("European detail moves with a turn even at high altitude, with satellite base under the drone", () => {
+  const scene = { imagery: "Europe" };
+  for (const [height, levels] of [[30,[13,16,19]], [220,[13,16,18]], [500,[13,15,16]]]) {
+    const target = {height, east:0, north:0, focus:{east:1.5,north:0}};
+    const maps = levels.flatMap((z,i) => {
+      const scale = 2 ** z / (6 * 360 * 111.32 * Math.cos(46 * Math.PI / 180));
+      return [0.5 - (i ? target.focus.east * scale : 0),0.5,scale,scale];
+    });
+    maps.info = levels.map(z => ({z}));
+    assert.equal(needsAerial(scene,maps,target),false);
+    assert.equal(needsAerial(scene,maps,{...target,focus:{east:-1.5,north:0}}),true);
+    maps[4] = 1;
+    assert.equal(needsAerial(scene,maps,target),true);
+  }
 });

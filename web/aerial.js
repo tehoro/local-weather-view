@@ -201,7 +201,7 @@ function remember(key, blob) {
 }
 // Distance along the view to the visible terrain, in metres. Look slightly
 // below the horizon for level views. Ignore open water in front of a shore.
-export function linzFocus(eye, pitch, fov, ground) {
+export function aerialFocus(eye, pitch, fov, ground) {
   const slope = Math.tan(Math.min(pitch, -0.12 * fov) * rad);
   const reach = 1800;
   let firstLand;
@@ -218,10 +218,10 @@ export function linzFocus(eye, pitch, fov, ground) {
   return firstLand === undefined ? 0 : Math.min(firstLand + 120, reach);
 }
 
-// Keep the three wide layers centred on the flight. The two detail
+// Keep wide layers through zoom 14 centred on the flight. The two detail
 // layers share a focus so their edges blend into overlapping imagery.
 function layerTarget(target, z) {
-  return z >= 16 && target.focus ? target.focus : target;
+  return z >= 15 && target.focus ? target.focus : target;
 }
 function centred(maps, layer, target) {
   const i = layer * 4;
@@ -249,6 +249,20 @@ const bounds = Object.entries(regions).map(([source, paths]) => {
     }
   return { source, paths, left, right, top, bottom };
 });
+// Skip terrain tracing and detail refreshes far from aerial surveys in
+// Global mode. Use the same projected coordinates as the tile requests,
+// with space for the look-ahead and the wider of the two detail layers.
+export function nearAerialSurvey(scene, target) {
+  if (scene.imagery === "Basemaps") return true;
+  if (scene.imagery !== "Europe") return false;
+  const scale = 1 / (360 * Math.cos(scene.lat * rad));
+  const x = 0.5 + scene.lon / 360 + target.east * scale / 111.32;
+  const y = mercator(scene.lat) - target.north * (1 + target.north * 0.000083) * scale / 111.16;
+  const margin = 1.8 * scale / 111.16 + 5 / 2 ** 15;
+  return bounds.some(b => x >= b.left - margin && x <= b.right + margin &&
+    y >= b.top - margin && y <= b.bottom + margin);
+}
+
 export const credits = {
   FRA: ["© IGN France · BD ORTHO®", "https://www.data.gouv.fr/datasets/bd-ortho-r"],
   ESP: [

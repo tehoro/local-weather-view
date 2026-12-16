@@ -135,7 +135,7 @@
         turn off <strong>Preload entire forecast</strong> under Weather &amp; playback
         → Playback settings. The viewer remembers your choice in this browser
         and still loads ahead during playback. Recording downloads your selected range first.</p>
-      <p>New Zealand views automatically request up to 48 aerial tiles from
+      <p>New Zealand views initially request up to 80 aerial tiles from
         <a href="https://basemaps.linz.govt.nz/">LINZ Basemaps</a> through a Cloudflare Worker.
         The service receives the requested tile locations. No personal API key is needed.
         The viewer applies simulated lighting and snow. Beyond the photographs
@@ -230,7 +230,9 @@
         If the forecast does not span the session, only the underlying terrain is shown. Time zones use approximate boundaries from tz-lookup.
         Terrain and imagery coverage varies, particularly close to the poles.
         The viewer streams aerial photography where available in Switzerland,
-        France, Austria, Spain and New Zealand. In Europe it loads finer tiles
+        France, Austria, Spain and New Zealand. In both forecast and Global views,
+        the two finest layers follow the terrain in view. Turning, zooming or
+        flying can trigger additional downloads. In Europe the viewer loads finer tiles
         near the ground and uses a 2016 satellite mosaic for gaps.
         The photographs were taken on different dates and can contain old snow
         and shadows. Trees are flat. The 3D building trial covers parts of Geneva, Wellington, Auckland, New York City, London, Singapore, Rome, Cairo, Giza and Paris.

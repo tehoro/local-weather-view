@@ -2562,9 +2562,9 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         east: (flight.x * Math.sin(a) - flight.y * Math.cos(a)) / 1000,
         north: (flight.x * Math.cos(a) + flight.y * Math.sin(a)) / 1000,
       };
-      if (nzLakes && groundBits && regionalBits) {
+      if (groundBits && regionalBits && imagery.nearAerialSurvey(scene, target)) {
         const angle = (home - az) * deg;
-        const distance = imagery.linzFocus(cameraMSL(), pitch, fov, d => {
+        const distance = imagery.aerialFocus(cameraMSL(), pitch, fov, d => {
           const pos = flightPosition(scene.patch, flight.x + d * Math.cos(angle),
             flight.y + d * Math.sin(angle), region);
           return scene.base + surfaceOffset(pos, scene.base, regionalBits, groundBits, detail, region);
@@ -2576,7 +2576,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       }
       return target;
     }
-    if (nzLakes) {
+    if (nzLakes || scene.imagery === "Europe") {
       let lastAim;
       aimPhoto = () => {
         const aim = [az, pitch, fov].join("/");
