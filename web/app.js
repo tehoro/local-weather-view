@@ -115,6 +115,7 @@ let regionalBits,
   detail,
   followTerrain,
   followPhoto,
+  aimPhoto,
   groundBits,
   groundOffset = 0,
   latched = false,
@@ -532,6 +533,7 @@ function update(moving = false) {
   drag = moving;
   clearTimeout(timer);
   if (moving) timer = setTimeout(() => update(false), 170);
+  else aimPhoto?.();
   dirty = true;
   if (!running && ready) draw().catch(fail);
 }
@@ -2555,10 +2557,32 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       usingFallback = false;
     function centre() {
       const a = home * deg;
-      return {
+      const target = {
         height: altitude,
         east: (flight.x * Math.sin(a) - flight.y * Math.cos(a)) / 1000,
         north: (flight.x * Math.cos(a) + flight.y * Math.sin(a)) / 1000,
+      };
+      if (nzLakes && groundBits && regionalBits) {
+        const angle = (home - az) * deg;
+        const distance = imagery.linzFocus(cameraMSL(), pitch, fov, d => {
+          const pos = flightPosition(scene.patch, flight.x + d * Math.cos(angle),
+            flight.y + d * Math.sin(angle), region);
+          return scene.base + surfaceOffset(pos, scene.base, regionalBits, groundBits, detail, region);
+        });
+        target.focus = {
+          east: target.east + distance * Math.sin(az * deg) / 1000,
+          north: target.north + distance * Math.cos(az * deg) / 1000,
+        };
+      }
+      return target;
+    }
+    if (nzLakes) {
+      let lastAim;
+      aimPhoto = () => {
+        const aim = [az, pitch, fov].join("/");
+        if (aim === lastAim) return;
+        lastAim = aim;
+        followPhoto?.();
       };
     }
     followPhoto = () => {

@@ -199,6 +199,30 @@ function remember(key, blob) {
   }
   return blob;
 }
+// Distance along the view to the visible terrain, in metres. Look slightly
+// below the horizon for level views. Ignore open water in front of a shore.
+export function linzFocus(eye, pitch, fov, ground) {
+  const slope = Math.tan(Math.min(pitch, -0.12 * fov) * rad);
+  const reach = 1800;
+  let firstLand;
+  for (let d = 10; d <= reach; d += 10) {
+    const z = ground(d);
+    if (z <= 1) {
+      if (eye + slope * d < 0 && pitch < -0.45 * fov) return d;
+      continue;
+    }
+    firstLand ??= d;
+    if (z + 0.001 >= eye + slope * d) return d;
+  }
+  // Keep nearby ground detailed when looking over a valley or into sky.
+  return firstLand === undefined ? 0 : Math.min(firstLand + 120, reach);
+}
+
+// Keep the three wide layers centred on the flight. The two detail
+// layers share a focus so their edges blend into overlapping imagery.
+function layerTarget(target, z) {
+  return z >= 16 && target.focus ? target.focus : target;
+}
 function centred(maps, layer, target) {
   const i = layer * 4;
   if (!maps?.[i + 2]) return false;
@@ -282,7 +306,7 @@ function levels(scene, target, previous) {
 }
 function reusable(previous, layer, z, target) {
   const info = previous?.info?.[layer];
-  return (!info || info.z === z) && centred(previous, layer, target);
+  return (!info || info.z === z) && centred(previous, layer, layerTarget(target, z));
 }
 
 // Clip each provider independently. A border tile may need two photographs
@@ -444,10 +468,11 @@ export async function loadAerial(
       y = mercator(scene.lat) * n;
     if (reusable(previous, layer, z, target)) continue;
     const scale = n / (side * 360 * Math.cos(scene.lat * rad));
-    const cx = x + (target.east * side * scale) / 111.32,
+    const aim = layerTarget(target, z);
+    const cx = x + (aim.east * side * scale) / 111.32,
       cy =
         y -
-        (target.north * (1 + target.north * 0.000083) * side * scale) / 111.16;
+        (aim.north * (1 + aim.north * 0.000083) * side * scale) / 111.16;
     const paris = europe && scene.lat === 48.86255 && scene.lon === 2.288;
     const pack =
       (usePack || paris) &&

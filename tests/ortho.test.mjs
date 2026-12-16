@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { detailZoom, needsAerial, tileURL } from "../web/aerial.js";
+import { linzFocus, detailZoom, needsAerial, tileURL } from "../web/aerial.js";
 
 test("near photography changes on vertical flight without bouncing at thresholds", () => {
   assert.equal(detailZoom(60), 19);
@@ -52,4 +52,20 @@ test("imagery addresses respect each grid and row order", () => {
   assert.match(tileURL("AUT", 19, 123, 456), /google3857\/19\/456\/123.jpeg$/);
   assert.match(tileURL("Swiss", 16, 123, 456), /3857\/16\/123\/456.jpeg$/);
   assert.match(tileURL("Basemaps", 18, 123, 456), /aerial\/18\/123\/456.webp$/);
+});
+
+test("LINZ detail follows the hillside across water and recentres when turning", () => {
+  const shore = d => d < 580 ? 0 : (d - 580) * 0.5;
+  const range = linzFocus(222, -15, 29, shore);
+  assert.ok(range >= 660 && range <= 680);
+  assert.equal(linzFocus(30, 3, 66, d => d < 1500 ? 0 : 5), 1500);
+  assert.equal(linzFocus(222, -15, 29, () => 0), 830);
+  assert.equal(linzFocus(222, 0, 66, () => 0), 0);
+  assert.equal(linzFocus(100, -45, 60, () => 10), 90);
+  const scene = {imagery:"Basemaps"};
+  const maps = [.5,.5,.01,.01, .5,.5,.03,.03, .5,.5,.14,.14,
+                .5,.15,.5,.5, .5,-.9,2,2];
+  const target = {east:0,north:0,focus:{east:0,north:-.7}};
+  assert.equal(needsAerial(scene,maps,target),false);
+  assert.equal(needsAerial(scene,maps,{...target,focus:{east:.7,north:0}}),true);
 });
