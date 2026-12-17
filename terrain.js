@@ -295,7 +295,7 @@ export function streamTerrain(p, publish, unavailable) {
       if (++attempts <= 2) retry = setTimeout(pump, 15000 * attempts);
     };
     try {
-      if (!worker) worker = new Worker("./terrain.js?v=643b4888641f", { type: "module" });
+      if (!worker) worker = new Worker("./terrain.js?v=d93e32dae6f8", { type: "module" });
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         if (!data.bits) return failed();
@@ -342,7 +342,7 @@ export function regionalLoader({lat, lon, bearing, global}) {
   let worker, pending;
   return (center) => {
     if (pending) return pending;
-    worker ??= new Worker("./terrain.js?v=643b4888641f", { type: "module" });
+    worker ??= new Worker("./terrain.js?v=d93e32dae6f8", { type: "module" });
     pending = new Promise((resolve, reject) => {
       worker.onerror = () => {
         worker.terminate();
