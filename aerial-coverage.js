@@ -1,10 +1,11 @@
-import {surveyDetails} from "./survey-details.js?v=348e865ffc55";
-import boundaries from "./orthoborders.js?v=348e865ffc55";
-import usa from "./us-border.js?v=348e865ffc55";
-import swiss from "./border.js?v=348e865ffc55";
-import nz from "./nz-coast.js?v=348e865ffc55";
-import england from "./ea-index.js?v=348e865ffc55";
-import index from "./aerial-index.js?v=348e865ffc55";
+import canada from "./canada.js?v=6c08133f3579";
+import {surveyDetails} from "./survey-details.js?v=6c08133f3579";
+import boundaries from "./orthoborders.js?v=6c08133f3579";
+import usa from "./us-border.js?v=6c08133f3579";
+import swiss from "./border.js?v=6c08133f3579";
+import nz from "./nz-coast.js?v=6c08133f3579";
+import england from "./ea-index.js?v=6c08133f3579";
+import index from "./aerial-index.js?v=6c08133f3579";
 
 const national = "#008472",
   local = "#bc276f";
@@ -37,7 +38,7 @@ export function overlay(map, notice, expand) {
   const layer = L.layerGroup();
   const renderer = L.svg({ pane: "aerialSurveys", padding: 0.2 });
   layer.addLayer(renderer);
-  for (const rings of [...Object.values(boundaries), swiss, nz, usa]) {
+  for (const rings of [...Object.values(boundaries), swiss, nz, usa, ...Object.values(canada).map(row => row[3])]) {
     L.polygon(
       rings.map((r) => r.map(([lon, lat]) => [lat, lon])),
       {

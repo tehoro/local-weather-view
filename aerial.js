@@ -1,11 +1,15 @@
+import canada from "./canada.js?v=6c08133f3579";
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=348e865ffc55";
-import usa from "./us-border.js?v=348e865ffc55";
-import borders from "./orthoborders.js?v=348e865ffc55";
-import rings from "./border.js?v=348e865ffc55";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=6c08133f3579";
+import usa from "./us-border.js?v=6c08133f3579";
+import borders from "./orthoborders.js?v=6c08133f3579";
+import rings from "./border.js?v=6c08133f3579";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
 export function inSwitzerland({ lat, lon }) {
+  return containsPoint(rings,lon,lat);
+}
+function containsPoint(rings,lon,lat) {
   let inside = false;
   for (const ring of rings) {
     let [x, y] = ring.at(-1);
@@ -234,6 +238,7 @@ function centred(maps, layer, target) {
   return Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < 0.22;
 }
 const regions = { ...borders, Swiss: rings, USA: usa };
+for (const [name, survey] of Object.entries(canada)) regions[name] = survey[3];
 // Reject distant countries before allocating a full-size mask on mobile.
 const bounds = Object.entries(regions).map(([source, paths]) => {
   let left = 1,
@@ -292,8 +297,26 @@ export const credits = {
     "https://cloudless.eox.at/",
   ],
 };
+for (const [key, [layer, provider, slug]] of Object.entries(canada)) {
+  credits[key] = key === "VAN"
+    ? ["City of Vancouver · VanMap 2018 · Contains information licensed under the Open Government Licence – Vancouver.", "https://opendata.vancouver.ca/pages/licence/"]
+    : key.startsWith("ON")
+    ? ["Contains information licensed under the Open Government Licence – Ontario.", "https://www.ontario.ca/page/open-government-licence-ontario"]
+    : [provider + " · " + layer.split("_")[1] + " · adapted · CC BY 4.0", "https://www.donneesquebec.ca/recherche/dataset/" + slug];
+}
+
+function canadaURL(source, z, x, y) {
+  if (source === "VAN") return `https://lwv-vanmap.neilgordon.workers.dev/tile/${z}/${y}/${x}`;
+  const layer = canada[source][0];
+  const edge = 20037508.342789244, span = 2 * edge / 2 ** z;
+  const bbox = [x*span-edge, edge-(y+1)*span, (x+1)*span-edge, edge-y*span].join(",");
+  if (source.startsWith("ON"))
+    return `https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/AerialImagery/GEO_Imagery_Data_Service_${layer}/ImageServer/exportImage?bboxSR=3857&imageSR=3857&size=256,256&format=png32&f=image&bbox=${bbox}`;
+  return `https://servicesmatriciels.mern.gouv.qc.ca/erdas-iws/ogc/wms/Imagerie?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=TRUE&LAYERS=${layer}&BBOX=${bbox}`;
+}
 export function tileURL(source, z, x, y) {
   x=((x%2**z)+2**z)%2**z;
+  if (Object.hasOwn(canada, source)) return canadaURL(source,z,x,y);
   if (source === "OAM" || source.startsWith("EA")) return surveyTile(z,x,y)?.url;
   const query = `&SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/jpeg&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`;
   switch (source) {
@@ -338,6 +361,8 @@ function levels(scene, target, previous) {
     const scale = 1 / (360 * Math.cos(scene.lat * rad));
     const x=0.5 + scene.lon/360 + aim.east*scale/111.32;
     const y=mercator(scene.lat) - aim.north*(1+aim.north*0.000083)*scale/111.16;
+    if (bounds.some(b => canada[b.source] && x>=b.left && x<=b.right && y>=b.top && y<=b.bottom &&
+      containsPoint(b.paths, (x-.5)*360, Math.atan(Math.sinh(Math.PI*(1-2*y)))/rad))) return [13,16,z];
     // The National Map tile cache ends at 1:9028 (zoom 16).
     // Keep z17 for higher-resolution OpenAerialMap flights where available.
     if (bounds.some(b=>b.source==="USA" && x>=b.left && x<=b.right && y>=b.top && y<=b.bottom))
@@ -431,7 +456,7 @@ async function europeanLayer(
         if (data[i] !== 255) full = false;
       }
       if (any)
-        job.sources.push({ source, coverage: full ? null : coverage, full });
+        job.sources.push({ source, coverage: full ? null : coverage, full: full && !canada[source] });
     }
   }
   for (const job of jobs) {
@@ -460,6 +485,11 @@ async function europeanLayer(
           scratch.globalCompositeOperation = "copy";
           scratch.drawImage(image, 0, 0, 256, 256);
           image.close();
+          if (canada[source]) {
+            probe.clearRect(0,0,32,32);
+            probe.drawImage(scratch.canvas,0,0,32,32);
+            if (!probe.getImageData(0,0,32,32).data.some((v,j) => j%4===3 && v)) return false;
+          }
           if (source === "USA") {
             probe.drawImage(scratch.canvas, 0, 0, 32, 32);
             if (blankMargin(probe.getImageData(0,0,32,32).data)) return false;

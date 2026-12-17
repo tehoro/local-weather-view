@@ -609,9 +609,420 @@ export function colorado(name, scene, ground) {
   return new Float32Array(out);
 }
 
+// Local coordinates in metres. These are illustrative silhouettes, with the
+// same material codes as the other landmarks in paris.js.
+const modelAreas = ["boston","toronto","ottawa","halifax","dc","london","wellington","newplymouth","dunedin","christchurch"];
+export function easternLandmarks(name, scene, ground, anchor) {
+  const out = [];
+  let X,Y,Z,c,s;
+  function origin(lat,lon,rotation=0) {
+    X=(lon-scene.lon)*111320*Math.cos(scene.lat*rad);
+    Y=(lat-scene.lat)*111160;
+    Z=ground(X,Y);
+    c=Math.cos(rotation*rad); s=Math.sin(rotation*rad);
+  }
+  function face(a,b,d,e,k) {
+    for(const [x,y,z] of [a,b,d,a,d,e])
+      out.push(X+c*x-s*y,Y+s*x+c*y,Z+z,k);
+  }
+  function loft(bottom,top,k,cap=true) {
+    for(let i=0;i<bottom.length;i++) {
+      const j=(i+1)%bottom.length;
+      face(bottom[i],bottom[j],top[j],top[i],k);
+    }
+    if(cap) for(let i=1;i<top.length-1;i++)
+      face(top[0],top[i],top[i+1],top[0],k);
+  }
+  const rect=(x,y,w,d,z)=>[[x-w,y-d,z],[x+w,y-d,z],[x+w,y+d,z],[x-w,y+d,z]];
+  function box(x,y,w,d,z,h,k=40) {
+    loft(rect(x,y,w/2,d/2,z),rect(x,y,w/2,d/2,h),k);
+  }
+  function round(x,y,profile,n=20) {
+    let prev;
+    for(const [z,r,k=44] of profile) {
+      const ring=Array.from({length:n},(_,i)=>{
+        const a=(i+.5)*2*Math.PI/n;
+        return [x+r*Math.cos(a),y+r*Math.sin(a),z];
+      });
+      if(prev) loft(prev,ring,k,false);
+      prev=ring;
+    }
+  }
+  function dome(x,y,z,r,h,start=0,k=44) {
+    round(x,y,Array.from({length:14},(_,i)=>{
+      const a=start+(Math.PI/2-start)*i/13;
+      return [z+h*Math.sin(a),r*Math.cos(a),k];
+    }),32);
+  }
+  function columns(x,y,dx,dy,count,r,z,h) {
+    for(let i=0;i<count;i++){
+      const t=i/(count-1);
+      round(x+t*dx,y+t*dy,[[z,r*1.25],[z+.4,r],[h-.5,r*.84],[h,r*1.3]],8);
+    }
+  }
+  function clock(offset,z,r) {
+    for(let j=0;j<4;j++) {
+      const point=(a,b,d)=>[a*Math.cos(j*Math.PI/2)+(offset+d)*Math.sin(j*Math.PI/2),
+        a*Math.sin(j*Math.PI/2)-(offset+d)*Math.cos(j*Math.PI/2),z+b];
+      for(let i=0;i<24;i++) {
+        const p=(n,f)=>point(r*f*Math.cos(n*Math.PI/12),r*f*Math.sin(n*Math.PI/12),.04);
+        face(p(i,1),p(i+1,1),p(i+1,.9),p(i,.9),43);
+        face(p(i,.9),p(i+1,.9),point(0,0,.04),point(0,0,.04),44);
+      }
+      for(const a of [.55,2.6]) {
+        const u=r*Math.cos(a)*.7,v=r*Math.sin(a)*.7;
+        face(point(-v*.07,u*.07,.08),point(v*.07,-u*.07,.08),point(u+v*.07,v-u*.07,.08),point(u-v*.07,v+u*.07,.08),43);
+      }
+    }
+  }
+  if(name==="boston") {
+    // 200 Clarendon. The glass tower has a skew plan and recessed seams.
+    origin(42.34921,-71.075206);
+    const plan=z=>[[-42,32,z],[-15,-42,z],[55,-17,z],[-9,44,z]];
+    loft(plan(-6),plan(240.8),42);
+    for(let i=0;i<4;i++) {
+      const [x,y]=plan(0)[i], [u,v]=plan(0)[(i+1)%4];
+      const p=(t,z)=>[x+(u-x)*t+(v-y)*.002,y+(v-y)*t-(u-x)*.002,z];
+      for(const h of [4,83,163,236]) face(p(0,h),p(1,h),p(1,h+1),p(0,h+1),43);
+      face(p(.49,0),p(.51,0),p(.51,240.8),p(.49,240.8),43);
+    }
+    origin(42.347172,-71.082507,20);
+    box(0,0,51,54,-6,215,42);
+    for(let z=18;z<214;z+=4.1) box(0,0,51.4,54.4,z,z+1,31);
+    for(const side of [-1,1]) for(let i=-6;i<=6;i++){
+      box(i*4,side*27.3,.65,.6,12,216,41);
+      box(side*25.8,i*4.25,.6,.65,12,216,41);
+    }
+    box(0,0,52,55,215,224,41);box(0,0,46,49,224,228.6,43);
+    round(0,0,[[228,3],[252,1.6,31],[264,1,44],[276,.8,47],[283,.5,44],[285,.1,45]],10);
+    // MIT Building 54, open ground storey, concrete fins and rooftop radar.
+    origin(42.360319,-71.08934,23);
+    box(0,0,34,14,9,83,40);
+    for(const sign of [-1,1]) {
+      box(sign*15,0,3,13,-4,10);
+      for(let i=0;i<18;i++) for(let j=0;j<9;j++)
+        box((j-4)*3.5,sign*7,2.84,.24,11+i*3.85,13.6+i*3.85,43);
+    }
+    box(0,0,34.6,14.5,82,83.5);box(0,0,28,10,83,86,32);
+    round(-8,0,[[86,3],[88,3,31]],12);dome(-8,0,91,5,5,-.94);
+    round(8,0,[[86,1.6],[87,1.6,31]],12);dome(8,0,88,1.85,1.85,-.65);
+    box(13,3,.28,.28,86,96,31);
+  }
+  if(name==="toronto") {
+    origin(43.64259,-79.387087);
+    round(0,0,[[-6,11],[320,6.4,40],[440,3.8,40]],32);
+    for(let i=0;i<3;i++) {
+      const a=i*2*Math.PI/3;
+      const arm=(r,w,z)=>rect(r/2,0,r/2,w,z).map(([x,y])=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),z]);
+      loft(arm(27,5,-6),arm(8,2,330),40);
+    }
+    round(0,0,[[316,7],[333,18,40],[337,21,43],[341,21,41],[346,22,42],[347,22,44],[352,21,42],[355,20,41],[359,9,40],
+      [439,4,40],[445,7,41],[448,7,42],[451,5,44],[455,3,31],[490,2,44],[505,1.8,47],[521,1.5,44],[535,1,47],[552,.55,44],[553.33,0,45]],48);
+  }
+  if(name==="ottawa") {
+    origin(45.424794,-75.699635,31);
+    box(0,0,13,13,-5,64,40);
+    for(const i of [-1,1]) for(const j of [-1,1]) {
+      box(i*6,j*6,2,2,0,68,32);
+      round(i*6,j*6,[[68,1.5],[76,0,42]],4);
+    }
+    for(const h of [24,46,61,64])box(0,0,14,14,h,h+1,32);
+    for(const i of [-1,1])for(const j of [-3,0,3]) {
+      box(j,i*6.5,1.7,.25,32,44,43);box(i*6.5,j,.25,1.7,32,44,43);
+    }
+    clock(6.5,54,2.7);
+    loft(rect(0,0,7.2,7.2,65),rect(0,0,.6,.6,92.2),42);
+    box(0,0,.2,.2,92,98,31);box(2,0,4,.15,95.7,98,47);
+  }
+  if(name==="halifax") {
+    origin(44.647456,-63.577622,28);
+    box(0,0,10,15,-5,4,44);
+    for(const i of [-1,1]) for(const j of [-5,-2,2,5])box(i*5,j,.1,1,1,3,43);
+    loft(rect(0,0,5.4,7.8,4),rect(0,0,3,4,6),42);
+    round(0,0,[[5,3.6],[6,3.6],[6.4,3.2,42],[10,3.2],[10.4,3.6,42],[11,3],[15,3],[15.4,3.4,42],[16,2.3],[18,2.3,32]],8);
+    clock(2.78,13,1.55);dome(0,0,18,2.6,2,0,42);box(0,0,.18,.18,19,22,31);
+  }
+  if(name==="dc") {
+    origin(38.889475,-77.035243);
+    loft(rect(0,0,8.45,8.45,-4),rect(0,0,5.25,5.25,152.4),44);
+    loft(rect(0,0,5.25,5.25,152.4),rect(0,0,.04,.04,169.29),33);
+    origin(38.88981,-77.00905);
+    box(0,0,49,200,-7,22,33);box(0,0,75,62,-7,26,44);
+    for(const i of [-1,1]){
+      box(0,i*83,75,61,-6,25,44);box(0,i*83,46,38,25,29,32);
+      for(const y of [-83,0,83]){
+        columns(i*43,y-18,0,36,10,1.2,4,22);
+        box(i*40,y,10,40,22,25,44);
+      }
+    }
+    round(0,0,[[25,21],[29,21],[30,17],[46,17,32],[48,20],[50,16],[54,16]],36);
+    for(let i=0;i<36;i++){
+      const a=i*Math.PI/18;columns(18.7*Math.cos(a),18.7*Math.sin(a),0,0,2,.83,30,46);
+    }
+    dome(0,0,54,16,20);round(0,0,[[73,4],[75,4],[81,2.4],[82,3],[83,1.2],[87.8,.35,43]],16);
+    origin(38.89768,-77.03655);
+    box(0,0,51,26,-5,17,44);box(0,0,52,27,16,17.5,33);
+    loft(rect(0,0,24,12,17.5),rect(0,0,18,7,20),31);
+    for(const i of [-1,1]){
+      columns(-9,i*17,18,0,6,.6,1,14);
+      box(0,i*15,20,6,14,15.5,44);
+      for(let x=-22;x<23;x+=4)for(const z of [3,9])box(x,i*13,1.65,.2,z,z+3.3,43);
+      box(i*14,0,2,2,19,22,44);
+    }
+    origin(38.889272,-77.050172);
+    box(0,0,38,58,-6,4,33);box(0,0,24,43,4,23,40);
+    for(const i of [-1,1]){
+      columns(i*16,-26,0,52,12,1.12,4,18);
+      columns(-11.43,i*26,22.86,0,6,1.12,4,18);
+    }
+    box(0,0,36,56,18,22,44);box(0,0,32,52,22,25,33);
+    origin(38.881405,-77.036554);
+    round(0,0,[[-5,28],[4,28],[4,15],[18,15,40],[18,25],[21,25],[22,21]],48);
+    for(let i=0;i<26;i++){
+      const a=i*Math.PI/13;round(23*Math.cos(a),23*Math.sin(a),[[4,1.1],[18,.88]],10);
+    }
+    dome(0,0,22,21,10);columns(-15,26,30,0,8,1,4,18);box(0,23,33,8,18,21,44);
+  }
+  // Wheel radius, deck height and capsule count vary by pier.
+  function wheel(r,z,count,kind) {
+    const beam=girder(out), p=(t,y=0)=>[X+c*r*Math.cos(t)-s*y,Y+s*r*Math.cos(t)+c*y,Z+z+r*Math.sin(t)];
+    const hub=[X,Y,Z+z];
+    for(let i=0;i<count;i++){
+      const t=i*2*Math.PI/count, end=(i+1)*2*Math.PI/count;
+      for(const y of [-r*.022,r*.022]) {
+        beam(p(t,y),p(end,y),r*.013,r*.013,kind);
+        beam(p(t,y),hub,r*.004,r*.004,41);
+      }
+      const x=r*Math.cos(t),h=z+r*Math.sin(t);
+      box(x,0,r*.085,r*.095,h-r*.025,h+r*.025,kind===44?42:47);
+    }
+    for(const side of [-1,1])beam(hub,[X+side*c*r*.45-s*r*.32,Y+side*s*r*.45+c*r*.32,Z+z-r*1.12],r*.045,r*.045,kind);
+  }
+  function spire(x,y,z,r,h,k=42,n=8) {
+    round(x,y,[[z,r],[z+.16*(h-z),r*.79,k],[h,.12,k]],n);
+  }
+  function mast(h,w) {
+    const beam=girder(out);
+    const p=(i,j)=>[X+(i%2?1:-1)*w*(1-.84*j/10),Y+(i<2?1:-1)*w*(1-.84*j/10),Z+j*h*.084];
+    for(let j=0;j<10;j++)for(const [i,l] of [[0,1],[1,3],[3,2],[2,0]]) {
+      beam(p(i,j),p(i,j+1),.4,.4,31);
+      beam(p(i,j),p(l,j+1),.18,.18,31);
+      beam(p(i,j),p(l,j),.18,.18,31);
+    }
+    round(0,0,[[h*.83,1.1],[h*.94,.75,44],[h,.24,47]],8);
+    for(const z of [.56,.71,.82])box(0,0,w,w,h*z,h*z+.8,31);
+  }
+  if(name==="wellington") {
+    origin(-41.278437,174.776626);
+    round(0,0,[[-7,26],[8,26,40],[9,24,31]],48);
+    for(let i=0;i<8;i++){
+      const z=9+4.6*i,r=24-1.28*i;
+      round(0,0,[[z,r],[z+.8,r,40],[z+3.9,r-.8,42],[z+4.6,r-1.28,41]],48);
+    }
+    round(0,0,[[45,14],[49,12,42],[51,9,42],[51,0,42]],48);
+    box(0,0,.4,.4,51,72,31);
+    origin(-41.2778,174.77635,-17);
+    box(30,0,12,39,0,5);columns(36,-16,0,32,8,1.15,5,19);
+    box(32,0,12,37,19,22,33);box(0,0,60,78,20,22,32);
+    for(const j of [-1,1])for(let i=0;i<6;i++)for(const z of [5,12])
+      box(30,j*(21+i*3.6),1.2,1.7,z,z+4,43);
+    origin(-41.283871,174.768481,19);
+    box(0,0,32,17,-6,13,40);box(-9,-8,13,9,-5,12,40);
+    for(const z of [3,6.4,9.8])box(0,0,32.3,17.3,z,z+1.8,42);
+    box(2,0,11,8,13,15,32);dome(-9,0,14.5,2,2,-.65);
+    origin(-41.28413,174.768386);mast(18,1.2);
+    origin(-41.233525,174.779406);mast(104,6);
+    origin(-41.296014,174.796628);mast(38,2.5);
+    origin(-41.295756,174.795954);mast(26,1.4);
+  }
+  if(name==="newplymouth") {
+    origin(-39.05735,174.027466);
+    round(0,0,[[-8,13.7],[183,8.6,40],[197,8.5,32],[198,8.7,40],[198,0,43]],36);
+    for(let i=0;i<5;i++)round(4.7*Math.cos(i*1.257),4.7*Math.sin(i*1.257),[[198,1.7],[199,1.7,32],[199,0,43]],10);
+  }
+  if(name==="dunedin"){
+    origin(-45.8746,170.50786,18);box(0,0,12,14,4,22,46);clock(7,18,2.5);spire(0,0,22,9,37,43,4);
+  }
+  if(name==="christchurch"){
+    origin(-43.53093,172.63706);
+    loft(rect(0,0,35,11,29),rect(0,0,35,.2,36),31);
+  }
+  if(name==="santamonica"){
+    origin(34.008227,-118.497834,90);
+    wheel(13,22,20,47);
+    origin(34.00857,-118.49818,41);
+    Z=0;
+    box(0,0,490,34,6,8,46);box(40,-44,181,66,6,8,46);
+    for(let i=-240;i<=240;i+=10)for(const j of [-15,0,15])box(i,j,.8,.8,-2,6,32);
+    for(const i of [-95,-72,6,95])box(i,0,18,14,8,14,40);
+    for(let i=0;i<50;i++) {
+      const a=i*2*Math.PI/50,x=44+72*Math.cos(a),y=-49+22*Math.sin(a);
+      box(x,y,.65,.65,7,15+5*Math.sin(3*a),47);
+      box(x,y,9,3,15+5*Math.sin(3*a),16+5*Math.sin(3*a),44);
+    }
+  }
+  if(name==="london"){
+    origin(51.503342,-.119677,78);wheel(60,73,32,44);
+    origin(51.504408,-.086438,15);
+    for(const [w,d,z,h] of [[32,21,-8,286],[22,29,-8,296],[15,17,170,309.6]]){
+      loft(rect(0,0,w,d,z),rect(3,2,2,.8,h),42);
+      for(const i of [-1,1])loft(rect(i*w,d,.5,.5,z),rect(3+i*2,1,.2,.2,h),41);
+    }
+    origin(51.514475,-.080333);
+    const ring=(z,r,a)=>Array.from({length:24},(_,i)=>[r*Math.cos(a+i*Math.PI/12),r*Math.sin(a+i*Math.PI/12),z]);
+    let prev=ring(-5,24,0);
+    for(let j=0;j<=40;j++){
+      const z=j*4.5, r=29*Math.sqrt(Math.max(.001,1-((z-63)/117)**2));
+      const next=ring(z,r,j*Math.PI/48);
+      for(let i=0;i<24;i++){
+        const k=(i+1)%24;
+        face(prev[i],prev[k],next[k],next[i],i%4===0?43:42);
+      }
+      prev=next;
+    }
+    origin(51.49932,-.12458,-12);
+    box(38,0,17,245,0,24,40);box(38,0,18,245,24,26,32);
+    for(let i=-119;i<120;i+=4){
+      box(46.6,i,1,1.8,7,20,43);box(46.6,i+2,1.5,1,3,27,40);
+      if((i+119)%16===0)spire(46,i+2,26,1.8,34,32,4);
+    }
+    for(const [lat,lon,w,h] of [[51.5007,-.124574,12,96],[51.498326,-.125361,21,98]]){
+      origin(lat,lon,-12);
+      const top=w===12?65:94;
+      box(0,0,w,w,-5,top,40);
+      for(let z=13;z<=top;z+=13)box(0,0,w+1,w+1,z,z+1,32);
+      for(const i of [-1,1])for(const j of [-1,1]){
+        box(i*w/2,j*w/2,1.6,1.6,0,top+3,40);spire(i*w/2,j*w/2,top+3,1.3,top+8,32,4);
+      }
+      if(w===12){clock(6,55,3.6);spire(0,0,66,9,h,43,4);}
+      else box(0,0,.4,.4,94,111,31);
+    }
+  }
+  if(anchor?.length===2){
+    origin(...anchor);
+    const pods={vancouver:[168,130,22],calgary:[191,154,16],lasvegas:[350,270,23],sanantonio:[229,177,20],rotterdam:[185,100,13]};
+    if(pods[name]){
+      const [h,z,r]=pods[name];
+      round(0,0,[[0,r*.51],[z-14,r*.35,40],[z,r,41],[z+6,r,42],[z+8,r,44],[z+12,r*.83,42],[z+15,3,41],[h,.3,31]],32);
+    }
+    if(name==="seattle"){
+      for(let i=0;i<3;i++){
+        const leg=(r,z)=>[X+r*Math.cos(i*2.094),Y+r*Math.sin(i*2.094),Z+z];
+        const beam=girder(out);
+        beam(leg(20,-4),leg(6,113),4,3,44);beam(leg(6,113),leg(19,151),4,3,44);
+      }
+      round(0,0,[[-5,3],[139,3,31],[146,20],[149,15,42],[152,21,42],[154,21,44],[158,9,47],[160,1],[184,.2,44]],40);
+    }
+    if(name==="stlouis"){
+      const beam=girder(out);
+      let prev;
+      for(let i=-50;i<=50;i++){
+        const y=i/50, p=[X-y*31,Y+y*91,Z+192*(1-(Math.cosh(3*y)-1)/(Math.cosh(3)-1))];
+        if(prev)beam(prev,p,5+9*y*y,5+9*y*y,41);
+        prev=p;
+      }
+    }
+    if(name==="chicago"){
+      [200,275,345,345,442,275,200,442,345].forEach((h,i)=>{
+        const x=23*(i%3-1),y=23*(Math.floor(i/3)-1);
+        box(x,y,22.9,22.9,10,h,43);
+        for(let z=26;z<h;z+=8)box(x,y,23,23,z,z+.65,31);
+        if(h===442)spire(x,y,h,2,527,41);
+      });
+    }
+    if(name==="detroit"){
+      round(0,0,[[10,24],[215,24,42],[222,24,31],[222,0,31]],28);
+      for(const i of [-1,1])for(const j of [-1,1])round(i*40,j*40,[[12,20],[151,20,42],[159,20,31],[159,0,31]],24);
+    }
+    if(name==="dallas"||name==="berlin"){
+      const tv=name==="berlin",h=tv?207:155,r=tv?16:18;
+      round(0,0,[[-4,10],[h,5,40],[h+r,5,41]],24);
+      dome(0,0,h,r,r,-Math.PI/2,41);
+      round(0,0,[[h-3,r+.2],[h+3,r+.2,42]],30);
+      if(tv)for(let i=0;i<15;i++)round(0,0,[[222+i*9.75,3-i*.17],[222+(i+1)*9.75,2.83-i*.17,i%2?47:44]],10);
+    }
+    if(name==="prague"){
+      for(const [x,y,h] of [[0,0,216],[13,0,133],[-5,10,133]])round(x,y,[[-2,3],[h,2,41]],14);
+      for(const z of [62,90,119])box(0,0,32,22,z,z+9,42);
+    }
+    if(name==="birmingham"){
+      box(0,0,10,10,-4,132,32);
+      for(let z=105;z<145;z+=6)round(0,0,[[z,12],[z+2,12,41],[z+2,0,41]],20);
+      spire(0,0,132,4,152,31);
+    }
+    if(name==="dublin")spire(0,0,-3,1.6,121,41,16);
+    const glass={edmonton:251,minneapolis:241,houston:305,manchester:169,frankfurt:259};
+    if(glass[name]){
+      const h=glass[name],w=name==="manchester"?26:43;
+      box(0,0,w,44,0,h,42);
+      for(let i=12;i<h;i+=5)box(0,0,w+.3,44.3,i,i+.55,41);
+      if(name==="frankfurt")spire(0,0,h,2,300,41);
+      if(name==="manchester")box(4,0,w+8,44,85,90,31);
+    }
+    const domes={victoria:[17,75],winnipeg:[23,77],montreal:[24,124],baltimore:[19,69],atlanta:[29,83],
+      austin:[35,94],saltlake:[27,87],belfast:[22,53],madrid:[25,73],budapest:[26,96],helsinki:[25,62],florence:[25,114]};
+    if(domes[name]){
+      const [z,h]=domes[name],r=(h-z)*.26;
+      const k=["florence","austin"].includes(name)?46:name==="atlanta"?51:42;
+      round(0,0,[[z-4,r],[h-r*2.1,r,40],[h-r*2,r+1,33],[h-r*1.8,r,40]],24);
+      dome(0,0,h-r*1.8,r,r*1.4,0,k);
+      spire(0,0,h-r*.48,r*.19,h,k);
+      if(name==="budapest"||name==="helsinki"||name==="victoria")
+        for(const x of [-1,1])for(const y of [-1,1])spire(1.6*r*x,1.6*r*y,z-3,5,z+22,k);
+    }
+    const halls={milwaukee:108,philadelphia:167,miami:78,sandiego:61,glasgow:70,cardiff:59,amsterdam:53,
+      brussels:96,vienna:136,warsaw:237,copenhagen:106,stockholm:106,quebec:79};
+    if(halls[name]){
+      const h=halls[name],w=h>150?26:13;
+      const x=name==="stockholm"?45:0,y=name==="philadelphia"?48:0;
+      box(x,y,1.4*w,1.4*w,0,h*.52,32);
+      box(x,y,w,w,h*.5,h*.73,40);
+      if(!["vienna","brussels","quebec","amsterdam"].includes(name) && x===0 && y===0)
+        clock(w/2,h*.63,w*.28);
+      spire(x,y,h*.73,w*.73,h,42,4);
+      if(name==="warsaw")box(0,0,58,58,20,95,40);
+    }
+    if(name==="edinburgh"||name==="barcelona"||name==="milan"){
+      const h=name==="edinburgh"?61:name==="barcelona"?172:108;
+      const k=name==="edinburgh"?43:40;
+      spire(0,0,0,h*.13,h,k);
+      const count=name==="edinburgh"?4:12;
+      for(let j=0;j<count;j++){
+        const a=j*2*Math.PI/count;
+        spire(Math.cos(a)*h*.21,Math.sin(a)*h*.14,0,h*.043,h*(.6+.14*(j%2)),k);
+      }
+    }
+    if(name==="munich"||name==="cologne"||name==="zurich"){
+      const h=name==="cologne"?157:name==="munich"?99:62;
+      for(const i of [-1,1]){
+        const x=name==="zurich"?-9:-42,y=i*(name==="zurich"?9:16);
+        box(x,y,16,16,0,h*.62,40);
+        if(name==="cologne")spire(x,y,h*.62,12,h,32,8);
+        else {box(x,y,13,13,h*.62,h-10,40);dome(x,y,h-10,7,10,0,42);}
+      }
+    }
+    if(name==="liverpool"||name==="oslo"){
+      for(const i of [-1,1]){
+        if(name==="oslo")box(i*32,0,25,30,0,65+i,46);
+        else {box(0,i*26,14,14,40,83,40);dome(0,i*26,83,7,10,0,42);spire(0,i*26,93,2,98,42);}
+      }
+    }
+    if(name==="lisbon"||name==="portland"){
+      const h=name==="lisbon"?30:16;
+      box(0,0,14,15,0,h,40);
+      for(const x of [-7,7])for(const y of [-7,7])spire(x,y,h-1,2,h+5,32);
+    }
+    if(name==="hamburg"){
+      for(let i=0;i<50;i++)box(i*1.9-46,0,2,58,36,90+17*Math.cos(i*.24),42);
+    }
+  }
+  return new Float32Array(out);
+}
+
 export function stream(device, area, scene, ground, redraw, status, areas = [area]) {
-  const frontRange = areas.filter(a => ["boulder","denver"].includes(a.name));
-  const inColorado = frontRange.includes(area);
+  const group = [["boulder","denver"],["la","santamonica"],["wellington","lowerhutt"]].find(g=>g.includes(area.name));
+  const districtGroup = areas.filter(a => group?.includes(a.name));
+  const inColorado = group?.includes("boulder");
   const loaded = new Map(),
     pending = new Map(),
     retries = new Map();
@@ -625,7 +1036,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   } : undefined;
   function upload(tile, data) {
     tile.tower = tower;
-    const { vertices, ranges } = tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
+    const { vertices, ranges } = tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
@@ -651,7 +1062,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
     try {
       const response = await fetch(
         "./buildings-v1/" + area.name + "/" + key + ".bin" +
-          (area.name === "boulder" && (key === "skyline" || key === "-2_-4") ? "?v=2" : ""),
+          (area.revision ? "?v="+area.revision : area.name === "boulder" && (key === "skyline" || key === "-2_-4") ? "?v=2" : ""),
         {
           signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(12000)]),
         },
@@ -694,13 +1105,15 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   }
   return {
     loaded,
-    follow(east, north, height, enabled, detail) {
-      if (inColorado) {
-        const next = district(frontRange, {
+    follow(east, north, height, enabled, detail, wind=[0,0]) {
+      if (districtGroup.length > 1) {
+        const next = district(districtGroup, {
           lat: scene.lat + north/111160,
           lon: scene.lon + east/(111320*Math.cos(scene.lat*rad)),
         });
-        if (next && next !== area) {
+        if (next && next !== area && Math.hypot(
+            (scene.lat + north/111160 - area.lat)*111160,
+            (scene.lon-area.lon)*111320*Math.cos(scene.lat*rad)+east) > area.radius*1000) {
           for (const ctl of pending.values()) ctl.abort();
           for (const entry of loaded.values()) entry.buffer.destroy();
           loaded.clear();
@@ -711,6 +1124,12 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
       }
       const active = enabled && height <= 1800;
       const skyline = enabled && area.skyline && height <= 10000;
+      const wand = skyline && area.name === "newplymouth";
+      if (wand) {
+        const prev=loaded.get("wand")?.data;
+        if(!prev || Math.hypot(wind[0]-prev[0],wind[1]-prev[1])>.03)
+          upload({key:"wand"},wind);
+      }
       if (
         last &&
         last.active === active && last.skyline === skyline &&
@@ -728,8 +1147,8 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
           scale: cos / Math.cos(area.lat * rad),
         });
       }
-      if (skyline && ["sf","la"].includes(area.name)) {
-        const tile = {key:"california"};
+      if (skyline && (area.anchor?.length || modelAreas.includes(area.name) || ["sf","la"].includes(area.name))) {
+        const tile = {key:["sf","la"].includes(area.name) ? "california" : "east"};
         if (!loaded.has(tile.key)) upload(tile);
         tiles.push(tile);
       }
@@ -743,6 +1162,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
         if(!loaded.has(tile.key)) upload(tile);
         tiles.push(tile);
       }
+      if (wand) tiles.push({key:"wand"});
       const wanted = new Set(tiles.map((t) => t.key));
       for (const [key, ctl] of pending) if (!wanted.has(key)) ctl.abort();
       if (last?.detail !== detail) terrainVersion++;
@@ -768,4 +1188,30 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
       pump();
     },
   };
+}
+
+// Illustrative cantilever bending. Integrate the tilt along a fixed 45 m
+// tube so it cannot stretch. Inputs are surface wind towards east and north.
+export function windWand(scene,ground,u,v) {
+  const out=[], beam=girder(out);
+  let x=(174.0719117-scene.lon)*111320*Math.cos(scene.lat*rad);
+  let y=(-39.0560179-scene.lat)*111160,z=ground(x,y);
+  const speed=Math.hypot(u,v);
+  const bend=.74*(1-Math.exp(-(speed*speed)/175));
+  for(let i=0;i<24;i++) {
+    const a=bend*(1-(1-(i+.5)/24)**2), prev=[x,y,z];
+    const d=45/24*Math.sin(a)/(speed||1);
+    x+=u*d;y+=v*d;z+=45/24*Math.cos(a);
+    beam(prev,[x,y,z],.24,.24,47);
+  }
+  // Red globe at the free end.
+  function point(i,j) {
+    const a=i*Math.PI/6, b=j*Math.PI/6, r=.625*Math.cos(a);
+    return [x+r*Math.cos(b),y+r*Math.sin(b),z+.625+.625*Math.sin(a),45];
+  }
+  for(let i=-3;i<3;i++) for(let j=0;j<12;j++) {
+    if(i>-3) out.push(...point(i,j),...point(i,j+1),...point(i+1,j));
+    if(i<2) out.push(...point(i+1,j),...point(i,j+1),...point(i+1,j+1));
+  }
+  return new Float32Array(out);
 }
