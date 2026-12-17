@@ -2239,7 +2239,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   }
   let jet, sprayTimer, sprayTime=0, lastSpray=0;
   if (hosted && !city && drone &&
-      ((scene.lat > 29.71 && scene.lat < 30.33 && scene.lon > 30.84 && scene.lon < 31.55) ||
+      ((scene.lat > 39.35 && scene.lat < 40.34 && scene.lon > -105.72 && scene.lon < -104.5) ||
+       (scene.lat > 29.71 && scene.lat < 30.33 && scene.lon > 30.84 && scene.lon < 31.55) ||
        (scene.lat > .98 && scene.lat < 1.69 && scene.lon > 103.48 && scene.lon < 104.20) ||
        (scene.lat > 51.18 && scene.lat < 51.84 && scene.lon > -.62 && scene.lon < .41) ||
        (scene.lat > 41.59 && scene.lat < 42.20 && scene.lon > 12.08 && scene.lon < 12.90) ||
@@ -2253,7 +2254,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }),
       ]);
       if (!response.ok) throw Error("Building index unavailable");
-      const area = district(await response.json(), scene);
+      const areas = await response.json();
+      const area = district(areas, scene);
       if (!area) return;
       const { renderer } = await import("./paris.js");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
@@ -2277,7 +2279,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         text.data = " 3D buildings · heights estimated where missing" +
           (!toggle.checked ? "" : failed ? " · Partial coverage" : pending ? " · Loading…" :
            !count ? (altitude > (area.skyline ? 10000 : 1800) ? " · Above trial height" : " · Outside coverage") : "");
-      });
+      }, areas);
       city = await renderer(dev, buf, scene.eye / 1000, streamData.loaded, true, shadowCode, compare);
       blocks = streamData;
       if (area.name === "geneva") {

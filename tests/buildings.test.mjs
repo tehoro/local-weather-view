@@ -150,3 +150,23 @@ test("Giza uses surrounding ground and the Sphinx faces east",()=>{
   assert.equal(summit,165.5);
   assert.ok(face>17&&face<20);
 });
+
+test("Colorado landmarks use the closest survey regardless of index order", async () => {
+  const { colorado } = await import("../pages/buildings.js");
+  const boulder = {name:"boulder", lat:40.015, lon:-105.2705, radius:8};
+  const denver = {name:"denver", lat:39.744, lon:-104.994, radius:12};
+  for (const [city,other,lat,lon] of [
+    [boulder,denver,39.978,-105.275], [denver,boulder,39.7424,-104.99665]
+  ]) {
+    const scene = {lat,lon};
+    assert.equal(district([other,city],scene),city);
+    const vertices = colorado(city.name,scene,()=>1600);
+    assert.equal(vertices.length%12,0);
+    assert.ok(vertices.length>1000 && vertices.every(Number.isFinite));
+    const zs = vertices.filter((_,i)=>i%4===2);
+    assert.ok(Math.min(...zs)<1600 && Math.max(...zs)>1620);
+    const moved = colorado(city.name,{lat:lat+.001,lon},()=>1603);
+    assert.ok(Math.abs(moved[1]-vertices[1]+111.16)<.001);
+    assert.equal(moved[2]-vertices[2],3);
+  }
+});

@@ -33,6 +33,10 @@ if (hosted)
     ["Giza pyramids", 29.9747, 31.1445, 281],
     ["Great Sphinx", 29.97572, 31.13824, 230],
     ["Cairo", 30.0444, 31.2357, 281],
+    ["Boulder · NCAR Mesa Lab", 39.97753, -105.27275, 291],
+    ["Boulder · Looking out from NCAR", 39.97843, -105.27438, 24],
+    ["Denver · Colorado Convention Center", 39.74300, -104.99412, 300],
+    ["Denver · West from the convention terrace", 39.74316, -104.99764, 274],
   );
 const map = L.map("map", {
   worldCopyJump: hosted,
@@ -504,7 +508,8 @@ function searchPlaces(submit = false) {
     return;
   }
   const prefix = fold(q);
-  const presets = sites.filter((row) => fold(row[0]).startsWith(prefix));
+  const presets = sites.filter((row) => fold(row[0]).startsWith(prefix) ||
+    (row[0].includes(" · ") && fold(row[0].split(" · ")[1]).startsWith(prefix)));
   const summitFirst = hosted && prefix === "aoraki";
   if (!summitFirst) for (const row of presets) offer(row);
   const key = peakKey(q);

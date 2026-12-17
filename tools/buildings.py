@@ -29,7 +29,15 @@ cities = [
     ("cairo", 30.02, 31.195, 9),
     ("rome", 41.895, 12.49, 8),
     ("singapore", 1.335, 103.84, 15),
+    ("boulder", 40.015, -105.2705, 8),
+    ("denver", 39.744, -104.994, 12),
 ]
+# Interior points of the three Overture footprints replaced by detailed
+# landmark geometry. Test the actual polygons to preserve nearby buildings.
+landmark_points = {
+    "boulder": [(-105.274359, 39.978277), (-105.274866, 39.977890)],  # NCAR Mesa Lab
+    "denver": [(-104.996559, 39.742484)],  # Colorado Convention Center
+}
 cache = Path(".cache/cities")
 cache.mkdir(parents=True, exist_ok=True)
 out = cache / "buildings-v1"
@@ -148,6 +156,10 @@ def build(name, lat, lon, radius):
                            for x,y in excluded)
             rows = [row for row in rows if not monument(row["bbox"])]
         shapes = shapely.from_wkb([r["geometry"] for r in rows])
+        for x, y in landmark_points.get(name, ()):
+            keep = ~shapely.contains_xy(shapes, x, y)
+            rows = [row for row, retain in zip(rows, keep) if retain]
+            shapes = shapes[keep]
         shapes = shapely.transform(shapes, lambda a: (a - [lon, lat]) * scale)
         for row, shape in zip(rows, shapely.simplify(shapes, 0.45)):
             for poly in shapely.get_parts(shape):

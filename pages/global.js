@@ -84,7 +84,12 @@ export function picker(pin,build,target) {
     buttons.children[1].disabled=dawn===null;
     label.textContent=dawn===null?"Local time · No sunrise in these 36 hours":"Time at viewpoint";
     const requested = Math.round((target-start)/60000);
-    select(requested>=0 && requested<=duration ? requested : dawn ?? midday(start,timeZone));
+    const landmark = (+p.lat===39.97753 && +p.lon===-105.27275) ||
+      (+p.lat===39.743 && +p.lon===-104.99412) ||
+      (+p.lat===39.97843 && +p.lon===-105.27438) ||
+      (+p.lat===39.74316 && +p.lon===-104.99764);
+    select(requested>=0 && requested<=duration ? requested :
+      landmark ? midday(start,timeZone) : dawn ?? midday(start,timeZone));
   }
   refresh();
   steps.onchange=()=>select(+steps.value);
@@ -102,6 +107,12 @@ export function picker(pin,build,target) {
     if(+p.lat===-36.8413 && +p.lon===174.7654){ q.set("pitch","-2"); }
     if(+p.lat===29.9747 && +p.lon===31.1445){ q.set("pitch","-6"); q.set("fov","75"); }
     if(+p.lat===29.97572 && +p.lon===31.13824){ q.set("pitch","-16"); q.set("fov","75"); }
+    if(+p.lat===39.97753 && +p.lon===-105.27275) { q.set("height",55); q.set("pitch","-1"); }
+    if(+p.lat===39.743 && +p.lon===-104.99412) {
+      q.set("height",12);
+      q.set("pitch",1);
+      q.set("fov",78);
+    }
     if(build)q.set("v",build);
     location.href="view.html?"+q;
   };

@@ -77,6 +77,7 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
    reflection=day*sky*select(.14,.57,glazing)+glint*vec3f(.85,.77,.63);
   }
   if(k==43.){color=vec3f(.073,.085,.098);}
+  if(k==46.){color=vec3f(.72,.39,.27);}
   if(k==44.){color=vec3f(.92);}
   if(k==45.){color=vec3f(.88,.01,.008);reflection=vec3f(.7,.005,.002);}
  }else if(k>=30.){
