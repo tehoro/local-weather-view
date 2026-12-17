@@ -11,8 +11,10 @@ function send(event) {
     keepalive: true, body: JSON.stringify(event),
   }).catch(() => {});
 }
-export function countPhoton() {
-  if (allowed()) send(["photon"]);
+export function countPhoton(outcome) {
+  if (!allowed()) return;
+  const known = ["ok", "cancelled", "throttled", "failed"].includes(outcome);
+  send([known ? "photon." + outcome : "photon"]);
 }
 export function countVisit(scene) {
   if (!allowed()) return;

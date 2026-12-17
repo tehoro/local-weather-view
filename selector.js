@@ -455,18 +455,30 @@ async function addressSearch(q, signal) {
   url.searchParams.set("q", lookup);
   url.searchParams.set("limit", "6");
   signal.throwIfAborted();
-  const request = fetch(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-    cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer"});
-  // Count dispatched requests, including ones superseded while in flight.
-  import("./usage.js?v=4c7b2a84295a").then(m => m.countPhoton()).catch(() => {});
-  const response = await request;
-  if (response.status === 429 || response.status === 503) {
-    const wait = response.headers.get("Retry-After");
-    const until = /^\d+$/.test(wait) ? Date.now() + Number(wait) * 1000 : Date.parse(wait);
-    retryPhoton = Math.max(Date.now() + 60000, until || 0);
+  const combined = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
+  let outcome = "failed", rows;
+  try {
+    const response = await fetch(url, {signal: combined, cache: "no-store",
+      credentials: "omit", referrerPolicy: "no-referrer"});
+    if (response.status === 429 || response.status === 503) {
+      if (response.status === 429) outcome = "throttled";
+      const wait = response.headers.get("Retry-After");
+      const until = /^\d+$/.test(wait) ? Date.now() + Number(wait) * 1000 : Date.parse(wait);
+      retryPhoton = Math.max(Date.now() + 60000, until || 0);
+    }
+    if (!response.ok) throw Error("Address service unavailable");
+    const data = await response.json();
+    if (!Array.isArray(data?.features)) throw Error("Invalid address response");
+    rows = addressRows(data.features, q);
+    outcome = "ok";
+  } catch (error) {
+    if (combined.aborted && combined.reason?.name === "AbortError" && outcome === "failed")
+      outcome = "cancelled";
+    throw error;
+  } finally {
+    // Exactly one anonymous event for a dispatched lookup. Never send the URL.
+    import("./usage.js?v=98a6c812f2c3").then(m => m.countPhoton(outcome)).catch(() => {});
   }
-  if (!response.ok) throw Error("Address service unavailable");
-  const rows = addressRows((await response.json()).features || [], q);
   if (addressCache.size >= 40) addressCache.delete(addressCache.keys().next().value);
   addressCache.set(key, rows);
   return rows;
@@ -619,7 +631,7 @@ function hours() {
   }
 }
 if (hosted) {
-  import("./explore.js?v=4c7b2a84295a")
+  import("./explore.js?v=98a6c812f2c3")
     .then(({ init }) => {
       explorer = init({
         map,
