@@ -4,12 +4,14 @@ export const attribution =
 const rad = Math.PI / 180;
 export function district(areas, scene) {
   // Include launches outside the survey that can fly into it.
-  return areas.find(
+  const distance = a => Math.hypot((a.lat-scene.lat)*111.16,
+    (a.lon-scene.lon)*111.32*Math.cos(scene.lat*rad));
+  return areas.filter(
     (a) =>
       Math.abs(a.lat - scene.lat) * 111.16 < a.radius + 24 &&
       Math.abs(a.lon - scene.lon) * 111.32 * Math.cos(scene.lat * rad) <
         a.radius + 24,
-  );
+  ).sort((a,b) => distance(a)-distance(b))[0];
 }
 export function nearby(area, scene, east, north, height) {
   if (height > 1800) return [];
@@ -396,7 +398,91 @@ export function giza(scene,ground) {
   return new Float32Array(out);
 }
 
-export function stream(device, area, scene, ground, redraw, status) {
+// Illustrative massing in local metres aligned with the survey footprints.
+// Each complex has one level datum, with foundations sunk into the slope.
+export function colorado(name, scene, ground) {
+  const mesa = name === "boulder";
+  const east = ((mesa ? -105.275 : -104.99665) - scene.lon) * 111320 * Math.cos(scene.lat * rad);
+  const north = ((mesa ? 39.978 : 39.7424) - scene.lat) * 111160;
+  const base = ground(east, north);
+  const angle = (mesa ? 37 : 45) * rad, c = Math.cos(angle), s = Math.sin(angle);
+  const out = [];
+  function quad(a,b,d,e,k) {
+    for (const [x,y,z] of [a,b,d,a,d,e])
+      out.push(east+c*x-s*y,north+s*x+c*y,base+z,k);
+  }
+  function box(x,y,u,v,z,h,k) {
+    const bottom = [[x,y,z],[u,y,z],[u,v,z],[x,v,z]];
+    const top = bottom.map(([a,b])=>[a,b,h]);
+    quad(...top,k);
+    for (let i=0;i<4;i++) {
+      const j=(i+1)%4;
+      quad(bottom[i],bottom[j],top[j],top[i],k);
+    }
+  }
+  if (mesa) {
+    // Mesa Lab: buff concrete piers, narrow vertical glazing, inset
+    // mechanical penthouses and bridges around the open courts.
+    function wing(x,y,u,v,h) {
+      box(x,y,u,v,-24,h,46);
+      box(x+1,y+1,u-1,v-1,h,h+.25,40);
+      for (let i=x+2;i<u-2;i+=3.3)
+        for (const j of [y-.08,v+.08])
+          quad([i,j,3],[i+1.2,j,3],[i+1.2,j,h-1.4],[i,j,h-1.4],43);
+      for (let j=y+2;j<v-2;j+=3.3)
+        for (const i of [x-.08,u+.08])
+          quad([i,j,3],[i,j+1.2,3],[i,j+1.2,h-1.4],[i,j,h-1.4],43);
+      if (h>14) {
+        box(x+3,y+3,u-3,v-3,h,h+2.5,46);
+        box(x-1,y-1,x+3,y+4,-12,h+1,46);
+        box(u-3,v-4,u+1,v+1,-12,h+1,46);
+      }
+    }
+    wing(-40,-33,-12,0,19);
+    wing(-32,-41,3,-30,10);
+    wing(-31,0,-13,23,12);
+    wing(-38,21,-12,41,23);
+    wing(-13,28,4,43,16);
+    wing(-12,-9,25,3,9);
+    wing(15,-46,30,-8,13);
+    wing(21,-51,34,-34,20);
+    wing(35,-31,75,1,8);
+    box(24,-18,37,-8,4,8,46);
+    box(23,-6,42,1,3,7,46);
+    box(75,-5,86,1,-14,5,46);
+  } else {
+    // Denver: exhibition halls, projecting entrance canopy, glazed
+    // concourse, curved Bellco auditorium and upper ballroom terrace.
+    box(-141,-86,145,147,-10,23,40);
+    box(-117,-143,142,-86,-10,17,41);
+    box(-141,-144,165,-111,15,19,41);
+    box(-148,-83,-136,106,-10,21,42);
+    const arc = t=>[-142-72*Math.sin(t),-35+66*Math.cos(t)];
+    for(let i=0;i<24;i++) {
+      const a=arc(i*Math.PI/24), b=arc((i+1)*Math.PI/24);
+      quad([...a,-10],[...b,-10],[...b,19],[...a,19],41);
+      quad([-142,-35,19],[...a,19],[...b,19],[-142,-35,19],32);
+    }
+    box(145,-89,162,144,-10,24,42);
+    for(let y=-88;y<144;y+=5) box(162,y,162.4,y+.25,0,24,41);
+    for(let z=4;z<24;z+=4) box(162,-89,162.5,144,z,z+.25,41);
+    for(let y=-66;y<135;y+=14) box(168,y,169,y+1,-8,24,44);
+    quad([143,-90,24],[189,-73,24],[170,144,24],[143,144,24],44);
+    quad([189,-73,23],[170,144,23],[170,144,24],[189,-73,24],41);
+    box(-139,-85,143,145,23,24,32);
+    for(let x=-124;x<135;x+=22) box(x,16,x+9,23,24,26,41);
+    box(-113,65,116,140,24,25,40);
+    box(-113,65,116,108,25,35,42);
+    box(-116,63,119,111,35,36,41);
+    for(let x=-112;x<116;x+=8) box(x,108,x+.7,110,25,35,44);
+    box(-113,139,116,140,25,26,41);
+  }
+  return new Float32Array(out);
+}
+
+export function stream(device, area, scene, ground, redraw, status, areas = [area]) {
+  const frontRange = areas.filter(a => ["boulder","denver"].includes(a.name));
+  const inColorado = frontRange.includes(area);
   const loaded = new Map(),
     pending = new Map(),
     retries = new Map();
@@ -410,7 +496,7 @@ export function stream(device, area, scene, ground, redraw, status) {
   } : undefined;
   function upload(tile, data) {
     tile.tower = tower;
-    const { vertices, ranges } = tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
+    const { vertices, ranges } = tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
@@ -456,7 +542,7 @@ export function stream(device, area, scene, ground, redraw, status) {
     } finally {
       pending.delete(key);
       if (ctl.signal.aborted && last?.tiles.some((t) => t.key === key))
-        queue.push(tile);
+        queue.push(last.tiles.find(t => t.key === key));
       pump();
     }
   }
@@ -479,6 +565,20 @@ export function stream(device, area, scene, ground, redraw, status) {
   return {
     loaded,
     follow(east, north, height, enabled, detail) {
+      if (inColorado) {
+        const next = district(frontRange, {
+          lat: scene.lat + north/111160,
+          lon: scene.lon + east/(111320*Math.cos(scene.lat*rad)),
+        });
+        if (next && next !== area) {
+          for (const ctl of pending.values()) ctl.abort();
+          for (const entry of loaded.values()) entry.buffer.destroy();
+          loaded.clear();
+          retries.clear();
+          area = next;
+          last = null;
+        }
+      }
       const active = enabled && height <= 1800;
       const skyline = enabled && area.skyline && height <= 10000;
       if (
@@ -503,8 +603,8 @@ export function stream(device, area, scene, ground, redraw, status) {
         if (!loaded.has(bridge.key)) upload(bridge);
         tiles.push(bridge);
       }
-      if (skyline && area.name === "cairo") {
-        const tile={key:"giza"};
+      if (skyline && (inColorado || area.name === "cairo")) {
+        const tile={key:inColorado ? "colorado" : "giza"};
         if(!loaded.has(tile.key)) upload(tile);
         tiles.push(tile);
       }

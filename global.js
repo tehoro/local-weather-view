@@ -1,10 +1,10 @@
-import { solar } from "./weather.js?v=98a6c812f2c3";
-import { replayCover } from "./study.js?v=98a6c812f2c3";
-import { localClock } from "./time.mjs?v=98a6c812f2c3";
+import { solar } from "./weather.js?v=7698448d1afa";
+import { replayCover } from "./study.js?v=7698448d1afa";
+import { localClock } from "./time.mjs?v=7698448d1afa";
 export { localClock };
-import {destination} from "./terrain.js?v=98a6c812f2c3";
+import {destination} from "./terrain.js?v=7698448d1afa";
 // Local civil time at the launch point. No geolocation or time service required.
-import tzlookup from "./zones.js?v=98a6c812f2c3";
+import tzlookup from "./zones.js?v=7698448d1afa";
 export const duration = 36*60;
 export function zone(lat,lon) {
   try {
@@ -84,7 +84,12 @@ export function picker(pin,build,target) {
     buttons.children[1].disabled=dawn===null;
     label.textContent=dawn===null?"Local time · No sunrise in these 36 hours":"Time at viewpoint";
     const requested = Math.round((target-start)/60000);
-    select(requested>=0 && requested<=duration ? requested : dawn ?? midday(start,timeZone));
+    const landmark = (+p.lat===39.97753 && +p.lon===-105.27275) ||
+      (+p.lat===39.743 && +p.lon===-104.99412) ||
+      (+p.lat===39.97843 && +p.lon===-105.27438) ||
+      (+p.lat===39.74316 && +p.lon===-104.99764);
+    select(requested>=0 && requested<=duration ? requested :
+      landmark ? midday(start,timeZone) : dawn ?? midday(start,timeZone));
   }
   refresh();
   steps.onchange=()=>select(+steps.value);
@@ -102,6 +107,12 @@ export function picker(pin,build,target) {
     if(+p.lat===-36.8413 && +p.lon===174.7654){ q.set("pitch","-2"); }
     if(+p.lat===29.9747 && +p.lon===31.1445){ q.set("pitch","-6"); q.set("fov","75"); }
     if(+p.lat===29.97572 && +p.lon===31.13824){ q.set("pitch","-16"); q.set("fov","75"); }
+    if(+p.lat===39.97753 && +p.lon===-105.27275) { q.set("height",55); q.set("pitch","-1"); }
+    if(+p.lat===39.743 && +p.lon===-104.99412) {
+      q.set("height",12);
+      q.set("pitch",1);
+      q.set("fov",78);
+    }
     if(build)q.set("v",build);
     location.href="view.html?"+q;
   };
@@ -148,7 +159,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
   const iso=step=>new Date(start+step*3600000).toISOString();
   const light=(step,east=0,north=0)=>solar(new Date(start+step*3600000),p.lat+north/111160,
     p.lon+east/(111320*Math.cos(p.lat*Math.PI/180)),a,b);
-  const cam=q.has("webcam") ? await import("./webcam.js?v=98a6c812f2c3") : null;
+  const cam=q.has("webcam") ? await import("./webcam.js?v=7698448d1afa") : null;
   const camera=cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam=camera ? {camera,time:start+p.step*3600000+(+q.get("minute")||0)*60000} : null;
   if(camera)$("titleBlock").append(cam.cameraLink(camera,()=>webcam.time));
