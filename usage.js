@@ -1,8 +1,21 @@
 // A tab remembers only the UTC day it was counted. Never send a session ID.
-export function countVisit(scene) {
+function allowed() {
   if (location.origin !== "https://localweatherview.neilgordon.me" ||
       navigator.webdriver || navigator.globalPrivacyControl || navigator.doNotTrack === "1" ||
-      new URLSearchParams(location.search).has("study")) return;
+      new URLSearchParams(location.search).has("study")) return false;
+  return true;
+}
+function send(event) {
+  fetch("https://lwv-counts.neilgordon.workers.dev/count", {
+    method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
+    keepalive: true, body: JSON.stringify(event),
+  }).catch(() => {});
+}
+export function countPhoton() {
+  if (allowed()) send(["photon"]);
+}
+export function countVisit(scene) {
+  if (!allowed()) return;
   const day = new Date().toISOString().slice(0, 10);
   let visit = false;
   try {
@@ -15,8 +28,5 @@ export function countVisit(scene) {
   const model = scene?.km ? "wrf" + scene.km : scene?.model;
   // Reduce the selected destination to a 0.05° grid before sending.
   const event = scene ? [model, Math.round(scene.lat * 20), Math.round(scene.lon * 20)] : [];
-  fetch("https://lwv-counts.neilgordon.workers.dev/count", {
-    method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
-    keepalive: true, body: JSON.stringify([Number(visit), ...event]),
-  }).catch(() => {});
+  send([Number(visit), ...event]);
 }
