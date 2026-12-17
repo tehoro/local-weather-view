@@ -482,3 +482,12 @@ h2 {
 }
 #tour button { font-size: 24px; width: 44px; height: 44px; padding: 0; }
 #tour video { display: block; width: 100%; aspect-ratio: 16/9; background: black; }
+#showBuildings {display:block;width:100%;font-size:13px;padding:8px 10px;margin-top:3px}
+#showBuildings[aria-pressed=true]{background:#ffcf79;color:#172533}
+#map .cityPin {background:#182f42;color:#ffcf79;border-radius:50%;padding:4px;border:1px solid #ffdb9c;box-sizing:border-box;box-shadow:0 1px 4px #0006}
+#map .cityPin:hover,#map .cityPin:focus {background:#70501d;color:white}
+#map .cityPanel {display:grid;gap:5px;max-height:42vh;overflow:auto;color:#192f42;font:14px/1.35 system-ui}
+#map .cityPanel button {font:inherit;padding:7px 10px;text-align:left;background:#1b415c;color:#fff}
+#map .cityPanel button:hover {background:#28628a}
+#map .cityPanel small {color:#465865}
+#map:has(.cityPanel) .surveyControl {visibility:hidden}

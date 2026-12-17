@@ -114,6 +114,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       lat: camera?.lat ?? point.lat,
       lon: camera?.lon ?? point.lng,
       webcam: camera?.id,
+      pose,
       name: $("place").textContent,
       bearing: +$("bearing").value,
     };
@@ -138,7 +139,79 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     sheet(true);
     $("hint").textContent = "Search or choose a point";
   }
-  let surveys;
+  function buildingPins() {
+    const layer = L.layerGroup();
+    const toggle = $("showBuildings");
+    const cityNames = {nyc:"New York City",la:"Los Angeles",sf:"San Francisco",dc:"Washington, DC",boston:"Boston and Cambridge"};
+    const features = {
+      boston:[["MIT Green Building",42.360319,-71.08934,90],["200 Clarendon",42.34921,-71.075206,241],["Prudential Tower",42.34717,-71.08251,285]],
+      dc:[["Capitol",38.88981,-77.00905,88],["White House",38.89768,-77.03655,22],["Washington Monument",38.889475,-77.035243,169],["Lincoln Memorial",38.889272,-77.05017,25],["Jefferson Memorial",38.881405,-77.03655,32]],
+      santamonica:[["Santa Monica Pier",34.008227,-118.497834,75,55]],
+      london:[["London Eye",51.503342,-.119677,135,100],["Houses of Parliament",51.49932,-.12458,97,280],["The Shard",51.50441,-.08644,310],["The Gherkin",51.51448,-.08033,180]],
+      wellington:[["Beehive and Parliament",-41.2782,174.7765,52,270],["Former MetService",-41.28387,174.76848,18],["Mount Victoria",-41.296,174.79663,38],["Mount Kaukau",-41.23353,174.77941,104]],
+      newplymouth:[["Wind Wand",-39.056018,174.071912,45],["Power station chimney",-39.05735,174.027466,198]],
+      toronto:[["CN Tower",43.64259,-79.387087,553]],
+      halifax:[["Old Town Clock",44.647456,-63.577622,22,300]],
+      ottawa:[["Peace Tower",45.424794,-75.699635,92]],
+      paris:[["Eiffel Tower",48.8583,2.2945,324]],
+      la:[["Hollywood sign",34.1341,-118.32155,25]],
+      sf:[["Transamerica Pyramid",37.795,-122.403,260],["Golden Gate Bridge",37.8199,-122.4783,227],["Bay Bridge",37.798,-122.377,160]],
+      boulder:[["NCAR Mesa Lab",39.978,-105.275,32,291]],
+      denver:[["Colorado Convention Center",39.7424,-104.99665,26]],
+      auckland:[["Sky Tower",-36.848466,174.762184,328],["Harbour Bridge",-36.8308,174.745,85]],
+      geneva:[["Jet d’Eau",46.20739,6.15590,140]],
+      cairo:[["Giza pyramids",29.97917,31.13421,146]],
+      christchurch:[["Cathedral Square",-43.53093,172.63706,36]],
+      dunedin:[["Railway station",-45.8746,170.50786,37]],
+    };
+    const tall = {berlin:368,chicago:527,frankfurt:300,lasvegas:350,houston:305,edmonton:251,seattle:184,detroit:222,stlouis:192,prague:216,rotterdam:185,minneapolis:241,warsaw:237,sanantonio:229,calgary:191,vancouver:168,dallas:170};
+    let explicit, extent;
+    function refresh(){
+      const on=explicit ?? map.getZoom()>=6;
+      toggle.setAttribute("aria-pressed",String(on));
+      if(on) layer.addTo(map);
+      else {layer.remove();extent?.remove();}
+    }
+    toggle.onclick=()=>{explicit=!map.hasLayer(layer);refresh();};
+    map.on("zoomend", refresh);
+    refresh();
+    const icon = L.divIcon({className:"cityPin",iconSize:[24,24],html:
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 20V9h5v11zm7 0V4h2V1h2v3h2v16zm8 0V12h5v8z"/></svg>'});
+    fetch("./buildings-v1/index.json",{cache:"no-cache"}).then(r=>r.json()).then(list=>{
+      for(const area of [...list,{name:"paris",lat:48.8583,lon:2.2945}]){
+        const {name,lat,lon,radius,anchor}=area;
+        const title=cityNames[name]||area.label||name[0].toUpperCase()+name.slice(1);
+        const marker=L.marker([lat,lon],{icon,title:"3D buildings · "+title,alt:title,riseOnHover:true});
+        const panel=L.DomUtil.create("div","cityPanel");
+        L.DomUtil.create("strong","",panel).textContent=title;
+        L.DomUtil.create("small","",panel).textContent=radius ? "3D buildings · roughly "+(2*radius)+" km across" : "3D buildings near the Eiffel Tower";
+        const views=features[name] || (anchor?.length ? [[area.landmark,...anchor,tall[name]||105]] : []);
+        for (const [label,y,x,h,bearing=0] of views) {
+          button(panel,label+" ↗",()=>{
+            const d=Math.max(160,h*2.1),a=bearing*Math.PI/180;
+            map.closePopup();
+            choose(title+" · "+label,y-d*Math.cos(a)/111160,x-d*Math.sin(a)/(111320*Math.cos(y*Math.PI/180)),bearing,true,
+              {pose:{height:Math.round(h*.52),pitch:0,fov:62}});
+          });
+        }
+        button(panel,"Choose city centre",()=>{map.closePopup();choose(title,lat,lon,0);});
+        marker.bindPopup(panel,{maxWidth:240,autoPanPadding:[25,45]}).addTo(layer);
+        marker.on("click",()=>{
+          if(small.matches)sheet(false);
+          if(radius){
+            const dy=radius/111.16,dx=radius/(111.32*Math.cos(lat*Math.PI/180));
+            const bounds=[[lat-dy,lon-dx],[lat+dy,lon+dx]];
+            extent?.remove();
+            extent=L.rectangle(bounds,{color:"#bd7410",fillOpacity:.08,weight:2,interactive:false}).addTo(map);
+            if(map.getZoom()<10)map.fitBounds(bounds,{animate:false,padding:[34,45]});
+          }
+          marker.openPopup();
+        });
+        marker.on("popupclose",()=>extent?.remove());
+      }
+    }).catch(()=>{toggle.disabled=true;toggle.textContent="Building map unavailable";});
+  }
+  let surveys, pose;
   function start(earlyChoice) {
     const aerial = L.control({position:"topright"});
     aerial.onAdd = () => {
@@ -146,6 +219,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.disableScrollPropagation(box);
       box.innerHTML = `<button id="showSurveys" aria-pressed="false" aria-controls="surveyKey">Aerial coverage</button>
+        <button id="showBuildings" aria-pressed="false">3D buildings</button>
         <div id="surveyKey" hidden><span>National &amp; regional</span><span>OpenAerialMap</span>
         <small role="status"></small></div>`;
       const toggle = box.querySelector("button"), key = box.querySelector("#surveyKey");
@@ -170,6 +244,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       return box;
     };
     aerial.addTo(map);
+    buildingPins();
     new ResizeObserver(() =>
       map.invalidateSize({ pan: true, animate: false }),
     ).observe($("map"));
@@ -332,6 +407,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
   }
   function select(pin, options) {
     surveys?.dismiss();
+    pose = options.pose ?? options.saved?.pose;
     camera = options.camera;
     point = pin;
     $("selection").hidden = false;

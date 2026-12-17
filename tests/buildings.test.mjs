@@ -88,9 +88,9 @@ test(name+" retains the skyline above the near building ceiling", async (t) => {
   const dev = { createBuffer: () => ({ destroy() {} }), queue: { writeBuffer() {} } };
   const layer = stream(dev, {...area, name, skyline: true}, area, () => 0, () => {}, () => {});
   layer.follow(0, 0, 400, true);
-  await t.waitFor(() => assert.equal(layer.loaded.size, name==="auckland" ? 4 : 3));
+  await t.waitFor(() => assert.equal(layer.loaded.size, ["auckland","london","wellington"].includes(name) ? 4 : 3));
   layer.follow(0, 0, 2500, true);
-  assert.deepEqual([...layer.loaded.keys()].sort(), name==="auckland" ? ["bridge","skyline"] : ["skyline"]);
+  assert.deepEqual([...layer.loaded.keys()].sort(), name==="auckland" ? ["bridge","skyline"] : ["london","wellington"].includes(name) ? ["east","skyline"] : ["skyline"]);
   layer.follow(0, 0, 2500, false);
   assert.equal(layer.loaded.size, 0);
 });
@@ -184,4 +184,25 @@ test("California landmarks keep the sign on terrain and span both sides of the b
   assert.equal(Math.max(...vertices(bay,44).filter(z=>z<300)),270);
   assert.ok(Math.max(...vertices(bay,47)) >= 227);
   assert.ok(Math.max(...vertices(bay,31)) >= 160);
+});
+
+test("Wind Wand bends downwind and stays upright in calm conditions", async()=>{
+  const {windWand}=await import("../pages/buildings.js");
+  const origin={lat:-39.0560179,lon:174.0719117};
+  for(const [u,v] of [[0,0],[15,0],[-12,0],[0,18],[0,-20]]){
+    const mesh=windWand(origin,()=>10,u,v);
+    assert.ok(mesh.every(Number.isFinite));
+    const tip=mesh.filter((_,j)=>mesh[j-j%4+3]===45);
+    const mean=k=>tip.filter((_,j)=>j%4===k).reduce((a,b)=>a+b)/(tip.length/4);
+    assert.ok(Math.abs(mean(0))<24 && Math.abs(mean(1))<24);
+    if(u||v) assert.ok(u*mean(0)+v*mean(1)>0 && mean(2)<55.625);
+    else assert.ok(Math.abs(mean(2)-55.625)<.01);
+  }
+});
+test("custom landmark meshes use complete, finite triangles",async()=>{
+  const {easternLandmarks}=await import("../pages/buildings.js");
+  for(const name of ["london","wellington","boston","toronto","ottawa","halifax","dc","newplymouth","santamonica","seattle","berlin","stlouis"]){
+    const verts=easternLandmarks(name,{lat:40,lon:-85},()=>5,[40,-85]);
+    assert.ok(verts.length>0 && verts.length%12===0 && verts.every(Number.isFinite),name);
+  }
 });

@@ -84,7 +84,7 @@ export function picker(pin,build,target) {
     buttons.children[1].disabled=dawn===null;
     label.textContent=dawn===null?"Local time · No sunrise in these 36 hours":"Time at viewpoint";
     const requested = Math.round((target-start)/60000);
-    const landmark = !!californiaView(p) || (+p.lat===39.97753 && +p.lon===-105.27275) ||
+    const landmark = !!p.pose || !!californiaView(p) || (+p.lat===39.97753 && +p.lon===-105.27275) ||
       (+p.lat===39.743 && +p.lon===-104.99412) ||
       (+p.lat===39.97843 && +p.lon===-105.27438) ||
       (+p.lat===39.74316 && +p.lon===-104.99764);
@@ -265,6 +265,7 @@ function californiaView(p) {
 }
 
 export function applyLandmarkView(q,p) {
+    for (const k of ["height","pitch","fov"]) if (Number.isFinite(p.pose?.[k])) q.set(k,p.pose[k]);
     const ca = californiaView(p);
     if(ca) for(const [k,v] of Object.entries(ca)) q.set(k,v);
     if(+p.lat===39.97753 && +p.lon===-105.27275) { q.set("height",55); q.set("pitch","-1"); }

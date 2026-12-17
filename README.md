@@ -111,3 +111,11 @@ The [MIT licence](LICENSE) covers Neil Gordon’s software. The credit request a
 * Source: [MeteoSwiss](https://opendatadocs.meteoswiss.ch/general/terms-of-use) — ICON-CH1-EPS under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), processed and rendered by Local Weather View
 * [©swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices) — SWISSIMAGE background (CNES, Spot Image, swisstopo, NPOC), swissBOUNDARIES3D and swissALTI3D
 * Regional terrain [COP-DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+### Building coverage and Canadian imagery
+
+Select **3D buildings** on the map to open a city survey or a landmark view. Coverage is approximate. Many heights and architectural details are estimates. In New Plymouth the Wind Wand uses the local forecast wind with an illustrative bend, and stands upright in the clear-sky global view.
+
+The Pages branch serves compressed building meshes. Run `uv run tools/buildings.py` to regenerate them from Overture. After extraction, `uv run tools/audit_boulder.py` writes a read-only review of skyline footprints to `.cache/cities/boulder-audit.geojson`. It uses Mapzen Terrarium elevations, nearby footprint counts and classification metadata. Flagged structures require visual review before exclusion.
+
+Canadian imagery streams in small tiles from Ontario and selected open Québec surveys. [VanMap](worker/vanmap.mjs) relays only Vancouver's April 2018 tile cache to the public viewer. See [survey credits and licences](https://localweatherview.neilgordon.me/about.html#canada) for the attribution applicable to imagery and exports.

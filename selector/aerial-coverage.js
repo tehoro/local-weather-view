@@ -1,3 +1,4 @@
+import canada from "./canada.js";
 import {surveyDetails} from "./survey-details.js";
 import boundaries from "./orthoborders.js";
 import usa from "./us-border.js";
@@ -37,7 +38,7 @@ export function overlay(map, notice, expand) {
   const layer = L.layerGroup();
   const renderer = L.svg({ pane: "aerialSurveys", padding: 0.2 });
   layer.addLayer(renderer);
-  for (const rings of [...Object.values(boundaries), swiss, nz, usa]) {
+  for (const rings of [...Object.values(boundaries), swiss, nz, usa, ...Object.values(canada).map(row => row[3])]) {
     L.polygon(
       rings.map((r) => r.map(([lon, lat]) => [lat, lon])),
       {

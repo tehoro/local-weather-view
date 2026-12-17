@@ -2238,17 +2238,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     $("cams").onchange=()=>update();
   }
   let jet, sprayTimer, sprayTime=0, lastSpray=0;
-  if (hosted && !city && drone &&
-      ((scene.lat > 37.45 && scene.lat < 38.1 && scene.lon > -122.85 && scene.lon < -122.01) ||
-       (scene.lat > 33.73 && scene.lat < 34.41 && scene.lon > -118.72 && scene.lon < -117.89) ||
-       (scene.lat > 39.35 && scene.lat < 40.34 && scene.lon > -105.72 && scene.lon < -104.5) ||
-       (scene.lat > 29.71 && scene.lat < 30.33 && scene.lon > 30.84 && scene.lon < 31.55) ||
-       (scene.lat > .98 && scene.lat < 1.69 && scene.lon > 103.48 && scene.lon < 104.20) ||
-       (scene.lat > 51.18 && scene.lat < 51.84 && scene.lon > -.62 && scene.lon < .41) ||
-       (scene.lat > 41.59 && scene.lat < 42.20 && scene.lon > 12.08 && scene.lon < 12.90) ||
-       (scene.lat > 40.37 && scene.lat < 41.08 && scene.lon > -74.45 && scene.lon < -73.48) ||
-       (scene.lat > 45.9 && scene.lat < 46.5 && scene.lon > 5.7 && scene.lon < 6.6) ||
-       (scene.lat > -41.6 && scene.lat < -36.5 && scene.lon > 174.3 && scene.lon < 175.6))) {
+  if (hosted && !city && drone) {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution }, response] = await Promise.all([
@@ -2284,10 +2274,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       }, areas);
       city = await renderer(dev, buf, scene.eye / 1000, streamData.loaded, true, shadowCode, compare);
       blocks = streamData;
-      if (area.name === "geneva") {
-        const e=(6.15590-scene.lon)*111320*Math.cos(scene.lat*deg);
-        const n=(46.20739-scene.lat)*111160;
-        jet={x:e*a+n*b,y:-e*b+n*a,a,b,base:()=>ground(e,n)};
+      if (area.name === "geneva" || area.name === "newplymouth") {
+        const wand = area.name === "newplymouth";
+        const e=((wand?174.0719117:6.15590)-scene.lon)*111320*Math.cos(scene.lat*deg);
+        const n=((wand?-39.0560179:46.20739)-scene.lat)*111160;
+        jet={wand,x:e*a+n*b,y:-e*b+n*a,a,b,base:()=>ground(e,n)};
       }
       cityCredit = attribution;
       cv.parentElement.append(badge);
@@ -2504,7 +2495,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     if (aerosol?.levels)
       aerosol.levels.forEach((value,j) => beam[4*j+3]=value);
     // Sample the fountain's own surface cell, independently of drone height and position.
-    let spray=[0,0,0,0,0,0,0,0];
+    let wandWind=[0,0], spray=[0,0,0,0,0,0,0,0];
     clearTimeout(sprayTimer);
     if(jet && $("buildings").checked && Math.hypot(flight.x-jet.x,flight.y-jet.y)<10000) {
       if(!scene.global && jet.source!==scene.surfaceAt) {
@@ -2518,6 +2509,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const i=steps.indexOf(current());
       const wind=k=>particleWind(jet.data,k,0,0);
       const [u,v]=mixed(wind(i),f ? wind(i+1) : null);
+      if(jet.wand) wandWind=[u,v];
+      else {
       if(!paused) sprayTime+=movieDelta ?? Math.min(.25,(start-lastSpray)/1000);
       lastSpray=start;
       spray=[jet.x,jet.y,jet.base(),1,u*jet.a+v*jet.b,-u*jet.b+v*jet.a,sprayTime,0];
@@ -2527,6 +2520,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         sprayTimer=setTimeout(()=>{
           if(!busy && !failed && !document.hidden){dirty=true;if(!running) draw().catch(fail);}
         },85);
+      }
     }
     const drift = textureDrift(
       $("drift").checked ? scene.windProfile : null,
@@ -2585,7 +2579,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     if (blocks) {
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
-        altitude, $("buildings").checked, detail);
+        altitude, $("buildings").checked, detail, wandWind);
     }
     const surface =
       city && (!blocks || blocks.loaded.size) && $("buildings").checked ? city(cmd, w, height, light[2] > 0) : noCity;
@@ -2759,6 +2753,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
               badge.replaceChildren();
               const labels = sources.map(source => {
                 const [label, href] = imagery.credits[source];
+                if (source.startsWith("ON") && badge.querySelector("a")) {
+                  if ([...badge.querySelectorAll("a")].some(a => a.href === href)) return "";
+                }
                 const link = document.createElement("a");
                 link.textContent = label;
                 link.href = href;
@@ -2766,9 +2763,11 @@ fn cloudSlope(a:f32,b:f32)->f32{
                 link.rel = "noopener";
                 if (badge.childNodes.length) badge.append(" · ");
                 badge.append(link);
+                if (source.startsWith("QC")) return label + " creativecommons.org/licenses/by/4.0/ · localweatherview.neilgordon.me/about.html#canada";
+                if (source === "VAN" || source.startsWith("ON")) return label + " " + href;
                 return source === "EOX" ? label + " https://cloudless.eox.at/" : label;
               });
-              credit = labels.join(" · ");
+              credit = labels.filter(Boolean).join(" · ");
               badge.hidden = !photo || !credit;
             }
             if (nzLakes) {

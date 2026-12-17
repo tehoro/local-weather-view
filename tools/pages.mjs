@@ -52,7 +52,7 @@ for (const path of [
   "web/export-credit.js",
   "web/aerial.js", "web/ea-index.js", "web/surveys.js",
   "web/border.js",
-  "web/orthoborders.js", "web/us-border.js",
+  "web/orthoborders.js", "web/us-border.js", "web/canada.js",
   "selector/about.html",
   "web/view.mjs", "web/moon.mjs", "web/moon-data.mjs",
   "web/ray.wgsl",
@@ -243,7 +243,7 @@ const code = [
   "mediabunny.mjs",
   "aerial.js", "ea-index.js", "surveys.js",
   "border.js",
-  "orthoborders.js", "us-border.js",
+  "orthoborders.js", "us-border.js", "canada.js",
 ];
 const files = [...entryPoints, ...code];
 const hash = createHash("sha256");
