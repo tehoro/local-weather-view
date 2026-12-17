@@ -37,6 +37,12 @@ The views are simulations. A model grid cannot resolve every cloud, ridge or pat
 | **Cloudflare R2 and Workers** | R2 stores the changing forecast files. The [forecast Worker](worker/fields.mjs) serves manifests and individual tiles to browsers. It also retrieves IFS surface data from Weather Explorer and serves the Swiss demonstration forecast. A [LINZ Worker](worker/linz.mjs) proxies New Zealand aerial imagery with a per-client rate limit, and an [OpenAerialMap Worker](worker/oam.mjs) serves the survey catalogue. |
 | **Your browser** | Downloads data for the selected area, obtains terrain and imagery from the relevant providers, renders the scene and creates photos and videos on your device. |
 
+## Address search
+
+Enter a street number, street and locality, add the country if needed and press Search or Return. Check the result and map pin. Worldwide coverage and house numbers depend on OpenStreetMap. A street result gives an approximate position. Shared view links can include the selected address and coordinates.
+
+The browser sends submitted numbered addresses and unmatched searches directly to [Photon](https://github.com/komoot/photon) (© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL). The public endpoint is for occasional lookups only. For higher usage, configure your own Photon endpoint in selector/selector.js. Ordinary place suggestions use the existing providers.
+
 ## Usage statistics
 
 The hosted viewer collects **private daily counts** to help Neil Gordon decide which areas and forecast models to improve. The map and viewer count a visit once per browser tab per UTC day using a date in session storage. This estimates visits. One person may open several tabs, and browsers that block storage can still count model opens. The totals cannot identify unique visitors.

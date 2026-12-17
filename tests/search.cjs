@@ -57,6 +57,29 @@ const assert = require("node:assert/strict");
       await p.waitForTimeout(400);
       assert.match(await place.innerText(), /Chamonix/);
       assert.equal(await list.isVisible(), false);
+      if (await p.locator("body[data-hosted]").count()) {
+        let lookups = 0;
+        await p.route("https://photon.komoot.io/api/**", route => {
+          lookups++;
+          const features = [["Other", "1"], ["Zurich", "12"], ["Zurich", null], ["Zurich", "1"]]
+            .map(([city, housenumber]) => ({
+              properties: { city, housenumber, street: "Bahnhofstrasse", type: housenumber ? "house" : "street" },
+              geometry: { type: "Point", coordinates: [8.54, 47.37] },
+            }));
+          return route.fulfill({ json: { features } });
+        });
+        await q.fill("Bahnhofstrasse 1, Zürich");
+        await p.waitForTimeout(400);
+        assert.equal(lookups, 0);
+        await q.press("Enter");
+        await matches.first().waitFor();
+        assert.equal(lookups, 1);
+        assert.deepEqual(await matches.allInnerTexts(), [
+          "1 Bahnhofstrasse, Zurich", "1 Bahnhofstrasse, Other", "Street only · Bahnhofstrasse, Zurich",
+        ]);
+        await matches.first().tap();
+        assert.match(await p.locator("#coords").innerText(), /47.37000, 8.54000/);
+      }
       assert.deepEqual(errors, []);
       console.log("Verified keyboard, mouse, coordinates and touch", base);
       await p.close();

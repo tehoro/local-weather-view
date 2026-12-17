@@ -162,7 +162,7 @@ function choose(name, lat, lon, br, zoom = true, options = {}) {
   if (hosted && !explorer) earlyChoice = [pin, options];
   explorer?.select(pin, options);
   dot.setLatLng(pin).addTo(map);
-  if (zoom) map.setView(pin, 11, { animate: false });
+  if (zoom) map.setView(pin, options.address ? 17 : 11, { animate: false });
   else if (hosted && matchMedia("(max-width: 830px)").matches) map.panTo(pin, {animate:false});
   aim(false);
   draw();
@@ -384,7 +384,7 @@ if (hosted) {
       );
       map.on("moveend resize", drawPeaks);
       drawPeaks();
-      if (queryBox.value.trim() && document.activeElement === queryBox)
+      if (!pending && queryBox.value.trim() && document.activeElement === queryBox)
         searchPlaces();
     })
     .catch(() => {}); // Catalogue failure leaves the base map and online search available.
@@ -409,6 +409,49 @@ function searchError(text) {
   note.textContent = text;
   note.hidden = false;
 }
+// Only use Photon on explicit submission. Never supply a missing number
+// from the user's query when the provider only found a street.
+const addressEndpoint = "https://photon.komoot.io/api/";
+function addressRows(features, query) {
+  const numbers = fold(query).match(/\p{N}+\p{L}?(?:[-/]\p{N}+\p{L}?)?/gu) || [];
+  const seen = new Set(), matches = [];
+  const parts = fold(query).split(/\s*,\s*/);
+  const priority = new Map();
+  for (const {properties: p, geometry} of features) {
+    if (!p || geometry?.type !== "Point") continue;
+    const [x, y] = geometry.coordinates;
+    if (!Number.isFinite(y) || !Number.isFinite(x) || !inside(y, x)) continue;
+    const number = String(p.housenumber || "").trim();
+    if (number && numbers.length && !numbers.includes(fold(number))) continue;
+    const line = [number, p.street].filter(Boolean).join(" ");
+    const label = [...new Set([line || p.name, p.city || p.locality || p.district,
+      p.state || p.county, p.postcode, p.countrycode || p.country].filter(Boolean))].join(", ");
+    if (!label || seen.has(label)) continue;
+    seen.add(label);
+    const house = !!(number && p.street);
+    const prefix = house ? "" : p.type === "street" ? "Street only · " : "Approximate · ";
+    const city = fold(p.city || p.locality || "");
+    priority.set(prefix + label, (house ? 2 : 0) + Number(!!city && parts.includes(city)));
+    matches.push([prefix + label, y, x, undefined, true, {address: house}]);
+  }
+  return matches.sort(([a], [b]) => priority.get(b) - priority.get(a));
+}
+async function addressSearch(q, signal) {
+  const url = new URL(addressEndpoint);
+  // Some US street names are indexed only in their numeric form.
+  const avenues = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+  const lookup = /\bnew york\b|\bNYC?\b/i.test(q)
+    ? q.replace(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)(?=\s+ave(?:nue)?\b)/i, word => {
+        const n = avenues.indexOf(word.toLowerCase()) + 1;
+        return n + (["", "st", "nd", "rd"][n] || "th");
+      })
+    : q;
+  url.searchParams.set("q", lookup);
+  url.searchParams.set("limit", "6");
+  const data = await api(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    credentials: "omit", referrerPolicy: "no-referrer"});
+  return addressRows(data.features || [], q);
+}
 function searchPlaces(submit = false) {
   closeSuggestions();
   const q = queryBox.value.trim();
@@ -420,6 +463,11 @@ function searchPlaces(submit = false) {
   if (q.length < 2 || /^[\d.,+\s-]+$/.test(q)) {
     if (submit)
       searchError("Enter at least two letters or a latitude and longitude.");
+    return;
+  }
+  const numbered = hosted && /\p{N}/u.test(q);
+  if (numbered && !submit) {
+    searchError("Press Search or Return to look up an address.");
     return;
   }
   const prefix = fold(q);
@@ -443,6 +491,14 @@ function searchPlaces(submit = false) {
       note.hidden = !!list.children.length;
       note.textContent = "Searching…";
       try {
+        if (numbered) {
+          const addresses = await addressSearch(q, signal);
+          if (signal.aborted) return;
+          for (const row of addresses) offer(row);
+          if (!addresses.length)
+            searchError("No address found. Check the street, town and country, or use the map.");
+          return;
+        }
         const rows = await (hosted
           ? publicSearch(q, signal)
           : api("/search?q=" + encodeURIComponent(q), { signal }));
@@ -454,10 +510,17 @@ function searchPlaces(submit = false) {
               ? 1
               : 2;
         for (const row of rows.sort((a, b) => rank(a) - rank(b))) offer(row);
+        if (submit && hosted && !list.children.length) {
+          const addresses = await addressSearch(q, signal);
+          if (signal.aborted) return;
+          for (const row of addresses) offer(row);
+        }
         if (!list.children.length)
           note.textContent = "No matching place found.";
       } catch (e) {
-        if (!signal.aborted) note.textContent = e.message;
+        if (!signal.aborted) searchError(numbered
+          ? "Address lookup unavailable. Try again or use the map."
+          : "Search unavailable. Enter coordinates or use the map.");
       }
     },
     submit ? 0 : 260,
