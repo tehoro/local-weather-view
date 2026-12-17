@@ -35,7 +35,15 @@ ${shadowCode}
 }
 struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @interpolate(flat) kind:f32 }
 @vertex fn vs(@location(0) point:${streamed ? "vec4f" : "vec4i"})->V{
- let world=vec3f(point.xyz)*${streamed ? ".001" : ".000125"};
+ var world=vec3f(point.xyz)*${streamed ? ".001" : ".000125"};
+ var material=f32(point.w);
+ ${streamed ? `// Keep the Wind Wand legible at reduced playback resolutions.
+ if(material>=60. && material<72.){
+   let angle=(material-60.)*.523598776;
+   let pixel=length(world.xy-s.options.zw)*s.cam.z/s.screen.x;
+   world+=vec3f(vec2f(cos(angle),sin(angle))*clamp(.95*pixel-.0001,0.,.00065),0.);
+   material=47.;
+ }` : ""}
  let en=world.xy-s.options.zw;
  let p=vec3f(dot(en,s.geo.xy),dot(en,vec2f(-s.geo.y,s.geo.x)),world.z-(${eye.toFixed(7)})-s.screen.w);
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
@@ -44,7 +52,7 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
  let lateral=dot(p.xy,vec2f(dir.y,-dir.x));
  let up=p.z*cos(s.cam.y)-a*sin(s.cam.y);
  let clip=vec4f(lateral*2./s.cam.z,up*2./s.cam.z*s.screen.x/s.screen.y,z-.0008,z);
- return V(clip,p,f32(point.w));
+ return V(clip,p,material);
 }
 @fragment fn fs(v:V)->@location(0) vec4f {
  var n=normalize(cross(dpdx(v.delta),dpdy(v.delta)));
