@@ -47,7 +47,7 @@ The browser sends partial and submitted numbered addresses and unmatched searche
 
 The hosted viewer collects **private daily counts** to help Neil Gordon decide which areas and forecast models to improve. The map and viewer count a visit once per browser tab per UTC day using a date in session storage. This estimates visits. One person may open several tabs, and browsers that block storage can still count model opens. The totals cannot identify unique visitors.
 
-We count each Photon request started by the browser, including failed and cancelled requests. Repeated queries served from the current page’s memory cache do not count. These daily totals contain no addresses or search terms.
+Browsers report anonymous Photon request outcomes. HTTP 429 counts as throttled. Other HTTP errors, timeouts, network errors and invalid responses count as failed. Empty results are successful. Cancelled requests count towards usage only. The problem rate excludes cancellations and older requests without a reported outcome. Reports may be lost if connectivity drops or a tab closes. Repeated queries served from the current page’s memory cache do not count. These daily totals contain no addresses or search terms.
 
 Each successfully opened view or model switch counts against that model and the selected destination. The browser rounds latitude and longitude to 0.05° before sending them. We exclude case study replays, drone movements, search terms, precise coordinates and forecast times. Global Privacy Control and Do Not Track disable collection. Offline builds and other hosts do not report.
 

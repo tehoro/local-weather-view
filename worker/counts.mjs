@@ -15,7 +15,8 @@ export default {
     const data = await request.json().catch(() => null);
     if (!Array.isArray(data)) return reply(400);
     const [visit, model, lat, lon] = data;
-    const photon = data.length === 1 && visit === "photon";
+    const photon = data.length === 1 &&
+      ["photon", "photon.ok", "photon.cancelled", "photon.throttled", "photon.failed"].includes(visit);
     if (!photon && !(data.length === 1 && visit === 1) &&
         !(data.length === 4 && (visit === 0 || visit === 1) && models.has(model) &&
           Number.isInteger(lat) && Math.abs(lat) <= 1800 &&
@@ -25,7 +26,15 @@ export default {
     for (let attempt = 0; attempt < 5; attempt++) {
       const old = await env.DATA.get(key);
       const totals = old ? await old.json() : {visits:0, views:{}};
-      if (photon) totals.photon = (totals.photon ?? 0) + 1;
+      if (photon) {
+        totals.photon = (totals.photon ?? 0) + 1;
+        // Older viewers report only the total. Keep them out of the rate.
+        if (visit !== "photon") {
+          const outcomes = totals.photonOutcomes ??= {};
+          const key = visit.slice(7);
+          outcomes[key] = (outcomes[key] ?? 0) + 1;
+        }
+      }
       else totals.visits += visit;
       if (model) {
         const area = lat + "," + lon;

@@ -49,13 +49,13 @@ test("one tab visit and coarse selected destinations, with opt-out",t=>{
     Object.defineProperty(globalThis,key,{value,configurable:true});
     t.after(()=>old ? Object.defineProperty(globalThis,key,old) : delete globalThis[key]);
   }
-  countVisit(); countVisit(); countPhoton("private");
+  countVisit(); countVisit(); countPhoton("private"); countPhoton("throttled");
   const scene = {km:5,lat:-38.13874,lon:176.24516,place:"Private"};
   countVisit(scene);
   countVisit({...scene,km:0,model:"icon-eu"});
   location.search="?study=private"; countVisit(scene);
   location.search=""; navigator.globalPrivacyControl=true; countVisit(scene); countPhoton();
-  assert.deepEqual(sent,[[1],["photon"],[0,"wrf5",-763,3525],[0,"icon-eu",-763,3525]]);
+  assert.deepEqual(sent,[[1],["photon"],["photon.throttled"],[0,"wrf5",-763,3525],[0,"icon-eu",-763,3525]]);
 });
 
 test("Photon counts contain no address or visit and accept existing UTC totals",async()=>{
@@ -64,8 +64,11 @@ test("Photon counts contain no address or visit and accept existing UTC totals",
     get: async () => ({etag:"a",json:async()=>structuredClone(totals)}),
     put: async (_,body) => (totals = JSON.parse(body)),
   };
-  for (const value of [["photon","street"],["photon","wrf1",0,0]])
+  for (const value of [["photon.street"],["photon","street"],["photon","wrf1",0,0]])
     assert.equal((await send(value,store)).status,400);
   for (let i=0;i<2;i++) assert.equal((await send(["photon"],store)).status,204);
-  assert.deepEqual(totals,{visits:3,views:{global:{"1,2":1}},photon:2});
+  for (const outcome of ["ok","cancelled","throttled","failed","failed"])
+    assert.equal((await send(["photon."+outcome],store)).status,204);
+  assert.deepEqual(totals,{visits:3,views:{global:{"1,2":1}},photon:7,
+    photonOutcomes:{ok:1,cancelled:1,throttled:1,failed:2}});
 });
