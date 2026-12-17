@@ -611,7 +611,9 @@ export function colorado(name, scene, ground) {
 
 // Local coordinates in metres. These are illustrative silhouettes, with the
 // same material codes as the other landmarks in paris.js.
-const modelAreas = ["boston","toronto","ottawa","halifax","dc","london","wellington","newplymouth","dunedin","christchurch"];
+const modelAreas = [
+  "sydney","melbourne","brisbane","perth","adelaide","canberra","hobart","darwin","goldcoast","newcastle",
+  "boston","toronto","ottawa","halifax","dc","london","wellington","newplymouth","dunedin","christchurch"];
 export function easternLandmarks(name, scene, ground, anchor) {
   const out = [];
   let X,Y,Z,c,s;
@@ -811,6 +813,156 @@ export function easternLandmarks(name, scene, ground, anchor) {
     }
     round(0,0,[[h*.83,1.1],[h*.94,.75,44],[h,.24,47]],8);
     for(const z of [.56,.71,.82])box(0,0,w,w,h*z,h*z+.8,31);
+  }
+  // Local metres. Both bridge decks use sea level as the vertical datum.
+  const beamAU=girder(out);
+  const local=([x,y,z])=>[X+c*x-s*y,Y+s*x+c*y,Z+z];
+  const bar=(a,b,w,k=30)=>beamAU(local(a),local(b),w,w,k);
+  if(name==="sydney"){
+    origin(-33.85231,151.21079,-30);
+    Z=0;
+    box(0,0,49,1120,49,53,30);
+    for(const x of [-15,15]) {
+      const arch=(i,upper)=> {
+        const t=i/14;
+        return [x,251.5*t,upper?134-79*t*t:120-107*t*t];
+      };
+      for(let i=-14;i<=14;i++){
+        const a=arch(i,false),b=arch(i,true);
+        bar(a,b,1.5);
+        if(i<14){
+          bar(a,arch(i+1,false),3);
+          bar(b,arch(i+1,true),3);
+          bar(i<0?b:a,arch(i+1,i>=0),1.6);
+          bar(b,[-x,...arch(i+1,true).slice(1)],.85);
+        }
+        if(a[2]>53)bar([x,a[1],53],a,.9);
+      }
+    }
+    for(const sign of [-1,1]){
+      for(const x of [-21,21]){
+        const y=sign*274;
+        loft(rect(x,y,11,17,-4),rect(x,y,8,13,87),40);
+        box(x,y,18,28,85,89,32);
+        for(const side of [-1,1])box(x+side*8.55,y,1,14,74,81,43);
+      }
+      for(let i=0;i<4;i++){
+        const y=sign*(320+i*68);
+        box(0,y,40,9,-4,50,40);
+        for(const x of [-19,19]){
+          bar([x,y,39],[x,y+sign*68,39],1.5);
+          for(let j=0;j<6;j++)bar([x,y+sign*j*68/6,j%2?49:39],[x,y+sign*(j+1)*68/6,j%2?39:49],1);
+        }
+      }
+    }
+    origin(-33.85691,151.21525,-17);
+    Z=0;
+    box(0,0,112,176,-4,9,40);
+    for(let i=0;i<10;i++)box(0,-89-i*2,106,2,0,9-i*.75,40);
+    // Paired vaulted shells. Curved ribs converge at each sail's crown.
+    function sail(x,y,w,len,h,dir){
+      // Fan from a low springing point out to the high curved lip.
+      function edge(t,u){
+        const r=Math.cos(u*Math.PI/2), spread=Math.sin(t*1.571);
+        return [x+w*u*(.1+.9*spread),y+dir*len*t*(.42+.58*r),
+          9+(h-9)*spread*(.14+.86*r)];
+      }
+      for(let j=-16;j<16;j++){
+        const u=j/16,v=(j+1)/16;
+        for(let i=0;i<12;i++){
+          const t=i/12,b=(i+1)/12;
+          face(edge(t,u),edge(t,v),edge(b,v),edge(b,u),44);
+        }
+        const a=edge(1,u),b=edge(1,v);
+        face([a[0],y+dir*len*.45,9],[b[0],y+dir*len*.45,9],b,a,42);
+      }
+    }
+    for(const [x,y,w,h] of [[-24,0,26,67],[25,-12,21,54]]){
+      box(x,y,1.8*w,112,8,17,42);
+      sail(x,y-68,w,46,h*.74,1);
+      sail(x,y-35,w,58,h,1);
+      sail(x,y+60,w,28,h*.84,-1);
+      sail(x,y+78,w,25,h*.57,-1);
+    }
+    sail(38,46,14,26,28,1);
+    origin(-33.87045,151.20893);
+    round(0,0,[[0,6],[220,4,41],[241,16,40],[245,16,42],[249,16,40],[253,16,42],[261,17,40],[268,6,41],[309,.4,47]],32);
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      bar([23*Math.cos(a),23*Math.sin(a),30],[13*Math.cos(a),13*Math.sin(a),240],.42,41);
+    }
+  }
+  if(name==="melbourne"){
+    origin(-37.82167,144.96461,-20);
+    box(0,0,42,36,0,265,42);box(0,0,42,36,265,297,46);
+    for(let i=0;i<82;i++)box(0,0,43,37,20+i*3,21+i*3,41);
+    box(14,0,7,38,20,297,47);box(-19,0,9,38,20,281,44);
+  }
+  if(name==="brisbane"){
+    origin(-27.46345,153.035,17);Z=0;
+    box(0,0,24,690,32,35,31);
+    for(const y of [-141,141])box(0,y,24,13,-3,35,40);
+    for(const x of [-11,11]){
+      const top=i=>[x,14.1*i,41+33*Math.max(0,1-Math.abs(Math.abs(i)-10)/8)**2];
+      for(let i=-20;i<20;i++){
+        const a=top(i),b=top(i+1);
+        bar(a,b,1.2,31);bar(a,[x,a[1],34],.8,31);
+        bar(a,[x,b[1],34],.9,31);bar(a,[-x,a[1],a[2]],.8,31);
+      }
+    }
+  }
+  if(name==="perth"){
+    origin(-31.958975,115.858221);
+    spire(0,0,0,7,82,42,6);
+    for(const i of [-1,1])loft(rect(i*6,0,4,10,0),rect(i*4,0,.3,1,48),46);
+    for(let i=10;i<36;i+=5)round(0,0,[[i,8],[i+1,8,41]],12);
+  }
+  if(name==="canberra"){
+    origin(-35.3081,149.12452,-35);
+    box(0,0,210,166,-12,12,40);box(0,90,156,30,0,17,44);
+    columns(-72,106,144,0,19,1.6,0,16);
+    box(0,106,154,5,15,18,44);
+    for(const x of [-45,45])for(const y of [-36,36])bar([x,y,12],[0,0,70],1.35,41);
+    box(0,0,1,1,64,81,41);box(6,0,12,.3,74,80,42);
+  }
+  if(name==="adelaide"){
+    origin(-34.91555,138.59615);
+    for(const x of [-86,86])for(const y of [-97,97]){
+      bar([x,y,0],[x,y,62],1.7,41);
+      box(x,y,17,3,58,67,44);
+    }
+    for(let i=0;i<72;i++){
+      if(i>8&&i<28)continue;
+      const p=(j,r,z)=>[r*94*Math.cos(j*Math.PI/36),r*115*Math.sin(j*Math.PI/36),z];
+      const z=j=>42+4*Math.cos(j*Math.PI/6);
+      face(p(i,.8,33),p(i+1,.8,33),p(i+1,1.14,z(i+1)),p(i,1.14,z(i)),44);
+    }
+  }
+  if(name==="hobart"){
+    origin(-42.9027,147.336525);
+    round(0,0,[[-4,15],[64,15,40],[68,16,42],[73,14,40],[73,0,40]],16);
+    for(let i=8;i<64;i+=3)round(0,0,[[i,15.1],[i+1.7,15.1,42]],16);
+  }
+  if(name==="darwin"){
+    origin(-12.46665,130.84285,28);
+    box(0,0,74,57,-4,19,44);
+    for(const z of [5,10,15])box(0,0,75,58,z,z+3,42);
+    for(const i of [-1,1])columns(-36,i*30,72,0,13,1,0,21);
+    loft(rect(0,0,43,34,20),rect(0,0,30,22,26),44);
+  }
+  if(name==="goldcoast"){
+    origin(-28.0061,153.4294);
+    loft(rect(0,0,25,23,0),rect(0,0,18,18,245),42);
+    loft(rect(0,0,18,18,245),rect(11,0,1,9,275),41);
+    box(11,0,1.6,1.6,242,323,41);
+    for(const i of [-1,1])bar([i*24,0,0],[i*17,0,247],3,44);
+  }
+  if(name==="newcastle"){
+    // Two small tower footprints on Nobbys Head otherwise extrude as high-rises.
+    origin(-32.918475,151.798367);mast(25,1.6);
+    origin(-32.918567,151.798404);mast(15,1.7);
+    origin(-32.918711,151.798363);
+    round(0,0,[[-2,3],[7,2.4,44],[7.5,3.2,43],[8,2,44],[10,2,42],[11,0,43]],16);
   }
   if(name==="wellington") {
     origin(-41.278437,174.776626);
@@ -1193,16 +1345,26 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
 // Illustrative cantilever bending. Integrate the tilt along a fixed 45 m
 // tube so it cannot stretch. Inputs are surface wind towards east and north.
 export function windWand(scene,ground,u,v) {
-  const out=[], beam=girder(out);
+  const out=[];
   let x=(174.0719117-scene.lon)*111320*Math.cos(scene.lat*rad);
   let y=(-39.0560179-scene.lat)*111160,z=ground(x,y);
   const speed=Math.hypot(u,v);
   const bend=.74*(1-Math.exp(-(speed*speed)/175));
-  for(let i=0;i<24;i++) {
-    const a=bend*(1-(1-(i+.5)/24)**2), prev=[x,y,z];
-    const d=45/24*Math.sin(a)/(speed||1);
-    x+=u*d;y+=v*d;z+=45/24*Math.cos(a);
-    beam(prev,[x,y,z],.24,.24,47);
+  // Share each ring between adjacent sections so no joints can open.
+  // Codes 60..71 carry the radial direction for the screen-space minimum width.
+  const ring=()=>Array.from({length:12},(_,j)=>[
+    x+.1*Math.cos(j*Math.PI/6),y+.1*Math.sin(j*Math.PI/6),z,60+j]);
+  let prev=ring();
+  for(let i=0;i<48;i++) {
+    const a=bend*(1-(1-(i+.5)/48)**2);
+    const d=45/48*Math.sin(a)/(speed||1);
+    x+=u*d;y+=v*d;z+=45/48*Math.cos(a);
+    const next=ring();
+    for(let j=0;j<12;j++){
+      const k=(j+1)%12;
+      out.push(...prev[j],...prev[k],...next[k],...prev[j],...next[k],...next[j]);
+    }
+    prev=next;
   }
   // Red globe at the free end.
   function point(i,j) {

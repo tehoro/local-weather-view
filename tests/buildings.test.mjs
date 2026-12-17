@@ -201,8 +201,18 @@ test("Wind Wand bends downwind and stays upright in calm conditions", async()=>{
 });
 test("custom landmark meshes use complete, finite triangles",async()=>{
   const {easternLandmarks}=await import("../pages/buildings.js");
-  for(const name of ["london","wellington","boston","toronto","ottawa","halifax","dc","newplymouth","santamonica","seattle","berlin","stlouis"]){
+  for(const name of ["sydney","melbourne","canberra","newcastle","brisbane","perth","adelaide","goldcoast","darwin","hobart","london","wellington","boston","toronto","ottawa","halifax","dc","newplymouth","santamonica","seattle","berlin","stlouis"]){
     const verts=easternLandmarks(name,{lat:40,lon:-85},()=>5,[40,-85]);
     assert.ok(verts.length>0 && verts.length%12===0 && verts.every(Number.isFinite),name);
+  }
+});
+
+test("Wind Wand tube sections share their entire rim", async () => {
+  const {windWand}=await import("../pages/buildings.js");
+  const mesh=windWand({lat:-39.056018,lon:174.071912},()=>0,11,-9);
+  const stride=12*6*4;
+  for(let i=0;i<47;i++) for(let j=0;j<12;j++){
+    const a=i*stride+j*24;
+    assert.deepEqual(mesh.slice(a+20,a+24),mesh.slice(a+stride,a+stride+4));
   }
 });

@@ -144,6 +144,17 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     const toggle = $("showBuildings");
     const cityNames = {nyc:"New York City",la:"Los Angeles",sf:"San Francisco",dc:"Washington, DC",boston:"Boston and Cambridge"};
     const features = {
+      sydney:[["Sydney Opera House", -33.85678, 151.2153, 67, 245, 350], ["Sydney Harbour Bridge", -33.85231, 151.21079, 134, 285, 850], ["Sydney Tower", -33.87045, 151.20893, 309, 255, 680]],
+      melbourne:[["Eureka Tower", -37.82167, 144.96461, 297, 160, 650]],
+      brisbane:[["Story Bridge", -27.46345, 153.035, 74, 275, 470]],
+      perth:[["The Bell Tower", -31.95895, 115.85839, 82, 350, 200]],
+      adelaide:[["Adelaide Oval", -34.91555, 138.59615, 44, 340, 390, 176, -20]],
+      canberra:[["Parliament House", -35.308, 149.1245, 81, 215, 560]],
+      hobart:[["Wrest Point", -42.9025, 147.3368, 73, 295, 230]],
+      darwin:[["Parliament House", -12.4666, 130.8432, 27, 5, 175, 46, -7]],
+      goldcoast:[["Q1 Tower", -28.0061, 153.4294, 323, 280, 720]],
+      newcastle:[["Nobbys Lighthouse", -32.91875, 151.7985, 10, 315, 118, 45, -5]],
+
       boston:[["MIT Green Building",42.360319,-71.08934,90],["200 Clarendon",42.34921,-71.075206,241],["Prudential Tower",42.34717,-71.08251,285]],
       dc:[["Capitol",38.88981,-77.00905,88],["White House",38.89768,-77.03655,22],["Washington Monument",38.889475,-77.035243,169],["Lincoln Memorial",38.889272,-77.05017,25],["Jefferson Memorial",38.881405,-77.03655,32]],
       santamonica:[["Santa Monica Pier",34.008227,-118.497834,75,55]],
@@ -186,12 +197,12 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         L.DomUtil.create("strong","",panel).textContent=title;
         L.DomUtil.create("small","",panel).textContent=radius ? "3D buildings · roughly "+(2*radius)+" km across" : "3D buildings near the Eiffel Tower";
         const views=features[name] || (anchor?.length ? [[area.landmark,...anchor,tall[name]||105]] : []);
-        for (const [label,y,x,h,bearing=0] of views) {
+        for (const [label,y,x,h,bearing=0,distance,altitude,pitch=0] of views) {
           button(panel,label+" ↗",()=>{
-            const d=Math.max(160,h*2.1),a=bearing*Math.PI/180;
+            const d=distance ?? Math.max(160,h*2.1),a=bearing*Math.PI/180;
             map.closePopup();
             choose(title+" · "+label,y-d*Math.cos(a)/111160,x-d*Math.sin(a)/(111320*Math.cos(y*Math.PI/180)),bearing,true,
-              {pose:{height:Math.round(h*.52),pitch:0,fov:62}});
+              {pose:{height:altitude ?? Math.round(h*.52),pitch,fov:62}});
           });
         }
         button(panel,"Choose city centre",()=>{map.closePopup();choose(title,lat,lon,0);});

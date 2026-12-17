@@ -64,6 +64,17 @@ landmark_points = {
 # Survey centre, radius in km, display name, landmark, model anchor (lat/lon),
 # interior footprint point (lon/lat), corrected podium height (0 replaces).
 expansion = {
+    "sydney": [-33.862, 151.21, 7, "Sydney", "Sydney Opera House"],
+    "melbourne": [-37.817, 144.966, 6, "Melbourne", "Eureka Tower"],
+    "brisbane": [-27.47, 153.026, 5, "Brisbane", "Story Bridge"],
+    "perth": [-31.954, 115.858, 5, "Perth", "The Bell Tower"],
+    "adelaide": [-34.925, 138.6, 5, "Adelaide", "Adelaide Oval"],
+    "canberra": [-35.296, 149.129, 5, "Canberra", "Parliament House"],
+    "hobart": [-42.882, 147.331, 4, "Hobart", "Wrest Point"],
+    "darwin": [-12.456, 130.841, 4, "Darwin", "Parliament House"],
+    "goldcoast": [-28.006, 153.427, 5, "Gold Coast", "Q1 Tower"],
+    "newcastle": [-32.927, 151.773, 4, "Newcastle", "Nobbys Lighthouse"],
+
     "vancouver": [49.28456, -123.11192, 4, "Vancouver", "Vancouver Lookout", 49.2847815, -123.1120692, -123.11206429, 49.28476745, 32],
     "victoria": [48.41945, -123.37027, 3, "Victoria", "British Columbia Parliament", 48.4194072, -123.3702896, -123.37029565, 48.41938275, 17],
     "calgary": [51.04431, -114.06308, 4, "Calgary", "Calgary Tower", 51.0443004, -114.0631361, -114.06313469, 51.04429985, 0],
@@ -139,7 +150,16 @@ for n,v in expansion.items():
         podiums[n] = [(v[7],v[8],v[9])]
 landmark_points["london"] = [(-0.1196765, 51.5033416), (-0.08647409, 51.5043655), (-0.08033253, 51.514497), (-0.12457485, 51.50069435), (-0.12536062, 51.49833085)]
 podiums["london"] = [(-0.12448125, 51.49938705, 22)]
+# Custom shells, towers and civic buildings replace the corresponding footprints.
+podiums["sydney"]=[(151.20893,-33.87045,31)]
+podiums["goldcoast"]=[(153.4294,-28.0061,12)]
 landmark_points.update({
+    "sydney":[(151.2153,-33.85678)],
+    "perth":[(115.858221,-31.958975)],
+    "canberra":[(149.1245,-35.308)],
+    "hobart":[(147.336525,-42.9027)],
+    "darwin":[(130.8432,-12.4666)],
+    "newcastle":[(151.798363,-32.918711),(151.798404,-32.918567),(151.798367,-32.918475)],
     "wellington":[(174.7766259,-41.2784447),(174.7684852,-41.2838574)],
     "newplymouth":[(174.027466,-39.0573497)],
 })
