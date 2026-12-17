@@ -11,6 +11,7 @@ from collections import defaultdict, Counter
 
 import mapbox_earcut
 import numpy as np
+import pyarrow as pa
 import pyarrow.dataset as ds
 import pyarrow.fs as fs
 import pyarrow.parquet as pq
@@ -125,6 +126,13 @@ def build(name, lat, lon, radius):
     scale = [111320 * math.cos(math.radians(lat)), 111160]
     tiles, stats = defaultdict(bytearray), Counter()
     table = extract(name, lat, lon, radius)
+    if name == "london":
+        # Extend the same tile grid east over the Royal Docks and London City
+        # Airport. The half-open xmin ranges meet at the original east edge.
+        east = 5
+        centre = lon + (radius + east) * 1000 / scale[0]
+        docks = extract("london-city-airport", lat, centre, east)
+        table = pa.concat_tables([table, docks])
     for batch in table.to_batches(4096):
         rows = batch.to_pylist()
         if name == "cairo":
