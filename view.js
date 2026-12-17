@@ -1,17 +1,17 @@
-import { countVisit } from "./usage.js?v=7698448d1afa";
-import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=7698448d1afa";
-import { field, mountFields, windRows } from "./fields.js?v=7698448d1afa";
-import { launch, zone } from "./global.js?v=7698448d1afa";
-import { iconRun, pairedRun, archive } from "./icon.js?v=7698448d1afa";
-import { dataset } from "./nz.js?v=7698448d1afa";
-import "./shell.js?v=7698448d1afa";
+import { countVisit } from "./usage.js?v=3dc202e2ba1f";
+import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=3dc202e2ba1f";
+import { field, mountFields, windRows } from "./fields.js?v=3dc202e2ba1f";
+import { launch, zone } from "./global.js?v=3dc202e2ba1f";
+import { iconRun, pairedRun, archive } from "./icon.js?v=3dc202e2ba1f";
+import { dataset } from "./nz.js?v=3dc202e2ba1f";
+import "./shell.js?v=3dc202e2ba1f";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
 const sources = {};
 let study;
 function forecastLoader(p, manifest, run, model) {
   const source = {manifest};
   if (!p.center) sources[model] = source;
-  const worker = new Worker("./forecast-worker.js?v=7698448d1afa", { type: "module" });
+  const worker = new Worker("./forecast-worker.js?v=3dc202e2ba1f", { type: "module" });
   if (study) worker.postMessage({files:study.files});
   const pending = new Map();
   let failure;
@@ -82,7 +82,7 @@ function forecastLoader(p, manifest, run, model) {
   };
   return load;
 }
-import { terrain, streamTerrain } from "./terrain.js?v=7698448d1afa";
+import { terrain, streamTerrain } from "./terrain.js?v=3dc202e2ba1f";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 // A one-degree tile contains many native cells. Decode it once per visit.
 
@@ -211,10 +211,10 @@ async function start() {
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
     Object.assign(scene,{sources,studyControls,countVisit});
-    return import("./app.js?v=7698448d1afa");
+    return import("./app.js?v=3dc202e2ba1f");
   }
   if(q.get("global")==="1"){
-    const {solar} = await import("./weather.js?v=7698448d1afa");
+    const {solar} = await import("./weather.js?v=3dc202e2ba1f");
     await launch(url,adapter,status,terrain,streamTerrain,solar,study);
     await finish();
     return;
@@ -226,31 +226,32 @@ async function start() {
   const base = nz ? source.base + nz + "/" : "";
   const eu = !nz && q.get("icon") === "eu";
   const iconNZ = !nz && q.get("icon") === "nz";
-  const model = nz ? "wrf" : iconNZ ? "icon-nz" : eu ? "icon-eu" : "icon-ch1";
+  const hrrr = !nz && q.get("model") === "hrrr";
+  const model = hrrr ? "hrrr" : nz ? "wrf" : iconNZ ? "icon-nz" : eu ? "icon-eu" : "icon-ch1";
   const pair =
-    !nz && !iconNZ && q.get("pair") === "1"
+    !nz && !hrrr && !iconNZ && q.get("pair") === "1"
       ? await pairedRun(requested, q.has("preview"))
       : null;
-  const manifest = study?.meta.manifest ?? (pair
+  const manifest = study?.meta.manifest ?? (hrrr ? await iconRun("hrrr", requested) : pair
     ? pair[eu ? "eu" : "ch"]
     : nz
       ? await (await fetch(base + "manifest.json")).json()
       : await iconRun(iconNZ ? "iconz" : eu ? "eu" : "ch", requested || archive));
   const steps = study?.meta.visible ?? pair?.steps ?? manifest.steps;
-  const label = iconNZ ? "ICON · 13 km" : eu
+  const label = hrrr ? "HRRR · 3 km" : iconNZ ? "ICON · 13 km" : eu
     ? "ICON-EU"
     : manifest.run === archive
       ? "Archived ICON-CH1"
       : "ICON-CH1";
   if (!nz) {
-    if (eu || iconNZ) {
+    if (hrrr || eu || iconNZ) {
       document.querySelector("#metAxis span").textContent = "Local time";
       document.querySelector("footer").textContent =
-        "Modified DWD " + label + " · Terrain © Mapterhorn";
+        (hrrr ? "NOAA · " : "Modified DWD ") + label + " · Terrain © Mapterhorn";
       document.querySelector("#met summary b").textContent =
         label + " meteogram";
       document.querySelector("#met small").textContent =
-        "Local time · Nearest " + label + " cell · Surface precipitation only";
+        "Local time · Nearest " + label + (hrrr ? " cell · Hourly precipitation ending at the labelled time" : " cell · Surface precipitation only");
     }
   }
   if (pair) {
@@ -298,7 +299,7 @@ async function start() {
   if (!(
     (nz
       ? p.lat >= -49 && p.lat <= -33 && ((p.lon >= 163 && p.lon <= 180) || (p.lon >= -180 && p.lon <= -178))
-      : iconNZ ? p.lat >= -48 && p.lat <= -33 && p.lon >= 165 && p.lon <= 179.5
+      : hrrr ? p.lat >= 20 && p.lat <= 55 && p.lon >= -140 && p.lon <= -55 : iconNZ ? p.lat >= -48 && p.lat <= -33 && p.lon >= 165 && p.lon <= 179.5
       : eu
         ? p.lat >= 24 && p.lat <= 72 && p.lon >= -26 && p.lon <= 65
         : p.lat >= 42 && p.lat <= 51 && p.lon >= -1 && p.lon <= 18) &&
@@ -401,7 +402,7 @@ async function start() {
           : {}),
       };
     });
-  const cam = !nz && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=7698448d1afa") : null;
+  const cam = !nz && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=3dc202e2ba1f") : null;
   const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam = camera ? {camera, time: +time} : null;
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));

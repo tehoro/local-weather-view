@@ -1,5 +1,5 @@
-import { field } from "./fields.js?v=7698448d1afa";
-import { wrf, readings } from "./wrf.js?v=7698448d1afa";
+import { field } from "./fields.js?v=3dc202e2ba1f";
+import { wrf, readings } from "./wrf.js?v=3dc202e2ba1f";
 // Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
@@ -87,7 +87,14 @@ export async function atmosphere(p, manifest, time) {
   else
     await Promise.all(
       tiles.map(async (name) => {
-        const [g, f, rainBytes] = await Promise.all([
+        // One gzip stream per native HRRR hour contains the moving vertical
+        // grid, the thermodynamic/cloud fields, then the rain profile.
+        const [g, f, rainBytes] = manifest.model === "hrrr" ? await (async () => {
+          const frame = await unpack(base + step + "/" + name);
+          const n = frame.byteLength / 327;
+          if (!Number.isInteger(n) || !n) throw Error("Invalid HRRR frame");
+          return [frame.slice(0, n*111), frame.slice(n*111, n*277), frame.slice(n*277)];
+        })() : await Promise.all([
           gridTile(base, name),
           unpack(base + step + "/" + name),
           manifest.precipitationProfiles === false

@@ -1,10 +1,10 @@
-import { solar } from "./weather.js?v=7698448d1afa";
-import { replayCover } from "./study.js?v=7698448d1afa";
-import { localClock } from "./time.mjs?v=7698448d1afa";
+import { solar } from "./weather.js?v=3dc202e2ba1f";
+import { replayCover } from "./study.js?v=3dc202e2ba1f";
+import { localClock } from "./time.mjs?v=3dc202e2ba1f";
 export { localClock };
-import {destination} from "./terrain.js?v=7698448d1afa";
+import {destination} from "./terrain.js?v=3dc202e2ba1f";
 // Local civil time at the launch point. No geolocation or time service required.
-import tzlookup from "./zones.js?v=7698448d1afa";
+import tzlookup from "./zones.js?v=3dc202e2ba1f";
 export const duration = 36*60;
 export function zone(lat,lon) {
   try {
@@ -84,7 +84,7 @@ export function picker(pin,build,target) {
     buttons.children[1].disabled=dawn===null;
     label.textContent=dawn===null?"Local time · No sunrise in these 36 hours":"Time at viewpoint";
     const requested = Math.round((target-start)/60000);
-    const landmark = (+p.lat===39.97753 && +p.lon===-105.27275) ||
+    const landmark = !!californiaView(p) || (+p.lat===39.97753 && +p.lon===-105.27275) ||
       (+p.lat===39.743 && +p.lon===-104.99412) ||
       (+p.lat===39.97843 && +p.lon===-105.27438) ||
       (+p.lat===39.74316 && +p.lon===-104.99764);
@@ -103,16 +103,12 @@ export function picker(pin,build,target) {
       sessionStorage.setItem("lastViewpointKey","global");
     } catch {}
     const q=new URLSearchParams({global:1,start,step,minute,lat:p.lat,lon:p.lon,name:p.name,axis:p.bearing,height:30,pitch:-3,photo:1});
+    applyLandmarkView(q,p);
     if(p.webcam){q.set("webcam",p.webcam);q.delete("height");q.delete("pitch");}
     if(+p.lat===-36.8413 && +p.lon===174.7654){ q.set("pitch","-2"); }
     if(+p.lat===29.9747 && +p.lon===31.1445){ q.set("pitch","-6"); q.set("fov","75"); }
     if(+p.lat===29.97572 && +p.lon===31.13824){ q.set("pitch","-16"); q.set("fov","75"); }
-    if(+p.lat===39.97753 && +p.lon===-105.27275) { q.set("height",55); q.set("pitch","-1"); }
-    if(+p.lat===39.743 && +p.lon===-104.99412) {
-      q.set("height",12);
-      q.set("pitch",1);
-      q.set("fov",78);
-    }
+
     if(build)q.set("v",build);
     location.href="view.html?"+q;
   };
@@ -159,7 +155,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
   const iso=step=>new Date(start+step*3600000).toISOString();
   const light=(step,east=0,north=0)=>solar(new Date(start+step*3600000),p.lat+north/111160,
     p.lon+east/(111320*Math.cos(p.lat*Math.PI/180)),a,b);
-  const cam=q.has("webcam") ? await import("./webcam.js?v=7698448d1afa") : null;
+  const cam=q.has("webcam") ? await import("./webcam.js?v=3dc202e2ba1f") : null;
   const camera=cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam=camera ? {camera,time:start+p.step*3600000+(+q.get("minute")||0)*60000} : null;
   if(camera)$("titleBlock").append(cam.cameraLink(camera,()=>webcam.time));
@@ -260,4 +256,21 @@ export async function globalCover(p,start){
     }};
   }
   throw Error("No IFS cover for these dates");
+}
+
+function californiaView(p) {
+  const views = [[34.1308, -118.3213, 35, 14, 47], [34.058, -118.244, 170, 0, 73], [37.8274, -122.489, 80, -5, 73], [37.799, -122.392, 130, -3, 75], [37.8, -122.402, 145, 0, 64]];
+  const row = views.find(([lat,lon])=>lat===+p.lat && lon===+p.lon);
+  if(row) return {height:row[2],pitch:row[3],fov:row[4]};
+}
+
+export function applyLandmarkView(q,p) {
+    const ca = californiaView(p);
+    if(ca) for(const [k,v] of Object.entries(ca)) q.set(k,v);
+    if(+p.lat===39.97753 && +p.lon===-105.27275) { q.set("height",55); q.set("pitch","-1"); }
+    if(+p.lat===39.743 && +p.lon===-104.99412) {
+      q.set("height",12);
+      q.set("pitch",1);
+      q.set("fov",78);
+    }
 }

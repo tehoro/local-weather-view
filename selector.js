@@ -37,6 +37,12 @@ if (hosted)
     ["Boulder · Looking out from NCAR", 39.97843, -105.27438, 24],
     ["Denver · Colorado Convention Center", 39.74300, -104.99412, 300],
     ["Denver · West from the convention terrace", 39.74316, -104.99764, 274],
+    ["Hollywood sign", 34.1308, -118.3213, 356],
+    ["Downtown LA", 34.058, -118.244, 222],
+    ["Golden Gate Bridge", 37.8274, -122.489, 127],
+    ["Bay Bridge", 37.799, -122.392, 98],
+    ["Transamerica Pyramid", 37.8, -122.402, 187],
+
   );
 const map = L.map("map", {
   worldCopyJump: hosted,
@@ -481,7 +487,7 @@ async function addressSearch(q, signal) {
     throw error;
   } finally {
     // Exactly one anonymous event for a dispatched lookup. Never send the URL.
-    import("./usage.js?v=7698448d1afa").then(m => m.countPhoton(outcome)).catch(() => {});
+    import("./usage.js?v=3dc202e2ba1f").then(m => m.countPhoton(outcome)).catch(() => {});
   }
   if (addressCache.size >= 40) addressCache.delete(addressCache.keys().next().value);
   addressCache.set(key, rows);
@@ -636,7 +642,7 @@ function hours() {
   }
 }
 if (hosted) {
-  import("./explore.js?v=7698448d1afa")
+  import("./explore.js?v=3dc202e2ba1f")
     .then(({ init }) => {
       explorer = init({
         map,
