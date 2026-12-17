@@ -1,6 +1,6 @@
-import { pilotControls } from "./pilot.js?v=3dc202e2ba1f";
-import "./display.js?v=3dc202e2ba1f";
-import { saved } from "./saved.js?v=3dc202e2ba1f";
+import { pilotControls } from "./pilot.js?v=348e865ffc55";
+import "./display.js?v=348e865ffc55";
+import { saved } from "./saved.js?v=348e865ffc55";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -124,7 +124,7 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=3dc202e2ba1f" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=348e865ffc55" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">

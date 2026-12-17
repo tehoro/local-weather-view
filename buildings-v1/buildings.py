@@ -34,11 +34,14 @@ cities = [
     ("boulder", 40.015, -105.2705, 8),
     ("denver", 39.744, -104.994, 12),
 ]
-# Interior points of the Overture footprints replaced by detailed
-# landmark geometry. Test the actual polygons to preserve nearby buildings.
+# Interior points of footprints replaced by custom models or excluded as
+# artefacts. Test the actual polygons to preserve nearby buildings.
 landmark_points = {
     "sf": [(-122.402786, 37.795166), (-122.453063, 37.755242)],  # Pyramid and Sutro Tower
-    "boulder": [(-105.274359, 39.978277), (-105.274866, 39.977890)],  # NCAR Mesa Lab
+    "boulder": [
+        (-105.274359, 39.978277), (-105.274866, 39.977890),  # NCAR Mesa Lab
+        (-105.293156, 39.987303),  # Spurious 29.7 m block on the Flatirons ridge
+    ],
     "denver": [(-104.996559, 39.742484)],  # Colorado Convention Center
 }
 cache = Path(".cache/cities")

@@ -650,7 +650,8 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
     pending.set(key, ctl);
     try {
       const response = await fetch(
-        "./buildings-v1/" + area.name + "/" + key + ".bin",
+        "./buildings-v1/" + area.name + "/" + key + ".bin" +
+          (area.name === "boulder" && (key === "skyline" || key === "-2_-4") ? "?v=2" : ""),
         {
           signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(12000)]),
         },
