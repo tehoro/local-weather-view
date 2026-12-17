@@ -1,0 +1,33 @@
+name: Publish HRRR forecasts
+on:
+  workflow_dispatch:
+    inputs:
+      initial:
+        description: Allow first publication with an empty index
+        type: boolean
+        default: false
+concurrency: forecast-hrrr
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv /tmp/hrrr
+          /tmp/hrrr/bin/pip install -q numpy pyproj requests eccodes isal
+          df -h .
+      - name: Convert 36 hourly fields and verify public R2 packs
+        env:
+          LWV_FIELDS_KEY: ${{ secrets.LWV_FIELDS_KEY }}
+          INITIAL_HRRR: ${{ inputs.initial || 'false' }}
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          mkdir "$RUNNER_TEMP/cycle"
+          cd "$RUNNER_TEMP/cycle"
+          /tmp/hrrr/bin/python -u "$GITHUB_WORKSPACE/tools/hrrr.py"

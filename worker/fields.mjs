@@ -26,6 +26,30 @@ async function surface(key) {
  }catch{return fail();}
 }
 
+// Only prune cycles older than both verified runs. Never touch a newer
+// in-progress upload or another model, even if a publication is interrupted.
+export async function pruneHRRR(store){
+ const current=await store.get("hrrr/latest.json");
+ if(!current)throw Error("Missing HRRR pointer");
+ const {run,runs}=await current.json();
+ if(runs.length!==2)return 0;
+ if(run!==runs[0] || !runs.every(r=>/^\d{10}$/.test(r)) || runs[0]<=runs[1])throw Error("Invalid HRRR retention order");
+ for(const r of runs)if(!await store.head("hrrr/"+r+"/manifest.json"))throw Error("Missing retained HRRR run");
+ const {delimitedPrefixes}=await store.list({prefix:"hrrr/",delimiter:"/"});
+ let removed=0;
+ for(const prefix of delimitedPrefixes){
+  if(!/^hrrr\/\d{10}\/$/.test(prefix)||prefix.slice(5,15)>=runs[1])continue;
+  for(;;){
+   const page=await store.list({prefix,limit:500});
+   if(!page.objects.length)break;
+   await store.delete(page.objects.map(item=>item.key));
+   removed+=page.objects.length;
+   if(!page.truncated)break;
+  }
+ }
+ return removed;
+}
+
 // Compare bearer tokens in constant time.
 function same(a,b){
  if(!a||!b)return false;
@@ -40,9 +64,19 @@ function same(a,b){
 async function handle(request, env, ctx, key, fail){
   if(request.method==="GET" && key.startsWith("ifs/"))return surface(key.slice(4));
   const nz=/^nz\/(latest\.json|\d{10}\/m20\/(chunks|h\d+)\/[15]\/(manifest\.json|[\w-]+\.(bin|pack)))$/.test(key);
-  if(!nz && !/^(ch1|cams|eu|iconz)\/(latest\.json|\d{10}\/(area\.json|manifest\.json|(?:\d+|grid|wind|series|tiles)\/[\w-]+\.(?:bin|pack)))$/.test(key))return fail();
+  const hrrr=/^hrrr\/(latest\.json|\d{10}\/(manifest\.json|-\d{2,3}_\d{2}\.pack|(?:series|wind|[1-9]|[12]\d|3[0-6])\/-\d{2,3}_\d{2}\.bin))$/.test(key);
+  if(key==="hrrr/prune" && request.method==="POST"){
+   if(!same(request.headers.get("Authorization"),env.FORECAST && "Bearer "+env.FORECAST))return fail(403);
+   return Response.json(await pruneHRRR(env.DATA));
+  }
+  if(!nz && !hrrr && !/^(ch1|cams|eu|iconz)\/(latest\.json|\d{10}\/(area\.json|manifest\.json|(?:\d+|grid|wind|series|tiles)\/[\w-]+\.(?:bin|pack)))$/.test(key))return fail();
   const store=env.DATA;
   const cache=globalThis.caches?.default;
+  if(hrrr && request.method==="HEAD" && key.endsWith(".pack")){
+   if(!same(request.headers.get("Authorization"),env.FORECAST && "Bearer "+env.FORECAST))return fail(403);
+   const info=await store.head(key);
+   return info ? new Response(null,{headers:{"Content-Length":String(info.size),"ETag":info.httpEtag}}) : fail();
+  }
   if(request.method==="PUT" || request.method==="DELETE"){
    const auth=request.headers.get("Authorization");
    if(!(same(auth,env.WRITE && "Bearer "+env.WRITE)) &&
@@ -76,6 +110,18 @@ async function handle(request, env, ctx, key, fail){
   if(json){
    const item=await store.get(key);
    response=item?new Response(item.body,{headers}):null;
+  }else if(hrrr){
+   const [,run,step,file]=key.split("/");
+   const pack="hrrr/"+run+"/"+file.slice(0,-4)+".pack";
+   const head=await store.get(pack,{range:{offset:0,length:2048}});
+   if(!head)return fail();
+   const {offsets}=JSON.parse(await head.text());
+   const i=step==="series"?36:step==="wind"?37:Number(step)-1;
+   const offset=offsets[i],length=offsets[i+1]-offset;
+   if(!(Number.isSafeInteger(offset)&&offset>=2048&&Number.isSafeInteger(length)&&length>0&&offset+length<=head.size))return fail(500);
+   const part=await store.get(pack,{range:{offset,length}});
+   if(!part)return fail();
+   response=new Response(part.body,{headers});
   }else{
    const tile=key.split("/").pop();
    const match=/^(?:rain-)?(-?\d+)_-?\d+\.bin$/.exec(tile);
