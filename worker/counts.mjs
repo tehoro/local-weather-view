@@ -15,7 +15,8 @@ export default {
     const data = await request.json().catch(() => null);
     if (!Array.isArray(data)) return reply(400);
     const [visit, model, lat, lon] = data;
-    if (!(data.length === 1 && visit === 1) &&
+    const photon = data.length === 1 && visit === "photon";
+    if (!photon && !(data.length === 1 && visit === 1) &&
         !(data.length === 4 && (visit === 0 || visit === 1) && models.has(model) &&
           Number.isInteger(lat) && Math.abs(lat) <= 1800 &&
           Number.isInteger(lon) && Math.abs(lon) <= 3600)) return reply(400);
@@ -24,7 +25,8 @@ export default {
     for (let attempt = 0; attempt < 5; attempt++) {
       const old = await env.DATA.get(key);
       const totals = old ? await old.json() : {visits:0, views:{}};
-      totals.visits += visit;
+      if (photon) totals.photon = (totals.photon ?? 0) + 1;
+      else totals.visits += visit;
       if (model) {
         const area = lat + "," + lon;
         const counts = totals.views[model] ??= {};

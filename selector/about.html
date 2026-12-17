@@ -365,9 +365,9 @@
           (NASA Goddard Space Flight Center, Arizona State University).
           Moonlight is illustrative. Night scenes retain ambient light for visibility.</dd>
         <dt id="statistics">Usage statistics</dt>
-        <dd>To improve the viewer we count daily tab visits, model opens and selected destinations
+        <dd>To improve the viewer we count daily tab visits, Photon requests, model opens and selected destinations
         rounded to 0.05° before sending. We store private daily totals without IP addresses, identifiers,
-        search text, flight paths or individual visit records. The tab remembers only the day it was counted.
+        search text, flight paths or individual visit records. The tab stores the visit day. Recent address results stay in page memory until you leave.
         Global Privacy Control and Do Not Track disable these counts. Hosting providers process network
         requests separately. <a href="https://github.com/tehoro/local-weather-view#usage-statistics">Details</a>.</dd>
         <dt>Aerial coverage map and local photography</dt>
@@ -462,7 +462,7 @@
       <h2>What gets sent to other services?</h2>
       <p>
         Place suggestions send partial searches to geocoding services.
-        Submitting a numbered address or an unmatched place sends the search
+        Numbered address suggestions send partial searches after six characters and a pause. These and submitted unmatched searches go
         to <a href="https://photon.komoot.io/">Photon</a> (OpenStreetMap contributors, ODbL).
         Check the pin before opening a view. A street result is approximate. Map,
         weather, elevation and imagery requests reveal the area in view to the

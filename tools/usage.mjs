@@ -6,7 +6,7 @@ if (!/^\d{4}-\d\d-\d\d$/.test(day) || new Date(day).toISOString().slice(0,10) !=
   throw Error("Expected a UTC date YYYY-MM-DD");
 const raw = process.argv[3] === "--stdin" ? readFileSync(0) : execFileSync("npx", ["wrangler","r2","object","get",
   "lwv-private-counts/" + day + ".json", "--remote", "--pipe"], {maxBuffer: 32*1024*1024});
-const {visits, views} = JSON.parse(raw);
+const {visits, views, photon} = JSON.parse(raw);
 // GeoNames towns are ordered by population. Prefer the largest within
 // the rounding uncertainty. Farther afield report the nearest with distance.
 const towns = JSON.parse(readFileSync(new URL("../selector/towns.json",import.meta.url)));
@@ -30,7 +30,7 @@ const rows = Object.entries(views).flatMap(([model, places]) =>
     const [lat,lon] = area.split(",").map(n => Number(n)/20);
     return {model, nearby:nearby(lat,lon), lat, lon, opens};
   }));
-console.log(day, "UTC", visits, "tab visits", rows.reduce((n,r)=>n+r.opens,0), "view opens");
+console.log(day, "UTC", visits, "tab visits", rows.reduce((n,r)=>n+r.opens,0), "view opens", photon ?? (day >= "2026-12-17" ? 0 : "—"), "Photon requests");
 console.table(Object.fromEntries(Object.entries(views).map(([model, places]) =>
   [model, Object.values(places).reduce((a,b)=>a+b,0)])));
 console.table(rows.sort((a,b)=>b.opens-a.opens));

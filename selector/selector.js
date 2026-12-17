@@ -409,7 +409,7 @@ function searchError(text) {
   note.textContent = text;
   note.hidden = false;
 }
-// Only use Photon on explicit submission. Never supply a missing number
+// Never supply a missing number
 // from the user's query when the provider only found a street.
 const addressEndpoint = "https://photon.komoot.io/api/";
 function addressRows(features, query) {
@@ -436,7 +436,13 @@ function addressRows(features, query) {
   }
   return matches.sort(([a], [b]) => priority.get(b) - priority.get(a));
 }
+// Bound the cache to this page. Keep addresses out of persistent storage.
+const addressCache = new Map();
+let retryPhoton = 0;
 async function addressSearch(q, signal) {
+  const key = q.toLowerCase().replace(/\s+/g, " ");
+  if (addressCache.has(key)) return addressCache.get(key);
+  if (Date.now() < retryPhoton) throw Error("Cooling down");
   const url = new URL(addressEndpoint);
   // Some US street names are indexed only in their numeric form.
   const avenues = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
@@ -448,13 +454,28 @@ async function addressSearch(q, signal) {
     : q;
   url.searchParams.set("q", lookup);
   url.searchParams.set("limit", "6");
-  const data = await api(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-    credentials: "omit", referrerPolicy: "no-referrer"});
-  return addressRows(data.features || [], q);
+  signal.throwIfAborted();
+  const request = fetch(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer"});
+  // Count dispatched requests, including ones superseded while in flight.
+  import("./usage.js").then(m => m.countPhoton()).catch(() => {});
+  const response = await request;
+  if (response.status === 429 || response.status === 503) {
+    const wait = response.headers.get("Retry-After");
+    const until = /^\d+$/.test(wait) ? Date.now() + Number(wait) * 1000 : Date.parse(wait);
+    retryPhoton = Math.max(Date.now() + 60000, until || 0);
+  }
+  if (!response.ok) throw Error("Address service unavailable");
+  const rows = addressRows((await response.json()).features || [], q);
+  if (addressCache.size >= 40) addressCache.delete(addressCache.keys().next().value);
+  addressCache.set(key, rows);
+  return rows;
 }
+let inFlightAddress = null;
 function searchPlaces(submit = false) {
-  closeSuggestions();
   const q = queryBox.value.trim();
+  if (submit && inFlightAddress?.q === q && !inFlightAddress.signal.aborted) return;
+  closeSuggestions();
   const coords = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
   if (coords) {
     if (submit) choose("Coordinates", +coords[1], +coords[2]);
@@ -466,7 +487,7 @@ function searchPlaces(submit = false) {
     return;
   }
   const numbered = hosted && /\p{N}/u.test(q);
-  if (numbered && !submit) {
+  if (numbered && !submit && q.length < 6) {
     searchError("Press Search or Return to look up an address.");
     return;
   }
@@ -492,6 +513,7 @@ function searchPlaces(submit = false) {
       note.textContent = "Searching…";
       try {
         if (numbered) {
+          inFlightAddress = {q, signal};
           const addresses = await addressSearch(q, signal);
           if (signal.aborted) return;
           for (const row of addresses) offer(row);
@@ -511,6 +533,7 @@ function searchPlaces(submit = false) {
               : 2;
         for (const row of rows.sort((a, b) => rank(a) - rank(b))) offer(row);
         if (submit && hosted && !list.children.length) {
+          inFlightAddress = {q, signal};
           const addresses = await addressSearch(q, signal);
           if (signal.aborted) return;
           for (const row of addresses) offer(row);
@@ -518,12 +541,16 @@ function searchPlaces(submit = false) {
         if (!list.children.length)
           note.textContent = "No matching place found.";
       } catch (e) {
-        if (!signal.aborted) searchError(numbered
+        if (!signal.aborted && inFlightAddress?.signal === signal && Date.now() < retryPhoton)
+          searchError("Address lookup is busy. Try later or use the map.");
+        else if (!signal.aborted) searchError(numbered
           ? "Address lookup unavailable. Try again or use the map."
           : "Search unavailable. Enter coordinates or use the map.");
+      } finally {
+        if (inFlightAddress?.signal === signal) inFlightAddress = null;
       }
     },
-    submit ? 0 : 260,
+    submit ? 0 : numbered ? 750 : 260,
   );
 }
 queryBox.onfocus = () => {

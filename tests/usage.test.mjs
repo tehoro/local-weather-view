@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker/counts.mjs";
-import { countVisit } from "../pages/usage.js";
+import { countVisit, countPhoton } from "../pages/usage.js";
 const origin = "https://localweatherview.neilgordon.me";
 function send(value, DATA, from=origin) {
   const body = JSON.stringify(value);
@@ -49,11 +49,23 @@ test("one tab visit and coarse selected destinations, with opt-out",t=>{
     Object.defineProperty(globalThis,key,{value,configurable:true});
     t.after(()=>old ? Object.defineProperty(globalThis,key,old) : delete globalThis[key]);
   }
-  countVisit(); countVisit();
+  countVisit(); countVisit(); countPhoton("private");
   const scene = {km:5,lat:-38.13874,lon:176.24516,place:"Private"};
   countVisit(scene);
   countVisit({...scene,km:0,model:"icon-eu"});
   location.search="?study=private"; countVisit(scene);
-  location.search=""; navigator.globalPrivacyControl=true; countVisit(scene);
-  assert.deepEqual(sent,[[1],[0,"wrf5",-763,3525],[0,"icon-eu",-763,3525]]);
+  location.search=""; navigator.globalPrivacyControl=true; countVisit(scene); countPhoton();
+  assert.deepEqual(sent,[[1],["photon"],[0,"wrf5",-763,3525],[0,"icon-eu",-763,3525]]);
+});
+
+test("Photon counts contain no address or visit and accept existing UTC totals",async()=>{
+  let totals = {visits:3,views:{global:{"1,2":1}}};
+  const store = {
+    get: async () => ({etag:"a",json:async()=>structuredClone(totals)}),
+    put: async (_,body) => (totals = JSON.parse(body)),
+  };
+  for (const value of [["photon","street"],["photon","wrf1",0,0]])
+    assert.equal((await send(value,store)).status,400);
+  for (let i=0;i<2;i++) assert.equal((await send(["photon"],store)).status,204);
+  assert.deepEqual(totals,{visits:3,views:{global:{"1,2":1}},photon:2});
 });
