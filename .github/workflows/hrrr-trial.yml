@@ -1,0 +1,26 @@
+name: HRRR full grid packing trial
+on:
+  push:
+    branches: [trial/hrrr-full-2026121712]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv /tmp/hrrr
+          /tmp/hrrr/bin/pip install -q numpy pyproj requests eccodes isal
+          df -h .
+      - name: Convert 36 hourly fields and verify private R2 packs
+        env:
+          HRRR_TRIAL_KEY: ${{ secrets.HRRR_TRIAL_KEY }}
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          mkdir "$RUNNER_TEMP/cycle"
+          cd "$RUNNER_TEMP/cycle"
+          /tmp/hrrr/bin/python -u "$GITHUB_WORKSPACE/tools/national.py"
