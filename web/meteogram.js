@@ -50,6 +50,11 @@ export function rate(n) {
     : "—";
 }
 
+// Use the same rounding as the displayed units, over the full cell forecast.
+export function hasSnowRate(rows) {
+  return rows.some(row => Number(rate(row?.[4])) > 0);
+}
+
 export function weatherText(current) {
   const [t, u, v, rain, snow] = current;
   const wind = windFrom(u, v);
@@ -73,6 +78,7 @@ export function meteogram(times, zone, seek, preview, zoneAt) {
   });
   const label = times.map((t) => timestr.format(new Date(t)));
   const data = new Map();
+  let showSnow = false;
   let position = 0,
     drag = null,
     hover = null;
@@ -99,8 +105,7 @@ export function meteogram(times, zone, seek, preview, zoneAt) {
       unit("m/s") +
       " · Rain " +
       rate(rain) +
-      " · Snow " +
-      rate(snow) +
+      (showSnow ? " · Snow " + rate(snow) : "") +
       " " +
       unit("mm/h")
     );
@@ -146,11 +151,15 @@ export function meteogram(times, zone, seek, preview, zoneAt) {
       axis[4].textContent = unit("mm/h");
     }
     const points = [...data.values()];
+    showSnow = hasSnowRate(points);
+    const strip = document.getElementById("wxsnow")?.parentElement;
+    if (strip) strip.hidden = !showSnow;
+    document.getElementById("metGrid").classList.toggle("noSnow", !showSnow);
     const min = Math.min(...points.map((p) => p[0])),
       max = Math.max(...points.map((p) => p[0]));
     const peak = Math.max(
       0.01,
-      ...points.flatMap((p) => [p[3] ?? 0, p[4] ?? 0]),
+      ...points.flatMap((p) => [p[3] ?? 0, showSnow ? p[4] ?? 0 : 0]),
     );
     const ty = (t) => 49 - ((t - min) * 20) / Math.max(0.1, max - min);
     let svg = "";
@@ -209,14 +218,13 @@ export function meteogram(times, zone, seek, preview, zoneAt) {
         "</span>" +
         "<em>" +
         bar(rain, "#44d1c2") +
-        bar(snow, "#bce0ff") +
+        (showSnow ? bar(snow, "#bce0ff") : "") +
         "</em>" +
         '<span style="top:140px;color:#67e4d5">' +
         rate(rain) +
         "</span>" +
-        '<span style="top:161px;color:#c6e6ff">' +
-        rate(snow) +
-        "</span></div>"
+        (showSnow ? '<span style="top:161px;color:#c6e6ff">' + rate(snow) + "</span>" : "") +
+        "</div>"
       );
     });
     surface.querySelector("svg").innerHTML = svg;

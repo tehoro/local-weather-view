@@ -170,3 +170,18 @@ test("Colorado landmarks use the closest survey regardless of index order", asyn
     assert.equal(moved[2]-vertices[2],3);
   }
 });
+
+test("California landmarks keep the sign on terrain and span both sides of the bay", async () => {
+  const {california} = await import("../pages/buildings.js");
+  const sign = california("la", {lat:34.1341,lon:-118.32155}, () => 450);
+  const bay = california("sf", {lat:37.795166,lon:-122.402786}, () => 10);
+  for (const shape of [sign,bay]) {
+    assert.ok(shape.length > 0 && shape.length % 12 === 0);
+    assert.ok(shape.every(Number.isFinite));
+  }
+  const vertices = (shape,k) => Array.from(shape.filter((_,i)=> i%4===2 && shape[i+1]===k));
+  assert.ok(Math.abs(Math.max(...vertices(sign,44))-466.12) < .01);
+  assert.equal(Math.max(...vertices(bay,44).filter(z=>z<300)),270);
+  assert.ok(Math.max(...vertices(bay,47)) >= 227);
+  assert.ok(Math.max(...vertices(bay,31)) >= 160);
+});

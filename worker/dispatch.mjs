@@ -5,7 +5,7 @@
 // run started by both schedulers costs only a short no-op job.
 
 // Cron minute to model, as in .github/workflows/forecast.yml.
-const models = { 17: "eu", 37: "ch1", 47: "cams", 27: "iconz" };
+const models = { 13: "hrrr", 17: "eu", 37: "ch1", 47: "cams", 27: "iconz" };
 
 export function model(cron) {
   return models[cron.trim().split(/\s+/)[0]];
@@ -13,8 +13,10 @@ export function model(cron) {
 
 export async function dispatch(env, name) {
   if (!env.GITHUB_TOKEN) throw Error("GITHUB_TOKEN secret is not set");
+  const workflow = name === "hrrr" ? "hrrr.yml" : env.WORKFLOW;
+  const inputs = name === "hrrr" ? {} : { model: name };
   const response = await fetch(
-    `https://api.github.com/repos/${env.REPO}/actions/workflows/${env.WORKFLOW}/dispatches`,
+    `https://api.github.com/repos/${env.REPO}/actions/workflows/${workflow}/dispatches`,
     {
       method: "POST",
       headers: {
@@ -24,7 +26,7 @@ export async function dispatch(env, name) {
         "User-Agent": "lwv-dispatch",
         "X-GitHub-Api-Version": "2022-11-28",
       },
-      body: JSON.stringify({ ref: env.BRANCH || "main", inputs: { model: name } }),
+      body: JSON.stringify({ ref: env.BRANCH || "main", inputs }),
     },
   );
   if (!response.ok)

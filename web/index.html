@@ -334,6 +334,9 @@
       #metAxis span {position:absolute;left:0}
       #metScroll {flex:1;overflow-x:auto;scrollbar-width:thin}
       #metPlot {height:183px;position:relative;cursor:crosshair;touch-action:pan-x pan-y;user-select:none}
+      #metGrid.noSnow #metPlot {height:162px}
+      #metGrid.noSnow .metCols em {bottom:25px}
+      #metGrid.noSnow #metSnow, #readings span[hidden] {display:none}
       #metPlot:focus-visible {outline:2px solid #92daff;outline-offset:-2px}
       #metPlot svg,.metCols {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
       .metCols {display:flex;text-align:center}
@@ -427,7 +430,7 @@
       <div id="metGrid">
         <div id="metAxis"><span style="top:0">Local time</span><span style="top:28px;color:#ffcc8d">Temp · °C</span>
           <span style="top:61px">Wind · km/h</span><span style="top:82px">From</span>
-          <span style="top:113px">mm/h</span><span style="top:140px;color:#67e4d5">Rain</span><span style="top:161px;color:#c6e6ff">Snow</span>
+          <span style="top:113px">mm/h</span><span style="top:140px;color:#67e4d5">Rain</span><span id="metSnow" style="top:161px;color:#c6e6ff">Snow</span>
         </div>
         <div id="metScroll"><div id="metPlot" role="slider" tabindex="0" aria-label="Select forecast hour" aria-valuemin="0">
           <svg aria-hidden="true"></svg><div class="metCols" aria-hidden="true"></div><div id="metMarker"></div>

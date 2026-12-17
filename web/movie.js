@@ -1,4 +1,4 @@
-import { weatherText } from "./meteogram.js";
+import { weatherText, hasSnowRate } from "./meteogram.js";
 
 // Freeze the viewport ratio before opening the recording dialog. Codecs
 // generally need even dimensions. Keep the GPU budget similar on rotation.
@@ -22,7 +22,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
   const inset = still ? 0 : H * 0.05;
   const pad = still ? 18 * u : W * 0.05,
     right = W - pad;
-  const model = scene.km ? "WRF " + scene.km + " km" : scene.model === "icon-nz" ? "ICON · 13 km" : scene.model === "icon-eu" ? "ICON-EU" : "ICON-CH1";
+  const model = scene.model === "hrrr" ? "HRRR · 3 km" : scene.km ? "WRF " + scene.km + " km" : scene.model === "icon-nz" ? "ICON · 13 km" : scene.model === "icon-eu" ? "ICON-EU" : "ICON-CH1";
   const run = scene.run.slice(0, 13).replace("T", " ") + " UTC";
   const date = new Intl.DateTimeFormat(scene.km || scene.model === "icon-nz" ? "en-NZ" : "en-GB", {
     weekday: "short",
@@ -31,6 +31,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
     year: "numeric",
     timeZone: scene.zone,
   });
+  const showSnow = hasSnowRate(rows);
   const readings = rows.map((row) => row && weatherText(row));
   function font(size, weight) {
     ctx.font = weight + " " + size * u + "px system-ui, sans-serif";
@@ -80,7 +81,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
     if (still) {
       const data = readings[index];
       const info = scene.global ? "Global · Sun and shadows" : model + " forecast · " + run + " run";
-      const weather = data && [data.temp, data.wind, "Rain " + data.rain, "Snow " + data.snow].join("   ·   ");
+      const weather = data && [data.temp, data.wind, "Rain " + data.rain, ...(showSnow ? ["Snow " + data.snow] : [])].join("   ·   ");
       const title = scene.place + "   ·   " + clock + "   ·   " + date.format(when);
       const labels = portrait ? [title, camera, info, weather].filter(Boolean) : [title, info];
       const start = baseline - (labels.length - 1) * 18 * u;
@@ -140,7 +141,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
           data.temp,
           data.wind,
           "Rain " + data.rain,
-          "Snow " + data.snow,
+          ...(showSnow ? ["Snow " + data.snow] : []),
         ];
         const colors = ["#ffd29a", "#adf1ff", "#8df1da", "#d3eaff"];
         const widths = portrait

@@ -1,6 +1,12 @@
 # Forecast fields on Local Weather View
 
-The public viewer uses the read-only tile URLs under https://lwv-fields.neilgordon.workers.dev/ for the rolling European, Swiss and New Zealand forecasts and CAMS. The 13 December 2026 MeteoSwiss demo is stored in the same R2 layout under ch1/2026121300/. It is published once with tools/publish_archive.py, never listed in latest.json and never expired by the publishers. Old Swiss links without a cycle still open the demo. The comparison uses matching European and Swiss cycles.
+The public viewer uses the read-only tile URLs under https://lwv-fields.neilgordon.workers.dev/ for the rolling North American, European, Swiss and New Zealand forecasts and CAMS. The 13 December 2026 MeteoSwiss demo is stored in the same R2 layout under ch1/2026121300/. It is published once with tools/publish_archive.py, never listed in latest.json and never expired by the publishers. Old Swiss links without a cycle still open the demo. The comparison uses matching European and Swiss cycles.
+
+## HRRR
+
+The [HRRR workflow](../.github/workflows/hrrr.yml) and Cloudflare dispatcher check at 02:13, 08:13, 14:13 and 20:13 UTC, with a second check an hour later. The job serializes by feed and skips a cycle already published. The [publisher](../tools/hrrr.py) fetches the NOAA CONUS native grid at hours 1–36. It packs 50 levels, surface weather, wind profiles and precipitation into one object per one-degree tile. Each 2,048-byte header indexes 36 gzipped frames, the surface time series and wind data. The fields Worker serves individual ranges and keeps the underlying packs inaccessible from public URLs.
+
+For the first publication only, dispatch with the initial option enabled. Subsequent runs require a valid latest index. The publisher checks R2 writes and a sample of public fields before advancing the index. Cleanup checks both retained manifests and deletes older HRRR prefixes only. The new run temporarily overlaps the two retained runs while uploading. The US and Canadian coverage follows the native grid boundary.
 
 ## Hosted forecasts
 

@@ -21,6 +21,8 @@ socket.setdefaulttimeout(120)  # Bound every download.
 
 release = "2026-11-18.0"
 cities = [
+    ("sf", 37.775, -122.429, 10),
+    ("la", 34.072, -118.306, 12),
     ("nyc", 40.724, -73.97, 12),
     ("wellington", -41.298, 174.78, 6),
     ("auckland", -36.864, 174.766, 8),
@@ -32,9 +34,10 @@ cities = [
     ("boulder", 40.015, -105.2705, 8),
     ("denver", 39.744, -104.994, 12),
 ]
-# Interior points of the three Overture footprints replaced by detailed
+# Interior points of the Overture footprints replaced by detailed
 # landmark geometry. Test the actual polygons to preserve nearby buildings.
 landmark_points = {
+    "sf": [(-122.402786, 37.795166), (-122.453063, 37.755242)],  # Pyramid and Sutro Tower
     "boulder": [(-105.274359, 39.978277), (-105.274866, 39.977890)],  # NCAR Mesa Lab
     "denver": [(-104.996559, 39.742484)],  # Colorado Convention Center
 }

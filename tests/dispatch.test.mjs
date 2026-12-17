@@ -16,8 +16,8 @@ const crons = (path) =>
 
 test("Cloudflare and GitHub schedules match and each names a model", () => {
   const cloudflare = crons("worker/dispatch.toml");
-  assert.deepEqual(cloudflare, crons(".github/workflows/forecast.yml"));
-  assert.deepEqual(cloudflare.map(model), ["eu", "ch1", "cams", "iconz"]);
+  assert.deepEqual(cloudflare, [...crons(".github/workflows/forecast.yml"), ...crons(".github/workflows/hrrr.yml")]);
+  assert.deepEqual(cloudflare.map(model), ["eu", "ch1", "cams", "iconz", "hrrr"]);
 });
 
 test("a scheduled event dispatches its model on main", async (t) => {
@@ -49,4 +49,15 @@ test("dispatch failures and missing setup fail the invocation", async (t) => {
     /GITHUB_TOKEN/,
   );
   await assert.rejects(worker.scheduled({ cron: "5 4 * * *" }, env), /No model/);
+});
+
+test("HRRR dispatch uses its own workflow with the normal retention policy", async t => {
+  const mock = t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.ok(url.endsWith("/workflows/hrrr.yml/dispatches"));
+    assert.deepEqual(JSON.parse(init.body), {ref:"main",inputs:{}});
+    return new Response(null,{status:204});
+  });
+  t.mock.method(console, "log", () => {});
+  await worker.scheduled({cron:"13 2 * * *"},env);
+  assert.equal(mock.mock.callCount(),1);
 });

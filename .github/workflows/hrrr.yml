@@ -1,5 +1,8 @@
 name: Publish HRRR forecasts
 on:
+  schedule:
+    # UTC, with a catch-up check one hour later for late forecasts.
+    - cron: '13 2,3,8,9,14,15,20,21 * * *'
   workflow_dispatch:
     inputs:
       initial:

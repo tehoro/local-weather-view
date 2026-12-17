@@ -238,6 +238,147 @@ export function skylineMesh(data, tile, ground) {
   return { vertices, ranges };
 }
 
+function girder(out) {
+  // Closed rectangular beams with horizontal transverse and vertical axes.
+  return function beam(a,b,width,depth,kind) {
+    const [x,y,z]=a, dx=b[0]-x, dy=b[1]-y, dz=b[2]-z;
+    const len=Math.hypot(dx,dy,dz), flat=Math.hypot(dx,dy);
+    const u=flat ? -dy/flat : 1, v=flat ? dx/flat : 0;
+    const corners=[];
+    for (const c of [a,b]) for(const i of [-width/2,width/2]) for(const j of [-depth/2,depth/2])
+      corners.push([c[0]+u*i-v*dz*j/len,c[1]+v*i+u*dz*j/len,c[2]+flat*j/len,kind]);
+    function quad(i,j,k,l) {
+      for (const q of [i,j,k,i,k,l]) out.push(...corners[q]);
+    }
+    quad(0,1,3,2);quad(4,5,7,6);quad(0,4,5,1);quad(2,6,7,3);quad(0,4,6,2);quad(1,5,7,3);
+  };
+}
+
+// Approximate California landmarks. Road alignment from US Census
+// TIGER/Line 2025 Primary Roads. Deck and cable elevations are schematic.
+export function california(name, scene, ground) {
+  const scale = 111320 * Math.cos(scene.lat * rad);
+  const xy = (lat,lon) => [(lon-scene.lon)*scale,(lat-scene.lat)*111160];
+  const out = [], beam = girder(out);
+  if (name === "la") {
+    // Individual letters follow the hillside. Coordinates are in a 10 x 14 m cell.
+    const [x,y] = xy(34.1341,-118.32155);
+    const glyphs = {
+      H:[[0,0,0,14],[10,0,10,14],[0,7,10,7]],
+      O:[[2,0,8,0],[8,0,10,2],[10,2,10,12],[10,12,8,14],[8,14,2,14],[2,14,0,12],[0,12,0,2],[0,2,2,0]],
+      L:[[0,14,0,0],[0,0,9,0]], Y:[[0,14,5,7],[10,14,5,7],[5,7,5,0]],
+      W:[[0,14,2.5,0],[2.5,0,5,9],[5,9,7.5,0],[7.5,0,10,14]],
+      D:[[0,0,0,14],[0,14,6,14],[6,14,10,11],[10,11,10,3],[10,3,6,0],[6,0,0,0]]
+    };
+    [..."HOLLYWOOD"].forEach((letter,i)=>{
+      const u=x+(i-4)*14.4, v=y-(i-4)*2.1;
+      const base=Math.max(...[-5,0,5].map(t=>ground(u+t,v)))+1;
+      const point=(a,b)=>[u+a-5,v,base+b];
+      for(const a of [2,8]) beam(point(a,-9),point(a,13),.35,.35,31);
+      for(const [a,b,c,d] of glyphs[letter]) {
+        const len=Math.hypot(c-a,d-b), dx=(b-d)*1.12/len, dz=(c-a)*1.12/len;
+        for(const [s,t,k] of [[a,b,1],[a,b,-1],[c,d,-1],[a,b,1],[c,d,-1],[c,d,1]])
+          out.push(...point(s+k*dx,t+k*dz),44);
+      }
+    });
+    return new Float32Array(out);
+  }
+  // A solid extrusion of the Sutro Tower footprint would hide the sky.
+  const [tx,ty]=xy(37.755241,-122.452853), foot=ground(tx,ty);
+  const leg=(i,h)=>{
+    const r=8+Math.abs(h-125)*.15;
+    return [tx+r*Math.cos(i*2*Math.PI/3),ty+r*Math.sin(i*2*Math.PI/3),foot+h];
+  };
+  for(let i=0;i<3;i++){
+    for(let j=0;j<10;j++){
+      const z=23*j, k=j%2 ? 44 : 47;
+      beam(leg(i,z),leg(i,z+23),3,3,k);
+      beam(leg(i,z),leg(i+1,z+23),1,1,k);
+      beam(leg(i,z),leg(i+1,z),2,2,k);
+    }
+    const a=leg(i,230);
+    beam(a,leg(i+1,230),5,5,47);
+    beam(a,[a[0],a[1],foot+298],2,2,44);
+  }
+  const [x,y]=xy(37.795166,-122.402786), base=ground(x,y);
+  function ring(h,r) {
+    return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
+      [x+r*(.98*a+.2*b),y+r*(.98*b-.2*a),base+h]);
+  }
+  let lower=ring(-7,25);
+  for(let i=0;i<=48;i++){
+    const h=i*4.3, r=25-19*i/48;
+    const edge=ring(h,r);
+    for(let j=0;j<4;j++){
+      const t=(j+1)%4;
+      for(const p of [lower[j],lower[t],edge[t],lower[j],edge[t],edge[j]])out.push(...p,44);
+      if(i>2)beam(edge[j],edge[t],.36,1.35,31);
+    }
+    lower=edge;
+  }
+  for(const sign of [-1,1]){
+    const a=x+sign*12;
+    beam([a,y,base+107],[a,y,base+203],6,10,44);
+  }
+  for(let i=0;i<4;i++)for(const p of [lower[i],lower[(i+1)%4],[x,y,base+260]])out.push(...p,44);
+
+  function crossing(start,end,width,z,top,k,towers){
+    const [a,b]=start, dx=end[0]-a,dy=end[1]-b,L=Math.hypot(dx,dy);
+    const p=(t,w,h)=>[a+t*dx+w*dy/L,b+t*dy-w*dx/L,h];
+    beam(p(0,0,z),p(1,0,z),2*width,4,30);
+    if(k===31) beam(p(0,0,z-9),p(1,0,z-9),2*width,3,31);
+    for(const t of towers) {
+      beam(p(t,0,-6),p(t,0,10),2*width+11,22,32);
+      for(const w of [-width,width])beam(p(t,w,5),p(t,w,top),7,10,k);
+      for(let i=0;i<=6;i++){
+        const h=top-4-i*(top-z)/6;
+        beam(p(t,-width,h),p(t,width,h),7,5,k);
+        if(k===31 && i)for(const w of [-width,width])
+          beam(p(t,w,h),p(t,-w,h+(top-z)/6),2,2,k);
+      }
+    }
+    const stops=[0,...towers,1];
+    for(const w of [-width,width]){
+      beam(p(0,w,z-3),p(1,w,z-3),2,7,k);
+      for(let j=1;j<stops.length;j++){
+        const l=stops[j-1],r=stops[j],n=Math.ceil((r-l)*L/19);
+        let last;
+        for(let i=0;i<=n;i++){
+          const u=i/n,t=l+u*(r-l);
+          const sag=l===0?u*u:r===1?(1-u)**2:(2*u-1)**2;
+          const tip=p(t,w,z+5+(top-z-5)*sag);
+          if(last)beam(last,tip,1.45,1.45,k);
+          if(i&&i<n)beam(p(t,w,z),tip,.95,.95,k);
+          last=tip;
+        }
+      }
+    }
+  }
+  const south=xy(37.81002,-122.47743),north=xy(37.82765,-122.47936);
+  crossing(south,north,14,75,227,47,[.174,.826]);
+  for(const [a,b] of [[south,xy(37.80753,-122.47615)],[north,xy(37.8321,-122.48064)]]) {
+    beam([...a,75],[...b,ground(...b)+2],27,5,47);
+    beam([...a,-4],[...a,75],22,15,32);
+  }
+  const west=xy(37.78931,-122.38735),centre=xy(37.79877,-122.37706),island=xy(37.80809,-122.36712);
+  crossing(west,centre,13,68,160,31,[.23,.77]);
+  crossing(centre,island,13,68,160,31,[.23,.77]);
+  beam([...centre,-5],[...centre,83],41,49,32);
+  const east=xy(37.81555,-122.3581),hinge=xy(37.81834,-122.35283);
+  crossing(east,hinge,31,58,160,44,[.28]);
+  let prev=[...hinge,58];
+  for(const [lat,lon,h] of [[37.819,-122.3497,55],[37.8216,-122.3321,17],[37.82197,-122.325,7],[37.8228,-122.318,5]]){
+    const next=[...xy(lat,lon),h], n=Math.ceil(Math.hypot(next[0]-prev[0],next[1]-prev[1])/130);
+    beam(prev,next,60,5,32);
+    for(let i=0;i<n;i++){
+      const q=prev.map((a,j)=>a+(next[j]-a)*i/n);
+      beam([q[0],q[1],-5],q,12,24,32);
+    }
+    prev=next;
+  }
+  return new Float32Array(out);
+}
+
 // Approximate Auckland Harbour Bridge in metres MSL. The motorway centreline
 // follows Overture transportation. Span layout follows NZTA's 2025 assessment,
 // figure 1-1. The deck profile and truss details are illustrative.
@@ -264,19 +405,7 @@ export function harbourBridge(scene, ground) {
     return 51 - (51-(d<820?south:north)) * ((d-820)/(d<820?820:length-820))**2;
   }
   const out=[];
-  // Closed rectangular beams with horizontal transverse and vertical axes.
-  function beam(a,b,width,depth,kind) {
-    const [x,y,z]=a, dx=b[0]-x, dy=b[1]-y, dz=b[2]-z;
-    const len=Math.hypot(dx,dy,dz), flat=Math.hypot(dx,dy);
-    const u=flat ? -dy/flat : 1, v=flat ? dx/flat : 0;
-    const corners=[];
-    for (const c of [a,b]) for(const i of [-width/2,width/2]) for(const j of [-depth/2,depth/2])
-      corners.push([c[0]+u*i-v*dz*j/len,c[1]+v*i+u*dz*j/len,c[2]+flat*j/len,kind]);
-    function quad(i,j,k,l) {
-      for (const q of [i,j,k,i,k,l]) out.push(...corners[q]);
-    }
-    quad(0,1,3,2);quad(4,5,7,6);quad(0,4,5,1);quad(2,6,7,3);quad(0,4,6,2);quad(1,5,7,3);
-  }
+  const beam = girder(out);
   // 30 asphalt, 31 steel, 32 concrete, 33 road markings.
   for(let d=0;d<length;d+=12){
     const e=Math.min(length,d+12);
@@ -496,7 +625,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   } : undefined;
   function upload(tile, data) {
     tile.tower = tower;
-    const { vertices, ranges } = tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
+    const { vertices, ranges } = tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
@@ -597,6 +726,11 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
           y: (area.lat - scene.lat) * 111160,
           scale: cos / Math.cos(area.lat * rad),
         });
+      }
+      if (skyline && ["sf","la"].includes(area.name)) {
+        const tile = {key:"california"};
+        if (!loaded.has(tile.key)) upload(tile);
+        tiles.push(tile);
       }
       if (skyline && area.name === "auckland") {
         const bridge = { key: "bridge" };

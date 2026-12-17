@@ -72,7 +72,7 @@ addEventListener("error", (e) => viewerError(e.error || e.message, e.filename));
 const { formatTime, zoneAt, option: localOption } = localClock(scene.zone, scene.km || scene.model === "icon-nz" ? "en-NZ" : "en-GB");
 const live = scene.request;
 const viewpointKey = scene.global ? "global" : scene.km || (scene.models ? "pair" :
-  scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "");
+  scene.model === "hrrr" ? "hrrr" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "");
 const hosted = scene.id === "pages";
 const camera = !!live && typeof bundle === "undefined";
 const grindelwald =
@@ -159,7 +159,7 @@ function moveEye(x, y, holdMSL = false) {
     if (weatherDistance(pos,weatherCenter) > forecastRadius*1000)
       weatherStop = scene.nextForecast ? "forecast" : "Edge of saved forecast";
     else if (!surfaceCell(scene.locations,pos,cellKm))
-      weatherStop = scene.model === "icon-nz" ? "Edge of NZ ICON coverage" : !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
+      weatherStop = scene.model === "hrrr" ? "Edge of HRRR coverage" : scene.model === "icon-nz" ? "Edge of NZ ICON coverage" : !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
     if (weatherStop) {
       followWeather();
       return;
@@ -474,7 +474,7 @@ function sync() {
     "</tr>";
   $("summary").textContent =
     (hosted ? "Snowfall from start along " : "Snowfall along ") +
-    az.toFixed(1) +
+    headingDegrees() +
     "° · " +
     buttons[h].textContent +
     " " +
@@ -503,9 +503,9 @@ function sync() {
           : "—",
       ),
     );
-  $("angle").textContent = headingText(latched) + (latched ? "" : "  ·  " + tiltText());
+  $("angle").textContent = headingText() + (latched ? "" : "  ·  " + tiltText());
   $("az").value = az;
-  $("bearing").textContent = az.toFixed(1) + "°";
+  $("bearing").textContent = headingDegrees() + "°";
   $("zoom").value = fov;
   $("fov").textContent = Math.round(fov) + "°";
   globalThis.viewerUI?.sky(show, showHaze);
@@ -2239,7 +2239,9 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   }
   let jet, sprayTimer, sprayTime=0, lastSpray=0;
   if (hosted && !city && drone &&
-      ((scene.lat > 39.35 && scene.lat < 40.34 && scene.lon > -105.72 && scene.lon < -104.5) ||
+      ((scene.lat > 37.45 && scene.lat < 38.1 && scene.lon > -122.85 && scene.lon < -122.01) ||
+       (scene.lat > 33.73 && scene.lat < 34.41 && scene.lon > -118.72 && scene.lon < -117.89) ||
+       (scene.lat > 39.35 && scene.lat < 40.34 && scene.lon > -105.72 && scene.lon < -104.5) ||
        (scene.lat > 29.71 && scene.lat < 30.33 && scene.lon > 30.84 && scene.lon < 31.55) ||
        (scene.lat > .98 && scene.lat < 1.69 && scene.lon > 103.48 && scene.lon < 104.20) ||
        (scene.lat > 51.18 && scene.lat < 51.84 && scene.lon > -.62 && scene.lon < .41) ||
@@ -3217,8 +3219,11 @@ function makeFlakes(dev, fmt) {
   };
 }
 
-function headingText(wholeDegrees) {
-  const degrees = wholeDegrees ? Math.round(az) % 360 : az.toFixed(1);
+function headingDegrees() {
+  return Math.round(az) % 360;
+}
+function headingText() {
+  const degrees = headingDegrees();
   const point = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ")[Math.round(az / 22.5) % 16];
   return degrees + "° " + point;
 }
@@ -3228,7 +3233,7 @@ function tiltText() {
 }
 function cameraCaption() {
   return (show || scene.global ? "" : "Terrain only · ") +
-    headingText(true) + " · " + tiltText() +
+    headingText() + " · " + tiltText() +
     " · " + heightText(altitude) + " AGL · " + heightText(cameraMSL()) + " MSL";
 }
 function viewCredits() {
@@ -3236,7 +3241,7 @@ function viewCredits() {
       "Local Weather View by Neil Gordon  ·  " +
       (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
-        : scene.model === "icon-nz" ? "Modified DWD ICON · CC BY 4.0" : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
+        : scene.model === "hrrr" ? "NOAA · HRRR 3 km" : scene.model === "icon-nz" ? "Modified DWD ICON · CC BY 4.0" : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
       (scene.preparedTerrain
         ? " · ©swisstopo / COP-DEM"
         : " · Terrain © Mapterhorn") +

@@ -12,6 +12,7 @@ Open the map in a WebGPU-capable browser with an internet connection. There is n
 
 | View | What you can explore |
 | --- | --- |
+| [HRRR](https://localweatherview.neilgordon.me/?model=hrrr) | The contiguous US, parts of southern Canada and northern Mexico at 3 km. Hourly forecasts through 36 hours from 00, 06, 12 and 18 UTC. |
 | [ICON-CH1](https://localweatherview.neilgordon.me/?icon=ch) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate window or revisit the 13 December 2026 demonstration forecast. |
 | [ICON over New Zealand](https://localweatherview.neilgordon.me/?icon=nz) | DWD global ICON at about 13 km. Hourly to 36 hours from 00 and 12 UTC. Surface precipitation rates only. |
 | [ICON-EU](https://localweatherview.neilgordon.me/?icon=eu) | European forecasts at about 6.5 km resolution for 36 hours. Surface precipitation rates only. |
@@ -33,7 +34,7 @@ The views are simulations. A model grid cannot resolve every cloud, ridge or pat
 | --- | --- |
 | **GitHub** | The `main` branch contains the viewer, data preparation tools, Worker source and tests. Release tags identify versions of the software. |
 | **GitHub Pages** | The [gh-pages branch](https://github.com/tehoro/local-weather-view/tree/gh-pages) serves the generated website, static scenery assets and the fixed Swiss demonstration forecast at `localweatherview.neilgordon.me`. |
-| **Forecast publishers** | GitHub Actions prepares and checks DWD global ICON over New Zealand, ICON-EU, MeteoSwiss ICON-CH1 and Copernicus CAMS. The Mac Studio runs and publishes New Zealand WRF. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
+| **Forecast publishers** | GitHub Actions prepares and checks NOAA HRRR, DWD global ICON over New Zealand, ICON-EU, MeteoSwiss ICON-CH1 and Copernicus CAMS. The Mac Studio runs and publishes New Zealand WRF. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
 | **Cloudflare R2 and Workers** | R2 stores the changing forecast files. The [forecast Worker](worker/fields.mjs) serves manifests and individual tiles to browsers. It also retrieves IFS surface data from Weather Explorer and serves the Swiss demonstration forecast. A [LINZ Worker](worker/linz.mjs) proxies New Zealand aerial imagery with a per-client rate limit, and an [OpenAerialMap Worker](worker/oam.mjs) serves the survey catalogue. |
 | **Your browser** | Downloads data for the selected area, obtains terrain and imagery from the relevant providers, renders the scene and creates photos and videos on your device. |
 
@@ -60,14 +61,16 @@ The owner can run `node tools/usage.mjs YYYY-MM-DD` with authenticated Cloudflar
 A fork gives you the code. A working deployment also needs the static assets, forecast feeds and permission to use the external services. The following describes the setup used here.
 
 1. Use Node.js 24. In a fresh source checkout run `npm ci`, `npm test` and `npm run build`. For the hosted site, seed `dist/site` with the generated assets from the [Pages build instructions](docs/selector.md). The Swiss demonstration forecast is served from R2 with the rolling runs. Check the data licences before republishing.
-2. Create an R2 bucket and configure the `DATA` binding in [worker/fields.toml](worker/fields.toml). Deploy the Worker and set its `WRITE` secret. Keep the matching publishing credential outside the repository and browser. Set up the [forecast publishers](docs/forecast-fields.md) for the feeds you intend to serve, and deploy [worker/dispatch.toml](worker/dispatch.toml) with your repository and a `GITHUB_TOKEN` secret to start them on time. New Zealand requires [WRF model output](docs/new-zealand.md).
-3. Set `LWV_CH1_ROOT` and `LWV_EU_ROOT` to your Worker’s HTTPS URLs ending in `/ch1/` and `/eu/`. Replace the deployment-specific Worker URLs in the publisher and viewer code for New Zealand, CAMS and IFS. For LINZ imagery configure your own allowed origin, Worker URL and `LINZ_API_KEY` secret. Review the hostname checks in [aerial.js](web/aerial.js).
+2. Create an R2 bucket and configure the `DATA` binding in [worker/fields.toml](worker/fields.toml). Deploy the Worker and set its `WRITE` secret for WRF and a separate `FORECAST` secret for hosted feeds. Set the matching GitHub Actions secret `LWV_FIELDS_KEY` to the value of `FORECAST`. Keep the matching publishing credential outside the repository and browser. Set up the [forecast publishers](docs/forecast-fields.md) for the feeds you intend to serve, and deploy [worker/dispatch.toml](worker/dispatch.toml) with your repository and a `GITHUB_TOKEN` secret to start them on time. New Zealand requires [WRF model output](docs/new-zealand.md).
+3. Set `LWV_CH1_ROOT`, `LWV_EU_ROOT` and `LWV_HRRR_ROOT` to your Worker’s HTTPS URLs ending in `/ch1/`, `/eu/` and `/hrrr/`. Update the HRRR publisher’s `ROOT` to match. Replace the deployment-specific Worker URLs in the publisher and viewer code for New Zealand, CAMS and IFS. For LINZ imagery configure your own allowed origin, Worker URL and `LINZ_API_KEY` secret. Review the hostname checks in [aerial.js](web/aerial.js).
 4. Change the custom domain written by [tools/pages.mjs](tools/pages.mjs) to your own, or omit the CNAME for a standard Pages address. Run `node tools/pages.mjs` and publish the contents of `dist/site` to your own `gh-pages` branch. Configure GitHub Pages to serve that branch from its root over HTTPS.
 5. Test the archived example and a current run separately. Check that the map lists the expected times and the viewer can fetch the selected tiles. The website can remain available while a publisher is offline.
 
 ### Map coverage maintenance
 
-When model grids change, refresh the fixed coverage outlines with `python3 tools/coverage.py` (NumPy and Requests) before building the Pages site. This uses the local Swiss outline and published European and New Zealand domains. Routine forecast updates do not require a rebuild.
+The [HRRR workflow](.github/workflows/hrrr.yml) fetches forecast hours 1–36 from [NOAA on AWS](https://registry.opendata.aws/noaa-hrrr-pds/). The [publisher](tools/hrrr.py) packs all hours for each one-degree tile, verifies uploads and samples, then rotates the latest index. Only the latest two complete runs are retained. The initial dispatch on an empty bucket requires the **initial** option. Regular updates use the existing forecast key. No HRRR job runs on the Mac.
+
+When model grids change, refresh the fixed coverage outlines with `python3 tools/coverage.py` (NumPy, PyProj and Requests) before building the Pages site. This uses the local Swiss outline and published European and New Zealand domains. Routine forecast updates do not require a rebuild.
 
 ## Sharing photos and videos
 
@@ -88,6 +91,7 @@ The browser and the forecast preparation jobs use different software. You do not
 | Map and viewer | [Leaflet](https://github.com/Leaflet/Leaflet) (BSD-2-Clause) draws the map. [tz-lookup](https://github.com/darkskyapp/tz-lookup) (CC0) estimates the local time zone. [Mediabunny](https://github.com/Vanilagy/mediabunny) by Vanilagy (MPL-2.0) packages encoded video into MP4. |
 | Moon | The [lunar module](web/moon-data.mjs) includes code from Don Cross’s [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), bundled using esbuild. The lunar surface image comes from NASA GSFC / ASU LROC. |
 | CAMS | The [aerosol publisher](tools/cams.py) uses ECMWF’s [cdsapi](https://github.com/ecmwf/cdsapi) to retrieve forecasts from the Copernicus Atmosphere Data Store. |
+| HRRR | [GitHub Actions](docs/forecast-fields.md#hrrr) publishes the latest two complete NOAA CONUS runs to R2. |
 | ICON over NZ | [GitHub Actions](docs/forecast-fields.md) extracts the New Zealand region and publishes the latest two runs to R2. |
 | ICON-EU | The [European publisher](docs/icon-eu.md) retrieves native GRIB data from DWD Open Data. |
 | ICON-CH1 | The [Swiss publisher](tools/publish_ch1.py) uses Python Requests to query the [Swiss federal STAC API](https://data.geo.admin.ch/api/stac/v1) for MeteoSwiss forecasts and download the data. |

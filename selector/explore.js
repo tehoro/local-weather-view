@@ -9,7 +9,7 @@ import {
 } from "./regions.js";
 import { iconRuns, pairedRuns, archive, roots } from "./icon.js";
 import { dataset } from "./nz.js";
-import { localClock, zone, picker } from "./global.js";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js";
 import { cameras, cameraLink, latestImageTime } from "./webcam.js";
 
 const $ = (id) => document.getElementById(id);
@@ -31,6 +31,7 @@ if (tour?.showModal) {
 }
 
 const models = {
+  hrrr: ["HRRR", "3 km", "US & southern Canada", "#b12e61"],
   iconz: ["ICON", "13 km", "New Zealand", "#6939b8"],
   eu: ["ICON-EU", "6.5 km", "Europe", "#1468be"],
   ch: ["ICON-CH1", "1 km", "Swiss Alps", "#8835b8"],
@@ -40,6 +41,7 @@ const models = {
 };
 const grids = { cook: 1, nz: 5 };
 const keys = {
+  hrrr: "hrrr",
   cook: "1",
   nz: "5",
   ch: "",
@@ -57,6 +59,7 @@ const requested = query.has("global")
     ? "cook"
     : query.get("nz") === "5"
       ? "nz"
+      : query.get("model") === "hrrr" ? "hrrr"
       : query.has("pair")
         ? "pair"
         : query.get("icon") === "nz" ? "iconz"
@@ -89,6 +92,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     generation = 0,
     clearTime;
   const areas = { ...footprints };
+  if (!roots.hrrr) delete areas.hrrr;
   if (!roots.iconz) delete areas.iconz;
   if (!roots.eu) delete areas.eu;
   const boundaries = [];
@@ -314,7 +318,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           c.title === saved?.name,
       );
       const [name, lat, lon, bearing] =
-        sites[{ cook: 4, nz: 8, iconz: 8, global: 13 }[requested] ?? 0];
+        sites[{ cook: 4, nz: 8, iconz: 8, hrrr: 25, global: 13 }[requested] ?? 0];
       const p = saved || { name, lat, lon, bearing };
       choose(p.name, p.lat, p.lon, p.bearing, true, {
         model: requested,
@@ -429,6 +433,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         ? choices.length
           ? "Clear sky · Sun, shadows and snow cover"
           : "Global · Clear sky only. No regional forecast here."
+        : mode === "hrrr" ? "NOAA HRRR · Hourly to 36 h · Updated every 6 hours"
         : mode === "iconz" ? "DWD global ICON · Hourly to 36 h · Surface rain and snow rates only"
         : mode === "eu"
           ? "Hourly · Surface rain and snow rates only"
@@ -568,6 +573,8 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       q.set("nz", km);
       q.set("spacing", p.spacing);
     }
+    if (mode === "hrrr") q.set("model","hrrr");
+    applyLandmarkView(q,p);
     if (mode === "iconz") q.set("icon", "nz");
     if (mode === "eu") q.set("icon", "eu");
     if (pair) {

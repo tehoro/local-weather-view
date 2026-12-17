@@ -48,11 +48,16 @@ export function planFields(m, sizes, support) {
       }
     }
   } else {
-    for (const key of Object.keys(sizes).filter((k) => k.startsWith("grid/"))) {
-      const tile = key.slice(5);
+    // HRRR embeds its moving grid and rain profile in each hourly frame.
+    const hourly = m.model === "hrrr";
+    const tiles = new Set(Object.keys(sizes)
+      .filter(k => hourly ? /^\d+\/-\d+_\d+\.bin$/.test(k) : k.startsWith("grid/"))
+      .map(k => k.split("/")[1]));
+    for (const tile of tiles) {
+      const key = "grid/" + tile;
       const cells =
         (8000 * (m.tileDegrees || 1) ** 2) / (m.spacingKm || 1) ** 2;
-      add(key, m.base + key, cells * 100);
+      if (!hourly) add(key, m.base + key, cells * 100);
       for (const dir of ["wind/", "series/"]) {
         const name = dir + tile;
         add(
@@ -62,7 +67,7 @@ export function planFields(m, sizes, support) {
             (dir === "wind/" ? (m.wind === "f16" ? 1200 : 2400) : cells * 6),
         );
       }
-      for (const prefix of m.precipitationProfiles === false
+      for (const prefix of hourly || m.precipitationProfiles === false
         ? [""]
         : ["", "rain-"]) {
         const sample = Object.keys(sizes).find(
@@ -135,7 +140,8 @@ export function studyURL(meta, id, base) {
     if (m.km) {
       q.set("nz", m.km);
       q.set("spacing", m.minutes);
-    } else if (meta.model === "icon-nz") q.set("icon", "nz");
+    } else if (meta.model === "hrrr") q.set("model", "hrrr");
+    else if (meta.model === "icon-nz") q.set("icon", "nz");
     else if (meta.model === "icon-eu") q.set("icon", "eu");
   }
   return url;
@@ -167,7 +173,7 @@ function validate(meta, files) {
     Number.isSafeInteger(meta.start) && meta.start > 0 && meta.start < 8e15,
   );
   if (meta.center !== undefined)
-    check(["wrf","icon-ch1","icon-nz"].includes(model) && ["x","y"].every(k =>
+    check(["wrf","icon-ch1","icon-nz","hrrr"].includes(model) && ["x","y"].every(k =>
       Number.isInteger(meta.center?.[k]) && Math.abs(meta.center[k]) <= 144000));
   check(files.has("preview.jpg"));
   check(
@@ -218,9 +224,10 @@ function validate(meta, files) {
     );
   } else {
     check(
-      ["icon-ch1", "icon-eu", "icon-nz"].includes(model) &&
+      ["icon-ch1", "icon-eu", "icon-nz", "hrrr"].includes(model) &&
+        (model !== "hrrr" || (m.model === "hrrr" && m.levels === 50 && m.spacingKm === 3)) &&
         Array.isArray(m.tiles) &&
-        m.tiles.length <= (model === "icon-eu" ? 1080 : 500) &&
+        m.tiles.length <= (model === "hrrr" ? 1844 : model === "icon-eu" ? 1080 : 500) &&
         m.tiles.every((k) => /^-?\d+(?:\.\d+)?_-?\d+(?:\.\d+)?$/.test(k)) &&
         integer(m.levels ?? 80, 160) &&
         (m.minutes ?? 60) === 60,
@@ -581,6 +588,7 @@ export function studyControls(scene, readCamera, preview) {
       meta.credits = [
         "Local Weather View by Neil Gordon · https://localweatherview.neilgordon.me/about.html#sources",
         ...(["icon-nz", "icon-eu"].includes(meta.model) ? ["Modified DWD " + (meta.model === "icon-nz" ? "ICON" : "ICON-EU") + " · https://www.dwd.de/copyright · https://creativecommons.org/licenses/by/4.0/"] : []),
+        ...(meta.model === "hrrr" ? ["NOAA HRRR · https://registry.opendata.aws/noaa-hrrr-pds/"] : []),
         ...(meta.model === "icon-ch1" ? ["Source: MeteoSwiss · adapted ICON-CH1-EPS · https://opendatadocs.meteoswiss.ch/general/terms-of-use · https://creativecommons.org/licenses/by/4.0/"] : []),
         ...(cams.runs.length ? ["Modified Copernicus CAMS · https://doi.org/10.24381/04a0b097 · https://creativecommons.org/licenses/by/4.0/"] : []),
       ];
