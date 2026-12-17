@@ -1,0 +1,29 @@
+name: Rockies single 36-hour HRRR extraction
+on:
+  push:
+    branches: [trial/rockies-hr36]
+permissions:
+  contents: read
+jobs:
+  crop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [1,3,5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv /tmp/hrrr
+          /tmp/hrrr/bin/pip install -q numpy eccodes
+          /tmp/hrrr/bin/python -u tools/hr_crop.py ${{ matrix.first }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Rockies-hour-${{ matrix.first }}-and-next
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          path: '*.der'
