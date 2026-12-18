@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=4988eca79934";
+import { countVisit } from "./usage.js?v=194b2792719c";
 countVisit();
 import {
   available,
@@ -6,11 +6,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=4988eca79934";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=4988eca79934";
-import { dataset } from "./nz.js?v=4988eca79934";
-import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=4988eca79934";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=4988eca79934";
+} from "./regions.js?v=194b2792719c";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=194b2792719c";
+import { dataset } from "./nz.js?v=194b2792719c";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=194b2792719c";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=194b2792719c";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -197,6 +197,8 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       boston:[["MIT Green Building",42.360319,-71.08934,90],["200 Clarendon",42.34921,-71.075206,241],["Prudential Tower",42.34717,-71.08251,285]],
       dc:[["Capitol",38.88981,-77.00905,88],["White House",38.89768,-77.03655,22],["Washington Monument",38.889475,-77.035243,169],["Lincoln Memorial",38.889272,-77.05017,25],["Jefferson Memorial",38.881405,-77.03655,32]],
       santamonica:[["Santa Monica Pier",34.008227,-118.497834,75,55]],
+      reading:[["ECMWF · Shinfield Park",51.41968,-0.95079,14,218,153,46,-14],["ECMWF · Whiteknights (planned)",51.43981,-0.93444,20,194,122,31,-10]],
+      exeter:[["Exeter Cathedral",50.72251,-3.5299,43,52,170,44,-9],["Met Office headquarters",50.72732,-3.47515,20,305,233,58,-12]],
       london:[["London Eye",51.503342,-.119677,135,100],["Houses of Parliament",51.49932,-.12458,97,280],["The Shard",51.50441,-.08644,310],["The Gherkin",51.51448,-.08033,180]],
       wellington:[["Beehive and Parliament",-41.2782,174.7765,52,270],["Former MetService",-41.28387,174.76848,18],["Mount Victoria",-41.296,174.79663,38],["Mount Kaukau",-41.23353,174.77941,104]],
       newplymouth:[["Wind Wand",-39.056018,174.071912,45],["Power station chimney",-39.05735,174.027466,198]],
@@ -283,7 +285,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=4988eca79934");
+            const {overlay} = await import("./aerial-coverage.js?v=194b2792719c");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
