@@ -2523,9 +2523,40 @@ fn cloudSlope(a:f32,b:f32)->f32{
     }
     if (hosted) delete globalThis.localData;
   }
+  // Canvas drawImage can return an empty WebGPU surface on iOS. For exports
+  // render into an owned texture, then read back the completed frame.
+  async function readFrame(target) {
+    const {width, height} = target;
+    const stride = Math.ceil(width / 64) * 64;
+    const buffer = dev.createBuffer({
+      size: stride * height * 4,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    try {
+      const encoder = dev.createCommandEncoder();
+      encoder.copyTextureToBuffer({texture:target}, {buffer,bytesPerRow:stride*4}, [width,height]);
+      q.submit([encoder.finish()]);
+      await buffer.mapAsync(GPUMapMode.READ);
+      const source = new Uint32Array(buffer.getMappedRange());
+      const image = new ImageData(width,height);
+      const pixels = new Uint32Array(image.data.buffer);
+      for (let y=0; y<height; y++)
+        pixels.set(source.subarray(y*stride,y*stride+width),y*width);
+      if (fmt === "bgra8unorm") {
+        for (let i=0; i<pixels.length; i++) {
+          const c = pixels[i];
+          pixels[i] = (c & 0xff00ff00) | ((c & 255) << 16) | ((c >>> 16) & 255);
+        }
+      }
+      return image;
+    } finally {
+      buffer.destroy();
+    }
+  }
   render = async (w, height, low, still) => {
     const start = performance.now();
-    if (cv.width !== w || cv.height !== height) {
+    const capture = still || captureFrame;
+    if (!capture && (cv.width !== w || cv.height !== height)) {
       cv.width = w;
       cv.height = height;
     }
@@ -2654,10 +2685,14 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const after = f && live ? following.after : groups[h + 2]?.vol;
       blendVolumes(cmd, [a.vol, b.vol, before || a.vol, after || b.vol], f,a);
     }
+    const target = capture ? dev.createTexture({
+      size:[w,height],format:fmt,
+      usage:GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    }) : null;
     const pass = cmd.beginRenderPass({
       colorAttachments: [
         {
-          view: ctx.getCurrentTexture().createView(),
+          view: (target || ctx.getCurrentTexture()).createView(),
           loadOp: "clear",
           storeOp: "store",
           clearValue: [0, 0, 0, 1],
@@ -2676,11 +2711,14 @@ fn cloudSlope(a:f32,b:f32)->f32{
         w:cv.clientWidth, h:cv.clientHeight,
       }, entries);
     }
-    if (still || captureFrame) {
-      animate(true);
-      (still || captureFrame)();
-    }
-    await q.onSubmittedWorkDone();
+    if (capture) {
+      try {
+        animate(true, target);
+        capture(await readFrame(target));
+      } finally {
+        target.destroy();
+      }
+    } else await q.onSubmittedWorkDone();
     return performance.now() - start;
   };
   await render(960, 540, true);
@@ -3169,7 +3207,7 @@ function makeFlakes(dev, fmt) {
   let settling = 0;
   let shiftX = 0,
     shiftY = 0;
-  function tick(now) {
+  function tick(now, target) {
     token = 0;
     const {
       amount,
@@ -3196,19 +3234,19 @@ function makeFlakes(dev, fmt) {
     layer.hidden = false;
     // Adaptive ray tracing switches between 720 and 1440 px. Flakes stay at
     // display resolution throughout a gesture, including the final refinement.
-    const w = captureFrame
-      ? cv.width
+    const w = target
+      ? target.width
       : Math.min(
           2048,
           Math.max(1, Math.round(cv.clientWidth * devicePixelRatio)),
         );
-    const height = captureFrame
-      ? cv.height
+    const height = target
+      ? target.height
       : Math.max(
           1,
           Math.round((w * cv.clientHeight) / Math.max(1, cv.clientWidth)),
         );
-    if (layer.width !== w || layer.height !== height) {
+    if (!target && (layer.width !== w || layer.height !== height)) {
       layer.width = w;
       layer.height = height;
     }
@@ -3241,8 +3279,8 @@ function makeFlakes(dev, fmt) {
         north,
         time,
         appearance.fall,
-        layer.width,
-        layer.height,
+        w,
+        height,
         distant,
         distant + nearby,
         shiftX,
@@ -3255,8 +3293,8 @@ function makeFlakes(dev, fmt) {
     const pass = cmd.beginRenderPass({
       colorAttachments: [
         {
-          view: context.getCurrentTexture().createView(),
-          loadOp: "clear",
+          view: (target || context.getCurrentTexture()).createView(),
+          loadOp: target ? "load" : "clear",
           clearValue: [0, 0, 0, 0],
           storeOp: "store",
         },
@@ -3269,10 +3307,10 @@ function makeFlakes(dev, fmt) {
     dev.queue.submit([cmd.finish()]);
     if (!paused && !captureFrame) token = requestAnimationFrame(tick);
   }
-  return (immediate = false) => {
+  return (immediate = false, target) => {
     if (immediate === true) {
       if (token) cancelAnimationFrame(token);
-      tick(performance.now());
+      tick(performance.now(), target);
     } else if (!token) token = requestAnimationFrame(tick);
   };
 }
@@ -3326,10 +3364,8 @@ if(scene.studyControls){
     const canvas=document.createElement("canvas");
     canvas.width=480;
     canvas.height=Math.round(480*cv.clientHeight/cv.clientWidth);
-    await render(canvas.width,canvas.height,false,()=>{
-      const ctx=canvas.getContext("2d");
-      ctx.drawImage(cv,0,0);
-      ctx.drawImage($("flakes"),0,0);
+    await render(canvas.width,canvas.height,false,image=>{
+      canvas.getContext("2d").putImageData(image,0,0);
     });
     update();
     const image=await new Promise(ok=>canvas.toBlob(ok,"image/jpeg",0.8));
@@ -3350,9 +3386,10 @@ if (snapshot) ($("savePhoto") || snapshot).onclick = async () => {
     const rows = scene.global ? [] : chart.readings();
     const photo = { ...scene, place: photoPlace(scene, flight) };
     const compose = movie(canvas, photo, rows, cameraCaption(), viewCredits(), true);
-    // Both WebGPU layers must be copied in the same task as submission.
-    await render(canvas.width, canvas.height, false, () =>
-      compose(cv, $("flakes"), live ? steps.indexOf(current()) : h, when, $("clock").textContent));
+    const index = live ? steps.indexOf(current()) : h;
+    const clock = $("clock").textContent;
+    await render(canvas.width, canvas.height, false, image =>
+      compose(image, null, index, when, clock));
     const blob = await encodePhoto(canvas, $("photoFormat")?.value);
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -3370,7 +3407,7 @@ if (snapshot) ($("savePhoto") || snapshot).onclick = async () => {
   }
 };
 
-// Copy WebGPU canvases before presentation. WRF uses a rolling cache to
+// WRF uses a rolling cache to
 // avoid keeping up to 163 weather volumes on the GPU at once.
 $("record").onclick = async () => {
   if (!hosted || busy || !ready || loadingHour || seeking !== null) return;
@@ -3485,7 +3522,7 @@ $("record").onclick = async () => {
       when = origin,
       clock = "",
       loaded = -1;
-    captureFrame = () => compose(cv, $("flakes"), index, when, clock);
+    captureFrame = image => compose(image, null, index, when, clock);
     const drawMovie = () => render(canvas.width, canvas.height, false);
     const duration = ((to - from) * seconds) / intervalMinutes;
     const count = Math.max(2, Math.round(duration * fps));

@@ -494,14 +494,36 @@ async function addressSearch(q, signal) {
   addressCache.set(key, rows);
   return rows;
 }
+// Decimal degrees, latitude first. A compass letter can precede or follow
+// its number. Require a separator unless the first suffix splits the pair.
+function parseCoordinates(input) {
+  const q = input.trim().replace(/−/g, "-").replace(/\s+/g, " ");
+  const pair = q.match(/^([NS])?\s*([+-]?\d+(?:\.\d+)?)\s*[°º]?\s*([NS])?(?:\s*,\s*|\s+|(?<=[NS]))([EW])?\s*([+-]?\d+(?:\.\d+)?)\s*[°º]?\s*([EW])?$/i);
+  if (!pair) return null;
+  const [, preLat, lat, postLat, preLon, lon, postLon] = pair;
+  function degrees(value, hemisphere) {
+    if (!hemisphere) return Number(value);
+    const negative = /[SW]/i.test(hemisphere);
+    if (value.startsWith(negative ? "+" : "-")) return NaN;
+    return (negative ? -1 : 1) * Math.abs(Number(value));
+  }
+  if ((preLat && postLat) || (preLon && postLon)) return [];
+  return [degrees(lat, preLat || postLat), degrees(lon, preLon || postLon)];
+}
+
 let inFlightAddress = null;
 function searchPlaces(submit = false) {
   const q = queryBox.value.trim();
   if (submit && inFlightAddress?.q === q && !inFlightAddress.signal.aborted) return;
   closeSuggestions();
-  const coords = q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
-  if (coords) {
-    if (submit) choose("Coordinates", +coords[1], +coords[2]);
+  const coords = parseCoordinates(q);
+  if (coords?.length === 2 && coords.every(Number.isFinite)) {
+    if (submit) choose("Coordinates", ...coords);
+    return;
+  }
+  // Keep incomplete coordinates out of the address lookup as the user types.
+  if (coords || (/(?:[°º]|\d\s*[NS]\b|\d\.\d+|\d\s*,)/i.test(q) && /^[NSEW\d.,+°º−\s-]+$/i.test(q))) {
+    if (submit) searchError("Enter latitude then longitude, e.g. 42.24° N, 18.35° E or -41.29, 174.78.");
     return;
   }
   if (q.length < 2 || /^[\d.,+\s-]+$/.test(q)) {

@@ -76,8 +76,9 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
   }
   const bottom = shade(H, baseline - H - (portrait ? 116 : 76) * u);
   return (view, flakes, index, when, clock) => {
-    ctx.drawImage(view, 0, 0, W, H);
-    if (!flakes.hidden) ctx.drawImage(flakes, 0, 0, W, H);
+    if (view instanceof ImageData) ctx.putImageData(view, 0, 0);
+    else ctx.drawImage(view, 0, 0, W, H);
+    if (flakes && !flakes.hidden) ctx.drawImage(flakes, 0, 0, W, H);
     if (still) {
       const data = readings[index];
       const info = scene.global ? "Global · Sun and shadows" : model + " forecast · " + run + " run";
