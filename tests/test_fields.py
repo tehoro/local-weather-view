@@ -95,5 +95,20 @@ class Expiry(unittest.TestCase):
         self.assertIn("ch1/" + fields.ARCHIVE + "/manifest.json", store.objects)
 
 
+    def test_australia_retains_two_cycles_and_removes_old_area(self):
+        store = Store()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.object(fields, "send", store.send), patch.object(fields, "CACHE", root / "cache"):
+                for run in ["2026121500","2026121512","2026121600"]:
+                    folder = forecast(root,run)
+                    (folder/"area.json").write_bytes(b"[]")
+                    fields.publish("iconau",folder,{"run":run,"hours":2})
+                self.assertEqual(json.loads(store.objects["iconau/latest.json"])["runs"],
+                                 ["2026121600","2026121512"])
+                self.assertFalse(any(k.startswith("iconau/2026121500/") for k in store.objects))
+                self.assertIn("iconau/2026121600/grid/3.pack", store.objects)
+
+
 if __name__ == "__main__":
     unittest.main()

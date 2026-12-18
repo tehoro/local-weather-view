@@ -114,7 +114,7 @@ function dataRoot(value) {
     throw Error("Expected HTTPS or a site-relative ICON data directory");
   return value.replace(/\/+$/, "") + "/";
 }
-const roots = {hrrr:dataRoot(process.env.LWV_HRRR_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/hrrr/"),iconz:dataRoot(process.env.LWV_ICON_NZ_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/iconz/"),preview:dataRoot(process.env.LWV_PAIR_PREVIEW),ch:dataRoot(process.env.LWV_CH1_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/ch1/"),eu:dataRoot(process.env.LWV_EU_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/eu/")};
+const roots = {hrrr:dataRoot(process.env.LWV_HRRR_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/hrrr/"),iconau:dataRoot(process.env.LWV_ICON_AU_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/iconau/"),iconz:dataRoot(process.env.LWV_ICON_NZ_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/iconz/"),preview:dataRoot(process.env.LWV_PAIR_PREVIEW),ch:dataRoot(process.env.LWV_CH1_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/ch1/"),eu:dataRoot(process.env.LWV_EU_ROOT ?? "https://lwv-fields.neilgordon.workers.dev/eu/")};
 put("regions.js", text("selector/regions.js") + "\nexport const footprints = " + text("selector/coverage.json") + ";\n");
 put("icon.js", text("pages/icon.js").replace('{ ch: "", eu: "" }', JSON.stringify(roots)));
 put(".nojekyll", "");

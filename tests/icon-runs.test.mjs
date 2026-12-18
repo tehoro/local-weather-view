@@ -91,3 +91,18 @@ test("NZ ICON requires the complete global subset and never substitutes Swiss da
   m.steps.pop();
   await assert.rejects(iconRuns("iconz", "nz/"), /No complete/);
 });
+
+test("Australia only offers complete 74-layer Australian runs", async t => {
+  const run="2026121712", previous="2026121700";
+  const m={run,model:"icon-au",steps:Array.from({length:36},(_,i)=>i+1),
+    levels:74,spacingKm:13,tiles:["150_-34"]};
+  t.mock.method(globalThis,"fetch",async url=>Response.json(
+    url.endsWith("latest.json")?{run,previous}:
+    url.includes(previous)?{...m,run:previous,model:"icon-nz"}:m));
+  assert.deepEqual((await iconRuns("iconau","au/")).map(r=>r.run),[run]);
+  m.levels=73;
+  await assert.rejects(iconRuns("iconau","au/"),/No complete/);
+  m.levels=74;
+  m.steps.pop();
+  await assert.rejects(iconRuns("iconau","au/"),/No complete/);
+});

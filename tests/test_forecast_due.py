@@ -23,3 +23,9 @@ class DueTests(unittest.TestCase):
             return {"run": "2026121612"}
 
         self.assertEqual(due(datetime(2026, 12, 17, 1, tzinfo=timezone.utc), read), ["eu", "cams"])
+
+    def test_joint_job_retries_when_only_australia_is_behind(self):
+        def read(model):
+            return {"run": "2026121600" if model == "iconau" else "2026121612",
+                    "profiles": ["2026121612"]}
+        self.assertEqual(due(datetime(2026,12,16,17,27,tzinfo=timezone.utc),read), ["iconz"])

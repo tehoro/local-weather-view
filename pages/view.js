@@ -225,26 +225,27 @@ async function start() {
   const source = nz ? (study ? {cycle:requested,base:"https://archive.invalid/run/grid/"} : await dataset(requested)) : null;
   const base = nz ? source.base + nz + "/" : "";
   const eu = !nz && q.get("icon") === "eu";
+  const iconAU = !nz && q.get("icon") === "au";
   const iconNZ = !nz && q.get("icon") === "nz";
   const hrrr = !nz && q.get("model") === "hrrr";
-  const model = hrrr ? "hrrr" : nz ? "wrf" : iconNZ ? "icon-nz" : eu ? "icon-eu" : "icon-ch1";
+  const model = hrrr ? "hrrr" : nz ? "wrf" : iconAU ? "icon-au" : iconNZ ? "icon-nz" : eu ? "icon-eu" : "icon-ch1";
   const pair =
-    !nz && !hrrr && !iconNZ && q.get("pair") === "1"
+    !nz && !hrrr && !iconAU && !iconNZ && q.get("pair") === "1"
       ? await pairedRun(requested, q.has("preview"))
       : null;
   const manifest = study?.meta.manifest ?? (hrrr ? await iconRun("hrrr", requested) : pair
     ? pair[eu ? "eu" : "ch"]
     : nz
       ? await (await fetch(base + "manifest.json")).json()
-      : await iconRun(iconNZ ? "iconz" : eu ? "eu" : "ch", requested || archive));
+      : await iconRun(iconAU ? "iconau" : iconNZ ? "iconz" : eu ? "eu" : "ch", requested || archive));
   const steps = study?.meta.visible ?? pair?.steps ?? manifest.steps;
-  const label = hrrr ? "HRRR · 3 km" : iconNZ ? "ICON · 13 km" : eu
+  const label = hrrr ? "HRRR · 3 km" : (iconAU || iconNZ) ? "ICON · 13 km" : eu
     ? "ICON-EU"
     : manifest.run === archive
       ? "Archived ICON-CH1"
       : "ICON-CH1";
   if (!nz) {
-    if (hrrr || eu || iconNZ) {
+    if (hrrr || eu || iconAU || iconNZ) {
       document.querySelector("#metAxis span").textContent = "Local time";
       document.querySelector("footer").textContent =
         (hrrr ? "NOAA · " : "Modified DWD ") + label + " · Terrain © Mapterhorn";
@@ -299,7 +300,8 @@ async function start() {
   if (!(
     (nz
       ? p.lat >= -49 && p.lat <= -33 && ((p.lon >= 163 && p.lon <= 180) || (p.lon >= -180 && p.lon <= -178))
-      : hrrr ? p.lat >= 20 && p.lat <= 55 && p.lon >= -140 && p.lon <= -55 : iconNZ ? p.lat >= -48 && p.lat <= -33 && p.lon >= 165 && p.lon <= 179.5
+      : hrrr ? p.lat >= 20 && p.lat <= 55 && p.lon >= -140 && p.lon <= -55 : iconAU ? p.lat >= -45 && p.lat < -8 && p.lon >= 111 && p.lon < 161
+      : iconNZ ? p.lat >= -48 && p.lat <= -33 && p.lon >= 165 && p.lon <= 179.5
       : eu
         ? p.lat >= 24 && p.lat <= 72 && p.lon >= -26 && p.lon <= 65
         : p.lat >= 42 && p.lat <= 51 && p.lon >= -1 && p.lon <= 18) &&
@@ -402,7 +404,7 @@ async function start() {
           : {}),
       };
     });
-  const cam = !nz && !iconNZ && q.has("webcam") ? await import("./webcam.js") : null;
+  const cam = !nz && !iconAU && !iconNZ && q.has("webcam") ? await import("./webcam.js") : null;
   const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam = camera ? {camera, time: +time} : null;
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));

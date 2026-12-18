@@ -11,7 +11,7 @@ export function contains(points, lat, lon) {
 }
 
 export function available(areas, lat, lon) {
-  return ["cook", "nz", "iconz", "ch", "eu", "hrrr"].filter(
+  return ["cook", "nz", "iconz", "iconau", "ch", "eu", "hrrr"].filter(
     (key) =>
       areas[key] &&
       contains(areas[key], lat, key === "nz" && lon < 0 ? lon + 360 : lon),

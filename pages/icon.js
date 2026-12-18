@@ -31,7 +31,7 @@ export async function iconRun(model, run, root = roots[model]) {
     manifest.km ||
     (model === "hrrr" && (manifest.model !== "hrrr" || manifest.spacingKm !== 3 ||
       manifest.levels !== 50 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 36)) ||
-    (model === "iconz" && (manifest.model !== "icon-nz" || manifest.spacingKm !== 13 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 36)) ||
+    (["iconz", "iconau"].includes(model) && (manifest.model !== (model === "iconau" ? "icon-au" : "icon-nz") || manifest.levels !== 74 || manifest.spacingKm !== 13 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 36)) ||
     (model !== "ch" && !(manifest.spacingKm > 0 && manifest.levels > 1))
   )
     throw Error("Inconsistent forecast manifest. Choose another run.");

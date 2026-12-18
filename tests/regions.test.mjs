@@ -18,3 +18,12 @@ test("switching cycles uses valid time, including 20 minute WRF steps", () => {
   assert.equal(nearest(run, t - 21 * 60000), 2);
   assert.equal(nearest(run, t + 3600000), 3);
 });
+
+test("Australian ICON includes all capitals, Tasmania and the far north", () => {
+  for (const [lat,lon] of [[-33.87,151.21],[-37.81,144.96],[-27.47,153.03],
+    [-34.93,138.6],[-31.95,115.86],[-42.89,147.33],[-12.46,130.84],
+    [-35.28,149.13],[-10.69,142.53],[-43.64,146.82],[-26,113.16]]) {
+    assert.deepEqual(available(areas,lat,lon),["iconau"]);
+  }
+  assert.deepEqual(available(areas,-25,109),[]);
+});

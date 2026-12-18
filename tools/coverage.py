@@ -36,6 +36,7 @@ if __name__ == "__main__":
     nz = get("nz/latest.json").json()
     base = f"nz/{nz['run']}/m20/h{nz['hours']}/"
     eu = get("eu/latest.json").json()["run"]
+    iconau = get("iconau/latest.json").json()["run"]
     iconz = get("iconz/latest.json").json()["run"]
     # The HRRR grid is fixed. Trace the centres of its outermost cells.
     import pyproj
@@ -46,6 +47,7 @@ if __name__ == "__main__":
                     y+3000*np.r_[i*0,j,i*0+1058,j[::-1]], inverse=True)
     areas = {
         "hrrr": np.round(np.stack([lat,lon],axis=1),5).tolist(),
+        "iconau": get(f"iconau/{iconau}/area.json").json(),
         "iconz": get(f"iconz/{iconz}/area.json").json(),
         "eu": get(f"eu/{eu}/area.json").json(),
         "ch": json.loads((selector / "area.json").read_text()),
