@@ -613,7 +613,7 @@ export function colorado(name, scene, ground) {
 // same material codes as the other landmarks in paris.js.
 const modelAreas = [
   "sydney","melbourne","brisbane","perth","adelaide","canberra","hobart","darwin","goldcoast","newcastle",
-  "boston","toronto","ottawa","halifax","dc","london","wellington","newplymouth","dunedin","christchurch"];
+  "boston","toronto","ottawa","halifax","dc","london","reading","exeter","wellington","newplymouth","dunedin","christchurch"];
 export function easternLandmarks(name, scene, ground, anchor) {
   const out = [];
   let X,Y,Z,c,s;
@@ -963,6 +963,132 @@ export function easternLandmarks(name, scene, ground, anchor) {
     origin(-32.918567,151.798404);mast(15,1.7);
     origin(-32.918711,151.798363);
     round(0,0,[[-2,3],[7,2.4,44],[7.5,3.2,43],[8,2,44],[10,2,42],[11,0,43]],16);
+  }
+  if(name==="reading" || name==="exeter") {
+    // Low-rise offices. Recess the ribbon glazing between projecting slab edges.
+    function wing(x,y,w,d,floors,k=40) {
+      box(x,y,w,d,-5,1,k);
+      for(let i=0;i<floors;i++){
+        const z=1+3.6*i;
+        box(x,y,w-.45,d-.45,z,z+2.25,42);
+        box(x,y,w,d,z+2.25,z+3.6,k);
+      }
+      const h=1+3.6*floors;
+      box(x,y,w-1,d-1,h,h+.25,43);
+    }
+    if(name==="reading"){
+      // Shinfield Park computer hall, link, projecting wing and office block.
+      origin(51.41969,-.9503,8);
+      box(-80,-4,61,43,-5,8.5,46);
+      box(-80,-4,62,44,8.5,9,41);
+      for(let i=0;i<6;i++)box(-104+i*9,-4,5,36,9,9.7,43);
+      wing(-37,-4,26,9,2);
+      wing(-34,-19,10,27,2);
+      wing(-17,12,54,16,3);
+      wing(-2,0,29,11,3);
+      box(-8,9,18,6,11.8,13.6,41);
+      box(10,7,3,10,-3,10,42);
+      box(14,7,8,11,3.2,3.7);
+      for(const y of [2,12])box(17,y,.35,.35,-2,3.2);
+      for(let i=0;i<14;i++){
+        const x=22+i*.65,y=15+i*1.65;
+        box(x,y,.13,.13,-2,8,41);
+        box(x+1,y,2,.09,6.6,7.9,[42,44,45,46][i%4]);
+      }
+
+      // Whiteknights proposal on the former TOB1 site. Local +y faces Earley Gate.
+      origin(51.43971,-.93454,-34);
+      wing(0,-9,44,62,3,41);
+      for(const side of [-1,1]){
+        const x=side*15;
+        box(x,22,18,24,-5,4,40);
+        box(x,22,19,25,4,16,46);
+        for(let i=-3;i<=3;i++)for(let j=0;j<3;j++){
+          const z=4.6+3.8*j;
+          box(x+i*2.4,34.54,.85,.15,z,z+2.8,42);
+        }
+        for(let i=0;i<28;i++)box(side*22.15,-39+i*1.75,.9,.33,1,12,41);
+        box(side*11,-10,9,23,12,13.6,41);
+      }
+      box(0,24,12,20,-4,16,42);
+      box(0,34,12,9,4,19.5,42);
+      box(0,34,12.5,9.5,3.8,4.2,41);
+      for(let i=-5;i<=5;i++)box(i*1.18,38.6,.23,.55,4,19.7,41);
+      for(let i=0;i<18;i++){
+        const y=40+i*1.8;
+        box(12,y,.12,.12,-3,9,41);
+        box(13,y,2,.09,7.5,8.9,[44,45,42,46][i%4]);
+      }
+    } else {
+      // FitzRoy Road. Glazed internal street, canopy and radiating office fingers.
+      origin(50.727,-3.475);
+      wing(-67,54,64,68,3);
+      wing(-19,89,155,17,3,41);
+      wing(-58,102,87,21,2);
+      wing(-15,58,56,25,3);
+      wing(-21,23,155,30,3,41);
+      for(let i=0;i<4;i++){
+        const x=-88+39*i, y=i===0?1:-7;
+        wing(x,y,20,44,3);
+        box(x,y-23,5,7,-5,13,41);
+        for(let j=-2;j<=2;j++)box(x+j*4,y-22,.35,.7,-4,12,41);
+      }
+      loft([[28,-3,-5],[77,24,-5],[52,49,-5],[28,42,-5]],
+           [[28,-3,13],[77,24,13],[52,49,13],[28,42,13]],42);
+      for(let i=0;i<12;i++){
+        box(28+4*i,-3+2.2*i,.42,.5,-4,14,41);
+        box(76-2*i,25+2*i,.42,.5,-4,14,41);
+      }
+      box(-12,25,133,11,11.8,14,42);
+      loft([[20,-9,13],[88,23,15],[55,54,14],[20,46,13]],
+           [[20,-9,14],[88,23,16],[55,54,15],[20,46,14]],41);
+      for(const y of [17,30])box(78,y,.65,.65,-4,15,41);
+      box(45,21,4,4,15,17,41);
+      dome(45,21,17,2.8,3,0,44);
+
+      // Exeter Cathedral. Local x follows the nave eastwards.
+      origin(50.72251,-3.5299,-7);
+      function pitched(x,y,w,d,h,rise){
+        box(x,y,w,d,-5,h);
+        loft(rect(x,y,w/2+.2,d/2+.25,h),rect(x,y,w/2,.1,h+rise),43);
+      }
+      pitched(4,0,106,14,22,6);
+      pitched(63,0,14,10,13,4);
+      box(-49,0,2.5,26,-4,16);
+      box(-49,0,2,15,16,24);
+      function lancet(x,y,w,d,z,h){
+        box(x,y,w,d,z,h,42);
+        loft(rect(x,y,w/2,d/2,h),rect(x,y,.06,.06,h+1.5),42);
+      }
+      for(let j=-5;j<=5;j++)lancet(-50.1,j, .45,.78,13,21-.14*j*j);
+      for(let j=-10;j<=10;j++)lancet(-50.3,j*1.2,.32,.8,1,9);
+      for(const side of [-1,1]){
+        pitched(4,side*9,106,6,11,3);
+        for(let i=-47;i<56;i+=6){
+          box(i,side*12,1.3,3,-4,15);
+          box(i,side*7,.85,1,12,23);
+          loft(rect(i,side*12,.48,.7,14),rect(i,side*7,.48,.7,20),40);
+          for(const t of [-1,0,1]){
+            lancet(i+3+t,side*7,.83,.35,15,20);
+            lancet(i+3+t,side*12,.83,.35,3,9);
+          }
+        }
+        const y=side*16;
+        box(0,y,14,16,-5,41);
+        for(const z of [15,24,32,40])box(0,y,14.6,16.6,z,z+.65);
+        for(const a of [-1,1]){
+          for(const b of [-1,1])box(a*6.6,y+b*7.6,1.7,1.7,-4,43);
+          for(const z of [26,34])for(const t of [-3,0,3]){
+            lancet(a*7,y+t,.4,1.8,z,z+4);
+            lancet(t,y+a*8,1.8,.4,z,z+4);
+          }
+          for(let j=-6;j<=6;j+=2){
+            box(j,y+a*7.8,1,.6,41,42);
+            box(a*6.8,y+j,.6,1,41,42);
+          }
+        }
+      }
+    }
   }
   if(name==="wellington") {
     origin(-41.278437,174.776626);

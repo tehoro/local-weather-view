@@ -79,7 +79,7 @@ test("New York skyline and close tiles share geometry and façade codes", () => 
   assert.throws(() => skylineMesh(data.slice(0, -1), tile, () => 0));
 });
 
-for (const name of ["nyc", "geneva", "auckland", "wellington", "london", "rome", "singapore"])
+for (const name of ["nyc", "geneva", "auckland", "wellington", "london", "reading", "exeter", "rome", "singapore"])
 test(name+" retains the skyline above the near building ceiling", async (t) => {
   const pack = Int16Array.of(0, 0, house.length, 0, ...house);
   t.mock.method(globalThis, "fetch", async url => new Response(gzipSync(url.endsWith("skyline.bin") ? pack : house)));
@@ -88,9 +88,9 @@ test(name+" retains the skyline above the near building ceiling", async (t) => {
   const dev = { createBuffer: () => ({ destroy() {} }), queue: { writeBuffer() {} } };
   const layer = stream(dev, {...area, name, skyline: true}, area, () => 0, () => {}, () => {});
   layer.follow(0, 0, 400, true);
-  await t.waitFor(() => assert.equal(layer.loaded.size, ["auckland","london","wellington"].includes(name) ? 4 : 3));
+  await t.waitFor(() => assert.equal(layer.loaded.size, ["auckland","london","reading","exeter","wellington"].includes(name) ? 4 : 3));
   layer.follow(0, 0, 2500, true);
-  assert.deepEqual([...layer.loaded.keys()].sort(), name==="auckland" ? ["bridge","skyline"] : ["london","wellington"].includes(name) ? ["east","skyline"] : ["skyline"]);
+  assert.deepEqual([...layer.loaded.keys()].sort(), name==="auckland" ? ["bridge","skyline"] : ["london","reading","exeter","wellington"].includes(name) ? ["east","skyline"] : ["skyline"]);
   layer.follow(0, 0, 2500, false);
   assert.equal(layer.loaded.size, 0);
 });
@@ -201,7 +201,7 @@ test("Wind Wand bends downwind and stays upright in calm conditions", async()=>{
 });
 test("custom landmark meshes use complete, finite triangles",async()=>{
   const {easternLandmarks}=await import("../pages/buildings.js");
-  for(const name of ["sydney","melbourne","canberra","newcastle","brisbane","perth","adelaide","goldcoast","darwin","hobart","london","wellington","boston","toronto","ottawa","halifax","dc","newplymouth","santamonica","seattle","berlin","stlouis"]){
+  for(const name of ["sydney","melbourne","canberra","newcastle","brisbane","perth","adelaide","goldcoast","darwin","hobart","london","reading","exeter","wellington","boston","toronto","ottawa","halifax","dc","newplymouth","santamonica","seattle","berlin","stlouis"]){
     const verts=easternLandmarks(name,{lat:40,lon:-85},()=>5,[40,-85]);
     assert.ok(verts.length>0 && verts.length%12===0 && verts.every(Number.isFinite),name);
   }

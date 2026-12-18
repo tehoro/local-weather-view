@@ -33,6 +33,8 @@ cities = [
     ("auckland", -36.864, 174.766, 8),
     ("geneva", 46.203, 6.145, 6),
     ("london", 51.51, -0.105, 9),
+    ("reading", 51.445, -0.959, 5),
+    ("exeter", 50.724, -3.505, 5),
     ("cairo", 30.02, 31.195, 9),
     ("rome", 41.895, 12.49, 8),
     ("singapore", 1.335, 103.84, 15),
@@ -42,6 +44,9 @@ cities = [
 # Interior points of footprints replaced by custom models or excluded as
 # artefacts. Test the actual polygons to preserve nearby buildings.
 landmark_points = {
+    # Shinfield Park, former TOB1 at Whiteknights, Cathedral and FitzRoy Road
+    "reading": [(-0.9512739, 51.4195946), (-0.9345406, 51.4396742)],
+    "exeter": [(-3.5298454, 50.7225231), (-3.4744726, 50.7273503)],
     "dc": [
         (-77.00905, 38.88981), (-77.03655, 38.89768), (-77.03655, 38.89785),
         (-77.03524, 38.88948), (-77.05017, 38.88927), (-77.03655, 38.88140),
