@@ -1,0 +1,25 @@
+name: Single AMPS Ross Island trial
+on:
+  push:
+    branches: [trial/amps-ross]
+    paths: ['tools/amps_trial.py', '.github/workflows/amps-trial.yml']
+permissions:
+  contents: read
+jobs:
+  convert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv /tmp/amps
+          /tmp/amps/bin/pip install -q numpy requests eccodes isal
+      - name: Convert Ross Island hours 1 to 39 and upload to private R2 prefix
+        env:
+          AMPS_TRIAL_WRITE: ${{ secrets.AMPS_TRIAL_WRITE }}
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          cd "$RUNNER_TEMP"
+          /tmp/amps/bin/python -u "$GITHUB_WORKSPACE/tools/amps_trial.py"
