@@ -122,7 +122,7 @@ def decode(data, cycle, hour, field, level, points=N):
     try:
         get = lambda key: ec.codes_get(g, key)
         dt = datetime.strptime(cycle, "%Y%m%d%H") + timedelta(hours=hour)
-        accum = field.endswith(("_CON", "_GSP"))
+        accum = field in ("RAIN_CON", "SNOW_CON", "RAIN_GSP", "SNOW_GSP")
         if (
             get("totalLength") != len(data)
             or get("gridType") != "unstructured_grid"
