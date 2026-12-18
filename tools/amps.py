@@ -82,7 +82,7 @@ def compress(x):
     return igzip.compress(x, compresslevel=2, mtime=0)
 
 
-def process(h):
+def process(h, summit_only=False):
     url = SRC + f"{h:03d}"
     idx = request(url + ".idx").decode().splitlines()
     records = {}
@@ -91,9 +91,15 @@ def process(h):
         f = line.split(":")
         assert f[2] == "d=" + RUN[2:]
         v, l = f[3], f[11]
+        # 600 hPa is close to the ~3.8 km rim in the cold Ross Island atmosphere.
+        summit = (l == "600 mb" and v in ("UGRD", "VGRD", "TMP", "RH", "HGT")) or (
+            l == "sfc" and v in ("NLAT", "ELON")
+        )
+        if summit_only and not summit:
+            continue
         if v == "APCP" and f[7:10] != ["TR=4", f"P1={h - 1}", f"P2={h}"]:
             continue
-        if (
+        if summit or (
             (
                 v in ("TMP", "HGT", "RWMR", "ICMR", "CLWMR", "SNMR")
                 and l in levels | {"2 m above gnd", "sfc"}
@@ -142,6 +148,29 @@ def process(h):
             ec.codes_release(g)
 
     lat, lon = get("NLAT"), get("ELON")
+    # Nearest d05 column to the inner crater, not the observer. Rotate the
+    # grid-relative components to true east and north as for the wind tiles.
+    cell = np.argmin(((lon - 167.16) * 0.216) ** 2 + (lat + 77.527) ** 2)
+    assert abs(lat[cell] + 77.527) < 0.01 and abs(lon[cell] - 167.16) < 0.04
+    angle = np.radians(float(lon[cell]) - 180)
+    u, v, temp, rh, z = (
+        float(get(k, "600 mb")[cell]) for k in ("UGRD", "VGRD", "TMP", "RH", "HGT")
+    )
+    assert (
+        3000 < z < 4800 and 170 < temp < 300 and 0 <= rh < 200 and np.hypot(u, v) < 150
+    )
+    row = [
+        round(float(x), 2)
+        for x in (
+            np.cos(angle) * u - np.sin(angle) * v,
+            np.sin(angle) * u + np.cos(angle) * v,
+            temp - 273.15,
+            rh,
+            z,
+        )
+    ]
+    if summit_only:
+        return row
     if h == 6:
         ice = get("ICEC")
         snow = np.clip((get("ALBDO") - 30) / 45, 0, 1) * (1 - ice)
@@ -244,6 +273,7 @@ def process(h):
         names,
         sum(len(c) for _, c in chunks),
         hashlib.sha256(ix.tobytes() + lat.tobytes() + lon.tobytes()).hexdigest(),
+        row,
     )
 
 
@@ -291,6 +321,7 @@ def publish(run, previous):
         steps=HOURS,
         tiles=tiles,
         hourlyGrid=True,
+        erebus600=[r[3] for r in results],
         precipitationProfiles=True,
         wind="f16",
         source="NSF NCAR AMPS Polar WRF d05",
@@ -310,6 +341,26 @@ def publish(run, previous):
     assert json.loads(request(ROOT + "latest.json")) == latest
 
 
+def add_summit(run):
+    """Upgrade a retained pre-plume manifest without touching its weather packs."""
+    global RUN, SRC, DEST
+    assert re.fullmatch(r"\d{8}(00|12)", run)
+    RUN = run
+    SRC = SOURCE + run + "/" + run + "_WRF_d5_f"
+    DEST = ROOT + run + "/"
+    url = DEST + "manifest.json"
+    manifest = json.loads(request(url + "?check=erebus-" + str(time.time_ns())))
+    assert manifest["run"] == run and manifest["steps"] == HOURS
+    if "erebus600" not in manifest:
+        with pool.ThreadPoolExecutor(3) as executor:
+            manifest["erebus600"] = list(
+                executor.map(lambda h: process(h, True), HOURS)
+            )
+        request(url, json.dumps(manifest).encode())
+        assert json.loads(request(url + "?verify=" + str(time.time_ns()))) == manifest
+        print("Added summit model data at 600 hPa", run, flush=True)
+
+
 if __name__ == "__main__":
     r = requests.get(ROOT + "latest.json", timeout=30)
     if r.status_code == 404 and os.environ.get("INITIAL_AMPS") == "true":
@@ -318,6 +369,9 @@ if __name__ == "__main__":
         r.raise_for_status()
         current = r.json()["run"]
         assert re.fullmatch(r"\d{8}(00|12)", current)
+    if os.environ.get("BACKFILL_SUMMIT") == "true":
+        for run in r.json()["runs"]:
+            add_summit(run)
     runs = sorted(
         set(re.findall(r"href=['\"](\d{8}(?:00|12))/?['\"]", request(SOURCE).decode()))
     )

@@ -5,6 +5,10 @@ on:
     - cron: '23 7,8,9,11,19,20,21,23 * * *'
   workflow_dispatch:
     inputs:
+      summit:
+        description: Add missing summit fields to retained AMPS runs
+        type: boolean
+        default: false
       initial:
         description: Allow first publication with an empty index
         type: boolean
@@ -28,6 +32,7 @@ jobs:
       - name: Convert 39 hourly fields and verify public R2 packs
         env:
           LWV_FIELDS_KEY: ${{ secrets.LWV_FIELDS_KEY }}
+          BACKFILL_SUMMIT: ${{ inputs.summit || 'false' }}
           INITIAL_AMPS: ${{ inputs.initial || 'false' }}
           OPENBLAS_NUM_THREADS: 1
         run: |
