@@ -34,6 +34,8 @@ cities = [
     ("geneva", 46.203, 6.145, 6),
     ("london", 51.51, -0.105, 9),
     ("reading", 51.445, -0.959, 5),
+    ("bonn", 50.725, 7.111, 5),
+    ("bologna", 44.51, 11.345, 5),
     ("exeter", 50.724, -3.505, 5),
     ("cairo", 30.02, 31.195, 9),
     ("rome", 41.895, 12.49, 8),
@@ -44,6 +46,9 @@ cities = [
 # Interior points of footprints replaced by custom models or excluded as
 # artefacts. Test the actual polygons to preserve nearby buildings.
 landmark_points = {
+    # Robert-Schuman-Platz office wings and the former tobacco factory halls.
+    "bonn": [(7.1378473, 50.7074146), (7.1390668, 50.7069008)],
+    "bologna": [(11.3598772, 44.5203615)],
     # Shinfield Park, former TOB1 at Whiteknights, Cathedral and FitzRoy Road
     "reading": [(-0.9512739, 51.4195946), (-0.9345406, 51.4396742)],
     "exeter": [(-3.5298454, 50.7225231), (-3.4744726, 50.7273503)],

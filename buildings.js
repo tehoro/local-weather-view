@@ -613,7 +613,7 @@ export function colorado(name, scene, ground) {
 // same material codes as the other landmarks in paris.js.
 const modelAreas = [
   "sydney","melbourne","brisbane","perth","adelaide","canberra","hobart","darwin","goldcoast","newcastle",
-  "boston","toronto","ottawa","halifax","dc","london","reading","exeter","wellington","newplymouth","dunedin","christchurch"];
+  "boston","toronto","ottawa","halifax","dc","london","reading","exeter","bonn","bologna","wellington","newplymouth","dunedin","christchurch"];
 export function easternLandmarks(name, scene, ground, anchor) {
   const out = [];
   let X,Y,Z,c,s;
@@ -964,7 +964,7 @@ export function easternLandmarks(name, scene, ground, anchor) {
     origin(-32.918711,151.798363);
     round(0,0,[[-2,3],[7,2.4,44],[7.5,3.2,43],[8,2,44],[10,2,42],[11,0,43]],16);
   }
-  if(name==="reading" || name==="exeter") {
+  if(["reading","exeter","bonn","bologna"].includes(name)) {
     // Low-rise offices. Recess the ribbon glazing between projecting slab edges.
     function wing(x,y,w,d,floors,k=40) {
       box(x,y,w,d,-5,1,k);
@@ -976,7 +976,76 @@ export function easternLandmarks(name, scene, ground, anchor) {
       const h=1+3.6*floors;
       box(x,y,w-1,d-1,h,h+.25,43);
     }
-    if(name==="reading"){
+    if(name==="bonn"){
+      // The ministry complex wraps around Robert-Schuman-Platz.
+      origin(50.706824,7.138717,34);
+      wing(-5,28,14,59,5);
+      wing(-13,101,14,109,5);
+      wing(8,105,96,14,5);
+      wing(-30,-10,60,13,6);
+      wing(-1,-34,13,60,6);
+      wing(34,-7,56,14,6);
+      wing(86,2,60,14,6);
+      wing(110,-24,15,67,6);
+      for(const [x,y] of [[-6,56],[-13,104],[54,109],[58,-4],[111,-49]]){
+        box(x,y,9,10,-4,22,41);
+        box(x,y,7,8,22,23,43);
+      }
+      box(0,0,17,17,-4,17,42);
+      box(-8,8,18,15,4,4.6,41);
+      for(let i=0;i<12;i++){
+        const x=-21-i*2;
+        box(x,7,.14,.14,-3,10,41);
+        box(x,8, .1,2,8,9.8,[42,44,45,46][i%4]);
+      }
+
+      // Rheinaue campus, illustrative completed form on the construction site.
+      origin(50.70927,7.13906,34);
+      wing(-18,18,31,32,17,43);
+      for(const sign of [-1,1])for(let i=-14;i<=14;i+=2){
+        box(-18+i,18+sign*16,.18,.35,0,62.4,41);
+        box(-18+sign*15.5,18+i,.35,.18,0,62.4,41);
+      }
+      box(-18,18,29,30,62.45,65,42);
+      box(-18,18,22,23,65,68,41);
+      wing(17,18,32,32,3,41);
+      wing(17,-18,32,30,2,41);
+      box(18,-21,32,24,5,13,40);
+      box(0,0,33,12,-4,8,42);
+      box(-9,-6,19,16,4,4.6,41);
+      for(let i=0;i<6;i++)box(-30+i*5,2,.6,.65,-4,6,41);
+    } else if(name==="bologna"){
+      // Five parallel Botti. ECMWF occupies the three southern bays.
+      // The east gables face Via Stalingrado. Build each barrel in strips.
+      origin(44.520343,11.359865,-25);
+      for(let i=0;i<5;i++){
+        const y=(i-2)*29.4;
+        box(0,y,112,29.35,-4,9,i<3?42:40);
+        const arc=t=>9+6*(1-t*t);
+        for(let j=0;j<20;j++){
+          const t=j/10-1,u=t+.1;
+          const a=y+t*14.7,b=y+u*14.7,h=arc(t),k=arc(u);
+          face([-57,a,h],[57,a,h],[57,b,k],[-57,b,k],44);
+          for(const s of [-1,1]){
+            const x=s*56;
+            face([x,a,9],[x,b,9],[x,b,k],[x,a,h],i<3?42:40);
+            face([s*57,a,h-.6],[s*57,b,k-.6],[s*57,b,k],[s*57,a,h],41);
+          }
+        }
+        if(i<3){
+          for(let j=-6;j<=6;j++)box(56.15,y+j*2.2,.35,.18,-3,arc(j*2.2/14.7)-.25,43);
+          for(const z of [4,8])box(56.14,y,.35,29,z,z+.22,43);
+          box(56.3,y,1,5,-3,3.7,42);
+          box(57,y,3,6,3.7,4,41);
+        }
+        box(56,y-14.4,1.2,.6,-3,9.3,41);
+      }
+      for(let i=0;i<18;i++){
+        const y=-68+i*4.4;
+        box(66,y,.13,.13,-3,9,41);
+        box(67,y,2,.12,7.6,8.9,[44,42,45,46][i%4]);
+      }
+    } else if(name==="reading"){
       // Shinfield Park computer hall, link, projecting wing and office block.
       origin(51.41969,-.9503,8);
       box(-80,-4,61,43,-5,8.5,46);
