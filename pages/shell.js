@@ -130,6 +130,7 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
 <p><b>Version 0.4.0</b> · The map returns to your previous location and zoom. After flying you can start again from the drone position.</p>
+<p>Shared links keep the original forecast while available. When it expires, the same view opens with the latest available forecast at a similar local time.</p>
 <p>In Settings, use <b>Saved views &amp; sharing</b> for bookmarks, export, import and optional iCloud sync. Use <b>Playback</b> for transitions and <b>Display quality</b> for resolution.</p>
 <p>Enhanced ICON clouds illustrate storm structure from model estimates. Individual towers and anvils are approximate.</p>
 <p>Tap the scenery to hide or restore the toolbar. Drag to look around, pinch or scroll to zoom, and double-tap to level the view.</p>
@@ -432,11 +433,11 @@ globalThis.viewerUI = {
       $("msl").textContent = msl + " MSL";
     };
   },
-  feedback(msg) {
+  feedback(msg, duration = 1100) {
     toast.textContent = msg;
     toast.hidden = false;
     clearTimeout(hideToast);
-    hideToast = setTimeout(() => (toast.hidden = true), 1100);
+    hideToast = setTimeout(() => (toast.hidden = true), duration);
   },
   time() {},
 };

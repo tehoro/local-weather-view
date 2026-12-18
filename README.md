@@ -38,7 +38,7 @@ Open the map in a WebGPU-capable browser with an internet connection. No install
 1. Search worldwide, choose a Swiss webcam or select a point on the map. The coloured outlines show regional forecast coverage. Select a region in the legend to zoom in. Drag the shaded cone to aim the camera.
 2. The map selects the finest regional model covering the point. Choose another model, run or local forecast time if desired. Global clear sky is available everywhere and opens around sunrise outside regional coverage. Open the view, drag to look around and pinch or scroll to zoom.
 3. Press **Play** to watch the forecast evolve. Use the drone button to fly and the camera to save a still or record video. Tap **?** for the controls.
-4. Save a bookmark to return to the viewpoint. To keep the weather after a run expires, use **Settings → Saved views & sharing** and download a `.lwv` file. Reopen it with **Open case study** on the map. The file includes the camera location and a limited area of weather data. Scenery still loads online.
+4. Save a bookmark to return to the viewpoint. If a shared forecast run expires, the viewer keeps the camera settings and opens the latest available run at the closest local time of day. To keep the weather after a run expires, use **Settings → Saved views & sharing** and download a `.lwv` file. Reopen it with **Open case study** on the map. The file includes the camera location and a limited area of weather data. Scenery still loads online.
 
 The views are simulations. A model grid cannot resolve every cloud, ridge or patch of snow. Clear-looking terrain outside forecast coverage can mean missing data. Check the run and valid time, and use official forecasts and observations for safety decisions.
 

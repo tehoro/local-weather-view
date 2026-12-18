@@ -8,7 +8,7 @@ async function json(path) {
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok)
-    throw Error("Forecast unavailable. Choose another run on the map.");
+    throw Object.assign(Error("Forecast unavailable. Choose another run on the map."), {status: response.status});
   return response.json();
 }
 
@@ -106,4 +106,51 @@ export async function pairedRun(run, preview) {
   const [pair] = pairRuns([left], [right], preview);
   if (!pair) throw Error("The two models have no common hours.");
   return pair;
+}
+
+// Only replace a retired manifest. Network failures and invalid data should
+// stay visible, and a live link must never roll back to the Swiss demo.
+export async function linkedRun(model, run, paired, preview) {
+  try {
+    return await (paired ? pairedRun(run, preview) : iconRun(model, run));
+  } catch (error) {
+    if (![404, 410].includes(error.status) || (model === "ch" && run === archive))
+      throw error;
+    const latest = paired ? (await pairedRuns(preview))[0]
+      : (await iconRuns(model)).find(m => m.run !== archive || model !== "ch");
+    if (!latest || latest.run <= run) throw error;
+    return latest;
+  }
+}
+
+// Match the civil clock at the viewpoint, including changes of UTC offset.
+// Only used on expired links. Scan minutes to handle fractional-hour zones,
+// DST gaps and repeated hours as well as WRF's shorter output intervals.
+export function retimeLink(q, run, steps, minutes, oldMinutes, zone, now = Date.now()) {
+  const start = id => Date.UTC(+id.slice(0,4), +id.slice(4,6)-1, +id.slice(6,8), +id.slice(8));
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone, hourCycle: "h23", hour: "2-digit", minute: "2-digit",
+  });
+  const clock = ms => {
+    const [h,m] = formatter.format(ms).split(":").map(Number);
+    return h*60+m;
+  };
+  const old = start(q.get("cycle")) + (+q.get("step")*oldMinutes + Number(q.get("minute"))) * 60000;
+  if (!Number.isFinite(old)) throw Error("Invalid forecast time.");
+  const target = clock(old), base = start(run);
+  let best, score = Infinity;
+  for (let i = steps[0]*minutes; i <= steps.at(-1)*minutes; i++) {
+    const time = base + i*60000;
+    const delta = Math.abs(clock(time)-target);
+    // Prefer the next occurrence, or the most recent if both have passed.
+    const rank = Math.min(delta,1440-delta)*2 + Number(time < now);
+    if (rank < score || (rank === score && time < now)) {
+      score = rank;
+      best = i;
+      if (!score) break;
+    }
+  }
+  q.set("cycle",run);
+  q.set("step",Math.floor(best/minutes));
+  q.set("minute",best%minutes);
 }

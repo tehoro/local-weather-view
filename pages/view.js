@@ -2,7 +2,7 @@ import { countVisit } from "./usage.js";
 import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js";
 import { field, mountFields, windRows } from "./fields.js";
 import { launch, zone } from "./global.js";
-import { iconRun, pairedRun, archive } from "./icon.js";
+import { linkedRun, retimeLink, archive } from "./icon.js";
 import { dataset } from "./nz.js";
 import "./shell.js";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
@@ -230,15 +230,13 @@ async function start() {
   const hrrr = !nz && q.get("model") === "hrrr";
   const amps = !nz && q.get("model") === "amps";
   const model = amps ? "amps" : hrrr ? "hrrr" : nz ? "wrf" : iconAU ? "icon-au" : iconNZ ? "icon-nz" : eu ? "icon-eu" : "icon-ch1";
-  const pair =
-    !nz && !amps && !hrrr && !iconAU && !iconNZ && q.get("pair") === "1"
-      ? await pairedRun(requested, q.has("preview"))
-      : null;
-  const manifest = study?.meta.manifest ?? (amps ? await iconRun("amps", requested) : hrrr ? await iconRun("hrrr", requested) : pair
-    ? pair[eu ? "eu" : "ch"]
-    : nz
-      ? await (await fetch(base + "manifest.json")).json()
-      : await iconRun(iconAU ? "iconau" : iconNZ ? "iconz" : eu ? "eu" : "ch", requested || archive));
+  const paired = !nz && !amps && !hrrr && !iconAU && !iconNZ && q.get("pair") === "1";
+  const key = amps ? "amps" : hrrr ? "hrrr" : iconAU ? "iconau" : iconNZ ? "iconz" : eu ? "eu" : "ch";
+  const linked = study || nz ? null : await linkedRun(key, requested || archive, paired, q.has("preview"));
+  const pair = paired ? linked : null;
+  const manifest = study?.meta.manifest ?? (nz
+    ? await (await fetch(base + "manifest.json")).json()
+    : pair ? pair[eu ? "eu" : "ch"] : linked);
   if(!study && !pair && (iconAU || iconNZ || eu) && (manifest.cloudDiagnostics===1 || manifest.run==="2026121800")){
     manifest.enhancedClouds=globalThis.enhancedClouds=q.get("enhancedClouds")!=="0";
     const label=document.createElement("label"), box=document.createElement("input");
@@ -252,6 +250,14 @@ async function start() {
     };
   }
   const steps = study?.meta.visible ?? pair?.steps ?? manifest.steps;
+  // Legacy national links used hourly indices. Cook Strait started at ten minutes.
+  const spacing = nz ? Number(q.get("spacing")) || (nz === 5 ? 60 : requested ? 20 : 10) : 60;
+  const replaced = !study && /^\d{10}$/.test(requested) && requested !== manifest.run;
+  if (replaced) {
+    retimeLink(q, manifest.run, steps, manifest.minutes || 60, spacing, zone(+q.get("lat"), +q.get("lon")));
+    if (pair?.preview) q.set("preview","1");
+    if (!nz) history.replaceState(history.state, "", url);
+  }
   const label = amps ? "AMPS · 890 m" : hrrr ? "HRRR · 3 km" : (iconAU || iconNZ) ? "ICON · 13 km" : eu
     ? "ICON-EU"
     : manifest.run === archive
@@ -276,10 +282,7 @@ async function start() {
   if (nz) {
     if (manifest.run !== source.cycle)
       throw Error("Forecast cycle mismatch. Reload to retry.");
-    // Legacy national links used hourly indices. Cook Strait started at ten minutes.
-    const spacing =
-      Number(q.get("spacing")) || (nz === 5 ? 60 : requested ? 20 : 10);
-    if (spacing !== manifest.minutes) {
+    if (!replaced && spacing !== manifest.minutes) {
       const offset =
         Number(q.get("step")) * spacing + Number(q.get("minute") || 0);
       q.set("step", Math.floor(offset / manifest.minutes));
@@ -423,6 +426,7 @@ async function start() {
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));
   globalThis.localPack = {
     webcam,
+    replaced,
     erebus: amps ? (await import("./ross.js")).erebus(p,manifest) : null,
     ampsSurface: amps ? await (await import("./ross.js")).surface(p,manifest) : null,
     id: "pages",

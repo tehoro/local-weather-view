@@ -519,7 +519,9 @@ body:has(#met[open]) :is(#linzCredit, #aerialCredit, #buildingCredit) {
   padding: 7px 14px;
   border-radius: 22px;
   pointer-events: none;
-  white-space: nowrap;
+  width: max-content;
+  max-width: 85vw;
+  text-align: center;
 }
 body:not(.rendered) #bottom {
   display: none;

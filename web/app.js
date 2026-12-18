@@ -2742,6 +2742,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
   if (failed) return;
   $("msg").textContent = "";
   document.body.classList.add("rendered");
+  if (scene.replaced) globalThis.viewerUI.feedback("The original forecast has expired. Showing the latest available run.", 6500);
   scene.countVisit?.(scene);
   animate = makeFlakes(dev, fmt);
   ready = true;
