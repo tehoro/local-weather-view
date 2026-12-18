@@ -967,7 +967,9 @@ body:has(#met[open]) :is(#linzCredit, #aerialCredit, #buildingCredit) {
   padding: 7px 14px;
   border-radius: 22px;
   pointer-events: none;
-  white-space: nowrap;
+  width: max-content;
+  max-width: 85vw;
+  text-align: center;
 }
 body:not(.rendered) #bottom {
   display: none;
@@ -2018,7 +2020,7 @@ header #tourLink:hover{background:#245065}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=19db36ea4998").catch(() => {
+  import("./view.js?v=e7f97ac3157e").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

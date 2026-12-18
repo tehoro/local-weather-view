@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=19db36ea4998";
-import { pilotControls } from "./pilot.js?v=19db36ea4998";
-import "./display.js?v=19db36ea4998";
-import { saved } from "./saved.js?v=19db36ea4998";
+import {organize} from "./settings.mjs?v=e7f97ac3157e";
+import { pilotControls } from "./pilot.js?v=e7f97ac3157e";
+import "./display.js?v=e7f97ac3157e";
+import { saved } from "./saved.js?v=e7f97ac3157e";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -125,11 +125,12 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=19db36ea4998" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=e7f97ac3157e" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
 <p><b>Version 0.4.0</b> · The map returns to your previous location and zoom. After flying you can start again from the drone position.</p>
+<p>Shared links keep the original forecast while available. When it expires, the same view opens with the latest available forecast at a similar local time.</p>
 <p>In Settings, use <b>Saved views &amp; sharing</b> for bookmarks, export, import and optional iCloud sync. Use <b>Playback</b> for transitions and <b>Display quality</b> for resolution.</p>
 <p>Enhanced ICON clouds illustrate storm structure from model estimates. Individual towers and anvils are approximate.</p>
 <p>Tap the scenery to hide or restore the toolbar. Drag to look around, pinch or scroll to zoom, and double-tap to level the view.</p>
@@ -432,11 +433,11 @@ globalThis.viewerUI = {
       $("msl").textContent = msl + " MSL";
     };
   },
-  feedback(msg) {
+  feedback(msg, duration = 1100) {
     toast.textContent = msg;
     toast.hidden = false;
     clearTimeout(hideToast);
-    hideToast = setTimeout(() => (toast.hidden = true), 1100);
+    hideToast = setTimeout(() => (toast.hidden = true), duration);
   },
   time() {},
 };
