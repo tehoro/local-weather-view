@@ -1,5 +1,5 @@
-import {field} from "./fields.js?v=c60dab897c4d";
-import {destination} from "./terrain.js?v=c60dab897c4d";
+import {field} from "./fields.js?v=19db36ea4998";
+import {destination} from "./terrain.js?v=19db36ea4998";
 export async function surface(p,manifest){
  const response=await field(manifest.base+"ground.bin",true,{signal:AbortSignal.timeout(18000)});
  if(!response.ok) throw Error("Ross Island surface unavailable");
@@ -57,6 +57,6 @@ export function erebus(p, manifest) {
     const persistence=Math.exp(-1.65*deficit);
     const speed=Math.hypot(u,v);
     const opacity=(.35+1.15*persistence)/(1+.035*speed);
-    return [x,y,3.68,-opacity,u*sn+v*cs,v*sn-u*cs,seconds,85+165*persistence];
+    return [x,y,3.68,-opacity,u*sn+v*cs,v*sn-u*cs,seconds,150+290*persistence];
   }};
 }
