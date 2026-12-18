@@ -1,4 +1,4 @@
-import { weatherText, hasSnowRate } from "./meteogram.js?v=c0dc9f3180b3";
+import { weatherText, hasSnowRate } from "./meteogram.js?v=4988eca79934";
 
 // Freeze the viewport ratio before opening the recording dialog. Codecs
 // generally need even dimensions. Keep the GPU budget similar on rotation.
@@ -16,6 +16,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
     H = canvas.height;
   const ctx = canvas.getContext("2d", { alpha: false });
   const portrait = H > W * 1.1;
+  const coordinates = scene.coordinates !== scene.place ? scene.coordinates : "";
   const u = (still ? 0.8 : 1) * Math.min(W / (portrait ? 405 : 720), H / 380);
   // Keep video captions inside the central 90% even on wide or tall
   // screens. Allow for ascenders above and descenders below the baselines.
@@ -120,7 +121,14 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
         11,
         520,
         "#e2eff9",
+        "left",
+        portrait ? W - 2 * pad : W * 0.57,
       );
+      if (coordinates) {
+        text(coordinates, portrait ? pad : right, inset + (portrait ? 79 : 41) * u,
+          12, 600, "#fff", portrait ? "left" : "right",
+          portrait ? W - 2 * pad : W * 0.31);
+      }
       text(
         camera,
         portrait ? pad : right,
@@ -200,7 +208,7 @@ export async function fixedEncoder(canvas, count) {
   if (!config)
     throw Error("30 fps unavailable for this size. Try Quick recording.");
   const { Output, Mp4OutputFormat, StreamTarget, EncodedVideoPacketSource, EncodedPacket } =
-    await import("./mediabunny.mjs?v=c0dc9f3180b3");
+    await import("./mediabunny.mjs?v=4988eca79934");
   // Keep encoded media in Blob chunks. The muxer updates the MP4 header
   // after the last sample, without a second full-size JS buffer.
   let file = new Blob([], { type: "video/mp4" });

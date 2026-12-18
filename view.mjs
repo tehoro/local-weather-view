@@ -190,6 +190,10 @@ export function cameraCoordinates({ lat, lon, bearing }, { x, y }) {
 export function photoPlace(scene, flight) {
   if (Math.hypot(flight.x, flight.y) < 1 && scene.place.trim() &&
       !/^map point$/i.test(scene.place.trim())) return scene.place;
+  return coordinateLabel(scene, flight);
+}
+
+export function coordinateLabel(scene, flight) {
   const { lat, lon } = cameraCoordinates(scene, flight);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return scene.place;
   return Math.abs(lat).toFixed(3) + "° " + (lat < 0 ? "S" : "N") + ", " +
