@@ -1,6 +1,6 @@
 // Deployment opt-in. Only the publisher changes latest.json. An open view
 // reads all fields from the immutable cycle selected on the map.
-export const roots = {"hrrr":"https://lwv-fields.neilgordon.workers.dev/hrrr/","iconz":"https://lwv-fields.neilgordon.workers.dev/iconz/","preview":"","ch":"https://lwv-fields.neilgordon.workers.dev/ch1/","eu":"https://lwv-fields.neilgordon.workers.dev/eu/"};
+export const roots = {"hrrr":"https://lwv-fields.neilgordon.workers.dev/hrrr/","iconau":"https://lwv-fields.neilgordon.workers.dev/iconau/","iconz":"https://lwv-fields.neilgordon.workers.dev/iconz/","preview":"","ch":"https://lwv-fields.neilgordon.workers.dev/ch1/","eu":"https://lwv-fields.neilgordon.workers.dev/eu/"};
 export const archive = "2026121300";
 async function json(path) {
   const response = await fetch(path, {
@@ -31,7 +31,7 @@ export async function iconRun(model, run, root = roots[model]) {
     manifest.km ||
     (model === "hrrr" && (manifest.model !== "hrrr" || manifest.spacingKm !== 3 ||
       manifest.levels !== 50 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 36)) ||
-    (model === "iconz" && (manifest.model !== "icon-nz" || manifest.spacingKm !== 13 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 36)) ||
+    (["iconz", "iconau"].includes(model) && (manifest.model !== (model === "iconau" ? "icon-au" : "icon-nz") || manifest.levels !== 74 || manifest.spacingKm !== 13 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 36)) ||
     (model !== "ch" && !(manifest.spacingKm > 0 && manifest.levels > 1))
   )
     throw Error("Inconsistent forecast manifest. Choose another run.");

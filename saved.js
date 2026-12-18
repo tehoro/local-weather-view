@@ -1,6 +1,6 @@
-import { openStudies } from "./study.js?v=230156a287fd";
-import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=230156a287fd";
-import { dataset } from "./nz.js?v=230156a287fd";
+import { openStudies } from "./study.js?v=b53e9765c78c";
+import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=b53e9765c78c";
+import { dataset } from "./nz.js?v=b53e9765c78c";
 const key = "lwv.views.1";
 function views() {
   try {
@@ -36,7 +36,7 @@ async function resolve(view) {
   for (const km of q.has("nz") ? [1, 5] : [0]) {
     try {
       const dir = km ? source.base + km + "/" : "";
-      const key = q.get("model") === "hrrr" ? "hrrr" : q.get("icon") === "nz" ? "iconz" : q.get("icon") === "eu" ? "eu" : "ch";
+      const key = q.get("model") === "hrrr" ? "hrrr" : q.get("icon") === "au" ? "iconau" : q.get("icon") === "nz" ? "iconz" : q.get("icon") === "eu" ? "eu" : "ch";
       const m = km
         ? await (
             await fetch(dir + "manifest.json", { cache: "no-cache" })

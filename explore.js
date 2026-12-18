@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=230156a287fd";
+import { countVisit } from "./usage.js?v=b53e9765c78c";
 countVisit();
 import {
   available,
@@ -6,11 +6,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=230156a287fd";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=230156a287fd";
-import { dataset } from "./nz.js?v=230156a287fd";
-import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=230156a287fd";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=230156a287fd";
+} from "./regions.js?v=b53e9765c78c";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=b53e9765c78c";
+import { dataset } from "./nz.js?v=b53e9765c78c";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=b53e9765c78c";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=b53e9765c78c";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -32,6 +32,7 @@ if (tour?.showModal) {
 
 const models = {
   hrrr: ["HRRR", "3 km", "US & southern Canada", "#b12e61"],
+  iconau: ["ICON", "13 km", "Australia", "#6939b8"],
   iconz: ["ICON", "13 km", "New Zealand", "#6939b8"],
   eu: ["ICON-EU", "6.5 km", "Europe", "#1468be"],
   ch: ["ICON-CH1", "1 km", "Swiss Alps", "#8835b8"],
@@ -46,6 +47,7 @@ const keys = {
   nz: "5",
   ch: "",
   iconz: "iconz",
+  iconau: "iconau",
   eu: "eu",
   pair: "pair",
   global: "global",
@@ -62,6 +64,7 @@ const requested = query.has("global")
       : query.get("model") === "hrrr" ? "hrrr"
       : query.has("pair")
         ? "pair"
+        : query.get("icon") === "au" ? "iconau"
         : query.get("icon") === "nz" ? "iconz"
         : query.get("icon") === "eu"
           ? "eu"
@@ -93,6 +96,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     clearTime;
   const areas = { ...footprints };
   if (!roots.hrrr) delete areas.hrrr;
+  if (!roots.iconau) delete areas.iconau;
   if (!roots.iconz) delete areas.iconz;
   if (!roots.eu) delete areas.eu;
   const boundaries = [];
@@ -244,7 +248,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=230156a287fd");
+            const {overlay} = await import("./aerial-coverage.js?v=b53e9765c78c");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
@@ -404,6 +408,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           c.title === saved?.name,
       );
       const [name, lat, lon, bearing] =
+        requested === "iconau" ? ["Sydney Harbour", -33.855, 151.220, 256] :
         sites[{ cook: 4, nz: 8, iconz: 8, hrrr: 25, global: 13 }[requested] ?? 0];
       const p = saved || { name, lat, lon, bearing };
       choose(p.name, p.lat, p.lon, p.bearing, true, {
@@ -521,7 +526,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           ? "Clear sky · Sun, shadows and snow cover"
           : "Global · Clear sky only. No regional forecast here."
         : mode === "hrrr" ? "NOAA HRRR · Hourly to 36 h · Updated every 6 hours"
-        : mode === "iconz" ? "DWD global ICON · Hourly to 36 h · Surface rain and snow rates only"
+        : ["iconz", "iconau"].includes(mode) ? "DWD global ICON · Hourly to 36 h · 00 and 12 UTC runs · Surface rain and snow rates only"
         : mode === "eu"
           ? "Hourly · Surface rain and snow rates only"
           : grids[mode]
@@ -662,6 +667,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     }
     if (mode === "hrrr") q.set("model","hrrr");
     applyLandmarkView(q,p);
+    if (mode === "iconau") q.set("icon", "au");
     if (mode === "iconz") q.set("icon", "nz");
     if (mode === "eu") q.set("icon", "eu");
     if (pair) {
