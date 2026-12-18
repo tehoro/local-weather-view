@@ -1,4 +1,4 @@
-import { weatherText, hasSnowRate } from "./meteogram.js?v=29cee153b715";
+import { weatherText, hasSnowRate } from "./meteogram.js?v=c0dc9f3180b3";
 
 // Freeze the viewport ratio before opening the recording dialog. Codecs
 // generally need even dimensions. Keep the GPU budget similar on rotation.
@@ -76,8 +76,9 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
   }
   const bottom = shade(H, baseline - H - (portrait ? 116 : 76) * u);
   return (view, flakes, index, when, clock) => {
-    ctx.drawImage(view, 0, 0, W, H);
-    if (!flakes.hidden) ctx.drawImage(flakes, 0, 0, W, H);
+    if (view instanceof ImageData) ctx.putImageData(view, 0, 0);
+    else ctx.drawImage(view, 0, 0, W, H);
+    if (flakes && !flakes.hidden) ctx.drawImage(flakes, 0, 0, W, H);
     if (still) {
       const data = readings[index];
       const info = scene.global ? "Global · Sun and shadows" : model + " forecast · " + run + " run";
@@ -199,7 +200,7 @@ export async function fixedEncoder(canvas, count) {
   if (!config)
     throw Error("30 fps unavailable for this size. Try Quick recording.");
   const { Output, Mp4OutputFormat, StreamTarget, EncodedVideoPacketSource, EncodedPacket } =
-    await import("./mediabunny.mjs?v=29cee153b715");
+    await import("./mediabunny.mjs?v=c0dc9f3180b3");
   // Keep encoded media in Blob chunks. The muxer updates the MP4 header
   // after the last sample, without a second full-size JS buffer.
   let file = new Blob([], { type: "video/mp4" });
