@@ -1,6 +1,6 @@
-import { openStudies } from "./study.js?v=b53e9765c78c";
-import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=b53e9765c78c";
-import { dataset } from "./nz.js?v=b53e9765c78c";
+import { openStudies } from "./study.js?v=29cee153b715";
+import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=29cee153b715";
+import { dataset } from "./nz.js?v=29cee153b715";
 const key = "lwv.views.1";
 function views() {
   try {
@@ -87,12 +87,12 @@ async function resolve(view) {
 }
 export function saved(root, snapshot) {
   root.innerHTML =
-    '<p>Bookmarks stay in this browser and use available forecasts. Global bookmarks reopen at the same offset from now.</p><div class="entries"></div><small role="status"></small>';
+    '<p>Saved views use available forecasts. Global bookmarks reopen at the same offset from now.</p><div class="entries"></div><small role="status"></small>';
   const note = root.querySelector("small"),
     list = root.querySelector(".entries");
   function store(items) {
     try {
-      localStorage.setItem(key, JSON.stringify(items));
+      localStorage.setItem(key, JSON.stringify(items));window.dispatchEvent(new Event("librarychange"));
       draw();
       return true;
     } catch {
@@ -112,7 +112,13 @@ export function saved(root, snapshot) {
       if (name && store([{ name, ...snapshot() }, ...views()]))
         note.textContent = "Saved " + name;
     };
-    root.prepend(form);
+    const sync=document.createElement("div");
+    sync.id="sync";
+    sync.style.cssText="margin:12px 0;padding:12px;border:1px solid #365468;border-radius:12px;background:#102637";
+    root.prepend(form,sync);
+    import("./sync.mjs?v=29cee153b715").then(m=>m.init(sync)).catch(()=>{
+      sync.textContent="iCloud controls unavailable. Reopen this page to retry.";
+    });
   }
   function draw() {
     list.replaceChildren();
@@ -150,7 +156,7 @@ export function saved(root, snapshot) {
       list.append(row);
     }
   }
-  draw();
+  window.addEventListener("librarydraw",draw);draw();
   if(snapshot)openStudies(root);
 }
 if (document.querySelector("#lookup")) {
@@ -158,7 +164,7 @@ if (document.querySelector("#lookup")) {
   d.innerHTML =
     '<summary style="cursor:pointer;color:#9fe2ff;padding:8px 0">Saved views</summary><div class="saved"></div>';
   document.querySelector("#library").append(d);
-  saved(d.lastChild);
+  saved(d.lastChild);import("./library.mjs?v=29cee153b715").then(m=>m.library(d));
   const slot = document.createElement("div");
   d.after(slot);
   openStudies(slot);

@@ -322,17 +322,25 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
  }
  return result;
 }
+// Break up straight sight lines through the repeating 64³ noise tile.
+// Use different orientations per octave and a longer, non-repeating bend
+// across the local volume. Keep both extinction and shadow coordinates fixed
+// in the scene as the camera turns.
+fn cloudBasis(p:vec3f)->vec3f{
+ return vec3f(dot(p,vec3f(.36,.48,-.8)),dot(p,vec3f(-.8,.6,0.)),dot(p,vec3f(.48,.64,.6)));
+}
 fn cloudWarp(p:vec3f)->vec3f{
- return vec3f(noise(p*.21),noise(p*.21+.341),noise(p*.21+.587));
+ let r=cloudBasis(p);
+ return vec3f(noise(r*.047),noise(p.yzx*.061+.341),noise(r.zxy*.073+.587));
 }
 fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
-   let w=p-shift+warp*.185;
+   let w=cloudBasis(p-shift+warp*.64);
    // A warped sample can be dense even when the local cell is clear.
    // Fade its weight to zero at the empty-space cutoff to avoid a visible
    // plane through the camera as the ray crosses a grid boundary.
    let detailWeight=.78*smoothstep(.00001,.00025,q);
    let qq=mix(q,volume(p+warp*vec3f(.98,.98,.79)).x,detailWeight);
-   let f=noise(w*.48)+.5*noise(w*1.41)+.21*noise(w*4.2);
+   let f=noise(w*.48)+.5*noise(cloudBasis(w.zxy)*1.41)+.21*noise(cloudBasis(w.yxz)*4.2);
    let c=max(0.,qq*(.72+f*1.65)-.055+f*.27)*smoothstep(.0004,.026,qq);
    let st=(p-shift)*vec3f(.009,.084,.38);
    let ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);
@@ -619,7 +627,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
      if(grazing>0. && pt.z<4.9 && k>=3){
       clearance=min(clearance,ridgeClearance(pt));
      }
-     let detail=noise((pt-shift)*.48+warp*.115);
+     let detail=noise(cloudBasis(pt-shift+warp*.64)*.48);
      depth+=mix(max(0.,oc*(.78+detail*1.3)-.033+.21*detail),oc*.51,smoothstep(6.4,8.6,pt.z))*ds*9.;
      above+=cloud(p+vec3f(0,0,ds))*ds*5.;
      ds*=1.91;

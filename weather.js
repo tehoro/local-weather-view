@@ -1,5 +1,5 @@
-import { field } from "./fields.js?v=b53e9765c78c";
-import { wrf, readings } from "./wrf.js?v=b53e9765c78c";
+import { field } from "./fields.js?v=29cee153b715";
+import { wrf, readings } from "./wrf.js?v=29cee153b715";
 // Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
@@ -210,6 +210,18 @@ export async function atmosphere(p, manifest, time) {
     }
     return (c.profile = q);
   }
+  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=29cee153b715").then(m=>m.diagnostics({
+    base,eu:manifest.model==="icon-eu",step:Number(step),gridTile,field,unpack,halves,tileLat,tileLon,scale,a,b,
+    tiles:manifest.tiles.filter(name=>{
+      const [x,y]=name.split("_").map(Number);
+      return x<=tileLon+95/scale && x+2>=tileLon-95/scale &&
+        y<=tileLat+95/111 && y+2>=tileLat-95/111;
+    })
+  })).catch(error=>{
+    console.warn("Using standard ICON clouds",error);
+    return null;
+  }):null;
+  const ice=diagnostics?.ice ?? (manifest.enhancedClouds ? {bytes:new Uint8Array(0),axis:[0,0,0,0]} : null);
   const cells = [],
     weights = [];
   let partial = false;
@@ -238,6 +250,7 @@ export async function atmosphere(p, manifest, time) {
       const q = column(other);
       for (let j = 0; j < 363; j++) profile[j] += w * q[j];
     }
+    if(diagnostics)diagnostics.add(x,y,profile,sum);
     for (let j = 0; j < 242; j++)
       raw[(j >> 1) * 8192 + i * 2 + (j & 1)] = Math.min(
         255,
@@ -333,7 +346,7 @@ export async function atmosphere(p, manifest, time) {
     .filter((c) => Math.max(Math.abs(c.x), Math.abs(c.y)) <= 28 + km)
     .sort((a, b) => a.x - b.x || a.y - b.y);
   return {
-    raw,
+    raw,ice,
     thermal: thermalColumns(local, nz, levelsPerCell),
     locations: p.indexSurface
       ? local.map((c, slot) => ({

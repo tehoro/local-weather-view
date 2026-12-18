@@ -143,6 +143,17 @@ export function textureDrift(profile, bearing, index, f, hours = 1) {
     }
     offsets.push(x, y, profile?.[layer] ?? [2, 5, 9][layer], 0);
   }
+  // The shader interpolates offsets vertically, so independent accumulated
+  // translations shear a single noise field indefinitely. Keep the mid-level
+  // motion and smoothly bound the differential displacement by layer spacing.
+  // smoothstep has a maximum slope of 1.5, giving at most 0.18 km/km.
+  for (const i of [0, 8]) {
+    const limit = 0.12 * Math.abs(offsets[i + 2] - offsets[6]);
+    const dx = offsets[i] - offsets[4], dy = offsets[i + 1] - offsets[5];
+    const factor = limit ? limit / Math.hypot(limit, dx, dy) : 0;
+    offsets[i] = offsets[4] + dx * factor;
+    offsets[i + 1] = offsets[5] + dy * factor;
+  }
   return offsets;
 }
 

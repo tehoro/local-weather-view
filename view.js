@@ -1,17 +1,17 @@
-import { countVisit } from "./usage.js?v=b53e9765c78c";
-import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=b53e9765c78c";
-import { field, mountFields, windRows } from "./fields.js?v=b53e9765c78c";
-import { launch, zone } from "./global.js?v=b53e9765c78c";
-import { iconRun, pairedRun, archive } from "./icon.js?v=b53e9765c78c";
-import { dataset } from "./nz.js?v=b53e9765c78c";
-import "./shell.js?v=b53e9765c78c";
+import { countVisit } from "./usage.js?v=29cee153b715";
+import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=29cee153b715";
+import { field, mountFields, windRows } from "./fields.js?v=29cee153b715";
+import { launch, zone } from "./global.js?v=29cee153b715";
+import { iconRun, pairedRun, archive } from "./icon.js?v=29cee153b715";
+import { dataset } from "./nz.js?v=29cee153b715";
+import "./shell.js?v=29cee153b715";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
 const sources = {};
 let study;
 function forecastLoader(p, manifest, run, model) {
   const source = {manifest};
   if (!p.center) sources[model] = source;
-  const worker = new Worker("./forecast-worker.js?v=b53e9765c78c", { type: "module" });
+  const worker = new Worker("./forecast-worker.js?v=29cee153b715", { type: "module" });
   if (study) worker.postMessage({files:study.files});
   const pending = new Map();
   let failure;
@@ -82,7 +82,7 @@ function forecastLoader(p, manifest, run, model) {
   };
   return load;
 }
-import { terrain, streamTerrain } from "./terrain.js?v=b53e9765c78c";
+import { terrain, streamTerrain } from "./terrain.js?v=29cee153b715";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 // A one-degree tile contains many native cells. Decode it once per visit.
 
@@ -204,17 +204,17 @@ async function start() {
     study=await resumeStudy(id);
     mountFields(study.files);
     url=studyURL(study.meta,id,location.href);
-    history.replaceState(null,"",url);
+    history.replaceState(history.state,"",url);
   }
   const q=url.searchParams;
   function finish(){
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
     Object.assign(scene,{sources,studyControls,countVisit});
-    return import("./app.js?v=b53e9765c78c");
+    return import("./app.js?v=29cee153b715");
   }
   if(q.get("global")==="1"){
-    const {solar} = await import("./weather.js?v=b53e9765c78c");
+    const {solar} = await import("./weather.js?v=29cee153b715");
     await launch(url,adapter,status,terrain,streamTerrain,solar,study);
     await finish();
     return;
@@ -238,6 +238,18 @@ async function start() {
     : nz
       ? await (await fetch(base + "manifest.json")).json()
       : await iconRun(iconAU ? "iconau" : iconNZ ? "iconz" : eu ? "eu" : "ch", requested || archive));
+  if(!study && !pair && (iconAU || iconNZ || eu) && (manifest.cloudDiagnostics===1 || manifest.run==="2026121800")){
+    manifest.enhancedClouds=globalThis.enhancedClouds=q.get("enhancedClouds")!=="0";
+    const label=document.createElement("label"), box=document.createElement("input");
+    box.type="checkbox";box.checked=manifest.enhancedClouds;
+    label.append(box," Enhanced ICON clouds (reloads view)");
+    document.getElementById("clouds").parentElement.after(label);
+    box.onchange=()=>{
+      const next=new URL(location.href);
+      next.searchParams.set("enhancedClouds",box.checked?"1":"0");
+      location.replace(next);
+    };
+  }
   const steps = study?.meta.visible ?? pair?.steps ?? manifest.steps;
   const label = hrrr ? "HRRR · 3 km" : (iconAU || iconNZ) ? "ICON · 13 km" : eu
     ? "ICON-EU"
@@ -274,7 +286,7 @@ async function start() {
     }
     q.set("spacing", manifest.minutes);
     q.set("cycle", manifest.run);
-    history.replaceState(null, "", url);
+    history.replaceState(history.state, "", url);
     manifest.base = base;
     document.querySelector("footer").innerHTML =
       '<a href="./about.html">About &amp; credits</a> · WRF by Neil Gordon · Contains modified <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF data</a> © ECMWF 2026 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Terrain <a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
@@ -404,7 +416,7 @@ async function start() {
           : {}),
       };
     });
-  const cam = !nz && !iconAU && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=b53e9765c78c") : null;
+  const cam = !nz && !iconAU && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=29cee153b715") : null;
   const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam = camera ? {camera, time: +time} : null;
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));
@@ -460,7 +472,6 @@ async function start() {
         : "Regional terrain (detail unavailable)") +
     (land.far ? "" : " · Distant terrain unavailable") +
     (air.partial ? " · Partial model coverage" : "");
-  document.getElementById("eye").textContent = Math.round(land.base + 4) + " m";
   Object.assign(globalThis, {
     sun: air.sun,
     swath: air.swath,
@@ -470,7 +481,7 @@ async function start() {
       far: land.far,
       peak: land.peak,
       alps: land.alps,
-      h0: air.raw.buffer,
+      h0: air.raw.buffer, ice:air.ice,
     },
   });
   status("Drawing the view…");

@@ -1524,9 +1524,138 @@ h2 {
 #map .cityPanel button:hover {background:#28628a}
 #map .cityPanel small {color:#465865}
 #map:has(.cityPanel) .surveyControl {visibility:hidden}
-</style><script type="module" src="./saved.js?v=b53e9765c78c"></script></head>
+</style><script type="module" src="./saved.js?v=29cee153b715"></script><meta name="viewer-build" content="29cee153b715"><script type="module" src="./update.mjs?v=29cee153b715"></script><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
+header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
+header #tourLink span{width:27px;height:27px;font-size:12px}
+header #tourLink em{display:none;font-style:normal}
+header #tourLink:hover{background:#245065}
+#discover{display:flex;flex-direction:column}
+#shortcuts:empty{display:none}
+#discover #library{display:contents}
+#discover #library details{order:1}
+#cameraList{order:2}
+#featured{order:3}
+#discover .studyOpen{order:4;margin-top:14px;gap:6px}
+#discover details{border-bottom:1px solid #ffffff20;margin:0;padding:3px 0}
+#discover details summary{color:#e2f1fa;padding:12px 0;font-weight:550;font-size:16px}
+#discover details summary::marker{color:#91dcec}
+#featured h3{margin:10px 0 6px;font-size:14px;color:#a6cadb}
+#featured div{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:14px}
+#featured button{font-size:14px;padding:8px 10px;width:auto}
+#selection #reset,#selection #useDrone{position:static;display:block;width:auto;height:auto;margin:0 0 10px;background:transparent;border:0;color:#a0e6ff;padding:6px 0;text-align:left;font-size:15px}
+#selection #useDrone{border:1px solid #6b99af;padding:8px;margin-block:10px}
+#selection .position{padding-right:0}
+#launchRow #go,#panel .saved form button,#panel #startMovie{background:#9bf0cc;color:#072b29;border-color:#9bf0cc;font-weight:700}
+#launchRow #go:hover,#panel .saved form button:hover{background:#bdfae0}
+#launchRow #go:disabled{background:#425765;color:#c1d0db}
+#models [aria-pressed=true],#showBuildings[aria-pressed=true],#showSurveys[aria-pressed=true]{background:#99e4fb!important;color:#102a38!important;border-color:#99e4fb!important}
+#panel [hidden],.directMenu[hidden],#transport #speedButton[hidden]{display:none!important}
+#panel #options>details>summary{padding:14px 0;line-height:1.2}
+#panel #options>details[open]>summary{color:#96e5ff}
+#panel .summaryNote{display:block;padding:4px 0 0 21px;color:#aec8d9;font-size:13px;font-weight:400;line-height:1.35}
+#panel #options>details[open]>.summaryNote,#panel #options>details[open]>summary .summaryNote{display:none}
+#panel #options>details[open]{padding-bottom:14px}
+#panel #options>details label{margin-block:6px}
+#panel #options #playback .group{display:grid;grid-template-columns:1fr auto;width:100%;gap:6px}
+#panel #playback .group label:has(input){grid-column:span 2}
+#panel #playNote,#panel #landGroup span{font-size:13px;color:#b3cddb}
+#panel #playback #seekHelp{display:none}
+#panel #landGroup label{display:flex;margin:12px 0}
+#panel #weather>button,#panel #camera>button{margin:4px 5px 5px 0}
+#panel .saved,#panel #transfer{min-width:0}
+#panel #transfer .pair{display:flex;gap:6px;align-items:center}
+#panel #transfer button{font-size:14px}
+#panel #transfer p{font-size:13px;color:#b4cada}
+#guideText small{display:block;margin-block:12px}
+#transport #speedButton{font-size:13px;border-radius:22px;border:1px solid #ffffff55;background:#102438ca;padding-inline:9px;height:36px;color:#c7f2ff;order:5}
+#top .directMenu,#bottom .directMenu{display:grid;position:fixed;pointer-events:auto;z-index:100;gap:4px;grid-template-columns:repeat(2,1fr);background:#102635fa;border:1px solid #547183;border-radius:15px;box-shadow:0 8px 28px #0006;padding:10px;width:206px;text-shadow:none}
+.directMenu strong{grid-column:1/-1;font:600 14px system-ui;padding:4px 0 8px;text-align:center}
+#top .directMenu button,#bottom .directMenu button{background:#254157;color:white;border:0;border-radius:8px;font:500 14px system-ui;min-height:38px;text-shadow:none;padding:5px}
+#top .directMenu button[aria-pressed=true],#bottom .directMenu button[aria-pressed=true]{background:#99e4fb;color:#102937}
+.globalView #panel label:has(#chartSwitch){display:none}
+@media(max-width:830px){
+ header #tourLink{position:static;margin-left:auto;transform:none;font-size:13px;padding:3px 8px 3px 4px;gap:4px}
+ header #tourLink span{width:22px;height:22px;font-size:10px}
+ header #tourLink b,header #tourLink small{display:none}
+ header #tourLink em{display:block}
+ #handle{max-width:100%}
+ #transport #speedButton{font-size:12px;padding-inline:5px;min-width:42px}
+ #transport{gap:6px}
+}
+@media(max-width:560px){
+ header #tourLink+a{display:none}
+ #transport nav{gap:1px}
+}
+@media(max-width:355px){body>header:has(#tourLink) svg{display:none}}
+#discover #library>div{order:4}
+#discover #library summary{font-size:16px;padding:12px 0!important;color:#e2f1fa!important}
+#launchRow{padding:12px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #ffffff18}
+#launchRow #go{position:static;margin:0;box-shadow:none}
+#sheet:has(#selection[hidden]) #launchRow,#sheet.collapsed #launchRow{display:none}
+#sheet:has(#selection:not([hidden])) #sheetBody{padding-bottom:8px}
+#selection .position{margin-right:0}
+#selection #reset{margin-bottom:5px}
+#panel #savedGroup .saved form button{white-space:nowrap}
+@media(max-width:830px){
+ #launchRow{padding:8px 16px calc(9px + env(safe-area-inset-bottom))}
+ #selection #coords{display:none}
+ #selection #reset{margin-bottom:2px}
+ #selection #description{margin-top:6px}
+ #selection #bearing{margin-block:0}
+ #selection h2{margin:4px 0}
+ #selection .position{margin-bottom:4px}
+ #selection #place{font-size:16px}
+ #sheet:has(#selection:not([hidden])){max-height:min(63dvh,calc(100dvh - 245px))}
+}
+#panel #savedGroup .studyOpen{margin:14px 0}
+#panel #savedGroup .studyOpen button{color:#a5e9ff}
+#panel #savedGroup #saveStudy,#panel #startMovie{background:#9bf0cc;color:#092b28}
+#panel #more>select{width:100%}
+#panel #savedGroup .entries:empty{display:none}
+@media(max-height:430px){#top .directMenu,#bottom .directMenu{max-height:calc(100dvh - 95px);overflow:auto}}
+
+#panel #weather>label,#panel #camera>label:has(input[type=checkbox]){margin:0;min-height:44px;cursor:pointer}
+#panel #weather label:has(input:disabled){opacity:.55;cursor:default}
+#panel #weather input[type=checkbox]{margin:0 3px;flex-shrink:0}
+.globalView #panel #weather label:has(:is(#clouds,#fall,#pause)){display:none}
+
+#top #captureMenu{grid-template-columns:1fr;gap:7px}
+#top #captureMenu button{min-height:44px;font-size:15px}
+#top #captureMenu button[hidden]{display:none}
+#top #captureMenu button:disabled{opacity:.55}
+#top #captureMenu button:hover{background:#345b74}
+#top #captureMenu #startVideo::before{content:"●";color:#ff797c;margin-right:7px}
+#top #captureMenu #savePhoto{background:#9bf0cc;color:#072b29;font-weight:650}
+
+#panel #forecastFacts{font-size:14px;line-height:1.4}
+#factPlace{display:block;font-size:17px;overflow-wrap:anywhere}
+#factGround{display:block;color:#b4d2e2;padding-top:4px}
+#forecastFacts dl{margin:12px 0 4px}
+#forecastFacts dl>div{display:grid;grid-template-columns:6.2em 1fr;gap:8px;border-top:1px solid #ffffff19;padding:9px 0}
+#forecastFacts dt{color:#adc6d6}
+#forecastFacts dd{margin:0;font-weight:550;text-wrap:pretty}
+#panel #microphysics summary,#panel #aboutGroup details summary{padding:12px 0;font-size:15px;color:#a6e6fa;cursor:pointer}
+#panel #microphysics #label,#panel #aboutGroup p{font-size:14px;line-height:1.5;color:#c4dce9}
+#panel #aboutGroup>a{display:block;margin-bottom:8px}
+#panel #aboutGroup footer{margin:16px 0;line-height:1.6}
+#panel #playGroup>select{max-width:100%}
+
+#factCamera{white-space:pre-line;line-height:1.6}
+
+#transfer .pair{display:flex;gap:6px;flex-wrap:wrap} #transfer,#sync{margin:12px 0} #transfer small{display:block}
+#transfer{border-top:1px solid #ffffff30;margin-block:10px;padding-block:8px}
+#transfer input[hidden]{display:none}
+#transfer button{font-size:14px}
+#transfer p{margin:6px 0;font-size:13px}
+#updateApp{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:#a8edda;padding-inline:10px;font-size:14px}
+#updateApp.available{background:#a8edda;color:#092737}
+#updateNote:not(:empty){flex-basis:100%;color:#a8edda}
+#updateNotice{position:fixed;z-index:5000;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:#a8edda;color:#092737;padding:10px 16px;font-weight:600;border-radius:20px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none}
+</style></head>
 <body data-hosted>
-<header><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><a href="./about.html">About &amp; credits</a><button id="extent">World map</button></header>
+<header><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><a id="tourLink" href="./tour.mp4" aria-haspopup="dialog">
+  <span aria-hidden="true">▶</span> <b>Watch the tour</b><em>Tour</em> <small>1:27</small>
+</a><a href="./about.html">About &amp; credits</a><button id="extent">World map</button></header>
 <dialog id="tour" aria-labelledby="tourTitle">
   <form method="dialog"><strong id="tourTitle">Local Weather View · Tour</strong>
     <button aria-label="Close tour" autofocus>×</button>
@@ -1535,27 +1664,23 @@ h2 {
 </dialog>
 <main>
 <section id="panel">
-<h1>Explore a location</h1>
+<h1>Choose a location</h1>
 <form id="lookup"><label for="query">Place, address or coordinates</label><div class="flex"><input id="query" type="search" role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" spellcheck="false" placeholder="Place, address or lat, lon" autocomplete="off" required maxlength="180"><button>Search</button></div>
 <div id="results" role="listbox" aria-label="Matching places" hidden></div><div id="search-note" role="status" hidden></div></form>
 
 <div id="sheet">
-<button id="handle" aria-expanded="true">Explore</button>
+<button id="handle" aria-expanded="true">Choose a location</button>
 <div id="sheetBody">
 <div id="discover">
-<a id="tourLink" href="./tour.mp4" aria-haspopup="dialog">
-  <span aria-hidden="true">▶</span> Watch the tour <small>1:27</small>
-</a>
-<div id="shortcuts"><button data-site="0">Grindelwald</button><button data-site="1">Zermatt</button><button data-site="5">Wellington</button><button data-site="10">Queenstown</button><button data-site="15">London</button><button data-site="22">Giza pyramids</button><button data-site="25">NCAR Mesa Lab</button><button data-site="27">Denver Convention Center</button></div>
-<details><summary>Colorado panoramas</summary><div><button data-site="26">Boulder from NCAR</button> <button data-site="28">West from the convention terrace</button></div></details>
-<details><summary>California landmarks</summary><div><button data-site="29">Hollywood sign</button> <button data-site="30">Downtown LA</button> <button data-site="31">Golden Gate Bridge</button> <button data-site="32">Bay Bridge</button> <button data-site="33">Transamerica Pyramid</button></div></details>
-<details id="cameraList"><summary>Swiss webcams</summary>
+
+<div id="shortcuts"></div><details id="cameraList"><summary>Swiss webcams</summary>
 <select id="webcam" aria-label="Swiss webcam viewpoint"><option value="">Choose a camera…</option></select></details>
-<div id="library"></div>
+<div id="library"></div><details id="featured"><summary>Featured locations</summary><h3>New Zealand</h3><div><button data-site="5">Wellington</button><button data-site="10">Queenstown</button></div><h3>Europe</h3><div><button data-site="0">Grindelwald</button><button data-site="1">Zermatt</button><button data-site="15">London</button></div><h3>Colorado</h3><div><button data-site="25">NCAR Mesa Lab</button><button data-site="26">Boulder from NCAR</button><button data-site="27">Denver Convention Center</button><button data-site="28">West from the convention terrace</button></div><h3>California</h3><div><button data-site="29">Hollywood sign</button><button data-site="30">Downtown LA</button><button data-site="31">Golden Gate Bridge</button><button data-site="32">Bay Bridge</button><button data-site="33">Transamerica Pyramid</button></div><h3>Egypt</h3><div><button data-site="22">Giza pyramids</button></div></details>
 </div>
-<div id="selection" hidden>
+<div id="selection" hidden><button id="reset">‹ Choose another location</button>
 <div class="position"><b id="place"></b><span id="coords"></span></div>
-<button id="reset" aria-label="Choose another location" title="Choose another location">×</button>
+<button id="useDrone" hidden>Use current drone position</button>
+
 <div id="cameraTools" hidden><button id="latest">Latest webcam time</button></div>
 <div class="flex"><label for="bearing">Direction</label><output id="angle"></output><button id="aim">Aim on map</button></div>
 <input type="range" id="bearing" min="0" max="359" step="1">
@@ -1568,15 +1693,15 @@ h2 {
 <label for="step">Forecast · Local time at viewpoint</label><select id="step"></select>
 </div>
 <div id="clear" hidden></div>
-<button id="go" disabled>Open weather view →</button>
+
 </div>
 <p id="status" role="status"></p>
 <details open id="coverage"><summary>Forecast coverage</summary>
 <div id="legend"></div>
 <p>Choose a region to zoom in. Global clear sky is available everywhere.</p></details>
-</div></div>
+</div><div id="launchRow"><button id="go" disabled>Open weather view →</button></div></div>
 </section>
 <div id="map" aria-label="Interactive world map"><div id="hint">Choose a point on the map</div></div>
 </main>
 <footer><a href="./about.html#statistics">Anonymous usage statistics</a> · NOAA HRRR · Modified DWD ICON and ICON-EU · Source: MeteoSwiss · WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain <a href="https://mapterhorn.com/attribution">© Mapterhorn</a> · Place search by Open-Meteo / GeoNames and geo.admin.ch · Address search via <a href="https://photon.komoot.io/">Photon</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="./about.html#sources">All credits</a> · <a href="https://github.com/tehoro/local-weather-view">GitHub</a></footer>
-<script src="./leaflet.js"></script><script src="./selector.js?v=b53e9765c78c"></script></body></html>
+<script src="./leaflet.js"></script><script src="./selector.js?v=29cee153b715"></script></body></html>

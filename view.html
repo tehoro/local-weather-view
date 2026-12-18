@@ -357,7 +357,14 @@
       #movieDialog .group{justify-content:space-between;margin:8px 0}
       #record {font-size:15px;padding:7px 13px}
     </style>
-  <style>.saved form,
+  <script>
+try {
+ const pending=JSON.parse(sessionStorage.getItem("mapLaunch"));
+ if(pending?.url===location.href && !history.state?.mapKey)
+    history.replaceState({...history.state,mapKey:pending.key},"");
+ sessionStorage.removeItem("mapLaunch");
+} catch {}
+</script><style>.saved form,
 .saved .entries > div {
   display: flex;
   gap: 8px;
@@ -1717,6 +1724,133 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
     max-width:calc(100vw - 2 * var(--side) - 350px) !important;
   }
 }
+</style><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
+header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
+header #tourLink span{width:27px;height:27px;font-size:12px}
+header #tourLink em{display:none;font-style:normal}
+header #tourLink:hover{background:#245065}
+#discover{display:flex;flex-direction:column}
+#shortcuts:empty{display:none}
+#discover #library{display:contents}
+#discover #library details{order:1}
+#cameraList{order:2}
+#featured{order:3}
+#discover .studyOpen{order:4;margin-top:14px;gap:6px}
+#discover details{border-bottom:1px solid #ffffff20;margin:0;padding:3px 0}
+#discover details summary{color:#e2f1fa;padding:12px 0;font-weight:550;font-size:16px}
+#discover details summary::marker{color:#91dcec}
+#featured h3{margin:10px 0 6px;font-size:14px;color:#a6cadb}
+#featured div{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:14px}
+#featured button{font-size:14px;padding:8px 10px;width:auto}
+#selection #reset,#selection #useDrone{position:static;display:block;width:auto;height:auto;margin:0 0 10px;background:transparent;border:0;color:#a0e6ff;padding:6px 0;text-align:left;font-size:15px}
+#selection #useDrone{border:1px solid #6b99af;padding:8px;margin-block:10px}
+#selection .position{padding-right:0}
+#launchRow #go,#panel .saved form button,#panel #startMovie{background:#9bf0cc;color:#072b29;border-color:#9bf0cc;font-weight:700}
+#launchRow #go:hover,#panel .saved form button:hover{background:#bdfae0}
+#launchRow #go:disabled{background:#425765;color:#c1d0db}
+#models [aria-pressed=true],#showBuildings[aria-pressed=true],#showSurveys[aria-pressed=true]{background:#99e4fb!important;color:#102a38!important;border-color:#99e4fb!important}
+#panel [hidden],.directMenu[hidden],#transport #speedButton[hidden]{display:none!important}
+#panel #options>details>summary{padding:14px 0;line-height:1.2}
+#panel #options>details[open]>summary{color:#96e5ff}
+#panel .summaryNote{display:block;padding:4px 0 0 21px;color:#aec8d9;font-size:13px;font-weight:400;line-height:1.35}
+#panel #options>details[open]>.summaryNote,#panel #options>details[open]>summary .summaryNote{display:none}
+#panel #options>details[open]{padding-bottom:14px}
+#panel #options>details label{margin-block:6px}
+#panel #options #playback .group{display:grid;grid-template-columns:1fr auto;width:100%;gap:6px}
+#panel #playback .group label:has(input){grid-column:span 2}
+#panel #playNote,#panel #landGroup span{font-size:13px;color:#b3cddb}
+#panel #playback #seekHelp{display:none}
+#panel #landGroup label{display:flex;margin:12px 0}
+#panel #weather>button,#panel #camera>button{margin:4px 5px 5px 0}
+#panel .saved,#panel #transfer{min-width:0}
+#panel #transfer .pair{display:flex;gap:6px;align-items:center}
+#panel #transfer button{font-size:14px}
+#panel #transfer p{font-size:13px;color:#b4cada}
+#guideText small{display:block;margin-block:12px}
+#transport #speedButton{font-size:13px;border-radius:22px;border:1px solid #ffffff55;background:#102438ca;padding-inline:9px;height:36px;color:#c7f2ff;order:5}
+#top .directMenu,#bottom .directMenu{display:grid;position:fixed;pointer-events:auto;z-index:100;gap:4px;grid-template-columns:repeat(2,1fr);background:#102635fa;border:1px solid #547183;border-radius:15px;box-shadow:0 8px 28px #0006;padding:10px;width:206px;text-shadow:none}
+.directMenu strong{grid-column:1/-1;font:600 14px system-ui;padding:4px 0 8px;text-align:center}
+#top .directMenu button,#bottom .directMenu button{background:#254157;color:white;border:0;border-radius:8px;font:500 14px system-ui;min-height:38px;text-shadow:none;padding:5px}
+#top .directMenu button[aria-pressed=true],#bottom .directMenu button[aria-pressed=true]{background:#99e4fb;color:#102937}
+.globalView #panel label:has(#chartSwitch){display:none}
+@media(max-width:830px){
+ header #tourLink{position:static;margin-left:auto;transform:none;font-size:13px;padding:3px 8px 3px 4px;gap:4px}
+ header #tourLink span{width:22px;height:22px;font-size:10px}
+ header #tourLink b,header #tourLink small{display:none}
+ header #tourLink em{display:block}
+ #handle{max-width:100%}
+ #transport #speedButton{font-size:12px;padding-inline:5px;min-width:42px}
+ #transport{gap:6px}
+}
+@media(max-width:560px){
+ header #tourLink+a{display:none}
+ #transport nav{gap:1px}
+}
+@media(max-width:355px){body>header:has(#tourLink) svg{display:none}}
+#discover #library>div{order:4}
+#discover #library summary{font-size:16px;padding:12px 0!important;color:#e2f1fa!important}
+#launchRow{padding:12px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #ffffff18}
+#launchRow #go{position:static;margin:0;box-shadow:none}
+#sheet:has(#selection[hidden]) #launchRow,#sheet.collapsed #launchRow{display:none}
+#sheet:has(#selection:not([hidden])) #sheetBody{padding-bottom:8px}
+#selection .position{margin-right:0}
+#selection #reset{margin-bottom:5px}
+#panel #savedGroup .saved form button{white-space:nowrap}
+@media(max-width:830px){
+ #launchRow{padding:8px 16px calc(9px + env(safe-area-inset-bottom))}
+ #selection #coords{display:none}
+ #selection #reset{margin-bottom:2px}
+ #selection #description{margin-top:6px}
+ #selection #bearing{margin-block:0}
+ #selection h2{margin:4px 0}
+ #selection .position{margin-bottom:4px}
+ #selection #place{font-size:16px}
+ #sheet:has(#selection:not([hidden])){max-height:min(63dvh,calc(100dvh - 245px))}
+}
+#panel #savedGroup .studyOpen{margin:14px 0}
+#panel #savedGroup .studyOpen button{color:#a5e9ff}
+#panel #savedGroup #saveStudy,#panel #startMovie{background:#9bf0cc;color:#092b28}
+#panel #more>select{width:100%}
+#panel #savedGroup .entries:empty{display:none}
+@media(max-height:430px){#top .directMenu,#bottom .directMenu{max-height:calc(100dvh - 95px);overflow:auto}}
+
+#panel #weather>label,#panel #camera>label:has(input[type=checkbox]){margin:0;min-height:44px;cursor:pointer}
+#panel #weather label:has(input:disabled){opacity:.55;cursor:default}
+#panel #weather input[type=checkbox]{margin:0 3px;flex-shrink:0}
+.globalView #panel #weather label:has(:is(#clouds,#fall,#pause)){display:none}
+
+#top #captureMenu{grid-template-columns:1fr;gap:7px}
+#top #captureMenu button{min-height:44px;font-size:15px}
+#top #captureMenu button[hidden]{display:none}
+#top #captureMenu button:disabled{opacity:.55}
+#top #captureMenu button:hover{background:#345b74}
+#top #captureMenu #startVideo::before{content:"●";color:#ff797c;margin-right:7px}
+#top #captureMenu #savePhoto{background:#9bf0cc;color:#072b29;font-weight:650}
+
+#panel #forecastFacts{font-size:14px;line-height:1.4}
+#factPlace{display:block;font-size:17px;overflow-wrap:anywhere}
+#factGround{display:block;color:#b4d2e2;padding-top:4px}
+#forecastFacts dl{margin:12px 0 4px}
+#forecastFacts dl>div{display:grid;grid-template-columns:6.2em 1fr;gap:8px;border-top:1px solid #ffffff19;padding:9px 0}
+#forecastFacts dt{color:#adc6d6}
+#forecastFacts dd{margin:0;font-weight:550;text-wrap:pretty}
+#panel #microphysics summary,#panel #aboutGroup details summary{padding:12px 0;font-size:15px;color:#a6e6fa;cursor:pointer}
+#panel #microphysics #label,#panel #aboutGroup p{font-size:14px;line-height:1.5;color:#c4dce9}
+#panel #aboutGroup>a{display:block;margin-bottom:8px}
+#panel #aboutGroup footer{margin:16px 0;line-height:1.6}
+#panel #playGroup>select{max-width:100%}
+
+#factCamera{white-space:pre-line;line-height:1.6}
+
+#transfer .pair{display:flex;gap:6px;flex-wrap:wrap} #transfer,#sync{margin:12px 0} #transfer small{display:block}
+#transfer{border-top:1px solid #ffffff30;margin-block:10px;padding-block:8px}
+#transfer input[hidden]{display:none}
+#transfer button{font-size:14px}
+#transfer p{margin:6px 0;font-size:13px}
+#updateApp{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:#a8edda;padding-inline:10px;font-size:14px}
+#updateApp.available{background:#a8edda;color:#092737}
+#updateNote:not(:empty){flex-basis:100%;color:#a8edda}
+#updateNotice{position:fixed;z-index:5000;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:#a8edda;color:#092737;padding:10px 16px;font-weight:600;border-radius:20px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none}
 </style></head>
   <body>
     <a href="./" id="back">← Choose location and hour</a><a href="./about.html">About &amp; credits</a><header>
@@ -1806,16 +1940,8 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
       <div class="group"><button id="villageView">Across the valley</button><button id="summitView">Eiger</button></div>
       <a id="eox" href="https://maps.eox.at/" hidden>EOX Maps</a><span id="photoNote" role="status"></span>
     </div>
-    <div id="village">
-      <div><strong>Camera</strong><small id="period"></small></div>
-      <div>
-        <strong id="amount"></strong><small>Snowfall · water equivalent</small>
-      </div>
-      <div><strong id="temp"></strong><small>Air temperature</small></div>
-      <div><strong id="depth"></strong><small>Snow on ground</small></div>
-      <div class="group">
-        <button id="fall">Hide falling snow</button
-        ><button id="pause">Pause flakes</button>
+    <div id="village"><div class="group">
+        <label><input type="checkbox" id="fall"> Show flakes and drops</label><label><input type="checkbox" id="pause"> Animate flakes and drops</label>
       </div>
     </div>
     <div class="row">
@@ -1825,19 +1951,9 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
       ></output
       ><button id="share" hidden>Copy view link</button
       ><button id="reset">↺ Initial view</button
-      ><button id="clouds">Hide clouds</button>
+      ><label><input type="checkbox" id="clouds"> Show clouds</label>
     </div>
-    <details id="line" open>
-      <summary id="summary"></summary>
-      <table aria-label="Snowfall along bearing">
-        <tbody id="transect"></tbody>
-      </table>
-      <small
-        >Ground samples along the centre bearing, including terrain hidden
-        behind ridges. Snowfall is in mm of water equivalent. Heights are model
-        grid averages.</small
-      >
-    </details>
+
     <div class="row">
       <label
         >Field of view
@@ -1862,28 +1978,15 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
       returns to the summit
     </div>
     <details>
-      <summary id="device">WebGPU and forecast details</summary>
-      <p id="snow"></p>
-      <p>
-        The blue underline marks hours with forecast snow at the nearest model
-        cell. Close flakes illustrate the previous interval’s snowfall with slowed,
-        variable drift following the model wind direction. Twilight exposure is
-        lifted for clarity. Distant snow and cloud use instantaneous 3D fields
-        across the view. These can differ if a shower has passed. Flake sizes
-        and extinction are estimates. Temperature and snow depth apply at the
-        end of each forecast interval. Camera elevation <span id="eye"></span>. The view is ray
-        traced on your device. Adaptive mode uses a lighter preview during
-        movement and refines it at rest. Flake animation pauses during
-        benchmarking. The test pans across the same arc twice at 16:9, timing
-        completed frames including browser scheduling. At fixed quality it runs
-        only that width. The live readout shows recent motion speed or the most
-        recent draw time when still.
-      </p>
-      <p>
-        Snow shading uses model snow cover, elevation and slope. Terrain detail varies by region. Snow on individual faces and cloud textures are
-        illustrative. Buildings and trees are flat. Individual raindrops and graupel are omitted.
-        This is a model simulation, not a visibility or route assessment.
-      </p>
+      <summary>How the view is rendered</summary>
+      <p id="device"></p>
+      <p>Your device draws the scene using WebGPU. Adaptive quality uses a lower resolution while you move, then sharpens the view when you stop. Twilight is brightened to keep terrain visible.</p>
+      <p>Snow cover, elevation and slope affect snow shading. Nearby flakes illustrate precipitation over the forecast interval. More distant clouds and snow come from the three-dimensional forecast at the selected time, so the two can differ as showers pass.</p>
+      <p>Terrain, buildings, cloud texture and precipitation are approximations. This simulation is unsuitable for judging visibility or route safety.</p>
+    </details>
+    <details id="testInfo"><summary>How the performance test works</summary>
+      <p>The test pauses flake animation and pans twice across the same view at 16:9. It measures completed frames, including browser scheduling. A fixed quality setting tests only that resolution.</p>
+      <p>The live readout shows recent rendering time during movement or the last draw time when stationary.</p>
     </details>
     <footer>
       <a href="./about.html">About &amp; credits</a> ·
@@ -1915,7 +2018,7 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=b53e9765c78c").catch(() => {
+  import("./view.js?v=29cee153b715").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

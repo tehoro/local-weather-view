@@ -58,6 +58,7 @@ const map = L.map("map", {
 });
 if (hosted) map.setView([18, 68], 2);
 const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  referrerPolicy: "strict-origin",
   attribution:
     '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
@@ -172,7 +173,7 @@ function choose(name, lat, lon, br, zoom = true, options = {}) {
   if (hosted && !explorer) earlyChoice = [pin, options];
   explorer?.select(pin, options);
   dot.setLatLng(pin).addTo(map);
-  if (zoom) map.setView(pin, options.address ? 17 : 11, { animate: false });
+  if (zoom) map.setView(pin, options.address ? 17 : options.pose ? Math.max(11,map.getZoom()) : 11, { animate: false });
   else if (hosted && matchMedia("(max-width: 830px)").matches) map.panTo(pin, {animate:false});
   aim(false);
   draw();
@@ -487,7 +488,7 @@ async function addressSearch(q, signal) {
     throw error;
   } finally {
     // Exactly one anonymous event for a dispatched lookup. Never send the URL.
-    import("./usage.js?v=b53e9765c78c").then(m => m.countPhoton(outcome)).catch(() => {});
+    import("./usage.js?v=29cee153b715").then(m => m.countPhoton(outcome)).catch(() => {});
   }
   if (addressCache.size >= 40) addressCache.delete(addressCache.keys().next().value);
   addressCache.set(key, rows);
@@ -642,7 +643,7 @@ function hours() {
   }
 }
 if (hosted) {
-  import("./explore.js?v=b53e9765c78c")
+  import("./explore.js?v=29cee153b715")
     .then(({ init }) => {
       explorer = init({
         map,

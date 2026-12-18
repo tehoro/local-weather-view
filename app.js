@@ -1,8 +1,8 @@
-import { encodePhoto, creditVideo } from "./export-credit.js?v=b53e9765c78c";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=b53e9765c78c";
-import { localClock } from "./time.mjs?v=b53e9765c78c";
-import { movie, movieSize } from "./movie.js?v=b53e9765c78c";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=b53e9765c78c";
+import { encodePhoto, creditVideo } from "./export-credit.js?v=29cee153b715";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=29cee153b715";
+import { localClock } from "./time.mjs?v=29cee153b715";
+import { movie, movieSize } from "./movie.js?v=29cee153b715";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=29cee153b715";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -23,7 +23,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=b53e9765c78c";
+} from "./view.mjs?v=29cee153b715";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -370,7 +370,21 @@ if (live) {
   timeline.onchange = () => hour(+timeline.value - live.step);
   $("hours").after(timeline);
 
-  $("back").onclick = () => {
+  const returnKey=history.state?.mapKey;
+  if(returnKey){
+    $("back").title="Back to view setup";
+    $("back").setAttribute("aria-label","Back to view setup");
+    addEventListener("pagehide",()=>{
+      try {
+        const id="drone:"+returnKey;
+        if(Math.hypot(flight.x,flight.y)<5){sessionStorage.removeItem(id);return}
+        const {lat,lon}=cameraCoordinates(scene,flight);
+        sessionStorage.setItem(id,JSON.stringify({lat,lon,bearing:(az+360)%360,pose:{height:Math.round(altitude),pitch,fov}}));
+      }catch{}
+    });
+  }
+  $("back").onclick = (event) => {
+    if(returnKey&&!event.metaKey&&!event.ctrlKey&&history.length>1){event.preventDefault();history.back()}
     try {
       sessionStorage.setItem("viewpoint" + viewpointKey, JSON.stringify(live));
       sessionStorage.setItem("lastViewpointKey", viewpointKey);
@@ -389,13 +403,15 @@ const buttons = sun.map((_, i) => {
   return b;
 });
 const clamp = (v, l, u) => Math.min(u, Math.max(l, v));
-$("fall").onclick = () => {
+$("fall").onclick = event => {
+  if (busy) return event.preventDefault();
   if (!busy) {
     air = !air;
     update();
   }
 };
-$("pause").onclick = () => {
+$("pause").onclick = event => {
+  if (busy) return event.preventDefault();
   paused = !paused;
   update();
 };
@@ -407,33 +423,16 @@ function sync() {
   syncPlace();
   const [rate, temp, , , depth] = weather[h];
   const amount = (rate * intervalMinutes) / 60;
-  $("amount").textContent =
-    (amount > 0 ? (amount < 0.001 ? "<0.001" : amount.toFixed(3)) : "0") +
-    " mm";
-  $("period").textContent =
-    formatTime(Date.parse(scene.times[h]) - stepMs) +
-    "–" +
-    formatTime(scene.times[h]) +
-    " " +
-    zoneAt(scene.times[h]);
-  $("temp").textContent = tempText(temp) + " " + unit("°C");
-  if (globalThis.Units?.unit("mm") === "in")
-    $("amount").textContent = Units.convert(amount, "mm").toFixed(3) + " in";
-  $("depth").textContent =
-    globalThis.Units?.unit("mm") === "in"
-      ? (depth / 2.54).toFixed(1) + " in"
-      : depth.toFixed(1) + " cm";
+  const inches = globalThis.Units?.unit("mm") === "in";
+  const snowDepth = Number.isFinite(depth) && Math.hypot(flight.x,flight.y)<1
+    ? (inches ? depth/2.54 : depth).toFixed(1) : "0";
+  globalThis.viewerUI?.setGround?.(heightText(cameraMSL()-altitude),
+    +snowDepth>0 ? snowDepth+(inches?" in":" cm") : "");
   if (hosted) {
-    $("fall").textContent = air
-      ? "Hide flakes and drops"
-      : "Show flakes and drops";
-    $("pause").textContent = paused ? "Animate particles" : "Pause particles";
     $("fall").disabled = !show;
     cameraLabel();
   } else {
-    $("fall").textContent = air ? "Hide falling snow" : "Show falling snow";
     $("fall").disabled = !show;
-    $("pause").textContent = paused ? "Animate flakes" : "Pause flakes";
     $("pause").disabled = !show || !air || amount < 0.001;
     $("label").textContent = !show
       ? "Terrain only"
@@ -464,65 +463,97 @@ function sync() {
     $("prev").disabled = !h;
     $("next").disabled = h === sun.length - 1;
   }
-  const offset = (Math.round(az * 10) % 3600) * 5;
-  const ids = swath.cells.slice(offset, offset + 5);
-  const row = (key, items) =>
-    "<tr><th>" +
-    key +
-    "</th>" +
-    items.map((v) => "<td>" + v + "</td>").join("") +
-    "</tr>";
-  $("summary").textContent =
-    (hosted ? "Snowfall from start along " : "Snowfall along ") +
-    headingDegrees() +
-    "° · " +
-    buttons[h].textContent +
-    " " +
-    zoneAt(scene.times[h]);
-  $("transect").innerHTML =
-    row("Distance", [
-      hosted ? "Start" : live ? "Camera" : "Village",
-      "2 km",
-      "4 km",
-      "6 km",
-      "8.45 km",
-    ]) +
-    row(
-      "Model height",
-      ids.map((i) => heightText(swath.z[i])),
-    ) +
-    row(
-      "Past interval",
-      ids.map((i) => snowText(swath.amount[h + 1][i] - swath.amount[h][i])),
-    ) +
-    row(
-      "Since " + formatTime(scene.run),
-      ids.map((i) =>
-        Number.isFinite(swath.amount[h + 1][i])
-          ? swath.amount[h + 1][i].toFixed(2)
-          : "—",
-      ),
-    );
   $("angle").textContent = headingText() + (latched ? "" : "  ·  " + tiltText());
   $("az").value = az;
   $("bearing").textContent = headingDegrees() + "°";
   $("zoom").value = fov;
   $("fov").textContent = Math.round(fov) + "°";
   globalThis.viewerUI?.sky(show, showHaze);
-  $("clouds").textContent = show ? "Hide clouds" : "Show clouds";
-  $("snow").textContent =
-    "Nearest model cells · Snow cover and depth · " +
-    scene.place +
-    " (" +
-    heightText(scene.modelHeights[0]) +
-    ") " +
-    snow[h][0] +
-    " / " +
-    (live ? "8.45 km along initial bearing" : scene.target) +
-    " (" +
-    heightText(scene.modelHeights[1]) +
-    ") " +
-    snow[h][1];
+  if (!hosted) {
+    $("fall").textContent = air ? "Hide falling snow" : "Show falling snow";
+    $("pause").textContent = paused ? "Animate flakes" : "Pause flakes";
+    $("amount").textContent =
+      (amount > 0 ? (amount < 0.001 ? "<0.001" : amount.toFixed(3)) : "0") +
+      " mm";
+    $("period").textContent =
+      formatTime(Date.parse(scene.times[h]) - stepMs) +
+      "–" +
+      formatTime(scene.times[h]) +
+      " " +
+      zoneAt(scene.times[h]);
+    $("temp").textContent = tempText(temp) + " " + unit("°C");
+    if (globalThis.Units?.unit("mm") === "in")
+      $("amount").textContent = Units.convert(amount, "mm").toFixed(3) + " in";
+    $("depth").textContent =
+      globalThis.Units?.unit("mm") === "in"
+        ? (depth / 2.54).toFixed(1) + " in"
+        : depth.toFixed(1) + " cm";
+    const offset = (Math.round(az * 10) % 3600) * 5;
+    const ids = swath.cells.slice(offset, offset + 5);
+    const row = (key, items) =>
+      "<tr><th>" +
+      key +
+      "</th>" +
+      items.map((v) => "<td>" + v + "</td>").join("") +
+      "</tr>";
+    $("summary").textContent =
+      (hosted ? "Snowfall from start along " : "Snowfall along ") +
+      headingDegrees() +
+      "° · " +
+      buttons[h].textContent +
+      " " +
+      zoneAt(scene.times[h]);
+    $("transect").innerHTML =
+      row("Distance", [
+        hosted ? "Start" : live ? "Camera" : "Village",
+        "2 km",
+        "4 km",
+        "6 km",
+        "8.45 km",
+      ]) +
+      row(
+        "Model height",
+        ids.map((i) => heightText(swath.z[i])),
+      ) +
+      row(
+        "Past interval",
+        ids.map((i) => snowText(swath.amount[h + 1][i] - swath.amount[h][i])),
+      ) +
+      row(
+        "Since " + formatTime(scene.run),
+        ids.map((i) =>
+          Number.isFinite(swath.amount[h + 1][i])
+            ? swath.amount[h + 1][i].toFixed(2)
+            : "—",
+        ),
+      );
+    $("angle").textContent = headingText() + (latched ? "" : "  ·  " + tiltText());
+    $("az").value = az;
+    $("bearing").textContent = headingDegrees() + "°";
+    $("zoom").value = fov;
+    $("fov").textContent = Math.round(fov) + "°";
+    globalThis.viewerUI?.sky(show, showHaze);
+    $("clouds").textContent = show ? "Hide clouds" : "Show clouds";
+    $("snow").textContent =
+      "Nearest model cells · Snow cover and depth · " +
+      scene.place +
+      " (" +
+      heightText(scene.modelHeights[0]) +
+      ") " +
+      snow[h][0] +
+      " / " +
+      (live ? "8.45 km along initial bearing" : scene.target) +
+      " (" +
+      heightText(scene.modelHeights[1]) +
+      ") " +
+      snow[h][1];
+    return;
+  }
+  $("clouds").checked = show;
+  $("fall").checked = air;
+  $("pause").checked = !paused;
+  $("rain").disabled = !show;
+
 }
 const raf = () => new Promise((r) => requestAnimationFrame(r));
 let times = [];
@@ -1056,7 +1087,7 @@ function loadFrame(step, model) {
         model.locations = data.locations;
         model.modelHeights = data.modelHeights;
       }
-      const frame = remember(step, data, makeWeatherGroup(data.raw.buffer), data.path, cache);
+      const frame = remember(step, data, makeWeatherGroup(data.raw.buffer,data.ice), data.path, cache);
       showIconBuffer?.();
       return frame;
     })().finally(() => pending.delete(step));
@@ -1100,7 +1131,7 @@ async function changeModel(target) {
     following = next;
     elapsed = part;
     followSurface();
-    history.replaceState(null,"",viewLink(step, Math.floor(fraction()*intervalMinutes+1e-8)));
+    history.replaceState(history.state,"",viewLink(step, Math.floor(fraction()*intervalMinutes+1e-8)));
     hourMessage("");
     scene.countVisit?.(scene);
   } catch (error) {
@@ -1165,7 +1196,7 @@ function selectFrame(step, frame) {
     : frame.path +
       "?" +
       new URLSearchParams({ bearing: az, pitch, fov, ...cameraSettings() });
-  if (!captureFrame) history.replaceState(null, "", url);
+  if (!captureFrame) history.replaceState(history.state, "", url);
   live.step = step;
   // A parallel neighbour or late prefetch can evict the selected frame
   // while the previous step is still on screen. Pin it before drawing.
@@ -1232,7 +1263,7 @@ function seekTime(value, commit = false) {
       seeking = null;
       hourMessage("");
       if (commit && hosted)
-        history.replaceState(null, "", viewLink(step, minute));
+        history.replaceState(history.state, "", viewLink(step, minute));
       update(!commit);
     } catch (e) {
       if (id !== generation) return;
@@ -1390,7 +1421,7 @@ if (hosted) {
     update();
     $("hazeSwitch").blur();
     globalThis.viewerUI.feedback(showHaze ? "Haze on" : "Haze off");
-    history.replaceState(null, "", viewLink(current(), Math.floor(fraction() * intervalMinutes + 1e-8)));
+    history.replaceState(history.state, "", viewLink(current(), Math.floor(fraction() * intervalMinutes + 1e-8)));
   };
   $("skySwitch").onclick = () => {
     if (busy || !ready) return;
@@ -1401,7 +1432,8 @@ if (hosted) {
     );
   };
 }
-$("clouds").onclick = () => {
+$("clouds").onclick = event => {
+  if (busy) return event.preventDefault();
   if (!busy) {
     show = !show;
     update();
@@ -1662,7 +1694,7 @@ globalThis.viewerUI?.init(
           "nz",
           "global",
           "icon",
-          "pair",
+          "model","pair",
           "preview",
           "cycle",
           "axis",
@@ -1812,9 +1844,9 @@ async function start() {
       a.info?.description,
       a.info?.isFallbackAdapter ? "software fallback" : "",
     ]
-      .filter(Boolean)
+      .filter((v,i,all)=>v && all.indexOf(v)===i)
       .join(" · ") || "GPU";
-  $("device").textContent = "WebGPU · " + deviceName + " · Forecast details";
+  $("device").textContent = "WebGPU · " + deviceName;
   dev.onuncapturederror = (e) => fail(e.error.message);
   dev.lost.then((i) =>
     fail("GPU connection lost. Reload the page. " + i.message),
@@ -1822,7 +1854,7 @@ async function start() {
   ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
   const code =
     typeof bundle === "undefined"
-      ? await (await fetch("ray.wgsl?v=b53e9765c78c")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=29cee153b715" : "ray.wgsl?v=29cee153b715")).text()
       : bundle.shader;
   // All three passes use the same sun projection. Coordinates are in km
   // along/across the launch bearing, with z above mean sea level.
@@ -1995,7 +2027,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=b53e9765c78c");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=29cee153b715");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2083,7 +2115,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   let imagery;
   if (camera) {
     try {
-      const module = await import("./aerial.js?v=b53e9765c78c");
+      const module = await import("./aerial.js?v=29cee153b715");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
@@ -2137,7 +2169,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=b53e9765c78c")
+    import("./lakes.js?v=29cee153b715")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
       .then(loaded => {
         if (!loaded) return;
@@ -2180,7 +2212,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     for (let i = 0; i < bytes.length; i++) out[i] = lut[bytes[i]];
     return out;
   };
-  makeWeatherGroup = (r) => {
+  let emptyShelf;
+  makeWeatherGroup = (r,ice) => {
     const size = 2 * 64 * 64 * 121,
       vol = texture(
         decode(new Uint8Array(r, 0, size)),
@@ -2201,6 +2234,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         : noRain;
     return {
       vol,
+      ice:ice?(ice.bytes.length?texture(ice.bytes,57,57,31*13,"r8unorm"):(emptyShelf??=texture(new Uint8Array(2),1,1,2,"r8unorm"))):null,
+      axis:ice?.axis,
       snowtex,
       rain,
       particles: hosted ? particleField(new Uint8Array(r)) : null,
@@ -2223,7 +2258,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=b53e9765c78c");
+      const { paris } = await import("./paris.js?v=29cee153b715");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -2242,14 +2277,14 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution }, response] = await Promise.all([
-        import("./buildings.js?v=b53e9765c78c"),
+        import("./buildings.js?v=29cee153b715"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }),
       ]);
       if (!response.ok) throw Error("Building index unavailable");
       const areas = await response.json();
       const area = district(areas, scene);
       if (!area) return;
-      const { renderer } = await import("./paris.js?v=b53e9765c78c");
+      const { renderer } = await import("./paris.js?v=29cee153b715");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         const pos = flightPosition(scene.patch, e*a+n*b, -e*b+n*a);
@@ -2299,7 +2334,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=b53e9765c78c");
+        const { landmarks } = await import("./landmarks.js?v=29cee153b715");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants);
       } catch (e) {
         console.warn(e);
@@ -2317,6 +2352,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   }
   // Blend the cloud volume between forecast samples once per frame. The
   // ray march then reads one texture per lookup instead of four.
+  const withIce=!!globalThis.enhancedClouds;
   const blendModule = dev.createShaderModule({ code: `
 @group(0) @binding(0) var a:texture_3d<f32>;
 @group(0) @binding(1) var b:texture_3d<f32>;
@@ -2324,6 +2360,25 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
 @group(0) @binding(3) var after:texture_3d<f32>;
 @group(0) @binding(4) var blended:texture_storage_3d<rgba16float,write>;
 @group(0) @binding(5) var<uniform> time:vec4f;
+${withIce?`
+@group(0) @binding(6) var shelf:texture_3d<f32>;
+@group(0) @binding(7) var shelfSampler:sampler;
+@group(0) @binding(8) var<uniform> axis:vec4f;
+fn anvil(p:vec3i,t:f32)->f32{
+ if(all(axis.zw==vec2f(0.))){return 0.;}
+ let xy=vec2f(p.xy)-32.;
+ let en=axis.xy+vec2f(xy.x*axis.z-xy.y*axis.w,xy.x*axis.w+xy.y*axis.z);
+ let h=f32(p.z)*.1+max(0.,f32(p.z)-80.)*.1;
+ if(h<4. || any(abs(en)>=vec2f(56.))){return 0.;}
+ let phase=clamp(t,0.,1.)*12.;
+ let frame=min(11.,floor(phase));
+ let uv=(en*.5+28.5)/57.;
+ let z=(h-4.)*2.5+.5+frame*31.;
+ let first=textureSampleLevel(shelf,shelfSampler,vec3f(uv,z/403.),0.).r;
+ let last=textureSampleLevel(shelf,shelfSampler,vec3f(uv,(z+31.)/403.),0.).r;
+ let density=mix(first,last,phase-frame);
+ return .25*density*density;
+}`:""}
 // PCHIP on equally spaced fourth-root cloud densities. Thin cloud fades
 // gradually, while sample times, local extrema and the snow channel are preserved.
 fn cloudSlope(a:f32,b:f32)->f32{
@@ -2345,6 +2400,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
    let h=mix(r.y,r.z,t*t*(3.-2.*t))+t*(1.-t)*((1.-t)*m-t*n);
    v.x=clamp(h*h*h*h,min(x.x,y.x),max(x.x,y.x));
  }
+ ${withIce?"v.x=max(v.x,anvil(p,t));":""}
  textureStore(blended,id,vec4f(v,0.,0.));
 }` });
   const blendPipe = dev.createComputePipeline({
@@ -2362,8 +2418,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
     size: 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
+  const iceAxis=withIce?dev.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}):null;
   let blendGroup, blendInputs = [], blendKey = [];
-  function blendVolumes(cmd, inputs, f) {
+  function blendVolumes(cmd, inputs, f, frame) {
     // Skip repeated frames at the same blend, such as camera moves while paused mid-hour.
     const key = [...inputs, f];
     if (key.every((v, i) => v === blendKey[i])) return;
@@ -2376,9 +2433,11 @@ fn cloudSlope(a:f32,b:f32)->f32{
           ...inputs.map((resource, binding) => ({ binding, resource })),
           { binding: 4, resource: blendedView },
           { binding: 5, resource: { buffer: blendTime } },
+          ...(withIce?[{binding:6,resource:frame.ice},{binding:7,resource:lin},{binding:8,resource:{buffer:iceAxis}}]:[]),
         ],
       });
     }
+    if(withIce)q.writeBuffer(iceAxis,0,new Float32Array(frame.axis));
     q.writeBuffer(blendTime, 0, new Float32Array([f, 0, 0, 0]));
     const pass = cmd.beginComputePass();
     pass.setPipeline(blendPipe);
@@ -2398,7 +2457,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       alps,
       peak,
       noise,
-      a.vol,
+      withIce?blendedView:a.vol,
       a.snowtex,
       photoView,
       blendedView,
@@ -2419,7 +2478,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     return (bound = dev.createBindGroup({layout: pipe.getBindGroupLayout(0), entries}));
   }
   const groups = await Promise.all(
-    sun.map(async (_, i) => makeWeatherGroup(await raw("h" + i))),
+    sun.map(async (_, i) => makeWeatherGroup(await raw("h" + i),globalThis.localData?.ice)),
   );
   if (live) {
     remember(
@@ -2590,10 +2649,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
     const a = live ? frames.get(live.step).group : groups[h];
     const b = f ? (live ? following.group : groups[h + 1]) : a;
     $("rainOption").hidden = a.rain === noRain && b.rain === noRain;
-    if (f) {
-      const before = live ? following.before : groups[h - 1]?.vol;
-      const after = live ? following.after : groups[h + 2]?.vol;
-      blendVolumes(cmd, [a.vol, b.vol, before || a.vol, after || b.vol], f);
+    if (f || withIce) {
+      const before = f && live ? following.before : groups[h - 1]?.vol;
+      const after = f && live ? following.after : groups[h + 2]?.vol;
+      blendVolumes(cmd, [a.vol, b.vol, before || a.vol, after || b.vol], f,a);
     }
     const pass = cmd.beginRenderPass({
       colorAttachments: [
@@ -3279,7 +3338,7 @@ if(scene.studyControls){
   });
 }
 const snapshot = $("snapshot");
-if (snapshot) snapshot.onclick = async () => {
+if (snapshot) ($("savePhoto") || snapshot).onclick = async () => {
   if (!ready || busy || failed || loadingHour || seeking !== null)
     return globalThis.viewerUI.feedback("Wait for the view to load");
   snapshot.disabled = true;
@@ -3356,7 +3415,7 @@ $("record").onclick = async () => {
       videoConfig,
       fixedEncoder,
       fps,
-    } = await import("./movie.js?v=b53e9765c78c");
+    } = await import("./movie.js?v=29cee153b715");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));
@@ -3609,7 +3668,7 @@ $("record").onclick = async () => {
     selectFrame(old[0], originalFrame);
     elapsed = old[1];
     following = old[2];
-    history.replaceState(null, "", originalLink);
+    history.replaceState(history.state, "", originalLink);
     busy = false;
     update();
   }
