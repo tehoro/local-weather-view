@@ -22,6 +22,8 @@ def due(now, read=latest):
         try:
             info = read(model)
             run = info["run"]
+            if model == "iconz":
+                run = min(run, read("iconau")["run"])
             if run >= expected and (model != "cams" or run in info.get("profiles", [])):
                 continue
         except (OSError, ValueError, TypeError, KeyError) as exc:

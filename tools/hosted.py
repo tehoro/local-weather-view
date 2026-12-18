@@ -68,6 +68,8 @@ def main(model, trial):
     if model == "iconz":
         import icon_nz as source
 
+        au_current = json.loads(send("iconau/latest.json") or "{}").get("run", "")
+        current = min(current, au_current)
         run = source.latest(source.END, 12)
     elif model == "eu":
         import publish_icon_eu as source
@@ -86,11 +88,17 @@ def main(model, trial):
         return
     source.update(SimpleNamespace(run=run, sample_hours=None, every=12, remote=None))
     site = source.ROOT / "routine/site"
+    publish_site(model, site, run, source.END)
+    if model == "iconz":
+        publish_site("iconau", source.AU_SITE, run, source.END)
+
+
+def publish_site(model, site, run, end):
     state = json.loads((site / "latest.json").read_text())
-    if state["run"] != run or state["hours"] != source.END:
+    if state["run"] != run or state["hours"] != end:
         raise ValueError(state)
     publish(model, site / run, state)
-    compare(model, site / run, ["grid", "1", str(source.END), "series", "wind"])
+    compare(model, site / run, ["grid", "1", str(end), "series", "wind"])
 
 
 if __name__ == "__main__":

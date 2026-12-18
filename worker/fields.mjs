@@ -69,7 +69,7 @@ async function handle(request, env, ctx, key, fail){
    if(!same(request.headers.get("Authorization"),env.FORECAST && "Bearer "+env.FORECAST))return fail(403);
    return Response.json(await pruneHRRR(env.DATA));
   }
-  if(!nz && !hrrr && !/^(ch1|cams|eu|iconz)\/(latest\.json|\d{10}\/(area\.json|manifest\.json|(?:\d+|grid|wind|series|tiles)\/[\w-]+\.(?:bin|pack)))$/.test(key))return fail();
+  if(!nz && !hrrr && !/^(ch1|cams|eu|iconz|iconau)\/(latest\.json|\d{10}\/(area\.json|manifest\.json|(?:\d+|grid|wind|series|tiles)\/[\w-]+\.(?:bin|pack)))$/.test(key))return fail();
   const store=env.DATA;
   const cache=globalThis.caches?.default;
   if(hrrr && request.method==="HEAD" && key.endsWith(".pack")){
@@ -126,7 +126,7 @@ async function handle(request, env, ctx, key, fail){
    const tile=key.split("/").pop();
    const match=/^(?:rain-)?(-?\d+)_-?\d+\.bin$/.exec(tile);
    if(!nz && !match)return fail();
-   const part=nz?tile.split(/[.-]/)[0]:Math.floor(Math.abs(Number(match[1]))/((key.startsWith("eu/")||key.startsWith("iconz/"))?2:1))%8;
+   const part=nz?tile.split(/[.-]/)[0]:Math.floor(Math.abs(Number(match[1]))/((key.startsWith("eu/")||key.startsWith("iconz/")||key.startsWith("iconau/"))?2:1))%8;
    const pack=key.slice(0,-tile.length)+(nz && part==="s" ? "s"+(parseInt(tile.split("-")[1])%13) : part)+".pack";
    let index=await store.get(pack,{range:{offset:0,length:8192}});
    if(!index && nz && part==="s")index=await store.get(key.slice(0,-tile.length)+"s.pack",{range:{offset:0,length:8192}});

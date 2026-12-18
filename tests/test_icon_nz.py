@@ -37,3 +37,23 @@ class TestNZ(unittest.TestCase):
             nz.export(NewZealand(), site / NewZealand.cycle, site / "scratch", 36, area=nz.AREA)
             nz.validate(site, NewZealand.cycle, list(range(1, 37)), model="icon-nz", points=3)
             self.assertTrue((site / NewZealand.cycle / "36/174_-42.bin").exists())
+
+    def test_shared_download_separate_regions(self):
+        class Shared(NewZealand):
+            def read(self, h, field, level=None):
+                if field == "CLAT":
+                    return np.array([-33.87, -41.23, -42.88], dtype="<f4")
+                if field == "CLON":
+                    return np.array([151.21, 174.9, 147.33], dtype="<f4")
+                return super().read(h, field, level)
+
+        with TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            run = Shared.cycle
+            nz.export(Shared(), site / run, site / "scratch", 36, area=nz.AREA)
+            nz.split_regions(site / run, site / "au" / run)
+            steps = list(range(1, 37))
+            nz.validate(site, run, steps, model="icon-nz", points=1)
+            nz.validate(site / "au", run, steps, model="icon-au", points=2)
+            self.assertFalse((site / run / "36/150_-34.bin").exists())
+            self.assertTrue((site / "au" / run / "36/150_-34.bin").exists())
