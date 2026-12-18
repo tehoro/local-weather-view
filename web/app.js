@@ -14,7 +14,7 @@ import {
   flightTemperature,
   snowAppearance,
   flightPosition, forecastRadius, weatherDistance, weatherTarget,
-  cameraCoordinates, photoPlace,
+  cameraCoordinates, coordinateLabel, photoPlace,
   flightDelta,
   playbackClock,
   scene,
@@ -3515,8 +3515,11 @@ $("record").onclick = async () => {
     const rows = scene.global ? [] : chart.readings();
     if(scene.global) await scene.coverReady;
     const caption = cameraCaption(), credits = viewCredits();
-    const place = photoPlace(scene, flight);
-    const compose = movie(canvas, { ...scene, place }, rows, caption, credits);
+    // The viewpoint stays fixed while the forecast plays through the clip.
+    const coordinates = coordinateLabel(scene, flight);
+    const label = photoPlace(scene, flight);
+    const place = /^coordinates$/i.test(label.trim()) ? coordinates : label;
+    const compose = movie(canvas, { ...scene, place, coordinates }, rows, caption, credits);
     canvas.hidden = false;
     let index = 0,
       when = origin,

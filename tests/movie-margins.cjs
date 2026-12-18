@@ -12,7 +12,7 @@ const assert = require("node:assert/strict");
         const canvas = Object.assign(document.createElement("canvas"), { width, height });
         const view = canvas.cloneNode();
         const draw = movie(canvas, {
-          place: "Grindelwald", zone: "Europe/Zurich", run: "2026-12-13T00:00Z",
+          place: "Grindelwald", coordinates: "46.624° N, 8.041° E", zone: "Europe/Zurich", run: "2026-12-13T00:00Z",
         }, [[0.5, 1, 0, 0, 0]], "190.5° S  ·  +16.6°  ·  24 m AGL",
           "Local Weather View · MeteoSwiss CC BY 4.0 · ©swisstopo · Modified Copernicus CAMS 2026");
         draw(view, { hidden: true }, 0, Date.UTC(2026, 11, 13, 7), "08:00 CET");

@@ -5,7 +5,7 @@ import {
   encodeDetail,
   flightGround,
   flightPosition,
-  photoPlace,
+  coordinateLabel, photoPlace,
   surfaceOffset,
 } from "../web/view.mjs";
 
@@ -81,6 +81,8 @@ test("camera labels use current coordinates after flying and restore named locat
   const moved = { x: 1113.2, y: 1111.6 };
   assert.equal(photoPlace({ ...point, lat: 0, lon: 179.995 }, moved), "0.010° N, 179.995° W");
   const named = { ...point, place: "Queenstown" };
+  assert.equal(coordinateLabel(named, {x:0,y:0}), "45.031° S, 168.661° E");
+  assert.equal(coordinateLabel(named, moved), "45.021° S, 168.675° E");
   assert.equal(photoPlace(named, moved), "45.021° S, 168.675° E");
   assert.equal(photoPlace(named, {x:0,y:0}), "Queenstown");
 });
