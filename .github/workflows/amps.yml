@@ -1,0 +1,36 @@
+name: Publish AMPS forecasts
+on:
+  schedule:
+    # UTC, with a catch-up check afterwards for late forecasts.
+    - cron: '23 7,8,9,11,19,20,21,23 * * *'
+  workflow_dispatch:
+    inputs:
+      initial:
+        description: Allow first publication with an empty index
+        type: boolean
+        default: false
+concurrency: forecast-amps
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv /tmp/amps
+          /tmp/amps/bin/pip install -q numpy scipy requests eccodes isal
+          df -h .
+      - name: Convert 39 hourly fields and verify public R2 packs
+        env:
+          LWV_FIELDS_KEY: ${{ secrets.LWV_FIELDS_KEY }}
+          INITIAL_AMPS: ${{ inputs.initial || 'false' }}
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          mkdir "$RUNNER_TEMP/cycle"
+          cd "$RUNNER_TEMP/cycle"
+          /tmp/amps/bin/python -u "$GITHUB_WORKSPACE/tools/amps.py"
