@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=736f892610fb";
+import { countVisit } from "./usage.js?v=5e04abed2851";
 countVisit();
 import {
   available,
@@ -6,11 +6,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=736f892610fb";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=736f892610fb";
-import { dataset } from "./nz.js?v=736f892610fb";
-import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=736f892610fb";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=736f892610fb";
+} from "./regions.js?v=5e04abed2851";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=5e04abed2851";
+import { dataset } from "./nz.js?v=5e04abed2851";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=5e04abed2851";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=5e04abed2851";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -30,7 +30,9 @@ if (tour?.showModal) {
   };
 }
 
+import {viewpoints} from "./ross.js?v=5e04abed2851";
 const models = {
+  amps: ["AMPS", "890 m", "Ross Island", "#036f8b"],
   hrrr: ["HRRR", "3 km", "US & southern Canada", "#b12e61"],
   iconau: ["ICON", "13 km", "Australia", "#6939b8"],
   iconz: ["ICON", "13 km", "New Zealand", "#6939b8"],
@@ -42,6 +44,7 @@ const models = {
 };
 const grids = { cook: 1, nz: 5 };
 const keys = {
+  amps: "amps",
   hrrr: "hrrr",
   cook: "1",
   nz: "5",
@@ -61,6 +64,7 @@ const requested = query.has("global")
     ? "cook"
     : query.get("nz") === "5"
       ? "nz"
+      : query.get("model") === "amps" ? "amps"
       : query.get("model") === "hrrr" ? "hrrr"
       : query.has("pair")
         ? "pair"
@@ -129,6 +133,21 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     droneOption();
   }
   const areas = { ...footprints };
+  function chooseRoss([name,,lat,lon,axis,height,pitch]){
+    map.closePopup();
+    choose(name,lat,lon,axis,true,{pose:{height,pitch}});
+  }
+  function polarView(panel,view) {
+    const [name,description]=view;
+    const b=button(panel,name,()=>chooseRoss(view));
+    b.title=description;
+  }
+  if (!roots.amps) delete areas.amps;
+  else for(const view of viewpoints) {
+    polarView($("rossViews"),view);
+    const [name,,lat,lon,axis,height,pitch]=view;
+    sites.push([name,lat,lon,axis,true,{pose:{height,pitch}}]);
+  }
   if (!roots.hrrr) delete areas.hrrr;
   if (!roots.iconau) delete areas.iconau;
   if (!roots.iconz) delete areas.iconz;
@@ -239,6 +258,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         const panel=L.DomUtil.create("div","cityPanel");
         L.DomUtil.create("strong","",panel).textContent=title;
         L.DomUtil.create("small","",panel).textContent=radius ? "3D buildings · roughly "+(2*radius)+" km across" : "3D buildings near the Eiffel Tower";
+        if(name==="ross") for(const view of viewpoints.slice(0,2)) polarView(panel,view);
         const views=features[name] || (anchor?.length ? [[area.landmark,...anchor,tall[name]||105]] : []);
         for (const [label,y,x,h,bearing=0,distance,altitude,pitch=0] of views) {
           button(panel,label+" ↗",()=>{
@@ -248,7 +268,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
               {pose:{height:altitude ?? Math.round(h*.52),pitch,fov:62}});
           });
         }
-        button(panel,"Choose city centre",()=>{map.closePopup();choose(title,lat,lon,0);});
+        if(name!=="ross") button(panel,"Choose city centre",()=>{map.closePopup();choose(title,lat,lon,0);});
         marker.bindPopup(panel,{maxWidth:240,autoPanPadding:[25,45]}).addTo(layer);
         marker.on("click",()=>{
           if(small.matches)sheet(false);
@@ -287,7 +307,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=736f892610fb");
+            const {overlay} = await import("./aerial-coverage.js?v=5e04abed2851");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
@@ -428,6 +448,10 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       select(...earlyChoice);
       return;
     }
+    if (requested==="amps") {
+      const view=viewpoints.find(([name])=>name.toLowerCase().replaceAll(" ","-")===query.get("view"));
+      if(view) return chooseRoss(view);
+    }
     if (requested) {
       restore(requested);
     } else {
@@ -451,6 +475,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       const [name, lat, lon, bearing] =
         requested === "iconau" ? ["Sydney Harbour", -33.855, 151.220, 256] :
         sites[{ cook: 4, nz: 8, iconz: 8, hrrr: 25, global: 13 }[requested] ?? 0];
+      if(!saved && requested==="amps") return chooseRoss(viewpoints[0]);
       const p = saved || { name, lat, lon, bearing };
       choose(p.name, p.lat, p.lon, p.bearing, true, {
         model: requested,
@@ -570,6 +595,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         ? choices.length
           ? "Clear sky · Sun, shadows and snow cover"
           : "Clear sky only. No regional forecast here."
+        : mode === "amps" ? "NSF NCAR Polar WRF · Hourly to 39 h · 00 and 12 UTC · New Zealand time"
         : mode === "hrrr" ? "NOAA HRRR · Hourly to 36 h · Updated every 6 hours"
         : ["iconz", "iconau"].includes(mode) ? "DWD global ICON · Hourly to 36 h · 00 and 12 UTC runs · Surface rain and snow rates only"
         : mode === "eu"
@@ -710,7 +736,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       q.set("nz", km);
       q.set("spacing", p.spacing);
     }
-    if (mode === "hrrr") q.set("model","hrrr");
+    if (mode === "hrrr" || mode==="amps") q.set("model",mode);
     applyLandmarkView(q,p);
     if (mode === "iconau") q.set("icon", "au");
     if (mode === "iconz") q.set("icon", "nz");

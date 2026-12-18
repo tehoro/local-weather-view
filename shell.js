@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=736f892610fb";
-import { pilotControls } from "./pilot.js?v=736f892610fb";
-import "./display.js?v=736f892610fb";
-import { saved } from "./saved.js?v=736f892610fb";
+import {organize} from "./settings.mjs?v=5e04abed2851";
+import { pilotControls } from "./pilot.js?v=5e04abed2851";
+import "./display.js?v=5e04abed2851";
+import { saved } from "./saved.js?v=5e04abed2851";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -125,7 +125,7 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=736f892610fb" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=5e04abed2851" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
@@ -151,6 +151,7 @@ ${guideItems.map(([key,title,desc]) =>
 <p><b>Below the sticks</b> Read your heading, AGL and MSL, flight speed, and the temperature and wind at drone height.</p>
 <p><b>≈</b> Temperature estimated from the surface.</p></article>
 <article><h2>Explore the forecast</h2>
+<p>For Ross Island, open Featured locations on the map and choose one of the seven Antarctic views. AMPS shows hours 1–39 in New Zealand time. The hourly rain and snow split is estimated from air temperature. Sea ice and surface reflectivity stay fixed at hour six.</p>
 <p><b>Clock</b> Local date and time at the viewpoint. The model run at top left uses UTC.</p>
 <p><b>Surface</b> Temperature, wind, rain and snow below you. Snow rate is in water equivalent.</p>
 <p><b>▶ / Ⅱ</b> Play or pause the forecast. Tap the speed beside the timeline to set seconds per forecast hour. Use the − and + buttons to step back or forward by the interval shown.</p>

@@ -1,5 +1,5 @@
-import { field } from "./fields.js?v=736f892610fb";
-import { wrf, readings } from "./wrf.js?v=736f892610fb";
+import { field } from "./fields.js?v=5e04abed2851";
+import { wrf, readings } from "./wrf.js?v=5e04abed2851";
 // Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
@@ -87,13 +87,14 @@ export async function atmosphere(p, manifest, time) {
   else
     await Promise.all(
       tiles.map(async (name) => {
-        // One gzip stream per native HRRR hour contains the moving vertical
+        // One gzip stream per native HRRR or AMPS hour contains the moving vertical
         // grid, the thermodynamic/cloud fields, then the rain profile.
-        const [g, f, rainBytes] = manifest.model === "hrrr" ? await (async () => {
+        const [g, f, rainBytes] = ["amps","hrrr"].includes(manifest.model) ? await (async () => {
           const frame = await unpack(base + step + "/" + name);
-          const n = frame.byteLength / 327;
-          if (!Number.isInteger(n) || !n) throw Error("Invalid HRRR frame");
-          return [frame.slice(0, n*111), frame.slice(n*111, n*277), frame.slice(n*277)];
+          const grid=11+2*levelsPerCell, end=grid+16+3*levelsPerCell;
+          const n = frame.byteLength / (end+levelsPerCell);
+          if (!Number.isInteger(n) || !n) throw Error("Invalid forecast frame");
+          return [frame.slice(0, n*grid), frame.slice(n*grid, n*end), frame.slice(n*end)];
         })() : await Promise.all([
           gridTile(base, name),
           unpack(base + step + "/" + name),
@@ -210,7 +211,7 @@ export async function atmosphere(p, manifest, time) {
     }
     return (c.profile = q);
   }
-  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=736f892610fb").then(m=>m.diagnostics({
+  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=5e04abed2851").then(m=>m.diagnostics({
     base,eu:manifest.model==="icon-eu",step:Number(step),gridTile,field,unpack,halves,tileLat,tileLon,scale,a,b,
     tiles:manifest.tiles.filter(name=>{
       const [x,y]=name.split("_").map(Number);
@@ -377,7 +378,7 @@ export async function atmosphere(p, manifest, time) {
     ],
     snow: [
       [center, target].map(
-        (c) => c.s[4].toFixed(0) + "% · " + c.s[3].toFixed(1) + " cm",
+        (c) => manifest.model==="amps" ? "Snow depth unavailable" : c.s[4].toFixed(0) + "% · " + c.s[3].toFixed(1) + " cm",
       ),
     ],
   };

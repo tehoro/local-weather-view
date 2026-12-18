@@ -1,8 +1,8 @@
-import { encodePhoto, creditVideo } from "./export-credit.js?v=736f892610fb";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=736f892610fb";
-import { localClock } from "./time.mjs?v=736f892610fb";
-import { movie, movieSize } from "./movie.js?v=736f892610fb";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=736f892610fb";
+import { encodePhoto, creditVideo } from "./export-credit.js?v=5e04abed2851";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=5e04abed2851";
+import { localClock } from "./time.mjs?v=5e04abed2851";
+import { movie, movieSize } from "./movie.js?v=5e04abed2851";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=5e04abed2851";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -23,7 +23,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=736f892610fb";
+} from "./view.mjs?v=5e04abed2851";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -72,7 +72,7 @@ addEventListener("error", (e) => viewerError(e.error || e.message, e.filename));
 const { formatTime, zoneAt, option: localOption } = localClock(scene.zone, scene.km || scene.model === "icon-nz" ? "en-NZ" : "en-GB");
 const live = scene.request;
 const viewpointKey = scene.global ? "global" : scene.km || (scene.models ? "pair" :
-  scene.model === "hrrr" ? "hrrr" : scene.model === "icon-au" ? "iconau" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "");
+  scene.model === "amps" ? "amps" : scene.model === "hrrr" ? "hrrr" : scene.model === "icon-au" ? "iconau" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "");
 const hosted = scene.id === "pages";
 const camera = !!live && typeof bundle === "undefined";
 const grindelwald =
@@ -159,7 +159,7 @@ function moveEye(x, y, holdMSL = false) {
     if (weatherDistance(pos,weatherCenter) > forecastRadius*1000)
       weatherStop = scene.nextForecast ? "forecast" : "Edge of saved forecast";
     else if (!surfaceCell(scene.locations,pos,cellKm))
-      weatherStop = scene.model === "hrrr" ? "Edge of HRRR coverage" : scene.model === "icon-au" ? "Edge of Australian ICON coverage" : scene.model === "icon-nz" ? "Edge of NZ ICON coverage" : !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
+      weatherStop = scene.model === "amps" ? "Edge of AMPS coverage" : scene.model === "hrrr" ? "Edge of HRRR coverage" : scene.model === "icon-au" ? "Edge of Australian ICON coverage" : scene.model === "icon-nz" ? "Edge of NZ ICON coverage" : !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
     if (weatherStop) {
       followWeather();
       return;
@@ -1854,7 +1854,7 @@ async function start() {
   ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
   const code =
     typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=736f892610fb" : "ray.wgsl?v=736f892610fb")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=5e04abed2851" : "ray.wgsl?v=5e04abed2851")).text()
       : bundle.shader;
   // All three passes use the same sun projection. Coordinates are in km
   // along/across the launch bearing, with z above mean sea level.
@@ -2027,7 +2027,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=736f892610fb");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=5e04abed2851");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2113,9 +2113,10 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     followTerrain(flight);
   }
   let imagery;
-  if (camera) {
+  // The global summer mosaic ends here in a hard seam across the ice.
+  if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=736f892610fb");
+      const module = await import("./aerial.js?v=5e04abed2851");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
@@ -2169,7 +2170,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=736f892610fb")
+    import("./lakes.js?v=5e04abed2851")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
       .then(loaded => {
         if (!loaded) return;
@@ -2212,6 +2213,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     for (let i = 0; i < bytes.length; i++) out[i] = lut[bytes[i]];
     return out;
   };
+  const polarGround=scene.ampsSurface ? texture(Uint16Array.from(scene.ampsSurface,half),129,129,7) : null;
   let emptyShelf;
   makeWeatherGroup = (r,ice) => {
     const size = 2 * 64 * 64 * 121,
@@ -2222,7 +2224,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         121,
         "rg16float",
       ),
-      snowtex = texture(new Uint16Array(r, size, 4096 * 6), 64, 64, 6);
+      snowtex = polarGround ?? texture(new Uint16Array(r, size, 4096 * 6), 64, 64, 6);
     const rain =
       r.byteLength === 4096 * 375
         ? texture(
@@ -2258,7 +2260,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=736f892610fb");
+      const { paris } = await import("./paris.js?v=5e04abed2851");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -2276,15 +2278,16 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (hosted && !city && drone) {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
-      const [{ district, stream, attribution }, response] = await Promise.all([
-        import("./buildings.js?v=736f892610fb"),
+      const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
+        import("./buildings.js?v=5e04abed2851"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }),
       ]);
       if (!response.ok) throw Error("Building index unavailable");
       const areas = await response.json();
       const area = district(areas, scene);
       if (!area) return;
-      const { renderer } = await import("./paris.js?v=736f892610fb");
+      const attribution=area.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
+      const { renderer } = await import("./paris.js?v=5e04abed2851");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         const pos = flightPosition(scene.patch, e*a+n*b, -e*b+n*a);
@@ -2334,7 +2337,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=736f892610fb");
+        const { landmarks } = await import("./landmarks.js?v=5e04abed2851");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants);
       } catch (e) {
         console.warn(e);
@@ -3337,7 +3340,7 @@ function viewCredits() {
       "Local Weather View by Neil Gordon  ·  " +
       (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
-        : scene.model === "hrrr" ? "NOAA · HRRR 3 km" : ["icon-nz", "icon-au"].includes(scene.model) ? "Modified DWD ICON · CC BY 4.0" : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
+        : scene.model === "amps" ? "NSF NCAR AMPS · Polar WRF · adapted" : scene.model === "hrrr" ? "NOAA · HRRR 3 km" : ["icon-nz", "icon-au"].includes(scene.model) ? "Modified DWD ICON · CC BY 4.0" : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
       (scene.preparedTerrain
         ? " · ©swisstopo / COP-DEM"
         : " · Terrain © Mapterhorn") +
@@ -3452,7 +3455,7 @@ $("record").onclick = async () => {
       videoConfig,
       fixedEncoder,
       fps,
-    } = await import("./movie.js?v=736f892610fb");
+    } = await import("./movie.js?v=5e04abed2851");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));

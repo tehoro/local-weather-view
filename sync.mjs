@@ -1,5 +1,5 @@
-import config from './cloudkit-config.mjs?v=736f892610fb';
-import {identity,merge,snapshot} from './library.mjs?v=736f892610fb';
+import config from './cloudkit-config.mjs?v=5e04abed2851';
+import {identity,merge,snapshot} from './library.mjs?v=5e04abed2851';
 const enabled='lwv.sync', index='weather-views-v1';
 const missing=e=>['NOT_FOUND','UNKNOWN_ITEM'].includes(e.ckErrorCode||e.serverErrorCode);
 async function read(db,key){

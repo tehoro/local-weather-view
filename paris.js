@@ -65,7 +65,11 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
  let shade=fract(k*.618);
  var color=mix(vec3f(.43,.39,.34),vec3f(.82,.78,.69),shade);
  var reflection=vec3f(0.);
- if(k>=49.){
+ if(k>=256.){
+   let rgb=u32(k);
+   let tint=vec3f(f32(rgb>>16u),f32((rgb>>8u)&255u),f32(rgb&255u))/255.;
+   color=tint*tint;
+ } else if(k>=49.){
   let course=pos.z*1389.;
   let seams=1.-smoothstep(.015,.11,fract(course));
   color=vec3f(.75,.52,.29)*(1.-.18*seams*(1.-smoothstep(.15,.65,courseWidth)));

@@ -1,6 +1,6 @@
-import { openStudies } from "./study.js?v=736f892610fb";
-import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=736f892610fb";
-import { dataset } from "./nz.js?v=736f892610fb";
+import { openStudies } from "./study.js?v=5e04abed2851";
+import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=5e04abed2851";
+import { dataset } from "./nz.js?v=5e04abed2851";
 const key = "lwv.views.1";
 function views() {
   try {
@@ -36,7 +36,7 @@ async function resolve(view) {
   for (const km of q.has("nz") ? [1, 5] : [0]) {
     try {
       const dir = km ? source.base + km + "/" : "";
-      const key = q.get("model") === "hrrr" ? "hrrr" : q.get("icon") === "au" ? "iconau" : q.get("icon") === "nz" ? "iconz" : q.get("icon") === "eu" ? "eu" : "ch";
+      const key = q.get("model") === "amps" ? "amps" : q.get("model") === "hrrr" ? "hrrr" : q.get("icon") === "au" ? "iconau" : q.get("icon") === "nz" ? "iconz" : q.get("icon") === "eu" ? "eu" : "ch";
       const m = km
         ? await (
             await fetch(dir + "manifest.json", { cache: "no-cache" })
@@ -116,7 +116,7 @@ export function saved(root, snapshot) {
     sync.id="sync";
     sync.style.cssText="margin:12px 0;padding:12px;border:1px solid #365468;border-radius:12px;background:#102637";
     root.prepend(form,sync);
-    import("./sync.mjs?v=736f892610fb").then(m=>m.init(sync)).catch(()=>{
+    import("./sync.mjs?v=5e04abed2851").then(m=>m.init(sync)).catch(()=>{
       sync.textContent="iCloud controls unavailable. Reopen this page to retry.";
     });
   }
@@ -164,7 +164,7 @@ if (document.querySelector("#lookup")) {
   d.innerHTML =
     '<summary style="cursor:pointer;color:#9fe2ff;padding:8px 0">Saved views</summary><div class="saved"></div>';
   document.querySelector("#library").append(d);
-  saved(d.lastChild);import("./library.mjs?v=736f892610fb").then(m=>m.library(d));
+  saved(d.lastChild);import("./library.mjs?v=5e04abed2851").then(m=>m.library(d));
   const slot = document.createElement("div");
   d.after(slot);
   openStudies(slot);
