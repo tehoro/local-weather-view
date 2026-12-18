@@ -57,6 +57,6 @@ export function erebus(p, manifest) {
     const persistence=Math.exp(-1.65*deficit);
     const speed=Math.hypot(u,v);
     const opacity=(.35+1.15*persistence)/(1+.035*speed);
-    return [x,y,3.68,-opacity,u*sn+v*cs,v*sn-u*cs,seconds,85+165*persistence];
+    return [x,y,3.68,-opacity,u*sn+v*cs,v*sn-u*cs,seconds,150+290*persistence];
   }};
 }

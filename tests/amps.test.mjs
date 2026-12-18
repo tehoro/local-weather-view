@@ -59,6 +59,9 @@ test("Erebus follows summit wind in the terrain frame, including direction chang
 test("cold, humid air prolongs the condensate and high wind dilutes it",()=>{
   const effect=(t,rh,u=2)=>erebus({lat:-77.527,lon:167.16,bearing:0},
     {steps:[1],erebus600:[[u,0,t,rh,3800]]}).at(1,0,0);
+  // At 6 m/s in dry summit air the tail should extend roughly 1.4 km.
+  const travel=6*(effect(-24,32,6)[7]-15);
+  assert.ok(travel>1200 && travel<1600);
   assert.ok(effect(-26,80)[7]>effect(-26,30)[7]);
   assert.ok(effect(-26,80)[7]>effect(-10,80)[7]);
   assert.ok(Math.abs(effect(-26,80)[3])>Math.abs(effect(-26,80,18)[3]));

@@ -344,7 +344,7 @@ fn erebus(eye:vec3f,d:vec3f,limit:f32,day:f32,light:vec3f)->vec4f {
  var tau=0.;var lit=0.;
  let rise=.54/(1.+speed*92.);
  let time=s.spray.z;
- let count=select(38,22,s.cam.w>0.);
+ let count=select(52,30,s.cam.w>0.);
  for(var i=0;i<count;i++){
   let f=(f32(i)+.5)/f32(count);
   let age=f*f*lifetime;
@@ -352,7 +352,7 @@ fn erebus(eye:vec3f,d:vec3f,limit:f32,day:f32,light:vec3f)->vec4f {
   // Warm gas rises inside the crater, then entrains the ambient wind.
   let z=.126*(1.-exp(-age*.091))+rise*(1.-exp(-age*.012));
   let drift=age-15.*(1.-exp(-age/15.));
-  let width=.031+.00053*age+.049*speed*drift;
+  let width=.031+.0004*age+.042*speed*drift;
   let phase=(age-time)*.091;
   let curl=vec3f(sin(phase),sin(phase*.68+1.),cos(phase*1.4));
   let c=origin+vec3f(wind*drift,z)+width*curl*.52*smoothstep(2.,36.,age);
@@ -366,7 +366,8 @@ fn erebus(eye:vec3f,d:vec3f,limit:f32,day:f32,light:vec3f)->vec4f {
   let texture=noise(flow)+.50*noise(flow.yzx*2.74)+.22*noise(flow.zxy*6.3);
   let radius=max(0.,length(local)-1.04*texture);
   let edge=smoothstep(-1.,1.,t/rad)*smoothstep(-1.,1.,(limit-t)/rad);
-  let fade=(1.-smoothstep(.32,1.,f))*smoothstep(0.,8.,age);
+  // Fade by elapsed lifetime. The sampling coordinate f concentrates parcels near the vent.
+  let fade=(1.-smoothstep(.25,1.,f*f))*smoothstep(0.,8.,age);
   let mass=dt*.108*fade*edge*pow(.038/rad,1.32);
   let weight=mass*exp(-1.45*radius*radius)*max(0.,1.+2.45*texture);
   lit+=weight*clamp(.71+.38*dot(local,s.sun.xyz)+.55*texture,.15,1.3);
