@@ -197,6 +197,8 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       boston:[["MIT Green Building",42.360319,-71.08934,90],["200 Clarendon",42.34921,-71.075206,241],["Prudential Tower",42.34717,-71.08251,285]],
       dc:[["Capitol",38.88981,-77.00905,88],["White House",38.89768,-77.03655,22],["Washington Monument",38.889475,-77.035243,169],["Lincoln Memorial",38.889272,-77.05017,25],["Jefferson Memorial",38.881405,-77.03655,32]],
       santamonica:[["Santa Monica Pier",34.008227,-118.497834,75,55]],
+      bonn:[["ECMWF · Robert-Schuman-Platz",50.70685,7.13864,23,103,96,34,-13],["ECMWF · Rheinaue (under construction)",50.70930,7.13895,68,18,171,52,-7]],
+      bologna:[["ECMWF · Bologna data centre",44.51998,11.36024,15,272,222,44,-9]],
       reading:[["ECMWF · Shinfield Park",51.41968,-0.95079,14,218,153,46,-14],["ECMWF · Whiteknights (planned)",51.43981,-0.93444,20,194,122,31,-10]],
       exeter:[["Exeter Cathedral",50.72251,-3.5299,43,52,170,44,-9],["Met Office headquarters",50.72732,-3.47515,20,305,233,58,-12]],
       london:[["London Eye",51.503342,-.119677,135,100],["Houses of Parliament",51.49932,-.12458,97,280],["The Shard",51.50441,-.08644,310],["The Gherkin",51.51448,-.08033,180]],

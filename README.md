@@ -129,7 +129,7 @@ The [MIT licence](LICENSE) covers Neil Gordon’s software. The credit request a
 
 Select **3D buildings** on the map to open a city survey or a landmark view. Coverage is approximate. Many heights and architectural details are estimates. In New Plymouth the Wind Wand uses the local forecast wind with an illustrative bend, and stands upright in the clear-sky global view.
 
-The Reading marker offers ECMWF views at Shinfield Park and Whiteknights. The Whiteknights view illustrates the planned building on the former School of Art site. The Exeter marker offers the cathedral and the Met Office headquarters on FitzRoy Road. See About & credits for sources and limitations.
+The Bonn marker offers ECMWF’s temporary offices at Robert-Schuman-Platz and the new Rheinaue campus under construction. Bologna includes the ECMWF data centre at the Tecnopolo. The Reading marker offers ECMWF views at Shinfield Park and Whiteknights. The Whiteknights view illustrates the planned building on the former School of Art site. The Exeter marker offers the cathedral and the Met Office headquarters on FitzRoy Road. See About & credits for sources and limitations.
 
 The Pages branch serves compressed building meshes. Run `uv run tools/buildings.py` to regenerate them from Overture. After extraction, `uv run tools/audit_boulder.py` writes a read-only review of skyline footprints to `.cache/cities/boulder-audit.geojson`. It uses Mapzen Terrarium elevations, nearby footprint counts and classification metadata. Flagged structures require visual review before exclusion.
 
