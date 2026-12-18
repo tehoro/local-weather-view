@@ -38,7 +38,7 @@ const models = {
   ch: ["ICON-CH1", "1 km", "Swiss Alps", "#8835b8"],
   nz: ["WRF", "5 km", "New Zealand", "#007756"],
   cook: ["WRF", "1 km", "Lower North Island", "#c45307"],
-  global: ["Global", "Clear sky"],
+  global: ["Clear sky", "Sun & shadows"],
 };
 const grids = { cook: 1, nz: 5 };
 const keys = {
@@ -94,6 +94,40 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     runList = [],
     generation = 0,
     clearTime;
+  const initialSetup=history.state?.setup;
+  window.rememberMap=q=>{
+    try {
+      const key=crypto.randomUUID(),center=map.getCenter();
+      const setup={...position(),key,center:[center.lat,center.lng],zoom:map.getZoom(),
+        model:$("compare").checked?"pair":mode,run:active()?.run,step:parseInt($("step").value),
+        spacing:active()?.minutes||60,minute:minute(),when:currentTime(),start:+q.get("start"),
+        overlays:["showBuildings","showSurveys"].filter(id=>$(id).getAttribute("aria-pressed")==="true"),
+        coverage:$("coverage").open};
+      history.replaceState({...history.state,setup},"");
+      sessionStorage.setItem("mapLaunch",JSON.stringify({key,url:new URL("view.html?"+q,location.href).href}));
+    } catch {}
+    return true;
+  };
+  function droneOption(){
+    const s=history.state?.setup;
+    if(!s)return;
+    try{
+      const d=JSON.parse(sessionStorage.getItem("drone:"+s.key));
+      $("useDrone").hidden=!d;
+      if(d)$("useDrone").onclick=()=>choose("Drone position",d.lat,d.lon,d.bearing,true,
+        {model:mode,pose:d.pose,when:currentTime(),saved:{run:active()?.run,step:parseInt($("step").value),spacing:active()?.minutes||60,minute:minute()}});
+    }catch{}
+  }
+  addEventListener("pageshow",droneOption);
+  async function resume(s){
+    choose(s.name,s.lat,s.lon,s.bearing,false,{saved:s,model:s.model,camera:cameras.find(c=>c.id===s.webcam),when:s.when});
+    $("coverage").open=s.coverage;
+    map.stop().setView(s.center,s.zoom,{animate:false});
+    for(const id of ["showBuildings","showSurveys"])
+      if(($(id).getAttribute("aria-pressed")==="true")!==s.overlays.includes(id))$(id).click();
+    sheet(true);
+    droneOption();
+  }
   const areas = { ...footprints };
   if (!roots.hrrr) delete areas.hrrr;
   if (!roots.iconau) delete areas.iconau;
@@ -135,7 +169,8 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     $("cameraList").open = false;
     $("selection").hidden = true;
     $("discover").hidden = false;
-    $("handle").textContent = "Explore";
+    $("handle").textContent = document.querySelector("#panel h1").textContent = "Choose a location";
+    $("useDrone").hidden=true;
     $("coverage").open = true;
     $("bearing").value = 180;
     message("");
@@ -267,9 +302,10 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       clear();
       world();
     }
-    $("reset").onclick = clear;
+    function forget(){history.replaceState({...history.state,setup:null},"",location.pathname);clear()}
+    $("reset").onclick = forget;
     $("extent").onclick = () => {
-      clear();
+      forget();
       world();
     };
     $("handle").onclick = () =>
@@ -383,6 +419,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     };
     $("step").onchange = () => message("");
     $("latest").onclick = matchLatest;
+    if(initialSetup&&!earlyChoice){resume(initialSetup);return}
     if (earlyChoice) {
       select(...earlyChoice);
       return;
@@ -429,7 +466,11 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     $("selection").hidden = false;
     $("discover").hidden = true;
     $("coverage").open = false;
-    $("handle").textContent = $("place").textContent;
+    if(history.state?.setup && options.saved!==initialSetup)history.replaceState({...history.state,setup:null},"");
+    $("useDrone").hidden=true;
+    document.querySelector("#panel h1").textContent="Set up your view";
+    $("handle").textContent = "Set up your view · "+$("place").textContent;
+    $("sheetBody").scrollTop=0; $("panel").scrollTop=0;
     $("cameraTools").hidden = !camera;
     $("latest").disabled = false;
     $("officialWebcam")?.remove();
@@ -508,7 +549,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     }
   }
   function switchModel(key, options = {}) {
-    const target = currentTime(),
+    const target = options.when ?? currentTime(),
       previous = active()?.run;
     const ticket = ++generation;
     const pair = key === "pair";
@@ -524,7 +565,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       : mode === "global"
         ? choices.length
           ? "Clear sky · Sun, shadows and snow cover"
-          : "Global · Clear sky only. No regional forecast here."
+          : "Clear sky only. No regional forecast here."
         : mode === "hrrr" ? "NOAA HRRR · Hourly to 36 h · Updated every 6 hours"
         : ["iconz", "iconau"].includes(mode) ? "DWD global ICON · Hourly to 36 h · 00 and 12 UTC runs · Surface rain and snow rates only"
         : mode === "eu"
@@ -537,7 +578,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     clearTime = null;
     $("latest").disabled = true;
     if (mode === "global") {
-      clearTime = picker(position, build, target);
+      clearTime = picker(position, build, target,options.saved?.start);
       return;
     }
     $("go").textContent = "Open weather view →";
@@ -586,7 +627,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         );
         if (!list.length) throw Error("No published runs available.");
         const wanted = options.model
-          ? query.get("cycle") || options.saved?.run
+          ? options.saved?.run || query.get("cycle")
           : previous;
         if (list.some((r) => r.run === wanted)) $("run").value = wanted;
         else if (Number.isFinite(target)) {
@@ -682,7 +723,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       q.set("fov", 72);
     }
     if (build) q.set("v", build);
-    location.href = "view.html?" + q;
+    if(window.rememberMap(q)) location.href = "view.html?" + q;
   }
   return { start, select, inspectSurvey: point => surveys?.inspect(point) };
 }

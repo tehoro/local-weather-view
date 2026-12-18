@@ -94,6 +94,11 @@ def latest(hours, cadence, prefix=prefix):
     raise RuntimeError("No complete DWD cycle found")
 
 
+CLOUD_LEVELS = (69, 64, 60, 54, 50, 44, 38, 32, 26, 20)
+CLOUD_FIELDS = ("CLCL", "CLCM", "CLCH", "HBAS_CON", "HTOP_CON", "TQC", "TQI")
+SHORT.update({k: k for k in (*CLOUD_FIELDS, "TQC_DIA", "TQI_DIA")}, CLC="ccl")
+
+
 def jobs(hour):
     if not hour:
         yield from ((f, None) for f in ("CLAT", "CLON", "FR_LAND"))
@@ -113,6 +118,8 @@ def jobs(hour):
             "SNOW_CON",
         )
     )
+    yield from ((f, None) for f in CLOUD_FIELDS)
+    yield from (("CLC", l) for l in CLOUD_LEVELS)
     yield from ((f, l) for l in WINDS for f in ("U", "V"))
     yield from ((f, l) for l in range(1, LAYERS + 1) for f in ("QC", "QI", "T"))
 
@@ -122,7 +129,7 @@ def decode(data, cycle, hour, field, level, points=N):
     try:
         get = lambda key: ec.codes_get(g, key)
         dt = datetime.strptime(cycle, "%Y%m%d%H") + timedelta(hours=hour)
-        accum = field.endswith(("_CON", "_GSP"))
+        accum = field in ("RAIN_CON", "SNOW_CON", "RAIN_GSP", "SNOW_GSP")
         if (
             get("totalLength") != len(data)
             or get("gridType") != "unstructured_grid"

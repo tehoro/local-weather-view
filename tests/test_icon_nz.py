@@ -55,5 +55,7 @@ class TestNZ(unittest.TestCase):
             steps = list(range(1, 37))
             nz.validate(site, run, steps, model="icon-nz", points=1)
             nz.validate(site / "au", run, steps, model="icon-au", points=2)
+            self.assertFalse((site / run / "136/150_-34.bin").exists())
+            self.assertTrue((site / "au" / run / "136/150_-34.bin").exists())
             self.assertFalse((site / run / "36/150_-34.bin").exists())
             self.assertTrue((site / "au" / run / "36/150_-34.bin").exists())

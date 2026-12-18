@@ -43,6 +43,7 @@ for (const path of [
     "shell.css",
     "display.js",
     "saved.js", "usage.js",
+    "library.mjs", "sync.mjs", "cloudkit-config.mjs", "settings.mjs", "update.mjs", "design.css", "storm.wgsl", "cloud-diagnostics.js",
     "saved.css",
   ].map((f) => "pages/" + f),
   "web/app.js",
@@ -138,7 +139,7 @@ put(
   text("selector/explore.html")
     .replace(
       "</head>",
-      '<link rel="stylesheet" href="./saved.css"><link rel="stylesheet" href="./explore.css"><script type="module" src="./saved.js"></script></head>',
+      '<link rel="stylesheet" href="./saved.css"><link rel="stylesheet" href="./explore.css"><script type="module" src="./saved.js"></script><meta name="viewer-build" content="BUILD_HASH"><script type="module" src="./update.mjs"></script><link rel="stylesheet" href="./design.css"></head>',
     )
     .replace("<body>", "<body data-hosted>")
     .replaceAll('="/', '="./')
@@ -147,10 +148,11 @@ put(
 put(
   "view.html",
   text("web/index.html")
+    .replace("</head>", '<script>\ntry {\n const pending=JSON.parse(sessionStorage.getItem("mapLaunch"));\n if(pending?.url===location.href && !history.state?.mapKey)\n    history.replaceState({...history.state,mapKey:pending.key},"");\n sessionStorage.removeItem("mapLaunch");\n} catch {}\n</script>' + "</head>")
     .replace("initial-scale=1", "initial-scale=1,viewport-fit=cover")
     .replace(
       "</head>",
-      '<link rel="stylesheet" href="./saved.css"><link rel="stylesheet" href="./shell.css"></head>',
+      '<link rel="stylesheet" href="./saved.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./design.css"></head>',
     )
     .replace(
       "<header>",
@@ -161,6 +163,11 @@ put(
       "./about.html",
     )
     .replace("13 Dec 2026 00 UTC control", "adapted control forecast")
+    .replace(/<div id="village">[\s\S]*?<\/div>\s*<div class="group">/, '<div id="village"><div class="group">')
+    .replace(/<button id="fall"[\s\S]*?<\/button>/, "<label><input type=\"checkbox\" id=\"fall\"> Show flakes and drops" + '</label><label><input type="checkbox" id="pause"> Animate flakes and drops</label>')
+    .replace('<button id="clouds">Hide clouds</button>', '<label><input type="checkbox" id="clouds"> Show clouds</label>')
+    .replace(/    <details id="line"[\s\S]*?<\/details>/, "")
+    .replace(/<summary id="device"[\s\S]*?(?=<footer>)/, "<summary>How the view is rendered</summary>\n      <p id=\"device\"></p>\n      <p>Your device draws the scene using WebGPU. Adaptive quality uses a lower resolution while you move, then sharpens the view when you stop. Twilight is brightened to keep terrain visible.</p>\n      <p>Snow cover, elevation and slope affect snow shading. Nearby flakes illustrate precipitation over the forecast interval. More distant clouds and snow come from the three-dimensional forecast at the selected time, so the two can differ as showers pass.</p>\n      <p>Terrain, buildings, cloud texture and precipitation are approximations. This simulation is unsuitable for judging visibility or route safety.</p>\n    </details>\n    <details id=\"testInfo\"><summary>How the performance test works</summary>\n      <p>The test pauses flake animation and pans twice across the same view at 16:9. It measures completed frames, including browser scheduling. A fixed quality setting tests only that resolution.</p>\n      <p>The live readout shows recent rendering time during movement or the last draw time when stationary.</p>\n    </details>\n    ")
     .replace("Zermatt village", "Camera")
     .replaceAll("Zermatt", "Selected location")
     .replaceAll("Matterhorn", "Initial view")
@@ -223,6 +230,7 @@ const code = [
   "shell.css",
   "display.js",
   "saved.js", "usage.js",
+    "library.mjs", "sync.mjs", "cloudkit-config.mjs", "settings.mjs", "update.mjs", "design.css", "storm.wgsl", "cloud-diagnostics.js",
   "saved.css",
   "selector.js", "explore.js", "nz-coast.js", "aerial-index.js", "aerial-coverage.js", "survey-details.js", "regions.js", "explore.css",
   "style.css",
@@ -258,7 +266,7 @@ hash.update(readFileSync(root + "controls.jpg"));
 const release = hash.digest("hex").slice(0, 12);
 for (const name of files) {
   const source = text(root + name);
-  const updated = source
+  const updated = source.replace('content="BUILD_HASH"', 'content="'+release+'"')
     .replaceAll('href="controls.jpg"', 'href="controls.jpg?v=' + release + '"')
     .replace(
       /(["'])(\.\/)?([\w-]+\.(?:js|mjs|wgsl|css))\1/g,

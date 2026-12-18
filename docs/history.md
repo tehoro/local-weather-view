@@ -62,3 +62,16 @@ At the time of writing, three follow-ups are in progress on their own branches: 
 - About 121,000 lines added across 193 files since the first commit.
 - Forecast sources: ICON-CH1, ICON-EU, NZ WRF, ECMWF IFS and CAMS.
 - Imagery: SWISSIMAGE, European national orthophotos, LINZ, Otago Regional Council, Sentinel and OpenAerialMap.
+
+
+## Friday 18 December 2026 · v0.4.0
+
+Local Weather View 0.4.0 makes it easier to set up a view, return to the same map and see how a storm evolves.
+
+- **Choose a location**, aim the shaded cone and pick a model and time. The map button returns to your setup and zoom. After flying, you can use the drone position as a new starting point.
+- **Tap the camera** to save a still or record a video. Change playback speed beside the timeline and display quality from the toolbar. Settings now separates playback, display quality, weather, terrain and camera controls.
+- **Save and move views** with JSON export and duplicate-aware import. Optional iCloud sync merges saved views across signed-in browsers. Removing a view affects only that browser.
+- **Watch ICON clouds evolve** over Australia, New Zealand and Europe. The viewer uses extra cloud layers, diagnosed convective bases and tops, wind and ice to illustrate towers, rain shafts and spreading anvils. Individual storm shapes and positions are estimates. The cloud texture also shows less repetitive streaking.
+- **Update app** on the map checks for a new build, including when launched from a phone or tablet home screen.
+
+[Open Local Weather View](https://localweatherview.neilgordon.me/) · [Help and credits](https://localweatherview.neilgordon.me/about.html)

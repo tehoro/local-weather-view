@@ -31,7 +31,7 @@ self.onmessage = async ({
     if (request.indexSurface) result.fieldSizes = fieldSizes();
     const { heights, codes, surface } = result.thermal;
     self.postMessage({ step, result }, [
-      result.raw.buffer,
+      result.raw.buffer,...(result.ice?[result.ice.bytes.buffer]:[]),
       heights.buffer,
       codes.buffer,
       surface.buffer,

@@ -3,7 +3,9 @@
 <link rel="icon" href="data:,"><title>Explore · Local Weather View</title>
 <link rel="stylesheet" href="/leaflet.css"><link rel="stylesheet" href="/style.css"></head>
 <body>
-<header><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><a href="./about.html">About &amp; credits</a><button id="extent">World map</button></header>
+<header><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><a id="tourLink" href="./tour.mp4" aria-haspopup="dialog">
+  <span aria-hidden="true">▶</span> <b>Watch the tour</b><em>Tour</em> <small>1:27</small>
+</a><a href="./about.html">About &amp; credits</a><button id="extent">World map</button></header>
 <dialog id="tour" aria-labelledby="tourTitle">
   <form method="dialog"><strong id="tourTitle">Local Weather View · Tour</strong>
     <button aria-label="Close tour" autofocus>×</button>
@@ -12,27 +14,23 @@
 </dialog>
 <main>
 <section id="panel">
-<h1>Explore a location</h1>
+<h1>Choose a location</h1>
 <form id="lookup"><label for="query">Place, address or coordinates</label><div class="flex"><input id="query" type="search" role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" spellcheck="false" placeholder="Place, address or lat, lon" autocomplete="off" required maxlength="180"><button>Search</button></div>
 <div id="results" role="listbox" aria-label="Matching places" hidden></div><div id="search-note" role="status" hidden></div></form>
 
 <div id="sheet">
-<button id="handle" aria-expanded="true">Explore</button>
+<button id="handle" aria-expanded="true">Choose a location</button>
 <div id="sheetBody">
 <div id="discover">
-<a id="tourLink" href="./tour.mp4" aria-haspopup="dialog">
-  <span aria-hidden="true">▶</span> Watch the tour <small>1:27</small>
-</a>
-<div id="shortcuts"><button data-site="0">Grindelwald</button><button data-site="1">Zermatt</button><button data-site="5">Wellington</button><button data-site="10">Queenstown</button><button data-site="15">London</button><button data-site="22">Giza pyramids</button><button data-site="25">NCAR Mesa Lab</button><button data-site="27">Denver Convention Center</button></div>
-<details><summary>Colorado panoramas</summary><div><button data-site="26">Boulder from NCAR</button> <button data-site="28">West from the convention terrace</button></div></details>
-<details><summary>California landmarks</summary><div><button data-site="29">Hollywood sign</button> <button data-site="30">Downtown LA</button> <button data-site="31">Golden Gate Bridge</button> <button data-site="32">Bay Bridge</button> <button data-site="33">Transamerica Pyramid</button></div></details>
-<details id="cameraList"><summary>Swiss webcams</summary>
+
+<div id="shortcuts"></div><details id="cameraList"><summary>Swiss webcams</summary>
 <select id="webcam" aria-label="Swiss webcam viewpoint"><option value="">Choose a camera…</option></select></details>
-<div id="library"></div>
+<div id="library"></div><details id="featured"><summary>Featured locations</summary><h3>New Zealand</h3><div><button data-site="5">Wellington</button><button data-site="10">Queenstown</button></div><h3>Europe</h3><div><button data-site="0">Grindelwald</button><button data-site="1">Zermatt</button><button data-site="15">London</button></div><h3>Colorado</h3><div><button data-site="25">NCAR Mesa Lab</button><button data-site="26">Boulder from NCAR</button><button data-site="27">Denver Convention Center</button><button data-site="28">West from the convention terrace</button></div><h3>California</h3><div><button data-site="29">Hollywood sign</button><button data-site="30">Downtown LA</button><button data-site="31">Golden Gate Bridge</button><button data-site="32">Bay Bridge</button><button data-site="33">Transamerica Pyramid</button></div><h3>Egypt</h3><div><button data-site="22">Giza pyramids</button></div></details>
 </div>
-<div id="selection" hidden>
+<div id="selection" hidden><button id="reset">‹ Choose another location</button>
 <div class="position"><b id="place"></b><span id="coords"></span></div>
-<button id="reset" aria-label="Choose another location" title="Choose another location">×</button>
+<button id="useDrone" hidden>Use current drone position</button>
+
 <div id="cameraTools" hidden><button id="latest">Latest webcam time</button></div>
 <div class="flex"><label for="bearing">Direction</label><output id="angle"></output><button id="aim">Aim on map</button></div>
 <input type="range" id="bearing" min="0" max="359" step="1">
@@ -45,13 +43,13 @@
 <label for="step">Forecast · Local time at viewpoint</label><select id="step"></select>
 </div>
 <div id="clear" hidden></div>
-<button id="go" disabled>Open weather view →</button>
+
 </div>
 <p id="status" role="status"></p>
 <details open id="coverage"><summary>Forecast coverage</summary>
 <div id="legend"></div>
 <p>Choose a region to zoom in. Global clear sky is available everywhere.</p></details>
-</div></div>
+</div><div id="launchRow"><button id="go" disabled>Open weather view →</button></div></div>
 </section>
 <div id="map" aria-label="Interactive world map"><div id="hint">Choose a point on the map</div></div>
 </main>

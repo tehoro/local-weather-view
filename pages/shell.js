@@ -1,3 +1,4 @@
+import {organize} from "./settings.mjs";
 import { pilotControls } from "./pilot.js";
 import "./display.js";
 import { saved } from "./saved.js";
@@ -55,7 +56,7 @@ intro.innerHTML =
   button("nameSwitch", "tag", "Peak and place names") +
   button("fly", "drone", "Drone mode") +
   '<button type="button" class="orb" id="qualitySwitch">A</button>' +
-  button("snapshot", "camera", "Save photo of current view") +
+  button("snapshot", "camera", "Save photo or record video") +
   button("screenSwitch", "expand", "Enter full screen") +
   '<button type="button" class="orb" id="help" aria-label="Controls guide" title="Controls guide" aria-haspopup="dialog">?</button>' +
   button("gear", "gear", "Settings");
@@ -101,7 +102,7 @@ panel.id = "panel";
 panel.innerHTML =
   '<div id="cap"><strong id="panelTitle">Settings</strong>' +
   button("dismiss", "close", "Close") +
-  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><button id="motion">Enable motion</button><button id="full">Full screen</button></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone to fly. The left stick changes height and turns. The right stick moves forward, back and sideways. Drag the view to aim, pinch to zoom or double-tap to level. Tap the drone again to stay here and watch the weather.</small><small>Use WASD to move, Q/E to turn and R/F to climb or descend. Hold full lift to climb or descend faster. Shift temporarily boosts manual travel. C toggles cruise, Space brakes, Home resets and Esc leaves flight. Outside Drone mode, hold Space and drag to reposition or scroll to travel.</small><small>Hold MSL keeps altitude above sea level, climbing if needed to clear terrain. Follow terrain keeps height above ground. Tap Cruise to fly straight ahead or keep your current movement. Tap Cruise again to hover. The slider sets horizontal speed for cruise and manual flight in your selected wind units. AGL is height above ground. MSL is altitude above mean sea level. Release the height slider at its upper end to extend the range. Terrain loads ahead as you fly. Flight range depends on terrain and forecast coverage. Surface readings follow the nearest forecast cell below you. The temperature and wind beside AGL follow the drone. ≈ marks a temperature estimated from the surface. Wind is interpolated between model levels. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
+  '</div><section class="saved"></section><section id="options"><div id="quick"><label><input type="checkbox" id="chartSwitch"> Show meteogram</label><label><input type="checkbox" id="motion"> Use device motion</label><label><input type="checkbox" id="full"> Use full screen</label></div><small id="motionNote"></small><small>Tap the image to hide or restore the controls. Drag to look around. Pinch or scroll to zoom. Slide two fingers down to rise or up to descend by default. Shift-drag does the same. Slide two fingers sideways to change time.</small><small>Tap the drone to fly. The left stick changes height and turns. The right stick moves forward, back and sideways. Drag the view to aim, pinch to zoom or double-tap to level. Tap the drone again to stay here and watch the weather.</small><small>Use WASD to move, Q/E to turn and R/F to climb or descend. Hold full lift to climb or descend faster. Shift temporarily boosts manual travel. C toggles cruise, Space brakes, Home resets and Esc leaves flight. Outside Drone mode, hold Space and drag to reposition or scroll to travel.</small><small>Hold MSL keeps altitude above sea level, climbing if needed to clear terrain. Follow terrain keeps height above ground. Tap Cruise to fly straight ahead or keep your current movement. Tap Cruise again to hover. The slider sets horizontal speed for cruise and manual flight in your selected wind units. AGL is height above ground. MSL is altitude above mean sea level. Release the height slider at its upper end to extend the range. Terrain loads ahead as you fly. Flight range depends on terrain and forecast coverage. Surface readings follow the nearest forecast cell below you. The temperature and wind beside AGL follow the drone. ≈ marks a temperature estimated from the surface. Wind is interpolated between model levels. Reset returns you to your starting viewpoint.</small><details id="units"><summary>Units</summary></details><details id="camera"><summary>Camera &amp; imagery</summary><label><input type="checkbox" id="invertAltitude"> Invert altitude gesture (drag up to rise)</label></details><details id="weather"><summary>Weather &amp; playback</summary></details><details id="more"><summary>Forecast &amp; performance</summary></details></section>';
 const toast = document.createElement("output");
 toast.id = "notice";
 toast.hidden = true;
@@ -109,13 +110,13 @@ let hideToast;
 document.body.append(intro, bottom, panel, toast);
 // Keep the full-resolution reference off the initial weather download.
 const guideItems = [
-['map','Map','Choose a new viewpoint.'],
+['map','Map','Return to your map and view setup.'],
 ['cloud','Clouds','Show or hide clouds, rain and falling snow.'],
 ['haze','Haze','Toggle atmospheric haze.'],
 ['tag','Labels','Identify visible peaks and places.'],
 ['drone','Drone','Tap to fly. Tap again to stay at this viewpoint.'],
-['A','Quality','Cycle from adaptive (A) to 720, 1440 or 1920 px.'],
-['camera','Photo','Save the view with time, location and weather.'],
+['A','Quality','Choose adaptive (A) or a fixed resolution.'],
+['camera','Photo & video','Save a photo or record a video over a chosen time range.'],
 ['expand','Full screen','Enter or exit full screen on supported browsers.'],
 ['?','Help','Open this guide, enlarge it or save a copy.'],
 ['gear','Settings','Choose units, imagery and playback options.'],
@@ -128,6 +129,9 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
+<p><b>Version 0.4.0</b> · The map returns to your previous location and zoom. After flying you can start again from the drone position.</p>
+<p>In Settings, use <b>Saved views &amp; sharing</b> for bookmarks, export, import and optional iCloud sync. Use <b>Playback</b> for transitions and <b>Display quality</b> for resolution.</p>
+<p>Enhanced ICON clouds illustrate storm structure from model estimates. Individual towers and anvils are approximate.</p>
 <p>Tap the scenery to hide or restore the toolbar. Drag to look around, pinch or scroll to zoom, and double-tap to level the view.</p>
 <p>Swipe the drone handle down to fold the panel or up to reopen it. You can also click or tap the handle.</p>
 <h2>Buttons</h2>
@@ -149,7 +153,7 @@ ${guideItems.map(([key,title,desc]) =>
 <article><h2>Explore the forecast</h2>
 <p><b>Clock</b> Local date and time at the viewpoint. The model run at top left uses UTC.</p>
 <p><b>Surface</b> Temperature, wind, rain and snow below you. Snow rate is in water equivalent.</p>
-<p><b>▶ / Ⅱ</b> Play or pause the forecast. Use the − and + buttons to step back or forward by the interval shown.</p>
+<p><b>▶ / Ⅱ</b> Play or pause the forecast. Tap the speed beside the timeline to set seconds per forecast hour. Use the − and + buttons to step back or forward by the interval shown.</p>
 <p><b>Timeline</b> Drag the white handle to a time. The thin blue line underneath shows downloaded weather data.</p></article>
 <p>Slide two fingers sideways on the scenery to change time.</p>
 </article></section>`;
@@ -197,7 +201,7 @@ new ResizeObserver(() => {
     document.body.style.setProperty("--flight-bottom", (bottom.offsetHeight - strip.offsetTop + 10) + "px");
 }).observe(bottom);
 
-quick.insertAdjacentHTML("afterbegin", '<button id="book">Saved views &amp; case studies</button>');
+quick.insertAdjacentHTML("afterbegin", '<button id="book">Saved views, iCloud &amp; case studies</button>');
 quick.append($("share"), $("reset"));
 quick.insertAdjacentHTML("afterend", '<label><input type="checkbox" id="names"> Show mountain peaks and place names</label>');
 $("view").insertAdjacentHTML("afterend", '<div id="landmarks" hidden aria-hidden="true"></div>');
@@ -205,21 +209,21 @@ quick.after($("camsOption"), $("camsNote"), $("ifsOption"), $("ifsNote"));
 $("camera").append(direction, $("trial"));
 $("camera").prepend(quality.firstElementChild);
 $("camera").append($("camera").firstElementChild);
-$("weather").append($("clouds"), $("village").lastElementChild, $("playback"));
+$("weather").append($("clouds").parentElement, $("village").lastElementChild, $("playback"));
 $("more").append(
   header,
   $("village"),
-  $("line"),
+  $("testInfo"),
   quality,
   $("stats"),
   extra,
   document.querySelector("footer"),
 );
-$("line").open = false;
+
 options.append(about);
 $("weather").prepend($("hours"));
-$("village").querySelector("strong").textContent = "Start point";
-$("rain").parentElement.lastChild.textContent = " Rain haze and drops";
+
+$("rain").parentElement.lastChild.textContent = " Show rain haze and drops";
 $("weather").append($("label"), $("rate"));
 document.body.append($("movieDialog"));
 $("movie").insertAdjacentHTML(
@@ -248,11 +252,9 @@ $("record").insertAdjacentHTML(
 );
 $("lastMovie").addEventListener("click", () => panel.close());
 function openPanel(book) {
-  panel.querySelector(".saved").hidden = !book;
-  options.hidden = book;
-  $("panelTitle").textContent = book ? "Saved views & cases" : "Settings";
-  if (!panel.open) panel.showModal();
-  panel.scrollTop = 0;
+  if(!panel.open)panel.showModal();
+  panel.scrollTop=0;
+  if(book && $("savedGroup"))$("savedGroup").open=true;
 }
 $("gear").onclick = () => openPanel(false);
 $("book").onclick = () => openPanel(true);
@@ -286,11 +288,12 @@ function syncScreen() {
   const active=isFull();
   root.classList.toggle("viewerFullscreen",active);
   const label=active ? "Exit full screen" : "Enter full screen";
-  screenButton.title = $("full").textContent = label;
+  screenButton.title = label;
+  $("full").checked = active;
   screenButton.setAttribute("aria-label",label);
   screenButton.innerHTML=icon(active ? "shrink" : "expand");
 }
-screenButton.hidden = $("full").hidden = !supported;
+screenButton.hidden = $("full").parentElement.hidden = !supported;
 if (supported) {
   screenButton.onclick = $("full").onclick = async () => {
     if (panel.open) panel.close();
@@ -308,9 +311,9 @@ if (supported) {
 }
 for (const [k, title] of Object.entries({
   temperature: "Temperature",
-  height: "Height",
-  wind: "Wind & drone speed",
   rain: "Rain & snow",
+  wind: "Wind & drone speed",
+  height: "Height",
 })) {
   const label = document.createElement("label"),
     select = document.createElement("select");
@@ -362,23 +365,14 @@ for (const key of [
   rememberSetting(key, $(key));
 }
 // Keep 640 and 960 available in Settings and for older saved studies.
-const qualitySteps = ["auto","720","1440","1920"];
-const qualityMenu = $("quality"), qualitySwitch = $("qualitySwitch");
-function nextQuality() {
-  return qualitySteps[(qualitySteps.indexOf(qualityMenu.value)+1)%qualitySteps.length];
+const qualityMenu=$("quality"),qualitySwitch=$("qualitySwitch");
+function showQuality(){
+ const value=qualityMenu.value;
+ qualitySwitch.textContent=value==="auto"?"A":value;
+ qualitySwitch.title="Display quality · "+qualityMenu.selectedOptions[0].text;
+ qualitySwitch.setAttribute("aria-label",qualitySwitch.title);
+ qualitySwitch.classList.toggle("adaptive",value==="auto");
 }
-function showQuality() {
-  const value = qualityMenu.value, next = nextQuality();
-  const label = v => v==="auto" ? "Adaptive" : v+" px";
-  qualitySwitch.textContent = value==="auto" ? "A" : value;
-  qualitySwitch.title = "Quality · "+label(value)+" · Tap for "+label(next);
-  qualitySwitch.setAttribute("aria-label",qualitySwitch.title);
-  qualitySwitch.classList.toggle("adaptive",value==="auto");
-}
-qualitySwitch.onclick = () => {
-  qualityMenu.value = nextQuality();
-  qualityMenu.dispatchEvent(new Event("change",{bubbles:true}));
-};
 qualityMenu.addEventListener("change",showQuality);
 showQuality();
 function showNamesState() {
@@ -421,6 +415,7 @@ globalThis.viewerUI = {
     showQuality();
     $("book").disabled = false;
     saved(panel.querySelector(".saved"), snapshot);
+    organize(scene);
     motion(rotate);
     const fmt = new Intl.DateTimeFormat("en-GB", {
       weekday: "short",
@@ -456,7 +451,7 @@ function motion(rotate) {
     prev = null;
     clearTimeout(timeout);
     window.removeEventListener("deviceorientation", orient);
-    btn.textContent = "Enable motion";
+    btn.checked = false;
     note.textContent = msg;
   }
   function orient({ alpha, beta, gamma }) {
@@ -505,7 +500,7 @@ function motion(rotate) {
           "Motion permission declined. Tap the image to hide or restore the controls. Drag to look around.",
         );
       active = true;
-      btn.textContent = "Disable motion";
+      btn.checked = true;
       note.textContent = "Hold the device upright…";
       timeout = setTimeout(
         () => stop("No orientation readings. Try holding the device upright."),

@@ -163,6 +163,8 @@ def publish(model, folder, state):
             keys.append(old + "manifest.json")
             if model in ("eu", "iconz", "iconau"):
                 keys.append(old + "area.json")
+                if gone == "2026121800" or (listed and json.loads(listed).get("cloudDiagnostics")):
+                    keys.extend(old + f"{100+h}/{i}.pack" for h in (steps or range(1, 37)) for i in range(8))
             (receipts / gone).write_text(json.dumps(keys))
         for receipt in receipts.glob("[0-9]" * 10):
             if receipt.name in runs or receipt.name == ARCHIVE:

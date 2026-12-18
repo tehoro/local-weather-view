@@ -39,9 +39,9 @@ export function sunrise(start,lat,lon) {
   return null;
 }
 
-export function picker(pin,build,target) {
+export function picker(pin,build,target,previousStart) {
   const $=id=>document.getElementById(id);
-  const start=startMinute();
+  const start=previousStart||startMinute();
   let offset, dawn;
   const label=document.createElement("label");
   label.htmlFor="clearTime";
@@ -95,7 +95,7 @@ export function picker(pin,build,target) {
   steps.onchange=()=>select(+steps.value);
   range.oninput=()=>select(+range.value);
   $("go").disabled=false;
-  $("go").textContent="Open drone view →";
+  $("go").textContent="Open clear-sky view →";
   $("go").onclick=()=>{
     const p=pin(), step=Math.floor(offset/60), minute=offset%60;
     try {
@@ -110,7 +110,7 @@ export function picker(pin,build,target) {
     if(+p.lat===29.97572 && +p.lon===31.13824){ q.set("pitch","-16"); q.set("fov","75"); }
 
     if(build)q.set("v",build);
-    location.href="view.html?"+q;
+    if(!window.rememberMap||window.rememberMap(q))location.href="view.html?"+q;
   };
   return () => start + offset*60000;
 }
@@ -130,7 +130,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
     q.delete("noon");
   }
   q.set("start",start);
-  history.replaceState(null,"",url);
+  history.replaceState(history.state,"",url);
   const $=id=>document.getElementById(id);
   document.title="Global · "+p.name;
   $("placeTitle").textContent=p.name;
@@ -167,7 +167,6 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
     base:land.base,eye:land.base+4,modelHeights:[],patch:land.patch,
     streamTerrain:(publish,unavailable)=>streamTerrain({...p,detail},publish,unavailable),preparedTerrain:!!land.preset,
   };
-  $("eye").textContent=Math.round(land.base+4)+" m";
   document.querySelector("header .muted").textContent="Global · "+(detail?"Detailed terrain":"Regional terrain");
   // The renderer binds a single empty volume throughout playback.
   Object.assign(globalThis,{viewerAdapter:adapter,sun:[light(p.step)],weather:[[0,0,0,0,0]],snow:[[]],

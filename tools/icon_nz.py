@@ -75,6 +75,8 @@ class Source:
             return len(raw)
 
         jobs = [p for p in dwd.jobs(hour) if p[0] != "T" or p[1] in TEMPS]
+        if hour:
+            jobs.extend([("TQC_DIA", None), ("TQI_DIA", None)])
         if not hour:
             for field in ("CLAT", "CLON"):
                 get((field, None))
@@ -109,7 +111,8 @@ def split_regions(folder, au):
     au_tiles = [t for t in tiles if int(t.split("_")[0]) < 162]
     if not nz_tiles or not au_tiles or len(nz_tiles) + len(au_tiles) != len(tiles):
         raise ValueError("Unexpected regional boundaries")
-    for group in ["grid", "wind", "series", *map(str, meta["steps"])]:
+    diagnostics = [str(100 + h) for h in meta["steps"]] if meta.get("cloudDiagnostics") else []
+    for group in ["grid", "wind", "series", *map(str, meta["steps"]), *diagnostics]:
         (au / group).mkdir(parents=True, exist_ok=True)
         for tile in au_tiles:
             name = tile + ".bin"

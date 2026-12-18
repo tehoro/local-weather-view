@@ -9,7 +9,7 @@ from rasterio.features import shapes
 from rasterio.transform import from_origin
 from scipy.spatial import cKDTree
 
-from icon_eu_source import LAYERS, WINDS, N
+from icon_eu_source import LAYERS, WINDS, N, CLOUD_LEVELS
 from temperature import encode_temperature
 import wind_tiles
 
@@ -60,6 +60,30 @@ def write_tiles(folder, tiles, *arrays):
         (folder / (name + ".bin")).write_bytes(
             gzip.compress(raw, compresslevel=3, mtime=0)
         )
+
+
+def cloud_fields(source, hour, previous, global_grid):
+    """32 bytes/cell, in the order decoded by pages/cloud-diagnostics.js."""
+    def read(field, level=None):
+        return source.read(hour, field, level)
+
+    def encode(x, scale=1000):
+        return np.rint(25 * np.log1p(np.maximum(x, 0) * scale)).clip(0, 255).astype("u1")
+
+    layers = [read(k) for k in ("CLCL", "CLCM", "CLCH")]
+    layers.extend(read("CLC", k) for k in CLOUD_LEVELS)
+    cover = np.rint(np.stack(layers)).clip(0, 100).astype("u1")
+    heights = np.stack([np.rint(read(k) / 5).clip(-32768, 32767).astype("<i2")
+                        for k in ("HBAS_CON", "HTOP_CON")])
+    if global_grid:
+        water = [encode(read(k + "_DIA") - read(k)) for k in ("TQC", "TQI")]
+        water.append(encode(read("TQI_DIA")))
+    else:
+        water = [encode(read("TQC")), encode(read("TQI")), np.zeros_like(cover[0])]
+    rain = read("RAIN_CON")
+    water.append(encode(rain - previous))
+    ice = np.stack([encode(read("QI", k), 1e7) for k in range(42, 9, -3)])
+    return rain, (cover, heights, np.stack(water), ice)
 
 
 def accum(source, hour, kind):
@@ -144,6 +168,7 @@ def export(source, folder, scratch, hours, *, area=None):
         scratch / "winds", mode="w+", dtype="<f4", shape=(hours, 6, len(lat))
     )
     before = (np.zeros_like(lat), np.zeros_like(lat))
+    previous = 0
     for i, hour in enumerate(steps):
         source.download(hour)
         frame, series[i], before = hourly(source, hour, zc, before)
@@ -152,11 +177,15 @@ def export(source, folder, scratch, hours, *, area=None):
                 winds[i, 2 * j + k] = source.read(hour, f, l)
         write_tiles(folder / str(hour), tiles, *frame)
         del frame
+        previous, diagnostics = cloud_fields(source, hour, previous, bool(area))
+        write_tiles(folder / str(100 + hour), tiles, *diagnostics)
+        del diagnostics
         print("Packed", source.cycle, hour, len(tiles), "tiles", flush=True)
     write_tiles(folder / "series", tiles, series)
     write_winds(folder / "wind", tiles, lat, lon, zc[np.array(WINDS) - 1] / 1000, winds)
     manifest = dict(
         run=source.cycle,
+        cloudDiagnostics=1,
         model="icon-nz" if area else "icon-eu",
         tileDegrees=TILE,
         spacingKm=13 if area else 6.5,
@@ -221,6 +250,8 @@ def validate(site, run, steps, *, model="icon-eu", points=None):
         ):
             raise ValueError("Invalid EU wind profile " + tile)
         for k in steps:
+            if m.get("cloudDiagnostics") and len(read(100 + k)) != 32 * n:
+                raise ValueError(f"Incomplete cloud diagnostics {tile} T+{k}")
             if len(read(k)) != n * (16 + 3 * LAYERS):
                 raise ValueError(f"Incomplete EU tile {tile} T+{k}")
     N_expected = N if points is None else points

@@ -37,6 +37,9 @@ class Sample:
         data = {
             "QC": 1e-4,
             "QI": 2e-4,
+            "CLCL": 40, "CLCM": 30, "CLCH": 20, "CLC": level,
+            "HBAS_CON": 1250, "HTOP_CON": 11500,
+            "TQC": .1, "TQI": .05, "TQC_DIA": .2, "TQI_DIA": .08,
             "T": 273.15,
             "U": h,
             "V": -h,
@@ -70,7 +73,8 @@ class EU(unittest.TestCase):
         with patch.object(dwd, "fetch", listing):
             self.assertEqual(dwd.latest(2, 6), "2026121418")
             self.assertEqual(dwd.latest(2, 12), "2026121412")
-        self.assertEqual(len(list(dwd.jobs(1))), 237)
+        self.assertEqual(len(list(dwd.jobs(1))), 254)
+        self.assertEqual(len(set(dwd.jobs(1))), 254)
         self.assertEqual(len(list(dwd.jobs(0))), 78)
 
     @patch.object(pack, "N", 3)
@@ -89,6 +93,13 @@ class EU(unittest.TestCase):
         )
         manifest = json.loads((output / "manifest.json").read_text())
         self.assertEqual(manifest["wind"], "f16")
+        self.assertEqual(manifest["cloudDiagnostics"], 1)
+        for hour in ("101", "102"):
+            payload = gzip.decompress((output / hour / name).read_bytes())
+            self.assertEqual(len(payload), 64)
+            self.assertEqual(list(payload[:26:2]), [40, 30, 20, *dwd.CLOUD_LEVELS])
+            self.assertEqual(list(np.frombuffer(payload, "<i2", 4, 26)), [250, 250, 2300, 2300])
+            self.assertEqual(payload[40], round(25 * np.log1p(250)))
         raw = (output / "wind" / name).read_bytes()
         self.assertEqual(len(raw), 2 * 16)
         winds = wind_tiles.decode(raw, 2, manifest["wind"])

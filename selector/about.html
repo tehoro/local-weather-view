@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.3.1">Version 0.3.1</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.4.0">Version 0.4.0</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -95,6 +95,16 @@
         Future times and unavailable matches open the latest view. Your browser may use
         a tab instead. Click again after moving the timeline to update the comparison. The simulated scene and its exports
         do not contain webcam photographs.</p>
+      <h2>Getting around in 0.4.0</h2>
+      <p>Start with <strong>Choose a location</strong>. Search, tap the map or choose a Swiss webcam.
+        In <strong>Set up your view</strong>, aim the cone and choose the model and local time.
+        Select <strong>Open weather view</strong>. The map icon takes you back to the same map area.
+        After flying, choose <strong>Use current drone position</strong> to start there.
+        Choose another location to return to the full list. The tour is at the top of the map.</p>
+      <p>Tap the speed beside the timeline to set seconds per forecast hour. In Settings, Playback
+        controls transitions, cloud motion and preloading. Display quality controls resolution
+        and the performance test. Forecast information shows local readings. The tag button switches labels on or off.
+        Use <strong>Update app</strong> on the map to refresh a home-screen installation.</p>
       <p>Tap the scene to hide or restore the controls. Drag to turn, and pinch
         or scroll to zoom. Slide two fingers together vertically to change height,
         or hold Shift while dragging. Slide two fingers sideways to change time.
@@ -105,17 +115,31 @@
         On a touchscreen, hold the cone briefly before dragging.</p>
       <p>Blue buttons show active features. The cloud toggles forecast clouds and
         precipitation. The tag shows up to six visible peak and place names.
-        The drone opens the flight controls. The camera saves the current view
+        The drone opens the flight controls. The camera offers <strong>Save photo</strong> and <strong>Record video</strong>. Stills include the current view
         with a caption, without controls or place labels. Choose PNG (lossless,
-        the default) or JPEG (95% quality) in Settings → Camera &amp; imagery → Photo format.
+        the default) or JPEG (95% quality) in Settings → Camera &amp; controls → Photo format.
         PNG, JPEG and MP4 files include a software credit for Local Weather View
         by Neil Gordon and the website address. Sharing platforms may remove it.</p>
-      <p>Choose Settings → Saved views to save a camera view in this browser. Saved
+      <p>Choose Settings → Saved views &amp; sharing to save a camera view in this browser. Saved
         views reopen at the same forecast lead on the latest available run.
         The viewer checks coverage of the 1 km NZ grid first. Browser storage
         is local, so clearing site data removes bookmarks. Unit defaults use
         the browser time zone, then language if the time zone is unavailable.</p>
-      <h2>New Zealand trial</h2>
+      <h2>Moving saved views</h2>
+      <p>Open Saved views on the map to export a JSON file. Import &amp; merge skips duplicates.
+        The file contains names, precise coordinates and camera settings. Keep it somewhere private.
+        For a particular forecast, save a case study instead.</p>
+      <p>Optional <strong>Sync with iCloud</strong> uses Apple sign-in and merges your views with
+        your private CloudKit database. Enable it in each browser you want to use. Removing a view is local
+        to that browser. Turning sync off leaves previously saved copies in place.</p>
+      <h2>Enhanced ICON clouds</h2>
+      <p>Individual ICON forecasts for Australia, New Zealand and Europe use extra cloud layers,
+        convective rainfall and diagnosed cloud bases and tops where available. Winds at three levels
+        guide the anvil spread. Upper-level ice can keep a remnant visible after the tower weakens.
+        The model estimates convection over a grid cell. The viewer illustrates possible clouds within
+        it, so the exact shape and position of a thunderstorm are uncertain. Under Weather &amp; atmosphere,
+        clear Enhanced ICON clouds to reload the standard view.</p>
+      <h2>New Zealand</h2>
       <p>Explore <a href="./?nz=1">Lower North Island at 1 km every 20 minutes</a>
         or <a href="./?nz=5">New Zealand at 5 km every 20 minutes</a>.
         Neil Gordon’s 49-level WRF forecast starts once both grids reach 30 hours and grows in whole hours up to 54 hours. Reopen the view for the latest available times. The viewer uses the latest published run when you open the map. It contains modified
@@ -250,7 +274,7 @@
         The viewer does not predict snow movement or avalanches.
       </p>
       <h2>Recording a video</h2>
-      <p>On the public map, choose the view and playback settings, then select
+      <p>Open the view, set your playback speed, tap the camera and select
         <strong>Record video</strong>. Choose the start and end in local time or keep the full timeline.
         Use the sliders to adjust by a minute with smooth transitions enabled.
         Where supported, <strong>High</strong> renders a 30 fps MP4 one frame at a time.
@@ -260,7 +284,7 @@
         The video keeps that framing and overlays the time, weather and credits.
         The meteogram stays out of the recording. Keep the tab visible.
         Select <strong>Save video</strong> to download the file or <strong>Share…</strong>
-        to open your device’s sharing menu where supported. Settings → Last video
+        to open your device’s sharing menu where supported. Camera → Last video
         lets you save it again until you reload, leave the page or finish another recording.
         Desktop Chrome is recommended. Browser support determines whether you get
         an MP4 or WebM file.</p>
@@ -380,7 +404,7 @@
           and the <a href="https://www.nzta.govt.nz/assets/projects/ahb/docs/assessment-report.pdf">NZTA bridge assessment</a>.
           Where available, mapped façade colours and materials guide the shading.
           Other finishes, windows and glass reflections are illustrative.
-          Switch buildings off in Camera &amp; imagery for a clear view of the photography.</dd>
+          Switch buildings off in Camera &amp; controls for a clear view of the photography.</dd>
         <dt>Moon</dt>
         <dd>Position and orientation calculated with
           <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a> by Don Cross.

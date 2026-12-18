@@ -465,7 +465,7 @@ export function studyControls(scene, readCamera, preview) {
   const root = document.querySelector(".saved");
   const box = document.createElement("section");
   box.className = "study";
-  root.querySelector("form").after(box);
+  (root.querySelector("#sync") || root.querySelector("form")).after(box);
   if (scene.study) {
     box.innerHTML =
       "<strong>Archived weather</strong><p>Terrain and imagery load online. A bookmark opens the live view. Keep the .lwv file to replay this case.</p>";
