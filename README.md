@@ -24,6 +24,7 @@ Open the map in a WebGPU-capable browser with an internet connection. No install
 
 | View | What you can explore |
 | --- | --- |
+| [AMPS](https://localweatherview.neilgordon.me/?model=amps) | Ross Island, Antarctica at 890 m. Hourly through 39 hours from 00 and 12 UTC. Open **Featured locations → Antarctica** for Scott Base, McMurdo Station and five more views. |
 | [HRRR](https://localweatherview.neilgordon.me/?model=hrrr) | The contiguous US, parts of southern Canada and northern Mexico at 3 km. Hourly forecasts through 36 hours from 00, 06, 12 and 18 UTC. |
 | [ICON-CH1](https://localweatherview.neilgordon.me/?icon=ch) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate window or revisit the 13 December 2026 demonstration forecast. |
 | [ICON over Australia](https://localweatherview.neilgordon.me/?icon=au) | Mainland Australia, Tasmania and surrounding waters. Global ICON at about 13 km, hourly to 36 hours from 00 and 12 UTC. Surface precipitation rates only. |
@@ -47,7 +48,7 @@ The views are simulations. A model grid cannot resolve every cloud, ridge or pat
 | --- | --- |
 | **GitHub** | The `main` branch contains the viewer, data preparation tools, Worker source and tests. Release tags identify versions of the software. |
 | **GitHub Pages** | The [gh-pages branch](https://github.com/tehoro/local-weather-view/tree/gh-pages) serves the generated website, static scenery assets and the fixed Swiss demonstration forecast at `localweatherview.neilgordon.me`. |
-| **Forecast publishers** | GitHub Actions prepares and checks NOAA HRRR, DWD global ICON over Australia and New Zealand, ICON-EU, MeteoSwiss ICON-CH1 and Copernicus CAMS. The Mac Studio runs and publishes New Zealand WRF. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
+| **Forecast publishers** | GitHub Actions prepares and checks NSF NCAR AMPS, NOAA HRRR, DWD global ICON over Australia and New Zealand, ICON-EU, MeteoSwiss ICON-CH1 and Copernicus CAMS. The Mac Studio runs and publishes New Zealand WRF. They upload packed files and update a latest-run index when the data are ready. A forecast update does not require a website deployment. |
 | **Cloudflare R2 and Workers** | R2 stores the changing forecast files. The [forecast Worker](worker/fields.mjs) serves manifests and individual tiles to browsers. It also retrieves IFS surface data from Weather Explorer and serves the Swiss demonstration forecast. A [LINZ Worker](worker/linz.mjs) proxies New Zealand aerial imagery with a per-client rate limit, and an [OpenAerialMap Worker](worker/oam.mjs) serves the survey catalogue. |
 | **Your browser** | Downloads data for the selected area, obtains terrain and imagery from the relevant providers, renders the scene and creates photos and videos on your device. |
 
@@ -81,6 +82,10 @@ A fork gives you the code. A working deployment also needs the static assets, fo
 
 ### Map coverage maintenance
 
+Try [Scott Base](https://localweatherview.neilgordon.me/?model=amps&view=scott-base) or [McMurdo Station](https://localweatherview.neilgordon.me/?model=amps&view=mcmurdo-station) with the latest available forecast.
+
+The [AMPS workflow](.github/workflows/amps.yml) checks for complete [NCAR Polar WRF d05 runs](https://www2.mmm.ucar.edu/rt/amps/wrf_grib/) with retries for late arrivals. Set `LWV_AMPS_ROOT` to override the default /amps/ data service. Only a first deployment to an empty prefix needs a manual dispatch with `initial=true`. The publisher downloads selected GRIB ranges, checks all 39 hours and stores one pack per degree tile. Only the last two complete runs are kept. The viewer uses 17 pressure levels plus near-surface data. It estimates rain versus snow from 2 m temperature and holds hour-six sea ice and albedo fixed for shading. There is no measured snow depth. Times use New Zealand local time.
+
 The [HRRR workflow](.github/workflows/hrrr.yml) fetches forecast hours 1–36 from [NOAA on AWS](https://registry.opendata.aws/noaa-hrrr-pds/). The [publisher](tools/hrrr.py) packs all hours for each one-degree tile, verifies uploads and samples, then rotates the latest index. Only the latest two complete runs are retained. The initial dispatch on an empty bucket requires the **initial** option. Regular updates use the existing forecast key. No HRRR job runs on the Mac.
 
 When model grids change, refresh the fixed coverage outlines with `python3 tools/coverage.py` (NumPy, PyProj and Requests) before building the Pages site. This uses the local Swiss outline and published European and New Zealand domains. Routine forecast updates do not require a rebuild.
@@ -104,6 +109,7 @@ The browser and the forecast preparation jobs use different software. You do not
 | Map and viewer | [Leaflet](https://github.com/Leaflet/Leaflet) (BSD-2-Clause) draws the map. [tz-lookup](https://github.com/darkskyapp/tz-lookup) (CC0) estimates the local time zone. [Mediabunny](https://github.com/Vanilagy/mediabunny) by Vanilagy (MPL-2.0) packages encoded video into MP4. |
 | Moon | The [lunar module](web/moon-data.mjs) includes code from Don Cross’s [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), bundled using esbuild. The lunar surface image comes from NASA GSFC / ASU LROC. |
 | CAMS | The [aerosol publisher](tools/cams.py) uses ECMWF’s [cdsapi](https://github.com/ecmwf/cdsapi) to retrieve forecasts from the Copernicus Atmosphere Data Store. |
+| AMPS | NSF NCAR Polar WRF d05, adapted. The station geometry in `pages/stations.bin` is derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL including LINZ data. Colours, heights and building details are estimates. |
 | HRRR | [GitHub Actions](docs/forecast-fields.md#hrrr) publishes the latest two complete NOAA CONUS runs to R2. |
 | ICON over Australia and NZ | [GitHub Actions](docs/forecast-fields.md) extracts both regions from the same downloads and publishes the latest two runs for each to R2. |
 | ICON-EU | The [European publisher](docs/icon-eu.md) retrieves native GRIB data from DWD Open Data. |

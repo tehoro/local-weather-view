@@ -36,7 +36,7 @@ async function resolve(view) {
   for (const km of q.has("nz") ? [1, 5] : [0]) {
     try {
       const dir = km ? source.base + km + "/" : "";
-      const key = q.get("model") === "hrrr" ? "hrrr" : q.get("icon") === "au" ? "iconau" : q.get("icon") === "nz" ? "iconz" : q.get("icon") === "eu" ? "eu" : "ch";
+      const key = q.get("model") === "amps" ? "amps" : q.get("model") === "hrrr" ? "hrrr" : q.get("icon") === "au" ? "iconau" : q.get("icon") === "nz" ? "iconz" : q.get("icon") === "eu" ? "eu" : "ch";
       const m = km
         ? await (
             await fetch(dir + "manifest.json", { cache: "no-cache" })

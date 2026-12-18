@@ -1,6 +1,6 @@
 // Write only. A separate private bucket holds a single aggregate per UTC day.
 const origin = "https://localweatherview.neilgordon.me";
-const models = new Set(["hrrr", "wrf1", "wrf5", "icon-eu", "icon-nz", "icon-au", "icon-ch1", "global"]);
+const models = new Set(["amps", "hrrr", "wrf1", "wrf5", "icon-eu", "icon-nz", "icon-au", "icon-ch1", "global"]);
 const reply = status => new Response(null, {status, headers: {
   "Access-Control-Allow-Origin": origin, "Cache-Control": "no-store"
 }});

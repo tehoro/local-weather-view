@@ -7,6 +7,7 @@ import {destination} from "./terrain.js";
 import tzlookup from "./zones.js";
 export const duration = 36*60;
 export function zone(lat,lon) {
+  if(lat>=-78.45 && lat<=-76.55 && lon>=164.6 && lon<=170.4) return "Pacific/Auckland";
   try {
     const name = tzlookup(lat,lon);
     return new Intl.DateTimeFormat("en",{timeZone:name}).resolvedOptions().timeZone;

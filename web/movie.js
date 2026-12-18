@@ -23,7 +23,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
   const inset = still ? 0 : H * 0.05;
   const pad = still ? 18 * u : W * 0.05,
     right = W - pad;
-  const model = scene.model === "hrrr" ? "HRRR · 3 km" : scene.km ? "WRF " + scene.km + " km" : ["icon-nz", "icon-au"].includes(scene.model) ? "ICON · 13 km" : scene.model === "icon-eu" ? "ICON-EU" : "ICON-CH1";
+  const model = scene.model==="amps" ? "AMPS · 890 m" : scene.model === "hrrr" ? "HRRR · 3 km" : scene.km ? "WRF " + scene.km + " km" : ["icon-nz", "icon-au"].includes(scene.model) ? "ICON · 13 km" : scene.model === "icon-eu" ? "ICON-EU" : "ICON-CH1";
   const run = scene.run.slice(0, 13).replace("T", " ") + " UTC";
   const date = new Intl.DateTimeFormat(scene.km || scene.model === "icon-nz" ? "en-NZ" : "en-GB", {
     weekday: "short",

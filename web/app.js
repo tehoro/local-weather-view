@@ -72,7 +72,7 @@ addEventListener("error", (e) => viewerError(e.error || e.message, e.filename));
 const { formatTime, zoneAt, option: localOption } = localClock(scene.zone, scene.km || scene.model === "icon-nz" ? "en-NZ" : "en-GB");
 const live = scene.request;
 const viewpointKey = scene.global ? "global" : scene.km || (scene.models ? "pair" :
-  scene.model === "hrrr" ? "hrrr" : scene.model === "icon-au" ? "iconau" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "");
+  scene.model === "amps" ? "amps" : scene.model === "hrrr" ? "hrrr" : scene.model === "icon-au" ? "iconau" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "");
 const hosted = scene.id === "pages";
 const camera = !!live && typeof bundle === "undefined";
 const grindelwald =
@@ -159,7 +159,7 @@ function moveEye(x, y, holdMSL = false) {
     if (weatherDistance(pos,weatherCenter) > forecastRadius*1000)
       weatherStop = scene.nextForecast ? "forecast" : "Edge of saved forecast";
     else if (!surfaceCell(scene.locations,pos,cellKm))
-      weatherStop = scene.model === "hrrr" ? "Edge of HRRR coverage" : scene.model === "icon-au" ? "Edge of Australian ICON coverage" : scene.model === "icon-nz" ? "Edge of NZ ICON coverage" : !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
+      weatherStop = scene.model === "amps" ? "Edge of AMPS coverage" : scene.model === "hrrr" ? "Edge of HRRR coverage" : scene.model === "icon-au" ? "Edge of Australian ICON coverage" : scene.model === "icon-nz" ? "Edge of NZ ICON coverage" : !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
     if (weatherStop) {
       followWeather();
       return;
@@ -2113,7 +2113,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     followTerrain(flight);
   }
   let imagery;
-  if (camera) {
+  // The global summer mosaic ends here in a hard seam across the ice.
+  if (camera && scene.model !== "amps") {
     try {
       const module = await import("./aerial.js");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
@@ -2212,6 +2213,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     for (let i = 0; i < bytes.length; i++) out[i] = lut[bytes[i]];
     return out;
   };
+  const polarGround=scene.ampsSurface ? texture(Uint16Array.from(scene.ampsSurface,half),129,129,7) : null;
   let emptyShelf;
   makeWeatherGroup = (r,ice) => {
     const size = 2 * 64 * 64 * 121,
@@ -2222,7 +2224,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         121,
         "rg16float",
       ),
-      snowtex = texture(new Uint16Array(r, size, 4096 * 6), 64, 64, 6);
+      snowtex = polarGround ?? texture(new Uint16Array(r, size, 4096 * 6), 64, 64, 6);
     const rain =
       r.byteLength === 4096 * 375
         ? texture(
@@ -2276,7 +2278,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (hosted && !city && drone) {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
-      const [{ district, stream, attribution }, response] = await Promise.all([
+      const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
         import("./buildings.js"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }),
       ]);
@@ -2284,6 +2286,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const areas = await response.json();
       const area = district(areas, scene);
       if (!area) return;
+      const attribution=area.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
       const { renderer } = await import("./paris.js");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
@@ -3337,7 +3340,7 @@ function viewCredits() {
       "Local Weather View by Neil Gordon  ·  " +
       (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
-        : scene.model === "hrrr" ? "NOAA · HRRR 3 km" : ["icon-nz", "icon-au"].includes(scene.model) ? "Modified DWD ICON · CC BY 4.0" : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
+        : scene.model === "amps" ? "NSF NCAR AMPS · Polar WRF · adapted" : scene.model === "hrrr" ? "NOAA · HRRR 3 km" : ["icon-nz", "icon-au"].includes(scene.model) ? "Modified DWD ICON · CC BY 4.0" : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
       (scene.preparedTerrain
         ? " · ©swisstopo / COP-DEM"
         : " · Terrain © Mapterhorn") +

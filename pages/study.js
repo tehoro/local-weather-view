@@ -48,10 +48,11 @@ export function planFields(m, sizes, support) {
       }
     }
   } else {
-    // HRRR embeds its moving grid and rain profile in each hourly frame.
-    const hourly = m.model === "hrrr";
+    // HRRR or AMPS embeds its moving grid and rain profile in each hourly frame.
+    const hourly = ["amps","hrrr"].includes(m.model);
+    if(m.model==="amps") add("ground.bin",m.base+"ground.bin",601*601*2);
     const tiles = new Set(Object.keys(sizes)
-      .filter(k => hourly ? /^\d+\/-\d+_\d+\.bin$/.test(k) : k.startsWith("grid/"))
+      .filter(k => hourly ? /^\d+\/-?\d+_-?\d+\.bin$/.test(k) : k.startsWith("grid/"))
       .map(k => k.split("/")[1]));
     for (const tile of tiles) {
       const key = "grid/" + tile;
@@ -140,7 +141,7 @@ export function studyURL(meta, id, base) {
     if (m.km) {
       q.set("nz", m.km);
       q.set("spacing", m.minutes);
-    } else if (meta.model === "hrrr") q.set("model", "hrrr");
+    } else if (["amps","hrrr"].includes(meta.model)) q.set("model", meta.model);
     else if (meta.model === "icon-au") q.set("icon", "au");
     else if (meta.model === "icon-nz") q.set("icon", "nz");
     else if (meta.model === "icon-eu") q.set("icon", "eu");
@@ -174,7 +175,7 @@ function validate(meta, files) {
     Number.isSafeInteger(meta.start) && meta.start > 0 && meta.start < 8e15,
   );
   if (meta.center !== undefined)
-    check(["wrf","icon-ch1","icon-nz","icon-au","hrrr"].includes(model) && ["x","y"].every(k =>
+    check(["wrf","icon-ch1","icon-nz","icon-au","amps","hrrr"].includes(model) && ["x","y"].every(k =>
       Number.isInteger(meta.center?.[k]) && Math.abs(meta.center[k]) <= 144000));
   check(files.has("preview.jpg"));
   check(
@@ -225,7 +226,8 @@ function validate(meta, files) {
     );
   } else {
     check(
-      ["icon-ch1", "icon-eu", "icon-nz", "icon-au", "hrrr"].includes(model) &&
+      ["icon-ch1", "icon-eu", "icon-nz", "icon-au", "amps", "hrrr"].includes(model) &&
+        (model !== "amps" || (m.model==="amps" && m.levels===18 && m.spacingKm===.89)) &&
         (model !== "hrrr" || (m.model === "hrrr" && m.levels === 50 && m.spacingKm === 3)) &&
         Array.isArray(m.tiles) &&
         m.tiles.length <= (model === "hrrr" ? 1844 : ["icon-eu","icon-au"].includes(model) ? 1080 : 500) &&
@@ -589,6 +591,7 @@ export function studyControls(scene, readCamera, preview) {
       meta.credits = [
         "Local Weather View by Neil Gordon · https://localweatherview.neilgordon.me/about.html#sources",
         ...(["icon-nz", "icon-au", "icon-eu"].includes(meta.model) ? ["Modified DWD " + (meta.model !== "icon-eu" ? "ICON" : "ICON-EU") + " · https://www.dwd.de/copyright · https://creativecommons.org/licenses/by/4.0/"] : []),
+        ...(meta.model === "amps" ? ["NSF NCAR AMPS · https://www2.mmm.ucar.edu/rt/amps/"] : []),
         ...(meta.model === "hrrr" ? ["NOAA HRRR · https://registry.opendata.aws/noaa-hrrr-pds/"] : []),
         ...(meta.model === "icon-ch1" ? ["Source: MeteoSwiss · adapted ICON-CH1-EPS · https://opendatadocs.meteoswiss.ch/general/terms-of-use · https://creativecommons.org/licenses/by/4.0/"] : []),
         ...(cams.runs.length ? ["Modified Copernicus CAMS · https://doi.org/10.24381/04a0b097 · https://creativecommons.org/licenses/by/4.0/"] : []),

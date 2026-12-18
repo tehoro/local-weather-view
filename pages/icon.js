@@ -29,6 +29,8 @@ export async function iconRun(model, run, root = roots[model]) {
     ) ||
     (manifest.minutes ?? 60) !== 60 ||
     manifest.km ||
+    (model === "amps" && (manifest.model !== "amps" || manifest.spacingKm !== .89 ||
+      manifest.levels !== 18 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 39)) ||
     (model === "hrrr" && (manifest.model !== "hrrr" || manifest.spacingKm !== 3 ||
       manifest.levels !== 50 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 36)) ||
     (["iconz", "iconau"].includes(model) && (manifest.model !== (model === "iconau" ? "icon-au" : "icon-nz") || manifest.levels !== 74 || manifest.spacingKm !== 13 || manifest.steps[0] !== 1 || manifest.steps.at(-1) !== 36)) ||

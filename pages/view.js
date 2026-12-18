@@ -228,12 +228,13 @@ async function start() {
   const iconAU = !nz && q.get("icon") === "au";
   const iconNZ = !nz && q.get("icon") === "nz";
   const hrrr = !nz && q.get("model") === "hrrr";
-  const model = hrrr ? "hrrr" : nz ? "wrf" : iconAU ? "icon-au" : iconNZ ? "icon-nz" : eu ? "icon-eu" : "icon-ch1";
+  const amps = !nz && q.get("model") === "amps";
+  const model = amps ? "amps" : hrrr ? "hrrr" : nz ? "wrf" : iconAU ? "icon-au" : iconNZ ? "icon-nz" : eu ? "icon-eu" : "icon-ch1";
   const pair =
-    !nz && !hrrr && !iconAU && !iconNZ && q.get("pair") === "1"
+    !nz && !amps && !hrrr && !iconAU && !iconNZ && q.get("pair") === "1"
       ? await pairedRun(requested, q.has("preview"))
       : null;
-  const manifest = study?.meta.manifest ?? (hrrr ? await iconRun("hrrr", requested) : pair
+  const manifest = study?.meta.manifest ?? (amps ? await iconRun("amps", requested) : hrrr ? await iconRun("hrrr", requested) : pair
     ? pair[eu ? "eu" : "ch"]
     : nz
       ? await (await fetch(base + "manifest.json")).json()
@@ -251,20 +252,20 @@ async function start() {
     };
   }
   const steps = study?.meta.visible ?? pair?.steps ?? manifest.steps;
-  const label = hrrr ? "HRRR · 3 km" : (iconAU || iconNZ) ? "ICON · 13 km" : eu
+  const label = amps ? "AMPS · 890 m" : hrrr ? "HRRR · 3 km" : (iconAU || iconNZ) ? "ICON · 13 km" : eu
     ? "ICON-EU"
     : manifest.run === archive
       ? "Archived ICON-CH1"
       : "ICON-CH1";
   if (!nz) {
-    if (hrrr || eu || iconAU || iconNZ) {
+    if (amps || hrrr || eu || iconAU || iconNZ) {
       document.querySelector("#metAxis span").textContent = "Local time";
       document.querySelector("footer").textContent =
-        (hrrr ? "NOAA · " : "Modified DWD ") + label + " · Terrain © Mapterhorn";
+        (amps ? "NSF NCAR · " : hrrr ? "NOAA · " : "Modified DWD ") + label + " · Terrain © Mapterhorn";
       document.querySelector("#met summary b").textContent =
         label + " meteogram";
       document.querySelector("#met small").textContent =
-        "Local time · Nearest " + label + (hrrr ? " cell · Hourly precipitation ending at the labelled time" : " cell · Surface precipitation only");
+        "Local time · Nearest " + label + (amps ? " cell · Hourly totals · Rain/snow split estimated from temperature" : hrrr ? " cell · Hourly precipitation ending at the labelled time" : " cell · Surface precipitation only");
     }
   }
   if (pair) {
@@ -305,14 +306,14 @@ async function start() {
     lat: Number(q.get("lat")),
     lon: Number(q.get("lon")),
     bearing: Number(q.get("axis")),
-    fine: true,
+    fine: !amps,
     step: Number(q.get("step")),
     run: manifest.run,
   };
   if (!(
     (nz
       ? p.lat >= -49 && p.lat <= -33 && ((p.lon >= 163 && p.lon <= 180) || (p.lon >= -180 && p.lon <= -178))
-      : hrrr ? p.lat >= 20 && p.lat <= 55 && p.lon >= -140 && p.lon <= -55 : iconAU ? p.lat >= -45 && p.lat < -8 && p.lon >= 111 && p.lon < 161
+      : amps ? p.lat>=-78.45 && p.lat<=-76.55 && p.lon>=164.6 && p.lon<=170.4 : hrrr ? p.lat >= 20 && p.lat <= 55 && p.lon >= -140 && p.lon <= -55 : iconAU ? p.lat >= -45 && p.lat < -8 && p.lon >= 111 && p.lon < 161
       : iconNZ ? p.lat >= -48 && p.lat <= -33 && p.lon >= 165 && p.lon <= 179.5
       : eu
         ? p.lat >= 24 && p.lat <= 72 && p.lon >= -26 && p.lon <= 65
@@ -422,6 +423,7 @@ async function start() {
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));
   globalThis.localPack = {
     webcam,
+    ampsSurface: amps ? await (await import("./ross.js")).surface(p,manifest) : null,
     id: "pages",
     models,
     center,
