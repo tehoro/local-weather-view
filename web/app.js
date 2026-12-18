@@ -2590,6 +2590,20 @@ fn cloudSlope(a:f32,b:f32)->f32{
     // Sample the fountain's own surface cell, independently of drone height and position.
     let wandWind=[0,0], spray=[0,0,0,0,0,0,0,0];
     clearTimeout(sprayTimer);
+    // The Geneva fountain and the Erebus condensate share two uniform
+    // vectors. Negative strength selects the plume in the AMPS shader.
+    if(scene.erebus && show) {
+      const dx=scene.erebus.x-flight.x/1000, dy=scene.erebus.y-flight.y/1000;
+      const angle=(home-az)*deg;
+      if(!paused) sprayTime+=movieDelta ?? Math.min(.25,(start-lastSpray)/1000);
+      lastSpray=start;
+      spray=scene.erebus.at(current(),f,sprayTime);
+      if(!paused && !busy && !playing && !captureFrame && !document.hidden &&
+         Math.hypot(dx,dy)<6 && dx*Math.cos(angle)+dy*Math.sin(angle)>-.5)
+        sprayTimer=setTimeout(()=>{
+          if(!busy && !failed && !document.hidden){dirty=true;if(!running) draw().catch(fail);}
+        },100);
+    }
     if(jet && $("buildings").checked && Math.hypot(flight.x-jet.x,flight.y-jet.y)<10000) {
       if(!scene.global && jet.source!==scene.surfaceAt) {
         const source=jet.source=scene.surfaceAt;

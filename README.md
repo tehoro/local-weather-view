@@ -24,7 +24,7 @@ Open the map in a WebGPU-capable browser with an internet connection. No install
 
 | View | What you can explore |
 | --- | --- |
-| [AMPS](https://localweatherview.neilgordon.me/?model=amps) | Ross Island, Antarctica at 890 m. Hourly through 39 hours from 00 and 12 UTC. Open **Featured locations → Antarctica** for Scott Base, McMurdo Station and five more views. |
+| [AMPS](https://localweatherview.neilgordon.me/?model=amps) | Ross Island, Antarctica at 890 m. Hourly through 39 hours from 00 and 12 UTC. Open **Featured locations → Antarctica** for Scott Base, McMurdo Station and six more views. |
 | [HRRR](https://localweatherview.neilgordon.me/?model=hrrr) | The contiguous US, parts of southern Canada and northern Mexico at 3 km. Hourly forecasts through 36 hours from 00, 06, 12 and 18 UTC. |
 | [ICON-CH1](https://localweatherview.neilgordon.me/?icon=ch) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate window or revisit the 13 December 2026 demonstration forecast. |
 | [ICON over Australia](https://localweatherview.neilgordon.me/?icon=au) | Mainland Australia, Tasmania and surrounding waters. Global ICON at about 13 km, hourly to 36 hours from 00 and 12 UTC. Surface precipitation rates only. |
@@ -83,6 +83,8 @@ A fork gives you the code. A working deployment also needs the static assets, fo
 ### Map coverage maintenance
 
 Try [Scott Base](https://localweatherview.neilgordon.me/?model=amps&view=scott-base) or [McMurdo Station](https://localweatherview.neilgordon.me/?model=amps&view=mcmurdo-station) with the latest available forecast.
+
+The [Erebus crater view](https://localweatherview.neilgordon.me/?model=amps&view=erebus-crater) illustrates [passive degassing](https://volcano.si.edu/volcano.cfm?vn=390020) with a buoyant plume that bends into the wind. The hourly `erebus600` rows contain east and north wind (m/s), temperature (°C), relative humidity (%) and geopotential height (m) at 600 hPa near the inner crater. The renderer interpolates the wind components and uses an approximate vapour pressure deficit to vary visible condensate. Rise, opacity and dispersal are illustrative. No volcano monitoring data or eruption forecast is used. Older case studies without the summit series omit the plume.
 
 The [AMPS workflow](.github/workflows/amps.yml) checks for complete [NCAR Polar WRF d05 runs](https://www2.mmm.ucar.edu/rt/amps/wrf_grib/) with retries for late arrivals. Set `LWV_AMPS_ROOT` to override the default /amps/ data service. Only a first deployment to an empty prefix needs a manual dispatch with `initial=true`. The publisher downloads selected GRIB ranges, checks all 39 hours and stores one pack per degree tile. Only the last two complete runs are kept. The viewer uses 17 pressure levels plus near-surface data. It estimates rain versus snow from 2 m temperature and holds hour-six sea ice and albedo fixed for shading. There is no measured snow depth. Times use New Zealand local time.
 

@@ -329,6 +329,57 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
 fn cloudBasis(p:vec3f)->vec3f{
  return vec3f(dot(p,vec3f(.36,.48,-.8)),dot(p,vec3f(-.8,.6,0.)),dot(p,vec3f(.48,.64,.6)));
 }
+// Passive condensate only. Accumulate overlapping Gaussian parcels analytically
+// along the ray so a small source is still resolved from across McMurdo Sound.
+// Units are kilometres except for wind (m/s) and parcel age (seconds).
+fn erebus(eye:vec3f,d:vec3f,limit:f32,day:f32,light:vec3f)->vec4f {
+ let wind=s.spray.xy*.001;
+ let speed=length(wind);
+ let lifetime=s.spray.w;
+ let origin=s.jet.xyz-eye;
+ let centre=origin+vec3f(wind*lifetime*.46,.23);
+ let offset=centre-d*clamp(dot(centre,d),0.,limit);
+ let bound=.8+.56*lifetime*speed;
+ if(dot(offset,offset)>bound*bound){return vec4f(0.);}
+ var tau=0.;var lit=0.;
+ let rise=.54/(1.+speed*92.);
+ let time=s.spray.z;
+ let count=select(38,22,s.cam.w>0.);
+ for(var i=0;i<count;i++){
+  let f=(f32(i)+.5)/f32(count);
+  let age=f*f*lifetime;
+  let dt=2.*f*lifetime/f32(count);
+  // Warm gas rises inside the crater, then entrains the ambient wind.
+  let z=.126*(1.-exp(-age*.091))+rise*(1.-exp(-age*.012));
+  let drift=age-15.*(1.-exp(-age/15.));
+  let width=.031+.00053*age+.049*speed*drift;
+  let phase=(age-time)*.091;
+  let curl=vec3f(sin(phase),sin(phase*.68+1.),cos(phase*1.4));
+  let c=origin+vec3f(wind*drift,z)+width*curl*.52*smoothstep(2.,36.,age);
+  let point=c-vec3f(0.,0.,dot(c.xy,c.xy)/12742.);
+  let t=dot(point,d);
+  let delta=d*t-point;
+  let rad=max(width,.55*t*s.cam.z/s.screen.x);
+  if(t< -2.*rad || t>limit+2.*rad || dot(delta,delta)>6.25*rad*rad){continue;}
+  let local=delta/rad;
+  let flow=cloudBasis(local*.089+vec3f(.024*phase,.007*phase,-.015*phase));
+  let texture=noise(flow)+.50*noise(flow.yzx*2.74)+.22*noise(flow.zxy*6.3);
+  let radius=max(0.,length(local)-1.04*texture);
+  let edge=smoothstep(-1.,1.,t/rad)*smoothstep(-1.,1.,(limit-t)/rad);
+  let fade=(1.-smoothstep(.32,1.,f))*smoothstep(0.,8.,age);
+  let mass=dt*.108*fade*edge*pow(.038/rad,1.32);
+  let weight=mass*exp(-1.45*radius*radius)*max(0.,1.+2.45*texture);
+  lit+=weight*clamp(.71+.38*dot(local,s.sun.xyz)+.55*texture,.15,1.3);
+  tau+=weight;
+ }
+ if(tau<=.0001){return vec4f(0.);}
+
+ let tint=vec3f(.32,.38,.48)*day+cloudLight(3.9,light)*lit/tau;
+ // Negative flag doubles as opacity scale. Return colour times opacity.
+ let alpha=1.-exp(tau*s.jet.w);
+ return vec4f(tint*alpha,alpha);
+}
+
 fn cloudWarp(p:vec3f)->vec3f{
  let r=cloudBasis(p);
  return vec3f(noise(r*.047),noise(p.yzx*.061+.341),noise(r.zxy*.073+.587));
@@ -567,6 +618,14 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   bg=mix(bg,white,water.x);disc*=1.-water.x;
   stop=mix(stop,water.y*.001,water.x);
  }
+ var plume=vec4f(0.);
+ var plumeDist=0.;
+ if(s.jet.w<0. && s.sun.w>0.){
+  let limit=select(180.,stop,hitTerrain || surface>0. || stop!=airEnd);
+  plume=erebus(eye,d,limit,day,light);
+  plumeDist=dot(s.jet.xyz-eye,d);
+  disc*=1.-plume.w;
+ }
  let haze=sky(d,day,warm,true,.055,eye.z);
  // Clear air already scatters the adapted horizon colour. Keep the extra
  // twilight exposure for cloud and precipitation alone.
@@ -605,6 +664,11 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
  let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))));
  for(var i=0;i<440;i++){
   if(dist>=stop || (tr<.006 && (disc==0. || cloudPath>10.))){break;}
+  if(plume.w>0. && dist>=plumeDist){
+   col+=tr*plume.xyz*weatherExposure;
+   tr*=1.-plume.w;
+   plume=vec4f(0.);
+  }
   // Resolve nearby cloud edges at 9–36 m, reverting to normal spacing
   // after one kilometre. Keep the faster flight preview bounded too.
   let spacing=min(.185,min(.009+dist*.027,.029+dist*.007));
@@ -668,6 +732,12 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   col+=tr*op*(fog*haze+weatherExposure*(ext*scatter+snowExt*snowLight+rainExt*rainLight))/total;
   tr*=1.-op;
   dist+=step;
+ }
+ if(plume.w>0.){
+  let extra=max(0.,plumeDist-airEnd);
+  let visibility=select(exp(-extra*hazeExt(3.9,warm)),1.,s.hideHaze>0.);
+  let colour=mix(haze*plume.w,plume.xyz*weatherExposure,visibility);
+  bg=colour+(1.-plume.w)*bg;
  }
  // Lift midtones before the filmic shoulder so illuminated clouds keep detail.
  col=pow(max(vec3f(0.),(col+tr*bg+disc*100.*s.solarBeam.rgb*exp(-cloudPath))*(1.04-.125*dot(uv,uv))),vec3f(1.13-.24*adapt));

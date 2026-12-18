@@ -19,7 +19,7 @@ export async function iconRun(model, run, root = roots[model]) {
   // The demonstration archive lives with the live runs in R2. Local builds
   // without a data root still read a copy in weather/.
   const base = demo && !root ? "weather/" : root + run + "/";
-  const manifest = await json(base + "manifest.json");
+  const manifest = await json(base + "manifest.json" + (model==="amps" ? "?erebus=1" : ""));
   if (
     manifest.run !== run ||
     !manifest.steps?.length ||

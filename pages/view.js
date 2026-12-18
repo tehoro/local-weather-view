@@ -423,6 +423,7 @@ async function start() {
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));
   globalThis.localPack = {
     webcam,
+    erebus: amps ? (await import("./ross.js")).erebus(p,manifest) : null,
     ampsSurface: amps ? await (await import("./ross.js")).surface(p,manifest) : null,
     id: "pages",
     models,
