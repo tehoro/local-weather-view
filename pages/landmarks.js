@@ -220,6 +220,16 @@ export function layout(points, view, previous, exclusions) {
   return result;
 }
 
+// sight() uses height(), which also reads canopyMap and grove on the
+// NZ terrain pipelines. Only those pipelines supply bindings 22 and 23.
+const sightBindings = new Set([0, 1, 2, 3, 4, 5, 6, 9, 14, 15, 22, 23]);
+export function sightEntries(entries, data) {
+  return [
+    ...entries.filter(({ binding }) => sightBindings.has(binding)),
+    { binding: 20, resource: { buffer: data } },
+  ];
+}
+
 export async function landmarks(dev, scene, source, constants) {
   const points = await candidates(scene);
   if (!points.length) return () => {};
@@ -291,10 +301,7 @@ export async function landmarks(dev, scene, source, constants) {
     checking = true;
     last = performance.now();
     try {
-      const entries = latest.entries.filter((e) =>
-        [0, 1, 2, 3, 4, 5, 6, 9, 14, 15].includes(e.binding),
-      );
-      entries.push({ binding: 20, resource: { buffer: data } });
+      const entries = sightEntries(latest.entries, data);
       const group = dev.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
         entries,

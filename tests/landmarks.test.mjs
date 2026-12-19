@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { position, project, layout, shortlist, labelTiles } from "../pages/landmarks.js";
+import { sightEntries, position, project, layout, shortlist, labelTiles } from "../pages/landmarks.js";
 
 const view = {
   x: 0,
@@ -61,4 +61,16 @@ test("a crowded eastern skyline cannot exhaust western candidates",()=>{
   const first=layout(selected,{...view,turn},new Map(),[]);
   assert.ok(first.has(west));
   assert.equal(layout(selected,{...view,turn:-turn},first,[]).size,0);
+});
+
+test("sight lines bind canopy resources only when supplied by the terrain renderer", () => {
+  const buffer = {};
+  for (const canopy of [[], [22, 23]]) {
+    const frame = [...Array.from({length: 20}, (_, i) => i), 21, ...canopy]
+      .map(binding => ({binding, resource: {}}));
+    const entries = sightEntries(frame, buffer);
+    assert.deepEqual(entries.map(e => e.binding), [0,1,2,3,4,5,6,9,14,15,...canopy,20]);
+    assert.equal(entries.at(-1).resource.buffer, buffer);
+    for (const e of entries.slice(0,-1)) assert.ok(frame.includes(e));
+  }
 });
