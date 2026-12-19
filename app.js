@@ -1,8 +1,8 @@
-import { encodePhoto, creditVideo } from "./export-credit.js?v=e7f97ac3157e";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=e7f97ac3157e";
-import { localClock } from "./time.mjs?v=e7f97ac3157e";
-import { movie, movieSize } from "./movie.js?v=e7f97ac3157e";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=e7f97ac3157e";
+import { encodePhoto, creditVideo } from "./export-credit.js?v=09eab2362430";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=09eab2362430";
+import { localClock } from "./time.mjs?v=09eab2362430";
+import { movie, movieSize } from "./movie.js?v=09eab2362430";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=09eab2362430";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -23,11 +23,12 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=e7f97ac3157e";
+} from "./view.mjs?v=09eab2362430";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
   home = scene.bearing;
+let trees = null;
 let city = null, blocks = null, cityCredit = "IGN BD TOPO® Dec 2026";
 let movieDelta = null,
   captureFrame = null,
@@ -257,7 +258,9 @@ function showLinzCredit() {
   const badge = $("linzCredit");
   if (!badge) return;
   const photographs = photo && movieCredit.startsWith("© LINZ");
-  badge.hidden = !photographs && !lakeCredit;
+  badge.hidden = !photographs && !lakeCredit && !trees?.on;
+  const source=badge.querySelector("#treeCredit");
+  if(source)source.hidden=!trees?.on;
   badge.querySelector("span").hidden = !photographs;
   badge.querySelector("small").hidden = !lakeCredit;
 }
@@ -602,7 +605,7 @@ async function draw() {
     await raf();
     if (busy) break;
     dirty = false;
-    const motion = drag || (playing && !!fraction()),
+    const motion = drag || (playing && (!!fraction() || (trees?.on && $("smooth").checked))),
       q = $("quality").value,
       preview = q === "auto" && motion;
     const width = q === "auto" ? autoWidth(preview) : Number(q),
@@ -1852,9 +1855,18 @@ async function start() {
     fail("GPU connection lost. Reload the page. " + i.message),
   );
   ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
-  const code =
-    typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=e7f97ac3157e" : "ray.wgsl?v=e7f97ac3157e")).text()
+  let treeModule;
+  if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
+      scene.lon >= 165 && scene.lon <= 179) {
+    try {
+      treeModule = await import("./nz-trees.js?v=09eab2362430");
+      trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();update()});
+    } catch (e) { console.warn("Canopy unavailable",e); }
+  }
+  const code = trees
+    ? await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=09eab2362430" : "woods-ray.wgsl?v=09eab2362430")).text()
+    : typeof bundle === "undefined"
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=09eab2362430" : "ray.wgsl?v=09eab2362430")).text()
       : bundle.shader;
   // All three passes use the same sun projection. Coordinates are in km
   // along/across the launch bearing, with z above mean sea level.
@@ -2027,7 +2039,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=e7f97ac3157e");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=09eab2362430");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2116,7 +2128,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=e7f97ac3157e");
+      const module = await import("./aerial.js?v=09eab2362430");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
@@ -2126,6 +2138,15 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
           "position:absolute;bottom:4px;right:6px;background:#091923df;color:white;padding:3px 7px;font-size:12px;border-radius:5px;z-index:2";
         credit.innerHTML =
           '<a target="_blank" rel="noopener" href="https://www.linz.govt.nz/linz-copyright">© LINZ CC BY 4.0</a><small hidden> · Topo50 lakes (adapted)</small><span> © <a target="_blank" rel="noopener" href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-linz-basemaps-data">Imagery Basemap contributors</a></span>';
+        if (trees) {
+          const source=document.createElement("a");
+          source.id="treeCredit";
+          source.href="./about.html#tree-data";
+          source.target="_blank";
+          source.rel="noopener";
+          source.textContent=" · Canopy · LINZ / ESA WorldCover";
+          credit.append(source);
+        }
         const satellite = document.createElement("a");
         [satellite.textContent, satellite.href] = module.credits.EOX;
         satellite.target = "_blank";
@@ -2135,6 +2156,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         satellite.prepend(" · ");
         credit.querySelector("span").append(satellite);
         cv.parentElement.append(credit);
+        showLinzCredit();
       } else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
       else if (hosted || module.inSwitzerland(scene)) {
         scene.imagery = "Europe";
@@ -2170,7 +2192,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=e7f97ac3157e")
+    import("./lakes.js?v=09eab2362430")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
       .then(loaded => {
         if (!loaded) return;
@@ -2256,11 +2278,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   const compare = dev.createSampler({
     compare: "less-equal", minFilter: "linear", magFilter: "linear",
   });
-  let cityView = noCity;
+  let cityView = noCity, canopy;
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=e7f97ac3157e");
+      const { paris } = await import("./paris.js?v=09eab2362430");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -2279,17 +2301,21 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=e7f97ac3157e"),
-        fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }),
+        import("./buildings.js?v=09eab2362430"),
+        fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
-      if (!response.ok) throw Error("Building index unavailable");
-      const areas = await response.json();
+      if (!response?.ok && !trees) throw Error("Building index unavailable");
+      const areas = response?.ok ? await response.json() : [];
       const area = district(areas, scene);
-      if (!area) return;
-      const attribution=area.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = await import("./paris.js?v=e7f97ac3157e");
+      if (!area && !trees) return;
+      const attribution=area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
+      const { renderer } = trees ? await import("./woods-city.js?v=09eab2362430") : await import("./paris.js?v=09eab2362430");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
+        if (trees) {
+          const pos=flightPosition(scene.patch,e*a+n*b,-e*b+n*a,region);
+          return scene.base+surfaceOffset(pos,scene.base,regionalBits,groundBits,detail,region);
+        }
         const pos = flightPosition(scene.patch, e*a+n*b, -e*b+n*a);
         return scene.base + surfaceOffset(pos, scene.base, launchBits, groundBits, detail);
       }
@@ -2304,15 +2330,23 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const label = $("cityOption");
       const toggle = $("buildings");
       const text = document.createTextNode("");
-      const streamData = stream(dev, area, scene, ground, () => update(), (count, pending, failed) => {
+      const streamData = !area ? {loaded:new Map(),follow(){}} : stream(dev, area, scene, ground, () => update(), (count, pending, failed) => {
         badge.hidden = !count || !toggle.checked;
         text.data = " 3D buildings · heights estimated where missing" +
           (!toggle.checked ? "" : failed ? " · Partial coverage" : pending ? " · Loading…" :
            !count ? (altitude > (area.skyline ? 10000 : 1800) ? " · Above trial height" : " · Outside coverage") : "");
       }, areas);
-      city = await renderer(dev, buf, scene.eye / 1000, streamData.loaded, true, shadowCode, compare);
+      if (trees) canopy = treeModule.regionalForest(dev,trees,ground,()=>update());
+      const combined = {
+        has: key => streamData.loaded.has(key),
+        *values(){
+          if(toggle.checked) yield* streamData.loaded.values();
+          if(trees?.on) yield* canopy.tiles.values();
+        }
+      };
+      city = await renderer(dev, buf, scene.eye / 1000, trees ? combined : streamData.loaded, true, shadowCode, compare);
       blocks = streamData;
-      if (area.name === "geneva" || area.name === "newplymouth") {
+      if (area?.name === "geneva" || area?.name === "newplymouth") {
         const wand = area.name === "newplymouth";
         const e=((wand?174.0719117:6.15590)-scene.lon)*111320*Math.cos(scene.lat*deg);
         const n=((wand?-39.0560179:46.20739)-scene.lat)*111160;
@@ -2321,7 +2355,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       cityCredit = attribution;
       cv.parentElement.append(badge);
       label.replaceChildren(toggle, text);
-      label.hidden = false;
+      label.hidden = !area;
       toggle.checked = params.get("buildings") !== "0";
       toggle.onchange = () => update();
       update();
@@ -2337,7 +2371,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=e7f97ac3157e");
+        const { landmarks } = await import("./landmarks.js?v=09eab2362430");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants);
       } catch (e) {
         console.warn(e);
@@ -2478,6 +2512,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       .map((resource, binding) => ({ binding, resource }))
       .filter((entry) => entry.resource);
     entries.push({ binding: 21, resource: { buffer: lunarBuffer } });
+    if (trees) entries.push({binding:22,resource:trees.atlas.view},{binding:23,resource:{buffer:trees.atlas.params}});
     return (bound = dev.createBindGroup({layout: pipe.getBindGroupLayout(0), entries}));
   }
   const groups = await Promise.all(
@@ -2687,9 +2722,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
         altitude, $("buildings").checked, detail, wandWind);
+      if(canopy)canopy.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,detail,cameraMSL(),clamp(Math.tan(fov*deg/2)/.65*1200/Math.max(720,cv.clientWidth* Math.min(1.5,devicePixelRatio)),.58,1.4));
     }
     const surface =
-      city && (!blocks || blocks.loaded.size) && $("buildings").checked ? city(cmd, w, height, light[2] > 0) : noCity;
+      city && ((canopy && trees.on) || ((!blocks || blocks.loaded.size) && $("buildings").checked)) ? city(cmd, w, height, light[2] > 0) : noCity;
     if (surface !== cityView) {
       left = null;
       cityView = surface;
@@ -2914,7 +2950,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
           (missing
             ? " · Partial coverage. Toggle imagery to retry."
             : " · Simulated lighting and snow. " +
-              (blocks ? "3D building trial. Some heights are estimated." : city
+              (trees ? "Tree shapes are illustrative." : blocks ? "3D building trial. Some heights are estimated." : city
                 ? "Buildings from IGN BD TOPO® · Dec 2026 · Modelled Eiffel Tower."
                 : "Buildings and trees are flat."));
       } catch (error) {
@@ -3353,6 +3389,7 @@ function cameraCaption() {
 function viewCredits() {
   return (
       "Local Weather View by Neil Gordon  ·  " +
+      (trees?.on ? "Canopy adapted from LINZ LiDAR CC BY 4.0 · WorldCover © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · " : "") +
       (scene.global ? "Global · Clear sky" + ($("ifsCover").checked && !$("ifsCover").disabled ? " · Modified IFS © ECMWF 2026 CC BY 4.0" : "") : scene.km
         ? "WRF Neil Gordon · Modified ECMWF data © ECMWF 2026 CC BY 4.0"
         : scene.model === "amps" ? "NSF NCAR AMPS · Polar WRF · adapted" : scene.model === "hrrr" ? "NOAA · HRRR 3 km" : ["icon-nz", "icon-au"].includes(scene.model) ? "Modified DWD ICON · CC BY 4.0" : scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0") +
@@ -3361,7 +3398,7 @@ function viewCredits() {
         : " · Terrain © Mapterhorn") +
       (lakeCredit ? " · " + lakeCredit : "") +
       (photo && movieCredit ? "  ·  " + movieCredit : "") +
-      (city && $("buildings").checked ? " · " + cityCredit : "") +
+      (city && (!blocks || blocks.loaded.size) && $("buildings").checked ? " · " + cityCredit : "") +
       ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026 · CC BY 4.0" : "") +
       " · localweatherview.neilgordon.me/about.html"
   );
@@ -3470,7 +3507,7 @@ $("record").onclick = async () => {
       videoConfig,
       fixedEncoder,
       fps,
-    } = await import("./movie.js?v=e7f97ac3157e");
+    } = await import("./movie.js?v=09eab2362430");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));

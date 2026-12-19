@@ -183,7 +183,7 @@
         © Otago Regional Council, captured by Woolpert and distributed by Toitū Te Whenua Land Information New Zealand,
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
         We reprojected, reduced and compressed the photographs for the viewer.
-        Simulated light and snow are applied over the terrain. Roofs and trees are flat.
+        Simulated light and snow are applied over the terrain. Roofs and trees may appear flat outside 3D coverage.
         Outside the survey, the wider view uses EOX satellite imagery.</p>
       <h2>How the view is made</h2>
       <p>
@@ -269,7 +269,7 @@
         flying can trigger additional downloads. In Europe the viewer loads finer tiles
         near the ground and uses a 2016 satellite mosaic for gaps.
         The photographs were taken on different dates and can contain old snow
-        and shadows. Trees are flat. Turn on <strong>3D buildings</strong> on the location map to find city surveys. Select a skyline symbol to see approximate coverage and suggested views. Models are illustrative, especially roof shapes, historic buildings and towers. Coverage and height information vary within each area.
+        and shadows. For New Zealand, switch <strong>3D trees</strong> on or off under <strong>Settings → Terrain &amp; imagery</strong>. Try <a href="./view.html?lat=-35.601&amp;lon=173.528&amp;name=Waipoua+Forest&amp;axis=130&amp;height=160&amp;pitch=-19&amp;global=1&amp;noon=1&amp;photo=1">Waipoua Forest</a>. Your device downloads nearby trees as you fly. See <a href="#tree-data">how it works and where there are gaps</a>. Turn on <strong>3D buildings</strong> on the location map to find city surveys. Select a skyline symbol to see approximate coverage and suggested views. Models are illustrative, especially roof shapes, historic buildings and towers. Coverage and height information vary within each area.
         In New Plymouth the Wind Wand bends downwind using the forecast surface wind at the sculpture. The bending is illustrative. It stands upright in Global mode and when wind data are missing.
         The Paris model covers the area around the Eiffel Tower. Its buildings use simplified roof heights and
         illustrative walls. The tower is a separate approximation. Turn off
@@ -387,6 +387,10 @@
           <a href="https://www.donneesquebec.ca/recherche/dataset/geomont-orthophotographies-2023-region-de-l-estrie">GéoMont 2023</a>,
           <a href="https://www.donneesquebec.ca/recherche/dataset/orthophotographie-2020-levis">Ville de Lévis 2020</a>,
           <a href="https://www.donneesquebec.ca/recherche/dataset/orthophotographies-mrc-de-charlevoix-et-mrc-de-charlevoix-est">MRC de Charlevoix 2023</a>.</dd>
+        <dt id="tree-data">New Zealand 3D trees</dt>
+        <dd>Some airborne laser pulses bounce off the treetops and others reach the ground. The difference between the two elevations gives us an estimate of canopy height. We draw individual trees nearby and blend them into a continuous canopy further away. Sunshine and cloud shadows change with the forecast.
+        <p>Tree shapes and positions are simulated. Short vegetation, isolated trees and areas without both elevation models may be missing. <a href="./nz-lidar.png">See the national LiDAR gap map</a>.</p>
+        Canopy adapted from <a href="https://data.linz.govt.nz/layer/122082-new-zealand-lidar-1m-dsm/">LINZ LiDAR surface</a> and <a href="https://data.linz.govt.nz/layer/121859-new-zealand-lidar-1m-dem/">ground</a> data. Sourced from the LINZ Data Service and licensed by Toitū Te Whenua Land Information New Zealand for re-use under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Forest mask © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0.</dd>
         <dt id="building-data">3D buildings outside Paris</dt>
         <dd>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,
           <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>,

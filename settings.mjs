@@ -1,4 +1,4 @@
-import {library} from './library.mjs?v=e7f97ac3157e';
+import {library} from './library.mjs?v=09eab2362430';
 const $=id=>document.getElementById(id);
 function menu(button,control,title,top){
  const box=document.createElement('div');
@@ -85,8 +85,8 @@ export function organize(scene){
  const particles=$('fall').closest('.group');
  particles.replaceWith(...particles.children);
  weather.append($('rainOption'),hazeLabel,$('camsOption'),$('camsNote'),parent('spectral'));
- const terrain=group('landGroup','Terrain & imagery',()=>[on('photo','Aerial imagery'),on('buildings','Buildings')].filter(Boolean).join(' · ')||'Terrain');
- terrain.append(parent('photo'),$('photoNote'),$('eox'),$('cityOption'),$('ifsOption'),$('ifsNote'));
+ const terrain=group('landGroup','Terrain & imagery',()=>[on('photo','Aerial imagery'),on('buildings','Buildings'),$('treeOption').hidden?'':on('showTrees','Trees')].filter(Boolean).join(' · ')||'Terrain');
+ terrain.append(parent('photo'),$('photoNote'),$('eox'),$('cityOption'),$('treeOption'),$('ifsOption'),$('ifsNote'));
  $('quick').append(parent('names'));
  const camera=group('camera','Camera & controls',()=>[$('bearing').textContent,$('fov').textContent+' field of view',$('heightReadout').textContent].join(' · '));
  camera.append($('reset'),parent('motion'),$('motionNote'),parent('full'),parent('photoFormat'),$('record'),$('lastMovie'));

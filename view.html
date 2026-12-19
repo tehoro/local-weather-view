@@ -1936,6 +1936,7 @@ header #tourLink:hover{background:#245065}
     </details>
     <div id="trial" hidden>
       <label hidden><input type="checkbox" id="photo">Aerial imagery</label>
+      <label hidden id="treeOption"><input type="checkbox" id="showTrees" checked> 3D trees <small id="treeStatus"></small></label>
       <label hidden id="cityOption"><input type="checkbox" id="buildings" checked> Paris buildings · IGN BD TOPO®</label>
       <label id="rainOption" hidden><input type="checkbox" id="rain" checked> Rain haze</label>
       <label class="alt">Height above ground<input type="range" id="height" min="0" max="1000" step="1"><output id="heightReadout" for="height"></output></label>
@@ -2020,7 +2021,7 @@ header #tourLink:hover{background:#245065}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=e7f97ac3157e").catch(() => {
+  import("./view.js?v=09eab2362430").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });
