@@ -1,5 +1,5 @@
-import { field } from "./fields.js?v=09eab2362430";
-import { wrf, readings } from "./wrf.js?v=09eab2362430";
+import { field } from "./fields.js?v=c5372d92c1d0";
+import { wrf, readings } from "./wrf.js?v=c5372d92c1d0";
 // Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
@@ -211,7 +211,7 @@ export async function atmosphere(p, manifest, time) {
     }
     return (c.profile = q);
   }
-  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=09eab2362430").then(m=>m.diagnostics({
+  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=c5372d92c1d0").then(m=>m.diagnostics({
     base,eu:manifest.model==="icon-eu",step:Number(step),gridTile,field,unpack,halves,tileLat,tileLon,scale,a,b,
     tiles:manifest.tiles.filter(name=>{
       const [x,y]=name.split("_").map(Number);

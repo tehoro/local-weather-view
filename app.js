@@ -1,8 +1,8 @@
-import { encodePhoto, creditVideo } from "./export-credit.js?v=09eab2362430";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=09eab2362430";
-import { localClock } from "./time.mjs?v=09eab2362430";
-import { movie, movieSize } from "./movie.js?v=09eab2362430";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=09eab2362430";
+import { encodePhoto, creditVideo } from "./export-credit.js?v=c5372d92c1d0";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=c5372d92c1d0";
+import { localClock } from "./time.mjs?v=c5372d92c1d0";
+import { movie, movieSize } from "./movie.js?v=c5372d92c1d0";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=c5372d92c1d0";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -23,7 +23,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=09eab2362430";
+} from "./view.mjs?v=c5372d92c1d0";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -1859,14 +1859,14 @@ async function start() {
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
     try {
-      treeModule = await import("./nz-trees.js?v=09eab2362430");
+      treeModule = await import("./nz-trees.js?v=c5372d92c1d0");
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();update()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
   const code = trees
-    ? await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=09eab2362430" : "woods-ray.wgsl?v=09eab2362430")).text()
+    ? await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=c5372d92c1d0" : "woods-ray.wgsl?v=c5372d92c1d0")).text()
     : typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=09eab2362430" : "ray.wgsl?v=09eab2362430")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=c5372d92c1d0" : "ray.wgsl?v=c5372d92c1d0")).text()
       : bundle.shader;
   // All three passes use the same sun projection. Coordinates are in km
   // along/across the launch bearing, with z above mean sea level.
@@ -2039,7 +2039,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=09eab2362430");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=c5372d92c1d0");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2128,7 +2128,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=09eab2362430");
+      const module = await import("./aerial.js?v=c5372d92c1d0");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
@@ -2192,7 +2192,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=09eab2362430")
+    import("./lakes.js?v=c5372d92c1d0")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
       .then(loaded => {
         if (!loaded) return;
@@ -2282,7 +2282,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=09eab2362430");
+      const { paris } = await import("./paris.js?v=c5372d92c1d0");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -2301,7 +2301,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=09eab2362430"),
+        import("./buildings.js?v=c5372d92c1d0"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
@@ -2309,7 +2309,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const area = district(areas, scene);
       if (!area && !trees) return;
       const attribution=area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = trees ? await import("./woods-city.js?v=09eab2362430") : await import("./paris.js?v=09eab2362430");
+      const { renderer } = trees ? await import("./woods-city.js?v=c5372d92c1d0") : await import("./paris.js?v=c5372d92c1d0");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         if (trees) {
@@ -2371,7 +2371,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=09eab2362430");
+        const { landmarks } = await import("./landmarks.js?v=c5372d92c1d0");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants);
       } catch (e) {
         console.warn(e);
@@ -3507,7 +3507,7 @@ $("record").onclick = async () => {
       videoConfig,
       fixedEncoder,
       fps,
-    } = await import("./movie.js?v=09eab2362430");
+    } = await import("./movie.js?v=c5372d92c1d0");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));
