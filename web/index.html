@@ -440,6 +440,7 @@
     </details>
     <div id="trial" hidden>
       <label hidden><input type="checkbox" id="photo">Aerial imagery</label>
+      <label hidden id="treeOption"><input type="checkbox" id="showTrees" checked> 3D trees <small id="treeStatus"></small></label>
       <label hidden id="cityOption"><input type="checkbox" id="buildings" checked> Paris buildings · IGN BD TOPO®</label>
       <label id="rainOption" hidden><input type="checkbox" id="rain" checked> Rain haze</label>
       <label class="alt">Height above ground<input type="range" id="height" min="0" max="1000" step="1"><output id="heightReadout" for="height"></output></label>
@@ -523,7 +524,7 @@
         Snow shading uses hourly snow cover, snow water equivalent and elevation
         using the Weather Explorer method. Terrain is most detailed around the
         Matterhorn. Snow on individual faces and cloud textures are
-        illustrative. Buildings and trees are flat. Individual raindrops and graupel are omitted.
+        illustrative. Building and tree detail varies by location. Individual raindrops and graupel are omitted.
         This is a model simulation, not a visibility or route assessment.
       </p>
     </details>

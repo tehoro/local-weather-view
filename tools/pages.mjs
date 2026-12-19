@@ -32,6 +32,8 @@ const text = (f) => readFileSync(f, "utf8"),
   put = (f, t) => writeFileSync(root + f, t);
 put("zones.js",text("node_modules/tz-lookup/tz.js")+"\nexport default tzlookup;\n");
 for (const path of [
+  "pages/nz-lidar.png", "pages/canopy-nz.json",
+  "pages/nz-trees.js", "pages/woods-city.js", "pages/woods-ray.wgsl", "pages/woods-storm.wgsl",
   "pages/controls.jpg",
   "pages/tour.jpg",
   "pages/tour.mp4",
@@ -228,6 +230,7 @@ for (const file of entryPoints) {
   );
 }
 const code = [
+  "nz-trees.js", "woods-city.js", "woods-ray.wgsl", "woods-storm.wgsl",
   "fields.js", "study.js",
   "icon.js",
   "nz.js",

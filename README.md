@@ -4,6 +4,24 @@
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
+## New Zealand LiDAR trees
+
+[Fly over Waipoua Forest](https://localweatherview.neilgordon.me/view.html?lat=-35.601&lon=173.528&name=Waipoua+Forest&axis=130&height=160&pitch=-19&global=1&noon=1&photo=1) or [see the national coverage map](pages/nz-lidar.png). In a New Zealand drone view, open **Settings → Terrain & imagery → 3D trees**. The switch defaults on and the browser remembers the choice on this device. Turning trees off leaves the aerial imagery and building controls independent.
+
+### From laser returns to tree height
+
+Airborne laser pulses can reflect from the canopy and reach the ground through gaps. LINZ uses those measurements to produce two 1 m elevation models. Subtracting the ground model (DEM) from the surface model (DSM) estimates the height of objects above ground. The [LINZ surface](https://data.linz.govt.nz/layer/122082-new-zealand-lidar-1m-dsm/) and [ground](https://data.linz.govt.nz/layer/121859-new-zealand-lidar-1m-dem/) data are adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sourced from the LINZ Data Service and licensed by Toitū Te Whenua Land Information New Zealand for re-use.
+
+The one-off national build on 19 December 2026 paired 424 NZTM sheets. It read their 4 m overviews, resampled each surface to a matching 5 m grid and subtracted the elevations. The 2021 ESA WorldCover tree class limits rooftop and bare-rock artefacts. Heights outside 3–65 m are excluded. A 3 × 3 median filter suppresses isolated returns and limits spikes to 9 m above the local median. Forest mask © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0.
+
+The paired elevation data covered about 232,100 km² before masking water. Coverage varies by survey. Missing elevation, low scrub, small stands, recent planting and classification errors can all leave gaps. This release leaves those areas on the underlying terrain or imagery. Individual crowns, species, trunks and shadows are illustrative. Trees do not obstruct drone movement.
+
+### Streaming and rendering
+
+- The hosted viewer loads a [coverage index](pages/canopy-nz.json) for NZ launches. Fine tiles cover 2 km square at 5 m spacing, with 400 × 400 north-first bytes encoding half-metres. Coarse tiles cover 6 km square at 20 m spacing. Each cell stores mean occupied height and fractional cover from 16 fine cells.
+- The initial build has 56,195 fine and 7,142 coarse tiles, about 2.59 GB compressed in R2. [The Worker](worker/trees.mjs) maps an allowlisted tile ID to one compressed byte range in a pack. Deploy with `wrangler deploy -c worker/trees.toml` after provisioning the indexed packs. The Worker accepts no arbitrary object paths or ranges. Publish changed data at a new versioned URL before updating the viewer.
+- [The browser](pages/nz-trees.js) converts flight positions to NZTM, requests nearby tiles and releases geometry as it leaves the view. Seeded irregular placement keeps the same trees in place as the camera moves. Nearby crowns and trunks give way to textured canopy on distant slopes. WebGPU calculates direct and diffuse lighting using the forecast cloud and terrain shadows. The separate woods shaders support both standard and convective weather rendering.
+
 ## What’s new in 0.4.0
 
 Local Weather View 0.4.0 makes it easier to set up a view, return to the same map and see how a storm evolves.
