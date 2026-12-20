@@ -229,7 +229,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       paris:[["Eiffel Tower",48.8583,2.2945,324]],
       la:[["Hollywood sign",34.1341,-118.32155,25]],
       sf:[["Transamerica Pyramid",37.795,-122.403,260],["Golden Gate Bridge",37.8199,-122.4783,227],["Bay Bridge",37.798,-122.377,160]],
-      boulder:[["NCAR Mesa Lab",39.978,-105.275,32,291]],
+      boulder:[["NCAR Mesa Lab",39.978,-105.275,32,291,260,75,-7]],
       denver:[["Colorado Convention Center",39.7424,-104.99665,26]],
       auckland:[["Sky Tower",-36.848466,174.762184,328],["Harbour Bridge",-36.8308,174.745,85]],
       geneva:[["Jet d’Eau",46.20739,6.15590,140]],

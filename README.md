@@ -1,11 +1,12 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.0](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.0) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=060) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.0](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.0) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
 ## What’s new in 0.6.0
 
+- The new captioned tour covers all eight forecast areas. Watch snow fall at Grindelwald, visit the NCAR Mesa Lab in Boulder, compare layers over Wellington Harbour and fly over the trees on Kāpiti Island. The tour also shows how to record a San Francisco forecast.
 - **Home** at the top left of the map brings back search, saved views, featured locations, webcams and case studies and resets the world view. To pick a nearby point at the current zoom, use **Choose another location**. The map icon in the 3D viewer returns to your last setup.
 - **Layers** opens a compact row that stays open during playback. Toggle Clouds, Haze, Stars, Lights and Labels individually, plus Buildings and Trees where available. Blue means on. Tap Layers again to collapse it.
 - **Stars** is optional. Try a night hour and switch between Naked eye and Astrophotography under Settings → Weather & atmosphere. **Lights** starts on and can be turned off independently to compare skyglow or reduce graphics work.
