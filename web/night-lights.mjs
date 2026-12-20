@@ -2,7 +2,9 @@
 // These are display intensities. The scattering weights are illustrative.
 const N=960, tile=720, bins=72, header=4+2*bins;
 const upwardOffset=header*4+N*N, streetOffset=upwardOffset+N*N/16;
-export const lightBytes=streetOffset+16+2048*2048;
+const waterOffset=streetOffset+16+2048*2048;
+const nearOffset=waterOffset+16+2048*2048/8;
+export const lightBytes=nearOffset+16+1024*1024;
 const base=32800+8910420/4;
 const km=111.32/240;
 // The surface rows used by the forecast strip contain 10 m east/north
@@ -119,7 +121,61 @@ export function upward(field){
   return out;
 }
 
+function waterMap(dev,buffer,offset,refresh){
+  const badge=document.createElement('a');
+  badge.id='waterCredit';
+  badge.href='./about.html#world-water';
+  badge.target='_blank';
+  badge.rel='noopener';
+  badge.textContent='Water © OpenStreetMap · OpenMapTiles · OpenFreeMap';
+  badge.hidden=true;
+  document.getElementById('view').parentElement.append(badge);
+  const wide=waterGrid(dev,buffer,offset,refresh,false);
+  const close=waterGrid(dev,buffer,offset+nearOffset-waterOffset,refresh,true);
+  return (pos,on,flight)=>{
+    const farReady=wide(pos,on,flight);
+    const nearReady=close(pos,on,flight);
+    badge.hidden=!on || !(farReady || nearReady);
+  };
+}
+// Refresh the small grid independently while flying.
+function waterGrid(dev,buffer,offset,refresh,near){
+  let center,worker,retry=0;
+  return (pos,on,flight)=>{
+    if(!on || worker || Math.abs(pos.lat)>84.5 || performance.now()<retry)return !!center;
+    const [east,north]=flight;
+    if(center && Math.max(Math.abs(center[0]-east),Math.abs(center[1]-north))<(near ? .55 : 8))return true;
+    function fail(e){
+      console.warn('Water mask unavailable',e);
+      worker?.terminate();
+      worker=null;
+      retry=performance.now()+60000;
+      if(!center){
+        dev.queue.writeBuffer(buffer,offset+8,new Float32Array([0]));
+        refresh();
+      }
+    }
+    try{
+      // Avoid flashing synthetic lights across lakes on the first frame.
+      if(!center && !retry)dev.queue.writeBuffer(buffer,offset+8,new Float32Array([-1]));
+      worker=new Worker('./water.mjs',{type:'module'});
+      worker.onerror=e=>fail(e.message);
+      worker.onmessage=({data})=>{
+        if(!(data instanceof Uint32Array))return fail(data);
+        worker.terminate();
+        worker=null;
+        center=[east,north];
+        dev.queue.writeBuffer(buffer,offset,new Float32Array([east,north,1,0]));
+        dev.queue.writeBuffer(buffer,offset+16,data);
+        refresh();
+      };
+      worker.postMessage({lat:pos.lat,lon:pos.lon,near});
+    }catch(e){fail(e);}
+    return !!center;
+  };
+}
 export function lights(dev,buffer,offset,refresh){
+  const water=waterMap(dev,buffer,offset+waterOffset,refresh);
   const local=streets(dev,buffer,offset+streetOffset,refresh);
   const option=document.createElement('label');
   option.innerHTML='<input id="artificialLights" type="checkbox" checked> Artificial lighting';
@@ -178,11 +234,12 @@ export function lights(dev,buffer,offset,refresh){
     dev.queue.writeBuffer(buffer,offset+upwardOffset,upward(field));
     active={left,top,field};
   }
-  function follow(pos,sun){
+  function follow(pos,sun,flight){
     const x=(pos.lon+180)*240,y=(90-pos.lat)*240;
     const u=x-active?.left,v=y-active?.top;
     const dist=Math.max(Math.abs(u-N/2),Math.abs(v-N/2));
     const on=toggle.checked && sun<.04;
+    water(pos,on,flight);
     local(pos,on);
     if(on && (!active||dist>120) && !loading && performance.now()>=retry){
       loading=assemble(x,y).catch(e=>{
@@ -211,7 +268,14 @@ export function lights(dev,buffer,offset,refresh){
 }
 export function withLights(code,fast=true){
   return code.replaceAll('+starlight(d);','+starlight(d)+cityGlow(d);')
-    .replaceAll('+moonlight(hit,n));','+moonlight(hit,n))+nightGround(hit.xy,stop,false)*(1.-lake)*smoothstep(.87,.985,n.z)*(1.+cover*.65);if(lake>.001){bg+=lake*nightWater(hit.xy,d,stop);}')
+    .replaceAll('+moonlight(hit,n));',`+moonlight(hit,n));
+      if(s.sun.z<.025 && lightData(2u)>0. && surface<1.){
+        let wet=max(lake,mappedWater(hit.xy));
+        if(wet<1.){
+          bg+=nightGround(hit.xy,stop,false)*(1.-wet)*smoothstep(.87,.985,n.z)*(1.+cover*.65);
+        }
+        if(wet>0.){bg+=wet*nightWater(hit.xy,d,stop);}
+      }`)
     .replaceAll('if(city.w<0. && s.geo.z>0.){','bg+=nightGround(eye.xy+d.xy*stop,stop,true);if(city.w<0. && s.geo.z>0.){')
     .replaceAll('let haze=sky(d,day,warm,true,.055,eye.z);','let haze=sky(d,day,warm,true,.055,eye.z)+cityGlow(d)*.6;')
     .replaceAll('let pos=eye.xy+d.xy*stop;', 'let pos=eye.xy+d.xy*stop;water+=nightWater(pos,d,stop);')
@@ -245,6 +309,33 @@ fn lightPixel(x:i32,y:i32)->f32{
 }
 fn eastNorth(d:vec2f)->vec2f{
  return vec2f(d.x*s.geo.x-d.y*s.geo.y,d.x*s.geo.y+d.y*s.geo.x);
+}
+fn waterBit(i:u32)->f32{
+ return f32((lunarMap[${base+waterOffset/4+4}u+(i>>5u)]>>(i&31u))&1u);
+}
+fn mappedWater(p:vec2f)->f32{
+ let en=eastNorth(p);
+ let local=${nearOffset/4}u;
+ var weight=0.;
+ var detail=0.;
+ if(lightData(local+2u)>0.){
+   let q=en-vec2f(lightData(local),lightData(local+1u));
+   weight=1.-smoothstep(1.,1.24,max(abs(q.x),abs(q.y)));
+   if(weight>0.){
+     detail=litMap(${base+nearOffset/4+4}u,1024u,q*(1024./2.5)+vec2f(511.5));
+     if(weight>=1.){return detail;}
+   }
+ }
+ let start=${waterOffset/4}u;
+ if(lightData(start+2u)<=0.){return detail;}
+ let rel=en-vec2f(lightData(start),lightData(start+1u));
+ let uv=rel*(2048./40.)+vec2f(1023.5);
+ if(any(uv<vec2f(0.)) || any(uv>=vec2f(2047.))){return detail;}
+ let i=u32(uv.y)*2048u+u32(uv.x);
+ let f=fract(uv);
+ let wide=mix(mix(waterBit(i),waterBit(i+1u),f.x),
+              mix(waterBit(i+2048u),waterBit(i+2049u),f.x),f.y);
+ return mix(wide,detail,weight);
 }
 // Bilinear reconstruction of packed 8 bit street and neighbourhood maps.
 fn emitted(start:u32,idx:u32)->f32{
@@ -372,6 +463,7 @@ fn townDetail(q:vec2f,footprint:f32,lum:f32)->f32{
 }
 fn nightGround(p:vec2f,t:f32,object:bool)->vec3f{
  if(s.sun.z>=.025 || lightData(2u)==0.){return vec3f(0.);}
+ if(!object && lightData(${waterOffset/4+2}u)<0.){return vec3f(0.);}
  let en=eastNorth(p-s.flight.xy);
  let xy=vec2f(lightData(0u),lightData(1u))+en*vec2f(lightData(2u),-${1/km})-.5;
  if(any(xy<vec2f(0.))||any(xy>=vec2f(959.))){return vec3f(0.);}

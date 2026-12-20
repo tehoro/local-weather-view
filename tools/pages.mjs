@@ -115,6 +115,10 @@ for (const [region, south, north, west, east] of [
   });
   put("towns-" + region + ".json", JSON.stringify(subset));
 }
+const waterLicences = ["@mapbox/point-geometry/LICENSE","@mapbox/vector-tile/LICENSE.txt","pbf/LICENSE"]
+  .map(path=>text("node_modules/"+path)).join("\n");
+buildSync({entryPoints:["pages/water.mjs"],outfile:root+"water.mjs",bundle:true,
+  format:"esm",target:"es2022",minify:true,banner:{js:"/*"+waterLicences+"*/"}});
 // Bundle only the MP4 writer parts of Mediabunny for movie.js.
 const mediabunny = JSON.parse(text("node_modules/mediabunny/package.json")).version;
 buildSync({
@@ -243,6 +247,7 @@ for (const file of entryPoints) {
   );
 }
 const code = [
+  "water.mjs",
   "nz-trees.js", "woods-city.js", "woods-ray.wgsl", "woods-storm.wgsl",
   "fields.js", "study.js",
   "icon.js",

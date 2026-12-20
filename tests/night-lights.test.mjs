@@ -45,7 +45,7 @@ test('upward light combines complete neighbourhoods without leaking across rows'
 
 test('weather, street and city passes share the lighting switch',()=>{
   const shader=withLights(withStars(readFileSync('web/ray.wgsl','utf8')));
-  for(const token of ['bounce=cloudBounce(p,cloudPath,localFlux)','water+=nightWater(','lake*nightWater(','road=litMap('])
+  for(const token of ['bounce=cloudBounce(p,cloudPath,localFlux)','water+=nightWater(','wet*nightWater(','road=litMap('])
     assert.ok(shader.includes(token),token);
   for(const file of ['pages/woods-city.js','pages/paris.js']){
     const code=readFileSync(file,'utf8');

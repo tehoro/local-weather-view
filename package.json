@@ -1,6 +1,6 @@
 {
   "name": "local-weather-view",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -11,8 +11,10 @@
     "test:viewer": "node tools/pages.mjs && node tests/viewer-regression.mjs"
   },
   "dependencies": {
+    "@mapbox/vector-tile": "2.0.4",
     "leaflet": "1.9.4",
     "mediabunny": "1.66.8",
+    "pbf": "4.0.1",
     "tz-lookup": "^6.1.25"
   },
   "devDependencies": {

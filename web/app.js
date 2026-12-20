@@ -2808,7 +2808,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
       : mixed(sun[h], following?.sun);
     const norm = f ? Math.hypot(...light) : 1;
     const mu = light[2] / norm;
-    illumination?.follow(cameraCoordinates(scene,flight),mu);
+    if(illumination){
+      const a=Math.sin(home*deg), b=Math.cos(home*deg);
+      illumination.follow(cameraCoordinates(scene,flight),mu,[(flight.x*a-flight.y*b)/1000,(flight.x*b+flight.y*a)/1000]);
+    }
     let aerosol=null;
     if(sampleCams){
       const {lat,lon}=cameraCoordinates(scene,flight),origin=Date.parse(scene.run);
@@ -3641,7 +3644,7 @@ function viewCredits(clip=false) {
       (city && (!blocks || blocks.loaded.size) && $("buildings").checked ? " · " + cityCredit : "") +
       ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026 · CC BY 4.0" : "") +
       (scene.lightsOn?.() || (clip && $("artificialLights")?.checked)
-        ? " · Lights adapted from NASA Earth Observatory Black Marble 2016 / VIIRS" +
+        ? " · Lights adapted from NASA Earth Observatory Black Marble 2016 / VIIRS · Water © OpenStreetMap contributors / OpenMapTiles / OpenFreeMap" +
           (scene.lat< -33 && scene.lat> -48 && scene.lon>165 ? " · NZ streets © OpenStreetMap contributors" : "") : "") +
       (scene.night?.() ? " · Sky © NASA SVS / E. Wright · XHIP / D3 Celestial" : "") +
       " · localweatherview.neilgordon.me/about.html"
