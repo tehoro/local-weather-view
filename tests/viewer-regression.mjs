@@ -40,7 +40,20 @@ try {
       await page.evaluate(id=>document.querySelector(id).click(),id);
       assert.equal(await page.isChecked(id),!before);
     };
-    if(variant.startsWith("woods")){await toggle("#showTrees");await toggle("#showTrees")}
+    assert.ok(await page.isHidden("#layerRow"));
+    await page.tap("#layersSwitch");
+    const layer=async (id,input)=>{
+      const previous=await page.isChecked(input);
+      await page.tap(id);
+      assert.equal(await page.isChecked(input),!previous);
+      assert.equal(await page.getAttribute(id,"aria-pressed"),String(!previous));
+      await toggle(input);
+      assert.equal(await page.getAttribute(id,"aria-pressed"),String(previous));
+    };
+    await layer("#starsSwitch","#nightSky");
+    await layer("#lightsSwitch","#artificialLights");
+    if(variant.startsWith("woods"))await layer("#treesSwitch","#showTrees");
+    if(name==="Wellington")await layer("#buildingsSwitch","#buildings");
     if(name!=="Tokyo"){
       for(const expected of ["false","true"]){
         await page.tap("#skySwitch");
@@ -57,6 +70,10 @@ try {
     await page.waitForFunction(v=>document.querySelector("#progress").value!==v,before);
     await page.waitForTimeout(800);
     await page.tap("#play");
+    assert.ok(await page.isVisible("#layerRow"));
+    await page.tap("#layersSwitch");
+    assert.ok(await page.isHidden("#layerRow"));
+    assert.equal(await page.getAttribute("#nameSwitch","aria-pressed"),"true");
     const target=await page.evaluate(()=>{
       const bar=document.querySelector("#progress");
       bar.value=Number(bar.value)+3;

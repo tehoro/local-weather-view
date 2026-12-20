@@ -7,6 +7,11 @@ const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
   shrink: "M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5",
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
+  layers: "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  stars: "M10 3l2.2 6.8L19 12l-6.8 2.2L10 21l-2.2-6.8L1 12l6.8-2.2z M19 2v6m-3-3h6 M19 17v4m-2-2h4",
+  bulb: "M9 17h6M10 21h4M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9 M12 17v-6l-2-2m2 2 2-2",
+  city: "M2 21h20M4 21V3h10v18m0-12h6v12M7 7h.5m3 0h.5M7 11h.5m3 0h.5M7 15h.5m3 0h.5",
+  tree: "M12 2L5 11h3l-5 7h18l-5-7h3zM12 18v4",
   cloud: "M6 19a5 5 0 1 1 1-10 6 6 0 0 1 11.8 1A4.5 4.5 0 0 1 18 19Z",
   haze: "M3 9h18M6 13h12M3 17h18M8 9a4 4 0 0 1 8 0",
   tag: "M3 4h9l10 10-8 8L3 11z M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
@@ -51,9 +56,8 @@ const intro = document.createElement("div");
 intro.id = "top";
 intro.innerHTML =
   '<div id="titleBlock"><strong id="placeTitle">Local Weather View</strong><span id="model"></span></div>' +
-  button("skySwitch", "cloud", "Clouds and precipitation") +
-  button("hazeSwitch", "haze", "Atmospheric haze") +
-  button("nameSwitch", "tag", "Peak and place names") +
+  button("layersSwitch", "layers", "Display layers") +
+  '<div id="layerRow" role="group" aria-label="Display layers" hidden></div>' +
   button("fly", "drone", "Drone mode") +
   '<button type="button" class="orb" id="qualitySwitch">A</button>' +
   button("snapshot", "camera", "Save photo or record video") +
@@ -108,9 +112,56 @@ toast.id = "notice";
 toast.hidden = true;
 let hideToast;
 document.body.append(intro, bottom, panel, toast);
+// The row is independent of the transient quality and capture menus.
+const layers=$("layersSwitch"), row=$("layerRow");
+layers.setAttribute("aria-controls",row.id);
+function expandLayers(open){
+  row.hidden=!open;
+  layers.setAttribute("aria-expanded",String(open));
+  layers.title=open?"Collapse display layers":"Show display layers";
+}
+expandLayers(false);
+layers.onclick=()=>expandLayers(row.hidden);
+intro.addEventListener("keydown",event=>{
+  if(event.key==="Escape" && !row.hidden && (event.target===layers || row.contains(event.target))){
+    expandLayers(false);
+    layers.focus();
+  }
+});
+for(const [id,key,label,title] of [
+  ["skySwitch","cloud","Clouds","Clouds and precipitation"],
+  ["hazeSwitch","haze","Haze","Atmospheric haze"],
+  ["starsSwitch","stars","Stars","Stars, planets and Milky Way"],
+  ["lightsSwitch","bulb","Lights","Artificial lighting"],
+  ["buildingsSwitch","city","Buildings","3D buildings"],
+  ["treesSwitch","tree","Trees","Trees"],
+  ["nameSwitch","tag","Labels","Peak and place names"],
+]){
+  row.insertAdjacentHTML("beforeend",button(id,key,title));
+  const item=$(id);
+  item.insertAdjacentHTML("beforeend","<span>"+label+"</span>");
+  item.hidden=!["skySwitch","hazeSwitch","nameSwitch"].includes(id);
+}
+// Use the original input so settings, keyboard shortcuts and rendering agree.
+function bindLayer(id,input){
+  const item=$(id);
+  const sync=()=>{
+    item.setAttribute("aria-pressed",String(input.checked));
+    item.disabled=input.disabled;
+  };
+  input.addEventListener("change",sync);
+  item.onclick=()=>input.click();
+  sync();
+  item.hidden=false;
+}
 // Keep the full-resolution reference off the initial weather download.
 const guideItems = [
 ['map','Map','Return to your map and view setup.'],
+['layers','Layers','Open the display row. Leave it open during playback or tap Layers again to collapse it. Blue means on.'],
+['stars','Stars','Show stars, planets and the Milky Way at night.'],
+['bulb','Lights','Show artificial lighting, reflections and skyglow at night.'],
+['city','Buildings','Show 3D buildings where available.'],
+['tree','Trees','Show trees where available.'],
 ['cloud','Clouds','Show or hide clouds, rain and falling snow.'],
 ['haze','Haze','Toggle atmospheric haze.'],
 ['tag','Labels','Identify visible peaks and places.'],
@@ -129,9 +180,10 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.5.1</b> · In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and sharpens when paused. Adaptive can soften clouds during motion. Pause to restore full detail. Fixed quality, snapshots and videos keep full cloud detail.</p>
+<p><b>Version 0.6.0</b> · In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Weather &amp; atmosphere shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
 <p>The timeline speed controls seconds per forecast hour. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
-<p>The map returns to your previous location and zoom. After flying you can start again from the drone position.</p>
+<p><b>Layers</b> stays open while you play. Try Stars and Lights independently at night. With Stars on, use Settings → Weather &amp; atmosphere to choose Naked eye or Astrophotography.</p>
+<p>The map icon returns to your last setup. On the map, <b>Home</b> restores the opening sidebar and world view. Choose another location keeps your zoom. After flying you can start again from the drone position.</p>
 <p>Shared links keep the original forecast while available. When it expires, the same view opens with the latest available forecast at a similar local time.</p>
 <p>In Settings, use <b>Saved views &amp; sharing</b> for bookmarks, export, import and optional iCloud sync. Use <b>Playback</b> for transitions and <b>Display quality</b> for resolution.</p>
 <p>Enhanced ICON clouds illustrate storm structure from model estimates. Individual towers and anvils are approximate.</p>
@@ -393,6 +445,7 @@ $("nameSwitch").onclick = () => {
 $("book").disabled = true;
 globalThis.viewerUI = {
   rememberSetting,
+  bindLayer,
   pilotControls,
   showNamesState,
   graphForFlight(active) {

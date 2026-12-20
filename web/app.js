@@ -564,6 +564,7 @@ let times = [];
 // Portrait frames get the pixel count of a 4:3 frame instead of growing
 // taller, and no frame exceeds the display itself. Slow devices scale this
 // down, and recover when frames become fast again.
+let pausedDetail=false;
 const quality = {
   full: { width: 1440, scale: 1, target: 50, slow: 0, fast: 0 },
   preview: { width: 720, scale: 1, target: 25, slow: 0, fast: 0 },
@@ -643,7 +644,10 @@ async function draw(inFrame=false) {
     const motion = sustained || drag || (playing && (!!fraction() || (trees?.on && $("smooth").checked))),
       q = $("quality").value,
       preview = q === "auto" && motion;
-    const width = sustained ? cruiseWidth() : q === "auto" ? autoWidth(preview) : Number(q),
+    // Particle animation uses its own overlay. A stationary scene can
+    // retain a single full-quality ray trace even while flakes move.
+    const sharpen=pausedDetail && !playing && !motion && q==="auto" && !captureFrame && movieDelta==null && seeking===null;
+    const width = sharpen ? 1920 : sustained ? cruiseWidth() : q === "auto" ? autoWidth(preview) : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
     const ms = await render(width, height, preview);
     if (sustained) {
@@ -654,7 +658,7 @@ async function draw(inFrame=false) {
         cruise.samples = [];
       }
       if (playing && !drag) steer(ms, performance.now());
-    } else if (q === "auto") adapt(preview, ms);
+    } else if (q === "auto" && !sharpen) adapt(preview, ms);
     animate();
     const now = performance.now();
     times = times.filter((t) => now - t < 650);
@@ -1042,6 +1046,7 @@ function playbackUI() {
   showTime();
 }
 function stopPlay(reset = false) {
+  if(playing && hosted && !busy)pausedDetail=true;
   if (playing || seeking !== null) hourMessage("");
   seeking = null;
   clearTimeout(seekTimer);
@@ -1322,6 +1327,7 @@ function seekTime(value, commit = false) {
       update();
     }
   }
+  if (commit && hosted) pausedDetail=true;
   if (commit || cached) applyTime();
   else if (hosted) seekTimer = setTimeout(applyTime, 130);
 }
@@ -1345,6 +1351,7 @@ async function bufferAhead(step, id, limit = lastHour) {
   }
 }
 async function play() {
+  pausedDetail=false;
   cruise.last = cruise.fast = 0;
   cruise.samples = [];
   const id = ++generation;
@@ -1914,11 +1921,22 @@ async function start() {
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();invalidate()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
-  const code = trees
+  let code = trees
     ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl" : "woods-ray.wgsl")).text())
     : typeof bundle === "undefined"
       ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl" : "ray.wgsl")).text()
       : bundle.shader;
+  const skyEngine=hosted ? await import("./night-sky.mjs") : null;
+  const lightEngine=hosted ? await import("./night-lights.mjs") : null;
+  if(skyEngine)code=lightEngine.withLights(skyEngine.withStars(code));
+  if(hosted){
+    const label=document.createElement('label');
+    label.innerHTML='<input type="checkbox" id="nightSky"> Show stars, planets and Milky Way';
+    const option=label.firstElementChild;
+    $("spectral").closest('label').after(label);
+    globalThis.viewerUI.rememberSetting("nightSky",option);
+    skyEngine.nightControls(scene,option,()=>update());
+  }
   // All three passes use the same sun projection. Coordinates are in km
   // along/across the launch bearing, with z above mean sea level.
   const parisView = hosted && scene.lat >= 48.838 && scene.lat <= 48.88 &&
@@ -1946,21 +1964,31 @@ fn sunClip(p:vec3f,detail:bool)->vec4f {
  let uv=vec2f(dot(q,right),dot(q,up))/span+(grid-round(grid))/size;
  return vec4f(2.*uv,.5-dot(q,light)/16.,1.);
 }
-// The texel grid rotates with the sun during playback. A tent of nine
-// filtered comparisons softens the stair-stepped edges so they no longer crawl.
-// The outer taps reach a texel and a half across the receiver, so lower the
-// reference depth by that span along the receiver's slope to the light.
+// Collapse a five-texel [1,3,4,3,1] filter into three bilinear pairs per
+// axis. The wider footprint follows subpixel motion of the rotating grid
+// with the same nine comparisons as the original three-texel tent.
 fn cityShadow(uv:vec2f,depth:f32,texelKm:f32,slope:f32)->f32 {
- let texel=1./vec2f(2048.,3584.);
- let reference=depth-1.5*texelKm*slope/16.;
+ let size=vec2f(2048.,3584.);
+ let pixel=uv*size-.5;
+ let f=fract(pixel);
+ let centre=floor(pixel)+.5;
+ let w0=4.-3.*f;
+ let w2=1.+3.*f;
+ let a=(centre-2.+(3.-2.*f)/w0)/size;
+ let b=(centre+(3.+f)/7.)/size;
+ let c=(centre+2.+f/w2)/size;
+ let reference=depth-1.85*texelKm*slope/16.;
+ let x=vec3f(a.x,b.x,c.x);
+ let y=vec3f(a.y,b.y,c.y);
+ let wx=vec3f(w0.x,7.,w2.x);
+ let wy=vec3f(w0.y,7.,w2.y);
  var sum=0.;
- for(var y=-1;y<=1;y++){
-  for(var x=-1;x<=1;x++){
-   let w=f32((2-abs(x))*(2-abs(y)));
-   sum+=w*textureSampleCompareLevel(cityDepth,cityCompare,uv+vec2f(f32(x),f32(y))*texel,reference);
+ for(var j=0;j<3;j++){
+  for(var i=0;i<3;i++){
+   sum+=wx[i]*wy[j]*textureSampleCompareLevel(cityDepth,cityCompare,vec2f(x[i],y[j]),reference);
   }
  }
- return sum/16.;
+ return sum/144.;
 }
 fn citySun(p:vec3f,n:vec3f)->f32 {
  if(s.sun.z<=0. || textureDimensions(cityDepth).x==1u){return 1.;}
@@ -2330,10 +2358,25 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     });
   const pixels = lunarPixels();
   const lunarBuffer = dev.createBuffer({
-    size: pixels.byteLength,
+    size: pixels.byteLength+(skyEngine?128+8910420+lightEngine.lightBytes:0),
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
   q.writeBuffer(lunarBuffer, 0, pixels);
+  // Pack lights after the lunar and stellar atlases to reuse the existing
+  // read-only binding, including on devices at their binding limit.
+  const illumination=lightEngine?.lights(dev,lunarBuffer,pixels.byteLength+128+8910420,invalidate);
+  scene.lightsOn=illumination?.on;
+  let atlasStarted=false;
+  function loadAtlas(){
+    if(atlasStarted)return;
+    atlasStarted=true;
+    fetch('./night.bin').then(async r=>{
+      if(!r.ok)throw Error('Missing sky atlas');
+      const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      if(data.byteLength!==8910420)throw Error('Incomplete sky atlas');
+      q.writeBuffer(lunarBuffer,pixels.byteLength+128,data);invalidate();
+    }).catch(()=>{atlasStarted=false;globalThis.viewerUI.feedback('Star map unavailable')});
+  }
   const buf = dev.createBuffer({
     size: (10 + 3 + 33 + 5 + 6) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -2426,13 +2469,14 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
+      globalThis.viewerUI.bindLayer("buildingsSwitch",$("buildings"));
     } catch (e) {
       $("cityOption").textContent = "Paris buildings unavailable";
       console.warn(e);
     }
   }
   const sampleCams=hosted ? camsSampler(()=>invalidate(),scene.study,(runs,profiles)=>scene.camsIndex={runs,profiles}) : null;
-  if(hosted){
+  if(sampleCams){
     $("camsOption").hidden=$("camsNote").hidden=false;
     $("cams").onchange=()=>update();
   }
@@ -2498,6 +2542,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       label.hidden = !area;
       toggle.checked = params.get("buildings") !== "0";
       toggle.onchange = () => update();
+      if(area) globalThis.viewerUI.bindLayer("buildingsSwitch",toggle);
+      if(canopy) globalThis.viewerUI.bindLayer("treesSwitch",$("showTrees"));
       invalidate();
     }
     setupBuildings().catch(e => console.warn("Building trial unavailable",e));
@@ -2709,10 +2755,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
   }
   // Canvas drawImage can return an empty WebGPU surface on iOS. For exports
   // render into an owned texture, then read back the completed frame.
-  async function readFrame(target) {
+  async function readFrame(target, pool) {
     const {width, height} = target;
     const stride = Math.ceil(width / 64) * 64;
-    const buffer = dev.createBuffer({
+    const buffer = pool.buffer ??= dev.createBuffer({
       size: stride * height * 4,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     });
@@ -2722,19 +2768,23 @@ fn cloudSlope(a:f32,b:f32)->f32{
       q.submit([encoder.finish()]);
       await buffer.mapAsync(GPUMapMode.READ);
       const source = new Uint32Array(buffer.getMappedRange());
-      const image = new ImageData(width,height);
+      const image = pool.image ??= new ImageData(width,height);
       const pixels = new Uint32Array(image.data.buffer);
-      for (let y=0; y<height; y++)
-        pixels.set(source.subarray(y*stride,y*stride+width),y*width);
       if (fmt === "bgra8unorm") {
-        for (let i=0; i<pixels.length; i++) {
-          const c = pixels[i];
-          pixels[i] = (c & 0xff00ff00) | ((c & 255) << 16) | ((c >>> 16) & 255);
+        // Swizzle while stripping GPU row padding in the same pass.
+        for(let y=0,k=0;y<height;y++){
+          let j=y*stride;
+          for(let x=0;x<width;x++){
+            const c=source[j++];
+            pixels[k++]=(c & 0xff00ff00) | ((c & 255)<<16) | ((c>>>16)&255);
+          }
         }
-      }
+      } else if(stride===width) pixels.set(source);
+      else for(let y=0;y<height;y++)
+        pixels.set(source.subarray(y*stride,y*stride+width),y*width);
       return image;
     } finally {
-      buffer.destroy();
+      buffer.unmap();
     }
   }
   let moonKey,moon,pendingFrame,lastSubmit;
@@ -2758,6 +2808,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       : mixed(sun[h], following?.sun);
     const norm = f ? Math.hypot(...light) : 1;
     const mu = light[2] / norm;
+    illumination?.follow(cameraCoordinates(scene,flight),mu);
     let aerosol=null;
     if(sampleCams){
       const {lat,lon}=cameraCoordinates(scene,flight),origin=Date.parse(scene.run);
@@ -2767,6 +2818,13 @@ fn cloudSlope(a:f32,b:f32)->f32{
       ) : {status:"Fixed haze and sunlight"};
       if(sample.values)aerosol=aerosolProfile(sample.values,(scene.base+groundOffset)/1000,sample.levels);
       if($("camsNote").textContent!==sample.status)$("camsNote").textContent=sample.status;
+    }
+    if(skyEngine){
+      const night=light[2]<.005 && scene.night();
+      if(night)loadAtlas();
+      const optical=night?skyEngine.optics(cameraMSL(),z=>flightTemperature(frames.get(current())?.thermal,following?.thermal,f,cell,z)?.value):null;
+      q.writeBuffer(lunarBuffer,pixels.byteLength,skyEngine.celestial(Date.parse(scene.times[h])+f*stepMs,cameraCoordinates(scene,flight),home,night,optical,
+        night && scene.astroPhoto(),night && showHaze ? skyEngine.hazeColumn(cameraMSL(),aerosol) : 0));
     }
     const spectral = $("spectral").checked && mu < 0.32 && mu > -0.07;
     const beam = new Float32Array(33 * 4);
@@ -2866,8 +2924,11 @@ fn cloudSlope(a:f32,b:f32)->f32{
         +!showHaze,
         ...cachedMoon(Date.parse(scene.times[h]) + f * stepMs,
           cameraCoordinates(scene,flight), cameraMSL(), home, capture),
-        region.x/1000, region.y/1000, +!!detail, 0,
-        weatherCenter.x/1000, weatherCenter.y/1000, 0, 0,
+        region.x/1000, region.y/1000, +!!detail,
+        illumination?.on() ? lightEngine.surfaceSpeed(series?.rows,steps.indexOf(current()),f) : 0,
+        weatherCenter.x/1000, weatherCenter.y/1000, +!!illumination?.on(),
+        // Local solar hours. Reduce occupancy after the evening peak.
+        .62-.38*Math.cos(((Date.parse(scene.times[h])+f*stepMs)/3600000+scene.lon/15-2)*Math.PI/12),
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -2877,8 +2938,15 @@ fn cloudSlope(a:f32,b:f32)->f32{
         altitude, $("buildings").checked, detail, wandWind);
       if(canopy)canopy.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,detail,cameraMSL(),clamp(Math.tan(fov*deg/2)/.65*1200/Math.max(720,cv.clientWidth* Math.min(1.5,devicePixelRatio)),.58,1.4));
     }
+    // Below civil twilight the city shader has constant ambient light.
+    // During playback hold window occupancy for one simulated minute.
+    const nightKey=low && playing && !capture && mu < -.106
+      ? [w,height,az,pitch,fov,home,altitude,groundOffset,flight.x,flight.y,...cityOrigin,
+         ...wandWind,$("buildings").checked,trees?.on,illumination?.on(),
+         Math.floor((Date.parse(scene.times[h])+f*stepMs)/60000)].join('/')
+      : null;
     const surface =
-      city && ((canopy && trees.on) || ((!blocks || blocks.loaded.size) && $("buildings").checked)) ? city(cmd, w, height, light[2] > 0) : noCity;
+      city && ((canopy && trees.on) || ((!blocks || blocks.loaded.size) && $("buildings").checked)) ? city(cmd, w, height, light[2] > 0,nightKey) : noCity;
     if (surface !== cityView) {
       left = null;
       cityView = surface;
@@ -2891,10 +2959,12 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const after = f && live ? following.after : groups[h + 2]?.vol;
       blendVolumes(cmd, [a.vol, b.vol, before || a.vol, after || b.vol], f,a);
     }
-    const target = capture ? dev.createTexture({
+    // The encoder consumes the composed canvas before the next frame.
+    const pool = still ? {} : captureFrame;
+    const target = capture ? (pool.texture ??= dev.createTexture({
       size:[w,height],format:fmt,
       usage:GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
-    }) : null;
+    })) : null;
     const sceneGroup=bind(a,b),image=(target||ctx.getCurrentTexture()).createView();
     const run = (stage, views, group) => {
       const pass = cmd.beginRenderPass({
@@ -2931,9 +3001,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
     if (capture) {
       try {
         animate(true, target);
-        capture(await readFrame(target));
+        capture(await readFrame(target,pool));
       } finally {
-        target.destroy();
+        if(still){target.destroy();pool.buffer?.destroy()}
       }
     } else if(hosted && !busy && movieDelta == null && (playing||drag)){
       // Allow CPU work to overlap this submission. Drain before rendering again.
@@ -3456,7 +3526,7 @@ function makeFlakes(dev, fmt) {
       return;
     }
     layer.hidden = false;
-    // Adaptive ray tracing switches between 720 and 1440 px. Flakes stay at
+    // Adaptive varies the ray-traced width. Flakes stay at
     // display resolution throughout a gesture, including the final refinement.
     const w = target
       ? target.width
@@ -3556,7 +3626,7 @@ function cameraCaption() {
     headingText() + " · " + tiltText() +
     " · " + heightText(altitude) + " AGL · " + heightText(cameraMSL()) + " MSL";
 }
-function viewCredits() {
+function viewCredits(clip=false) {
   return (
       "Local Weather View by Neil Gordon  ·  " +
       (trees?.on ? "Canopy adapted from LINZ LiDAR CC BY 4.0 · WorldCover © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium · " : "") +
@@ -3570,6 +3640,10 @@ function viewCredits() {
       (photo && movieCredit ? "  ·  " + movieCredit : "") +
       (city && (!blocks || blocks.loaded.size) && $("buildings").checked ? " · " + cityCredit : "") +
       ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026 · CC BY 4.0" : "") +
+      (scene.lightsOn?.() || (clip && $("artificialLights")?.checked)
+        ? " · Lights adapted from NASA Earth Observatory Black Marble 2016 / VIIRS" +
+          (scene.lat< -33 && scene.lat> -48 && scene.lon>165 ? " · NZ streets © OpenStreetMap contributors" : "") : "") +
+      (scene.night?.() ? " · Sky © NASA SVS / E. Wright · XHIP / D3 Celestial" : "") +
       " · localweatherview.neilgordon.me/about.html"
   );
 }
@@ -3695,6 +3769,7 @@ $("record").onclick = async () => {
       supportsFixed,
     );
     if (!clip) return;
+    const requested = performance.now();
     const [from, to, speed = playbackSpeed(), high] = clip;
     if (!Number.isFinite(speed) || speed <= 0)
       throw Error("Choose a positive recording speed.");
@@ -3739,7 +3814,7 @@ $("record").onclick = async () => {
     check();
     const rows = scene.global ? [] : chart.readings();
     if(scene.global) await scene.coverReady;
-    const caption = cameraCaption(), credits = viewCredits();
+    const caption = cameraCaption(), credits = viewCredits(true);
     // The viewpoint stays fixed while the forecast plays through the clip.
     const coordinates = coordinateLabel(scene, flight);
     const label = photoPlace(scene, flight);
@@ -3855,6 +3930,7 @@ $("record").onclick = async () => {
     }
     blob = await creditVideo(blob);
     check();
+    const finished = performance.now();
     const previousURL = movieURL;
     movieURL = URL.createObjectURL(blob);
     if (previousURL) URL.revokeObjectURL(previousURL);
@@ -3872,7 +3948,9 @@ $("record").onclick = async () => {
       (blob.size / 1e6).toFixed(1) +
       " MB · " +
       blob.type.split("/")[1].toUpperCase() +
-      (high ? " · 30 fps" : "");
+      (high ? " · 30 fps · " + count + " frames · " +
+        ((started-requested)/1000).toFixed(1) + " s setup · " +
+        ((finished-started)/1000).toFixed(1) + " s render and encode" : "");
     const share = $("shareMovie"),
       note = $("shareNote");
     // Test the actual encoded file. Some devices can share links but not videos.
@@ -3923,6 +4001,8 @@ $("record").onclick = async () => {
     status.textContent = e.message;
     $("movieNote").textContent = "Close to return to the viewer.";
   } finally {
+    captureFrame?.texture?.destroy();
+    captureFrame?.buffer?.destroy();
     captureFrame = null;
     movieDelta = null;
     fixed?.close();

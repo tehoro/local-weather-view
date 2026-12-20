@@ -41,3 +41,11 @@ test("observer position and terrain axes determine apparent lunar direction", ()
   assert.ok(lunarSky(ms+60000,swiss,3000,0)[2] < a[2]);
   assert.equal(lunarPixels().length,512*256);
 });
+
+test("solar angular diameter varies with Earth–Sun distance on the same scale as the Moon",()=>{
+  const at=month=>lunarSky(Date.UTC(2026,month,4),{lat:-41.288,lon:174.787},65,275);
+  const diameter=r=>2*Math.asin(r)*deg;
+  close(diameter(at(0)[15]),.542,.002);
+  close(diameter(at(6)[15]),.524,.002);
+  for(const month of [0,6])assert.ok(Math.abs(diameter(at(month)[15])-diameter(at(month)[3]))<.06);
+});

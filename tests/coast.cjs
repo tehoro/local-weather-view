@@ -18,6 +18,7 @@ const { chromium } = require("playwright-core"),
         "view.html?nz=5&lat=-39.296&lon=174.064&axis=20&bearing=19.5&step=16&name=Taranaki&photo=0&height=23&pitch=-11.4&fov=77",
     );
     await p.waitForSelector("#fly:enabled", { timeout: 60000 });
+    if(await p.isVisible("#layersSwitch")) await p.tap("#layersSwitch");
     await p.click("#skySwitch");
     await p.waitForTimeout(1800);
     // At 2529 m MSL the old DEM cutoff left a vertical step around x=1080.

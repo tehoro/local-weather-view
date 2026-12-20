@@ -1,0 +1,49 @@
+// Render the downloadable controls card using the same glyphs as the toolbar.
+import { chromium } from "playwright-core";
+import { readFileSync } from "node:fs";
+const src = readFileSync("pages/shell.js","utf8");
+const paths = Object.fromEntries([...src.matchAll(/^  (\w+):\s*"(M[^"]+)"/gm)].map(m=>[m[1],m[2]]));
+const glyph = key => paths[key] ? `<svg viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>` : key;
+const row = (key,name,note)=>`<div><i>${glyph(key)}</i><p><b>${name}</b>${note}</p></div>`;
+const layers = [['cloud','Clouds'],['haze','Haze'],['stars','Stars'],['bulb','Lights'],['city','Buildings'],['tree','Trees'],['tag','Labels']];
+const browser=await chromium.launch({channel:'chrome'});
+try{
+ const page=await browser.newPage({viewport:{width:1380,height:1100},deviceScaleFactor:2});
+ await page.setContent(`<style>
+ *{box-sizing:border-box}body{margin:0;font:21px/1.36 system-ui;color:#d3e4ee}main{background:linear-gradient(135deg,#17384d,#071a2b);padding:38px 48px}
+ header,nav,div{display:flex;align-items:center}header{justify-content:space-between;font-size:22px;color:#a7eaff}strong{font-size:40px;color:white;letter-spacing:-1px}
+ nav{gap:10px;margin:22px 0 14px}nav span{display:flex;align-items:center;gap:10px;background:#23485c;border-radius:14px;padding:11px 18px;font-weight:650;color:white}
+ nav span:nth-child(-n+2),nav span:nth-child(4){background:#9ee4ff;color:#072436}
+ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+ section{display:grid;grid-template-columns:1fr 1fr;gap:54px;margin-top:16px}h2{font-size:25px;margin:20px 0 8px;color:#a7eaff}
+ div{gap:16px;padding:11px 0;border-top:1px solid #ffffff23}i{background:#244960;border-radius:50%;width:47px;height:47px;flex:none;color:white;display:grid;place-items:center;font:700 21px system-ui}
+ p{margin:0}b{color:white;margin-right:8px}footer{border-top:1px solid #ffffff42;margin-top:17px;padding-top:16px;color:#c4e9ff}
+ </style><main><header><strong>Local Weather View</strong>Controls guide · 0.6.0</header>
+ <nav>${layers.map(([k,n])=>`<span>${glyph(k)}${n}</span>`).join('')}</nav>
+ <p>Tap <b>Layers</b> to open or close this row. Blue means on. Leave it open as the forecast plays.</p>
+ <section><article><h2>View controls</h2>
+ ${row('map','Map','Return to your location and zoom. Choose Home on the map for the full sidebar and world view.')}
+ ${row('layers','Layers','Choose what appears. Try Stars and Lights after dark. Buildings and Trees depend on coverage.')}
+ ${row('drone','Drone','Tap to fly. Tap again to stay at this viewpoint.')}
+ ${row('A','Quality','Select Adaptive or a fixed width. Pause Adaptive playback for finer detail.')}
+ ${row('camera','Camera','Save an image or record a time range.')}
+ ${row('expand','Full screen','Expand the view on supported devices.')}
+ ${row('gear','Settings','Adjust units, playback and imagery. With Stars on, choose Naked eye or Astrophotography.')}
+ ${row('chart','Forecast chart','See weather at the point below you.')}
+ </article><article><h2>Explore the scene</h2>
+ ${row('↔','Look around','Drag to turn. Pinch or scroll to zoom. Double-tap to level the view.')}
+ ${row('▶','Playback','Tap play or pause. Choose seconds per forecast hour beside the timeline.')}
+ ${row('±','Time','Step, drag the timeline or slide two fingers sideways. The blue line shows downloaded hours.')}
+ <h2>Fly the drone</h2>
+ ${row('L','Left stick','Climb or descend vertically. Move sideways to turn.')}
+ ${row('R','Right stick','Fly forward, backward or sideways. Use Tilt to look up and down.')}
+ ${row('↕','Height','Hold AGL follows terrain. Hold MSL keeps your altitude while clearing rising ground.')}
+ ${row('→','Cruise','Set the speed and fly straight ahead. Tap Cruise again to hover.')}
+ ${row('⌂','Drone Home','Return to the starting viewpoint.')}
+ </article></section>
+ <footer>Tap the scenery to hide or restore the controls. Swipe the drone handle to fold or reopen its panel.</footer></main>`);
+ await page.locator('main').screenshot({path:'pages/controls.jpg',quality:93});
+ await page.setViewportSize({width:700,height:570});
+ await page.evaluate(()=>document.querySelector('main').style.cssText='width:1380px;zoom:0.5');
+ await page.locator('main').screenshot({path:'/tmp/lwv-controls-preview.png'});
+}finally{await browser.close()}

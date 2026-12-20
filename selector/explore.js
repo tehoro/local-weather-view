@@ -330,6 +330,9 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     $("reset").onclick = forget;
     $("extent").onclick = () => {
       forget();
+      $("query").value = "";
+      $("query").dispatchEvent(new Event("input", {bubbles:true}));
+      $("panel").scrollTop = 0;
       world();
     };
     $("handle").onclick = () =>

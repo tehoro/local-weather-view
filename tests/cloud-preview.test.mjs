@@ -19,7 +19,7 @@ for (const file of Object.keys(variants)) {
 
 import {createHash} from "node:crypto";
 const expected = JSON.parse(read("tests/shader-hashes.json"));
-test("generated shaders match the reviewed v0.5.1 sources byte for byte",()=>{
+test("generated shaders match the reviewed v0.6.0 solar-disc sources byte for byte",()=>{
   assert.deepEqual(Object.keys(variants).sort(),Object.keys(expected).sort());
   for(const [file,hash] of Object.entries(expected))
     assert.equal(createHash("sha256").update(shader(file)).digest("hex"),hash,file);

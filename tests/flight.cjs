@@ -104,6 +104,7 @@ const { chromium } = require("playwright-core"),
     assert.equal(await p.getAttribute("#cruise","aria-pressed"),"false");
     assert.equal(await p.innerText("#flightSpeed"), "Hover");
     await p.click("#pilotHome");
+    if(await p.isVisible("#layersSwitch")) await p.tap("#layersSwitch");
     const haze = () => p.getAttribute("#hazeSwitch", "aria-pressed");
     assert.equal(await haze(), "true");
     await p.tap("#hazeSwitch");

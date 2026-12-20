@@ -1,3 +1,4 @@
+import {windowShader,nightSurfaceCache} from "./night-lights.mjs";
 // IGN BD TOPO, December 2026. Rasterize the nearest city surface into
 // linear colour and ray distance. The weather pass integrates up to it.
 export async function paris(device, uniforms, eye, shadowCode, compare) {
@@ -25,9 +26,10 @@ export async function paris(device, uniforms, eye, shadowCode, compare) {
 export async function renderer(device, uniforms, eye, tiles, streamed, shadowCode, compare) {
   const module = device.createShaderModule({
     code: `
-struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,5>,options:vec4f}
+struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,5>,options:vec4f,weather:array<vec4f,46>,forecast:vec4f}
 @group(0) @binding(0) var<uniform> s:Camera;
 ${shadowCode}
+${windowShader}
 @vertex fn shadowVS(@builtin(instance_index) cascade:u32,@location(0) point:${streamed ? "vec4f" : "vec4i"})->@builtin(position) vec4f {
  let world=vec3f(point.xyz)*${streamed ? ".001" : ".000125"};
  let en=world.xy-s.options.zw;
@@ -126,7 +128,8 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
     color=clamp(srgb*srgb,vec3f(.028),vec3f(.88));
    }
   }
-  let win=abs(fract(vec2f(line,z)*vec2f(280.+100.*roll,258.+58.*tone))-.5);
+  let grid=vec2f(line,z)*vec2f(280.+100.*roll,258.+58.*tone);
+  let win=abs(fract(grid)-.5);
   let fade=smoothstep(.35,1.25,length(v.delta));
   if(glass){
    let pane=(1.-smoothstep(.40,.49,win.x))*(1.-smoothstep(.34,.47,win.y));
@@ -140,7 +143,9 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
    let window=(1.-smoothstep(.14,.22,win.x))*(1.-smoothstep(.19,.31,win.y));
    color*=1.-mix(.74*window,.17,fade);
   }
+  reflection+=rooms(grid,seed,glass,length(v.delta));
  }
+ if(k>=40. && k<54.){reflection+=color*vec3f(.11,.075,.038)*s.forecast.z*(1.-smoothstep(-.10,.025,s.sun.z));}
  return vec4f(reflection+color*(day*vec3f(.24,.28,.36)*(.66+.34*n.z)+sun*vec3f(.8,.68,.5)),length(v.delta)*select(1.,-1.,${streamed} && k>=10. && k<20.));
 }`,
   });
@@ -208,7 +213,9 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
       if (start < count) pass.draw(count-start, 1, start, cascade);
     }
   }
-  function render(cmd, w, h, daylight) {
+  const reuse=nightSurfaceCache();
+  function render(cmd, w, h, daylight, nightKey) {
+    if(reuse(nightKey,tiles))return view;
     if (daylight) {
       const pass = cmd.beginRenderPass({
         colorAttachments: [],

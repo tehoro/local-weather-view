@@ -25,7 +25,9 @@ export function lunarSky(ms, {lat,lon}, height, bearing) {
   const relative = difference(moon,lunarAstro.ObserverVector(time,observer,false));
   const radius = 1737.4 / (relative.Length()*149597870.7);
   const center = local(relative);
-  const light = local(difference(lunarAstro.GeoVector("Sun",time,true),moon));
+  const sun = lunarAstro.GeoVector("Sun",time,true);
+  const solarRadius = 695700 / (sun.Length()*149597870.7);
+  const light = local(difference(sun,moon));
   const fraction = Math.max(0,Math.min(1,(1-dot(center,light))/2));
 
   // IAU lunar pole and prime meridian. The changing viewpoint produces
@@ -46,5 +48,5 @@ export function lunarSky(ms, {lat,lon}, height, bearing) {
     const delta = a*(Math.cos(correction)-1)-v[2]*Math.sin(correction);
     return [v[0]+x*delta,v[1]+y*delta,a*Math.sin(correction)+v[2]*Math.cos(correction)];
   }
-  return [...apparent(center),radius,...apparent(light),fraction,...apparent(pole),0,...apparent(prime),0];
+  return [...apparent(center),radius,...apparent(light),fraction,...apparent(pole),0,...apparent(prime),solarRadius];
 }

@@ -1,10 +1,25 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.5.1](https://github.com/tehoro/local-weather-view/releases/tag/v0.5.1) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.0](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.0) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.5.1
+## What’s new in 0.6.0
+
+- **Home** at the top left of the map brings back search, saved views, featured locations, webcams and case studies and resets the world view. To pick a nearby point at the current zoom, use **Choose another location**. The map icon in the 3D viewer returns to your last setup.
+- **Layers** opens a compact row that stays open during playback. Toggle Clouds, Haze, Stars, Lights and Labels individually, plus Buildings and Trees where available. Blue means on. Tap Layers again to collapse it.
+- **Stars** is optional. Try a night hour and switch between Naked eye and Astrophotography under Settings → Weather & atmosphere. **Lights** starts on and can be turned off independently to compare skyglow or reduce graphics work.
+- Adaptive playback reuses the building and tree surface during stationary night views and simplifies reflected light and cloud illumination in motion. Pausing playback or finishing a timeline drag requests a detailed 1920-pixel-wide frame. High-quality video export reuses capture buffers and reports setup and encoding times. Dense urban night scenes may still run more slowly.
+
+### How the night view works
+
+[Sky rendering](web/night-sky.mjs) rotates a catalogue and diffuse star map into the observer’s frame. Astronomy Engine supplies the five bright planets. The approximation accounts for twilight, moonlight, simulated clouds, temperature, estimated humidity, haze and city glow. The two sky modes share the same positions. Astrophotography increases the visibility of faint structure.
+
+[Lighting](web/night-lights.mjs) estimates directional glow from NASA’s 2016 Black Marble mosaic. Low cloud can scatter that light back towards the viewer. Windows vary with local solar time. Water reflections use visible building surfaces and the forecast 10 m wind. Buildings outside the frame, local wind shelter, current lighting schedules and outages are not reconstructed.
+
+See [night data and implementation](docs/night-lighting.md) for asset generation, attribution, sampling and limitations.
+
+## Adaptive rendering introduced in 0.5.1
 
 Adaptive playback and camera movement can now draw clouds and haze at half the width and height while keeping terrain and buildings at the selected preview resolution. The viewer checks distances along ridgelines and redraws pixels where neighbouring samples would blur the outline. Pause to see the full cloud detail. Fixed resolutions, saved images and video exports use the full calculation.
 
@@ -160,6 +175,8 @@ The browser and the forecast preparation jobs use different software. You do not
 | Where | Software and purpose |
 | --- | --- |
 | Map and viewer | [Leaflet](https://github.com/Leaflet/Leaflet) (BSD-2-Clause) draws the map. [tz-lookup](https://github.com/darkskyapp/tz-lookup) (CC0) estimates the local time zone. [Mediabunny](https://github.com/Vanilagy/mediabunny) by Vanilagy (MPL-2.0) packages encoded video into MP4. |
+| Night sky | [NASA SVS / Ernie Wright, Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) and XHIP positions via [D3 Celestial](https://github.com/ofrohn/d3-celestial) ([licence](web/stars-LICENSE.txt)). |
+| City lights | NASA Earth Observatory Black Marble 2016 / VIIRS and regional street data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL. |
 | Moon | The [lunar module](web/moon-data.mjs) includes code from Don Cross’s [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), bundled using esbuild. The lunar surface image comes from NASA GSFC / ASU LROC. |
 | CAMS | The [aerosol publisher](tools/cams.py) uses ECMWF’s [cdsapi](https://github.com/ecmwf/cdsapi) to retrieve forecasts from the Copernicus Atmosphere Data Store. |
 | AMPS | NSF NCAR Polar WRF d05, adapted. The station geometry in `pages/stations.bin` is derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL including LINZ data. Colours, heights and building details are estimates. |
