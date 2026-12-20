@@ -1,8 +1,8 @@
-import { encodePhoto, creditVideo } from "./export-credit.js?v=17c55ae506a1";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=17c55ae506a1";
-import { localClock } from "./time.mjs?v=17c55ae506a1";
-import { movie, movieSize } from "./movie.js?v=17c55ae506a1";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=17c55ae506a1";
+import { encodePhoto, creditVideo } from "./export-credit.js?v=23be2de4fa08";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=23be2de4fa08";
+import { localClock } from "./time.mjs?v=23be2de4fa08";
+import { movie, movieSize } from "./movie.js?v=23be2de4fa08";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=23be2de4fa08";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -23,7 +23,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=17c55ae506a1";
+} from "./view.mjs?v=23be2de4fa08";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -1905,18 +1905,19 @@ async function start() {
     fail("GPU connection lost. Reload the page. " + i.message),
   );
   ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
-  let treeModule;
+  let treeModule,woodSource;
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
     try {
-      treeModule = await import("./nz-trees.js?v=17c55ae506a1");
+      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=23be2de4fa08" : "woods-ray.wgsl?v=23be2de4fa08")).text())().catch(()=>null);
+      treeModule = await import("./nz-trees.js?v=23be2de4fa08");
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();invalidate()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
   const code = trees
-    ? await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=17c55ae506a1" : "woods-ray.wgsl?v=17c55ae506a1")).text()
+    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=23be2de4fa08" : "woods-ray.wgsl?v=23be2de4fa08")).text())
     : typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=17c55ae506a1" : "ray.wgsl?v=17c55ae506a1")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=23be2de4fa08" : "ray.wgsl?v=23be2de4fa08")).text()
       : bundle.shader;
   // All three passes use the same sun projection. Coordinates are in km
   // along/across the launch bearing, with z above mean sea level.
@@ -2004,16 +2005,77 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         eyeHeight: scene.eye / 1000,
       }
     : {};
-  const pipe = await dev.createRenderPipelineAsync({
-    layout: "auto",
+  const sampled = (viewDimension) => ({ texture: { viewDimension } });
+  // The weather passes omit the building colour texture (13) to stay
+  // within the 16 sampled texture limit when the NZ canopy is present.
+  const makeLayout=air=>dev.createBindGroupLayout({
+    entries: [
+      [0, { buffer: {} }], [1, { sampler: {} }], [2, { sampler: {} }],
+      [3, sampled("2d")], [4, sampled("2d")],
+      [5, sampled("3d")], [6, sampled("3d")], [7, sampled("3d")],
+      [8, sampled("2d-array")],
+      [9, sampled("3d")], [10, sampled("3d")], [11, sampled("3d")], [12, sampled("3d")],
+      [13, sampled("2d")], [14, sampled("2d")], [15, sampled("2d")],
+      [18, { texture: { sampleType: "depth" } }],
+      [19, { sampler: { type: "comparison" } }],
+      [21, { buffer: { type: "read-only-storage" } }],
+      ...(trees?[[22,sampled("2d")],[23,{buffer:{}}]]:[]),
+    ].filter(([n])=>!air||n!==13).map(([binding, entry]) => ({ binding, visibility: GPUShaderStage.FRAGMENT, ...entry })),
+  });
+  const sceneLayout=makeLayout(false), airLayout=makeLayout(true);
+  const splitLayout = dev.createBindGroupLayout({
+    entries: [0, 1].map((binding) => ({
+      binding, visibility: GPUShaderStage.FRAGMENT,
+      texture: { sampleType: "uint" },
+    })),
+  });
+  const pipeline = (entryPoint, formats, groups) => dev.createRenderPipelineAsync({
+    layout: dev.createPipelineLayout({ bindGroupLayouts: groups }),
     vertex: { module, entryPoint: "vs" },
     fragment: {
       module,
-      entryPoint: "fs",
-      constants: terrainConstants,
-      targets: [{ format: fmt }],
+      entryPoint,
+      constants: {...terrainConstants},
+      targets: formats.map((format) => ({ format })),
     },
   });
+  const fullPipe = await pipeline("fs",[fmt],[sceneLayout]);
+  // Keep the full pipeline available while the optional motion passes compile.
+  let previewPipes;
+  if (hosted && !scene.global && !scene.erebus && code.includes("fn backdropPass(")) {
+    Promise.all([
+      pipeline("backdropPass", ["rgba32uint"], [sceneLayout]),
+      pipeline("airPass", ["rgba32uint"], [airLayout, splitLayout]),
+      pipeline("compositePass", [fmt], [airLayout, splitLayout]),
+    ]).then(pipes => { previewPipes = pipes; })
+      .catch(error => console.warn("Using full cloud detail", error));
+  }
+  let airBound;
+  let split;
+  function splitTargets(w, h) {
+    if (split?.w === w && split?.h === h) return split;
+    split?.textures.forEach((t) => t.destroy());
+    const make = (width, height, format) => dev.createTexture({
+      size: [width, height],
+      format,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
+    const textures = [
+      make(w, h, "rgba32uint"), make(hw, hh, "rgba32uint"), make(1, 1, "rgba32uint"),
+    ];
+    const [backdrop, air, noAir] = textures.map((t) => t.createView());
+    const group = (views) => dev.createBindGroup({
+      layout: splitLayout,
+      entries: views.map((resource, binding) => ({ binding, resource })),
+    });
+    return (split = {
+      w, h, textures, backdrop, air,
+      // The air pass renders into the half-resolution target, so bind a placeholder.
+      airGroup: group([backdrop, noAir]),
+      compositeGroup: group([backdrop, air]),
+    });
+  }
   let regionalTexture;
   const owner=new WeakMap(), resident=new Map();
   function texture(data, w, h, d = 1, fmt = "r16float") {
@@ -2090,7 +2152,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=17c55ae506a1");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=23be2de4fa08");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2179,7 +2241,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=17c55ae506a1");
+      const module = await import("./aerial.js?v=23be2de4fa08");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
@@ -2243,7 +2305,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=17c55ae506a1")
+    import("./lakes.js?v=23be2de4fa08")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
       .then(loaded => {
         if (!loaded) return;
@@ -2360,7 +2422,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=17c55ae506a1");
+      const { paris } = await import("./paris.js?v=23be2de4fa08");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -2379,7 +2441,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=17c55ae506a1"),
+        import("./buildings.js?v=23be2de4fa08"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
@@ -2387,7 +2449,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const area = district(areas, scene);
       if (!area && !trees) return;
       const attribution=area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = trees ? await import("./woods-city.js?v=17c55ae506a1") : await import("./paris.js?v=17c55ae506a1");
+      const { renderer } = trees ? await import("./woods-city.js?v=23be2de4fa08") : await import("./paris.js?v=23be2de4fa08");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         if (trees) {
@@ -2449,7 +2511,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=17c55ae506a1");
+        const { landmarks } = await import("./landmarks.js?v=23be2de4fa08");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants, error=>{
           console.warn("Label visibility unavailable",error);
           labels=null;
@@ -2596,7 +2658,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
       .filter((entry) => entry.resource);
     entries.push({ binding: 21, resource: { buffer: lunarBuffer } });
     if (trees) entries.push({binding:22,resource:trees.atlas.view},{binding:23,resource:{buffer:trees.atlas.params}});
-    return (bound = dev.createBindGroup({layout: pipe.getBindGroupLayout(0), entries}));
+    airBound=null;
+    return (bound = dev.createBindGroup({layout:sceneLayout,entries}));
   }
   const groups = await Promise.all(
     sun.map(async (_, i) => makeWeatherGroup(await raw("h" + i),globalThis.localData?.ice)),
@@ -2674,7 +2737,14 @@ fn cloudSlope(a:f32,b:f32)->f32{
       buffer.destroy();
     }
   }
+  let moonKey,moon,pendingFrame,lastSubmit;
+  function cachedMoon(ms,pos,z,angle,capture){
+    const key=[Math.floor(ms/60000),pos.lat,pos.lon,z,angle].join('/');
+    if(!playing || capture || key!==moonKey){moon=lunarSky(ms,pos,z,angle);moonKey=key}
+    return moon;
+  }
   render = async (w, height, low, still) => {
+    if(pendingFrame){await pendingFrame;pendingFrame=null}
     const start = performance.now();
     const capture = still || captureFrame;
     if (!capture && (cv.width !== w || cv.height !== height)) {
@@ -2794,8 +2864,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
           ? [aerosol.ground,aerosol.scale,aerosol.tau[1]/aerosol.scale,1] : [0,0,0,0]),
         ...(aerosol ? sunlight((scene.base+groundOffset+altitude)/1000,mu,aerosol) : [0,0,0]),
         +!showHaze,
-        ...lunarSky(Date.parse(scene.times[h]) + f * stepMs,
-          cameraCoordinates(scene,flight), cameraMSL(), home),
+        ...cachedMoon(Date.parse(scene.times[h]) + f * stepMs,
+          cameraCoordinates(scene,flight), cameraMSL(), home, capture),
         region.x/1000, region.y/1000, +!!detail, 0,
         weatherCenter.x/1000, weatherCenter.y/1000, 0, 0,
       ]),
@@ -2825,20 +2895,30 @@ fn cloudSlope(a:f32,b:f32)->f32{
       size:[w,height],format:fmt,
       usage:GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     }) : null;
-    const pass = cmd.beginRenderPass({
-      colorAttachments: [
-        {
-          view: (target || ctx.getCurrentTexture()).createView(),
-          loadOp: "clear",
-          storeOp: "store",
-          clearValue: [0, 0, 0, 1],
-        },
-      ],
-    });
-    pass.setPipeline(pipe);
-    pass.setBindGroup(0, bind(a, b));
-    pass.draw(3);
-    pass.end();
+    const sceneGroup=bind(a,b),image=(target||ctx.getCurrentTexture()).createView();
+    const run = (stage, views, group) => {
+      const pass = cmd.beginRenderPass({
+        colorAttachments: views.map((view) => ({
+          view, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1],
+        })),
+      });
+      pass.setPipeline(stage);
+      pass.setBindGroup(0,group?airBound:sceneGroup);
+      if (group) pass.setBindGroup(1, group);
+      pass.draw(3);
+      pass.end();
+    };
+    const encode = () => {
+      if (!previewPipes || !low || !show || capture || busy || movieDelta != null ||
+          !(playing || drag) || w > 1080) return run(fullPipe, [image]);
+      const [backdropPipe, airPipe, compositePipe] = previewPipes;
+      airBound??=dev.createBindGroup({layout:airLayout,entries:entries.filter(e=>e.binding!==13)});
+      const t = splitTargets(w, height);
+      run(backdropPipe, [t.backdrop]);
+      run(airPipe, [t.air], t.airGroup);
+      run(compositePipe, [image], t.compositeGroup);
+    };
+    encode();
     q.submit([cmd.finish()]);
     trimWeather();
     if (labels && names.checked && !busy && !still) {
@@ -2855,7 +2935,13 @@ fn cloudSlope(a:f32,b:f32)->f32{
       } finally {
         target.destroy();
       }
-    } else await q.onSubmittedWorkDone();
+    } else if(hosted && !busy && movieDelta == null && (playing||drag)){
+      // Allow CPU work to overlap this submission. Drain before rendering again.
+      pendingFrame=q.onSubmittedWorkDone();
+      const now=performance.now(),delta=now-(lastSubmit||start);
+      lastSubmit=now;
+      return Math.min(300,delta);
+    } else {lastSubmit=0;await q.onSubmittedWorkDone();}
     return performance.now() - start;
   };
   await render(960, 540, true);
@@ -3591,7 +3677,7 @@ $("record").onclick = async () => {
       videoConfig,
       fixedEncoder,
       fps,
-    } = await import("./movie.js?v=17c55ae506a1");
+    } = await import("./movie.js?v=23be2de4fa08");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));

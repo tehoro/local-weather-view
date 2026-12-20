@@ -120,7 +120,7 @@ async function candidates(scene) {
     const response = await fetch(file);
     if (!response.ok) throw Error("Cannot load " + file);
     const points = [];
-    for (const [rank, [name, lat, lon]] of (await response.json()).entries()) {
+    for (const [order, [name, lat, lon, rank=order]] of (await response.json()).entries()) {
       if (
         Math.abs(lat - scene.lat) > 1.7 ||
         Math.abs(((lon - scene.lon + 540) % 360) - 180) > 25
@@ -135,7 +135,7 @@ async function candidates(scene) {
   }
   const [peaks, towns] = await Promise.all([
     region ? nearby("peaks-" + region + ".json", true) : [],
-    nearby("towns.json", false),
+    region ? nearby("towns-"+region+".json", false).catch(() => nearby("towns.json", false)) : nearby("towns.json", false),
   ]);
   return [...peaks, ...towns];
 }
@@ -267,15 +267,21 @@ export async function landmarks(dev, scene, source, constants, onFailure) {
     checking = false,
     last = -Infinity,
     timer;
+  let avoid,until=0;
+  const refresh=()=>{until=0};
+  for(const key of ["resize","pointerup","toggle","orientationchange"])addEventListener(key,refresh,true);
   function paint() {
     if (layer.hidden) return;
-    const avoid = [
+    if(performance.now()>=until){
+      until=performance.now()+180;
+      avoid = [
       ...document.querySelectorAll(
         "#top .orb,#titleBlock,.flightBar,.flightDeck,#strip,#transport,#met[open],#buildingCredit,#aerialCredit,#linzCredit",
       ),
     ]
       .filter((el) => el.getClientRects().length)
       .map((el) => el.getBoundingClientRect());
+    }
     const next = layout(points, latest.view, active, avoid);
     for (const [p, item] of active) if (!next.has(p)) item.el.remove();
     for (const [p, item] of next) {
