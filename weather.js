@@ -1,5 +1,5 @@
-import { field } from "./fields.js?v=c5372d92c1d0";
-import { wrf, readings } from "./wrf.js?v=c5372d92c1d0";
+import { field } from "./fields.js?v=17c55ae506a1";
+import { wrf, readings } from "./wrf.js?v=17c55ae506a1";
 // Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
@@ -7,11 +7,13 @@ const rad = Math.PI / 180;
 const gridTiles = new Map();
 async function gridTile(base, name) {
   if (!gridTiles.has(base + name))
-    gridTiles.set(base + name, await unpack(base + "grid/" + name));
+    gridTiles.set(base + name, unpack(base + "grid/" + name).catch(e=>{
+      gridTiles.delete(base+name);throw e;
+    }));
   return gridTiles.get(base + name);
 }
-async function unpack(file) {
-  const response = await field(file + ".bin");
+async function unpack(file, signal) {
+  const response = await field(file + ".bin",false,{signal});
   if (!response.ok) throw Error("Forecast tile unavailable. Please reload.");
   return new Response(
     response.body.pipeThrough(new DecompressionStream("gzip")),
@@ -56,7 +58,7 @@ export function solar(t, lat, lon, a, b) {
     sin(l) * sin(d) + cos(l) * cos(d) * cos(h),
   ];
 }
-export async function atmosphere(p, manifest, time) {
+export async function atmosphere(p, manifest, time, signal) {
   const { lat, lon, step, bearing } = p;
   const a = Math.sin(bearing * rad),
     b = Math.cos(bearing * rad),
@@ -90,17 +92,17 @@ export async function atmosphere(p, manifest, time) {
         // One gzip stream per native HRRR or AMPS hour contains the moving vertical
         // grid, the thermodynamic/cloud fields, then the rain profile.
         const [g, f, rainBytes] = ["amps","hrrr"].includes(manifest.model) ? await (async () => {
-          const frame = await unpack(base + step + "/" + name);
+          const frame = await unpack(base + step + "/" + name,signal);
           const grid=11+2*levelsPerCell, end=grid+16+3*levelsPerCell;
           const n = frame.byteLength / (end+levelsPerCell);
           if (!Number.isInteger(n) || !n) throw Error("Invalid forecast frame");
           return [frame.slice(0, n*grid), frame.slice(n*grid, n*end), frame.slice(n*end)];
         })() : await Promise.all([
           gridTile(base, name),
-          unpack(base + step + "/" + name),
+          unpack(base + step + "/" + name,signal),
           manifest.precipitationProfiles === false
             ? null
-            : unpack(base + step + "/rain-" + name),
+            : unpack(base + step + "/rain-" + name,signal),
         ]);
         const n = g.byteLength / (11 + 2 * levelsPerCell);
         const frameSize = 16 + 2 * levelsPerCell;
@@ -211,7 +213,7 @@ export async function atmosphere(p, manifest, time) {
     }
     return (c.profile = q);
   }
-  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=c5372d92c1d0").then(m=>m.diagnostics({
+  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=17c55ae506a1").then(m=>m.diagnostics({
     base,eu:manifest.model==="icon-eu",step:Number(step),gridTile,field,unpack,halves,tileLat,tileLon,scale,a,b,
     tiles:manifest.tiles.filter(name=>{
       const [x,y]=name.split("_").map(Number);

@@ -1,4 +1,4 @@
-import { field, volumeRoot, surfaceRoot } from "./fields.js?v=c5372d92c1d0";
+import { field, volumeRoot, surfaceRoot } from "./fields.js?v=17c55ae506a1";
 // One worker per camera. Keep the time series and only two chunks of volumes.
 let grid, series, geometry;
 const chunks = new Map();
@@ -6,13 +6,17 @@ const chunks = new Map();
 // Keep compressed bytes separately from the two decoded worker chunks.
 const packed = new Map();
 let bytes = 0;
-async function download(base, name) {
+const transfers=new Map();
+export function prioritizeChunks(keep){
+ for(const [chunk,ctrl] of transfers)if(!keep.has(chunk))ctrl.abort();
+}
+async function download(base, name, signal) {
   for (let attempt=0; attempt<3; attempt++) {
     try {
-      const r = await field(base + name + ".bin", true, {signal:AbortSignal.timeout(20000)});
+      const r = await field(base + name + ".bin", true, {signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)});
       if (r.ok) return await r.blob();
       if (r.status===404) break;
-    } catch {}
+    } catch(e){if(signal?.aborted)throw e;}
     if (attempt<2) await new Promise(resolve=>setTimeout(resolve,400*2**attempt));
   }
   throw Error("NZ forecast tile unavailable. Reopen the map to load the latest run.");
@@ -64,11 +68,13 @@ export function pack(m, chunk) {
     packed.set(chunk, hit);
     return hit;
   }
+  const ctrl=new AbortController();
+  transfers.set(chunk,ctrl);
   const dir = volumeRoot(m, chunk);
   const task = Promise.all(
     [...geometry.keys()].map(async (key) => [
       key,
-      await download(dir, chunk + "-" + key),
+      await download(dir, chunk + "-" + key,ctrl.signal),
     ]),
   )
     .then((parts) => {
@@ -88,6 +94,8 @@ export function pack(m, chunk) {
       packed.delete(chunk);
       throw e;
     });
+  const done=()=>transfers.delete(chunk);
+  task.then(done,done);
   packed.set(chunk, task);
   return task;
 }

@@ -218,7 +218,9 @@ export async function diagnostics({base,eu=false,step,tiles,gridTile,unpack,halv
      gridTile(base,name),cached(windURL,async()=>{
        const r=await field(windURL);
        if(!r.ok)throw Error("ICON wind unavailable");
-       return new Uint16Array(await r.arrayBuffer());
+       const bytes=await r.arrayBuffer();
+       if(typeof document==="undefined")self.postMessage({windTile:{name,bytes}});
+       return new Uint16Array(bytes);
      }),...Object.keys(history).map(h=>{
        const url=base+(100+Number(h))+"/"+name;
        return cached(url,async()=>new Uint8Array(await unpack(url)));

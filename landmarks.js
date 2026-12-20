@@ -230,7 +230,7 @@ export function sightEntries(entries, data) {
   ];
 }
 
-export async function landmarks(dev, scene, source, constants) {
+export async function landmarks(dev, scene, source, constants, onFailure) {
   const points = await candidates(scene);
   if (!points.length) return () => {};
   const pipeline = await dev.createComputePipelineAsync({
@@ -300,7 +300,10 @@ export async function landmarks(dev, scene, source, constants) {
     if (checking || layer.hidden) return;
     checking = true;
     last = performance.now();
+    let scope=false;
     try {
+      dev.pushErrorScope("validation");
+      scope=true;
       const entries = sightEntries(latest.entries, data);
       const group = dev.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
@@ -314,6 +317,9 @@ export async function landmarks(dev, scene, source, constants) {
       pass.end();
       cmd.copyBufferToBuffer(data, 0, read, 0, size);
       dev.queue.submit([cmd.finish()]);
+      scope=false;
+      const invalid=await dev.popErrorScope();
+      if(invalid)throw invalid;
       await read.mapAsync(GPUMapMode.READ);
       const values = new Float32Array(read.getMappedRange());
       points.forEach((p, i) => {
@@ -326,6 +332,13 @@ export async function landmarks(dev, scene, source, constants) {
       });
       read.unmap();
       paint();
+    } catch(error) {
+      if(scope)await dev.popErrorScope();
+      if(read.mapState==="mapped")read.unmap();
+      latest.pending=false;
+      layer.replaceChildren();
+      data.destroy();read.destroy();
+      onFailure(error);
     } finally {
       checking = false;
       if (latest.pending) schedule();

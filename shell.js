@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=c5372d92c1d0";
-import { pilotControls } from "./pilot.js?v=c5372d92c1d0";
-import "./display.js?v=c5372d92c1d0";
-import { saved } from "./saved.js?v=c5372d92c1d0";
+import {organize} from "./settings.mjs?v=17c55ae506a1";
+import { pilotControls } from "./pilot.js?v=17c55ae506a1";
+import "./display.js?v=17c55ae506a1";
+import { saved } from "./saved.js?v=17c55ae506a1";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -125,11 +125,13 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=c5372d92c1d0" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=17c55ae506a1" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.4.0</b> · The map returns to your previous location and zoom. After flying you can start again from the drone position.</p>
+<p><b>Version 0.5.0</b> · In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and sharpens when paused. Fixed quality keeps your selected width.</p>
+<p>The timeline speed controls seconds per forecast hour. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
+<p>The map returns to your previous location and zoom. After flying you can start again from the drone position.</p>
 <p>Shared links keep the original forecast while available. When it expires, the same view opens with the latest available forecast at a similar local time.</p>
 <p>In Settings, use <b>Saved views &amp; sharing</b> for bookmarks, export, import and optional iCloud sync. Use <b>Playback</b> for transitions and <b>Display quality</b> for resolution.</p>
 <p>Enhanced ICON clouds illustrate storm structure from model estimates. Individual towers and anvils are approximate.</p>

@@ -1,4 +1,4 @@
-import {library} from './library.mjs?v=c5372d92c1d0';
+import {library} from './library.mjs?v=17c55ae506a1';
 const $=id=>document.getElementById(id);
 function menu(button,control,title,top){
  const box=document.createElement('div');
@@ -76,6 +76,25 @@ export function organize(scene){
  play.append($('playback'));
  const quality=group('displayGroup','Display quality',()=>$('quality').selectedOptions[0].text+' · Test performance');
  quality.append($('quality').closest('.row'),$('rate'),$('stats'));
+ const preference=document.createElement('div');
+ preference.innerHTML=`<label>Adaptive playback
+   <select id="playbackTarget">
+     <option value="30">Smooth · 30 fps</option>
+     <option value="24">Balanced · 24 fps</option>
+     <option value="20" selected>Detailed · 20 fps</option>
+   </select></label><small id="playbackHint"></small>`;
+ $('quality').closest('.row').after(preference);
+ const target=$('playbackTarget');
+ globalThis.viewerUI.rememberSetting('playbackTarget',target);
+ function refreshTarget(){
+   const auto=$('quality').value==='auto', smooth=$('smooth').checked;
+   target.disabled=!auto||!smooth;
+   $('playbackHint').textContent=!auto?'Select Adaptive quality to use this setting.':
+     !smooth?'Enable Smooth transitions under Playback.':
+     'Target frame rate · up to 1080 px during playback';
+ }
+ for(const id of ['quality','smooth'])$(id).addEventListener('change',refreshTarget);
+ refreshTarget();
  const weather=group('weather','Weather & atmosphere',()=>[$('skySwitch').getAttribute('aria-pressed')==='true'&&!document.body.classList.contains('globalView')?'Clouds':'',$('hazeSwitch').getAttribute('aria-pressed')==='true'?'Haze':'',on('spectral','Twilight')].filter(Boolean).join(' · ')||'Clear sky');
  const haze=document.createElement('input'), hazeLabel=document.createElement('label');
  haze.type='checkbox';haze.id='showHaze';
