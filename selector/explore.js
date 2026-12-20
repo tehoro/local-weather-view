@@ -222,6 +222,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       exeter:[["Exeter Cathedral",50.72251,-3.5299,43,52,170,44,-9],["Met Office headquarters",50.72732,-3.47515,20,305,233,58,-12]],
       london:[["London Eye",51.503342,-.119677,135,100],["Houses of Parliament",51.49932,-.12458,97,280],["The Shard",51.50441,-.08644,310],["The Gherkin",51.51448,-.08033,180]],
       wellington:[["Beehive and Parliament",-41.2782,174.7765,52,270],["Former MetService",-41.28387,174.76848,18],["Mount Victoria",-41.296,174.79663,38],["Mount Kaukau",-41.23353,174.77941,104]],
+      otakicamp:[["Camp overview",-40.745394,175.115343,10,255,162,49,-15],["Historic rotunda",-40.745365,175.114957,10,335,49,17,-14]],
       newplymouth:[["Wind Wand",-39.056018,174.071912,45],["Power station chimney",-39.05735,174.027466,198]],
       toronto:[["CN Tower",43.64259,-79.387087,553]],
       halifax:[["Old Town Clock",44.647456,-63.577622,22,300]],
@@ -257,7 +258,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         const marker=L.marker([lat,lon],{icon,title:"3D buildings · "+title,alt:title,riseOnHover:true});
         const panel=L.DomUtil.create("div","cityPanel");
         L.DomUtil.create("strong","",panel).textContent=title;
-        L.DomUtil.create("small","",panel).textContent=radius ? "3D buildings · roughly "+(2*radius)+" km across" : "3D buildings near the Eiffel Tower";
+        L.DomUtil.create("small","",panel).textContent=name==="otakicamp" ? "Former children’s health camp · 3D buildings" : radius ? "3D buildings · roughly "+(2*radius)+" km across" : "3D buildings near the Eiffel Tower";
         if(name==="ross") for(const view of viewpoints.slice(0,2)) polarView(panel,view);
         const views=features[name] || (anchor?.length ? [[area.landmark,...anchor,tall[name]||105]] : []);
         for (const [label,y,x,h,bearing=0,distance,altitude,pitch=0] of views) {
@@ -268,7 +269,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
               {pose:{height:altitude ?? Math.round(h*.52),pitch,fov:62}});
           });
         }
-        if(name!=="ross") button(panel,"Choose city centre",()=>{map.closePopup();choose(title,lat,lon,0);});
+        if(name!=="ross" && name!=="otakicamp") button(panel,"Choose city centre",()=>{map.closePopup();choose(title,lat,lon,0);});
         marker.bindPopup(panel,{maxWidth:240,autoPanPadding:[25,45]}).addTo(layer);
         marker.on("click",()=>{
           if(small.matches)sheet(false);

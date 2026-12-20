@@ -217,3 +217,23 @@ test("Wind Wand tube sections share their entire rim", async () => {
     assert.deepEqual(mesh.slice(a+20,a+24),mesh.slice(a+stride,a+stride+4));
   }
 });
+
+import { camp } from "../tools/otaki.mjs";
+test("Ōtaki camp keeps the rotunda, lantern and wings in a bounded local mesh", () => {
+  const groups = camp();
+  assert.ok(groups.length >= 20);
+  const [x,y,rotunda] = groups[0];
+  assert.deepEqual([x,y], [0,0]);
+  const eaves = new Set();
+  for (let i=0;i<rotunda.length;i+=4) {
+    if (rotunda[i+2] === 395 && rotunda[i+3] === 0x999c9f)
+      eaves.add(rotunda.slice(i,i+2).join(","));
+  }
+  assert.equal(eaves.size,8);
+  assert.equal(Math.max(...rotunda.filter((_,i)=>i%4===2)),1019);
+  for(const [cx,cy,vertices] of groups){
+    assert.ok(Math.hypot(cx,cy)<12000);
+    assert.equal(vertices.length%12,0);
+    assert.ok(vertices.every(Number.isSafeInteger));
+  }
+});

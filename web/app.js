@@ -2492,7 +2492,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const areas = response?.ok ? await response.json() : [];
       const area = district(areas, scene);
       if (!area && !trees) return;
-      const attribution=area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
+      const attribution=area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
       const { renderer } = trees ? await import("./woods-city.js") : await import("./paris.js");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
