@@ -113,6 +113,14 @@ The statistics Worker accepts only fixed model codes, integer grid coordinates a
 
 The owner can run `node tools/usage.mjs YYYY-MM-DD` with authenticated Cloudflare access for a private daily report. Nearby town names are estimates from the local GeoNames catalogue. For example, around Reading in England each grid cell spans about 3.5 km east–west and 5.6 km north–south. No destination is sent to a geocoding service for this report.
 
+## Checking rendering changes
+
+Run `npm ci` and `npm test` with Node 24. The tests exercise the Pages template guards and compare the scene and sightline shader bindings with the JavaScript layouts. The build stops if a required page edit loses its anchor.
+
+Edit [web/ray.wgsl](web/ray.wgsl) for all four weather variants. The ordinary source is also a standalone shader. Within a `// #if WOODS` or `// #if ENHANCED` section, prefix the enabled lines with `//|`. An optional `// #else` contains the ordinary WGSL. End each section with `// #endif`. The [generator](tools/shaders.mjs) selects the sections before the motion passes are added. Review intended changes to generated shader bytes before updating the SHA-256 baselines in `tests/shader-hashes.json`.
+
+Run `npm run test:viewer` on a machine with Chrome, working WebGPU and internet access. This builds the local Pages output and checks five views with current provider data. Use `npm run test:viewer -- Queenstown` for a single case. The suite covers all four variants, labels, tree and cloud controls where available, playback, seeking and downloaded images. It checks image variation above the caption area. Forecast and terrain service availability can affect results. This separate browser test runs locally, outside the standard GitHub checks.
+
 ## Hosting another instance
 
 A fork gives you the code. A working deployment also needs the static assets, forecast feeds and permission to use the external services. The following describes the setup used here.
