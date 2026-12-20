@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=90ceff3d4fbe";
-import { pilotControls } from "./pilot.js?v=90ceff3d4fbe";
-import "./display.js?v=90ceff3d4fbe";
-import { saved } from "./saved.js?v=90ceff3d4fbe";
+import {organize} from "./settings.mjs?v=183a4e5011df";
+import { pilotControls } from "./pilot.js?v=183a4e5011df";
+import "./display.js?v=183a4e5011df";
+import { saved } from "./saved.js?v=183a4e5011df";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -159,7 +159,7 @@ const guideItems = [
 ['map','Map','Return to your map and view setup.'],
 ['layers','Layers','Open the display row. Leave it open during playback or tap Layers again to collapse it. Blue means on.'],
 ['stars','Stars','Show stars, planets and the Milky Way at night.'],
-['bulb','Lights','Show artificial lighting, reflections and skyglow at night.'],
+['bulb','Lights','Show city lights, reflections and skyglow at night. Nearby water outlines load automatically.'],
 ['city','Buildings','Show 3D buildings where available.'],
 ['tree','Trees','Show trees where available.'],
 ['cloud','Clouds','Show or hide clouds, rain and falling snow.'],
@@ -176,11 +176,11 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=90ceff3d4fbe" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=183a4e5011df" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.2</b> · Try <b>Layers → Lights</b> after dark to see landmark windows and the glow of city lights on low cloud.</p>
+<p><b>Version 0.6.3</b> · Try <b>Layers → Lights</b> after dark beside a lake or harbour. Lights follow mapped shorelines and their reflections break up as the wind rises.</p>
 <p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Weather &amp; atmosphere shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
 <p>The timeline speed controls seconds per forecast hour. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
 <p><b>Layers</b> stays open while you play. The Stars layer starts on in Naked eye mode. Toggle Stars and Lights independently. With Stars on, use Settings → Weather &amp; atmosphere to choose Naked eye or Astrophotography.</p>
@@ -240,7 +240,7 @@ const sceneFrame = $("view").parentElement;
 function placeCredits() {
   const inline = portraitPhone.matches && document.body.matches(".piloting:not(.clearView)") && !$("met").open;
   const target = inline ? $("stripCredits") : sceneFrame;
-  for (const id of ["linzCredit", "aerialCredit", "buildingCredit"]) {
+  for (const id of ["linzCredit", "aerialCredit", "buildingCredit", "waterCredit"]) {
     const credit = $(id);
     if (credit && credit.parentElement !== target) target.append(credit);
   }
