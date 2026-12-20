@@ -217,6 +217,14 @@ fn twilightSky(base:vec3f,d:vec3f,eyeZ:f32)->vec3f{
  let dusk=mix(mix(base,vec3f(.56,.67,1.08),.68),pink,.85*belt);
  return mix(base,mix(dusk,blue,shadow),strength);
 }
+// Use the same angular scale as the lunar limb. Narrow the transition
+// before the very bright direct beam goes through the highlight curve.
+fn solarDisc(d:vec3f)->f32{
+ let radius=s.prime.w;
+ let pixel=s.cam.z/s.screen.x;
+ let edge=min(radius,pixel*.72);
+ return 1.-smoothstep(radius-edge,radius+edge*.14,length(d-s.sun.xyz));
+}
 fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool,h:f32,eyeZ:f32)->vec3f {
  let mu=clamp(dot(d,s.sun.xyz),0.,1.);
  var b=mix(vec3f(.62,.81,1.1),vec3f(.009,.15,.46),1.-exp(-5.*h));
@@ -227,7 +235,7 @@ fn sky(d:vec3f,day:f32,warm:f32,diffuseOnly:bool,h:f32,eyeZ:f32)->vec3f {
  // Haze takes its colour from the horizon, but scattering follows the
  // actual ray. Only directly visible sky contributes a disc and tight halo.
  if(diffuseOnly){return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)));}
- return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)+1.1*pow(mu,600.)+5.*pow(mu,7800.)))+glow*(1.-s.aerosol.w)*30.*smoothstep(.999979,.999993,mu)*smoothstep(-.012,.004,s.sun.z);
+ return day*(b+glow*(.14*pow(mu,5.)+.44*pow(mu,45.)+1.1*pow(mu,600.)+mix(.62,5.,smoothstep(.015,.16,s.sun.z))*pow(mu,7800.)))+glow*(1.-s.aerosol.w)*30.*solarDisc(d)*smoothstep(-.012,.004,s.sun.z);
 }
 // Project the terrain intersection back into the north-up SWISSIMAGE mosaics.
 // Correct Mercator scale with latitude and feather the boundaries of each layer.
@@ -458,7 +466,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
  var bg=sky(d,day,warm,false,max(0.,d.z)*(1.+.85*highClear),eye.z)+moonDisc(d);
  // The spectral beam already includes the full aerosol and molecular path.
  // Only solid surfaces, spray and forecast hydrometeors should mask it again.
- var disc=s.aerosol.w*smoothstep(.999979,.999993,mu);
+ var disc=s.aerosol.w*solarDisc(d);
  var cloudPath=0.;
  // Skip empty space above the forecast when looking down from high altitude.
  var entry=0.;
@@ -727,7 +735,7 @@ fn backdrop(pix:vec2f)->Backdrop{
  var bg=sky(d,day,warm,false,max(0.,d.z)*(1.+.85*highClear),eye.z)+moonDisc(d);
  // The spectral beam already includes the full aerosol and molecular path.
  // Only solid surfaces, spray and forecast hydrometeors should mask it again.
- var disc=s.aerosol.w*smoothstep(.999979,.999993,mu);
+ var disc=s.aerosol.w*solarDisc(d);
  var cloudPath=0.;
  // Skip empty space above the forecast when looking down from high altitude.
  var entry=0.;

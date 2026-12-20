@@ -1726,6 +1726,79 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
     max-width:calc(100vw - 2 * var(--side) - 350px) !important;
   }
 }
+
+/* Display layers sit below the actions without resizing the weather canvas. */
+@media(min-width:691px) and (min-height:511px){
+  #top {gap:10px}
+  #top > .orb {width:39px;height:39px}
+  #top > .orb svg {width:20px;height:20px}
+}
+#top #layersSwitch[aria-expanded=true] {
+  background:#143c52;
+  color:var(--ice);
+  border-color:var(--ice);
+}
+#top #layerRow {
+  display:flex;
+  position:absolute;
+  top:calc(100% - 45px);
+  right:var(--side);
+  max-width:calc(100% - 2 * var(--side));
+  box-sizing:border-box;
+  padding:4px;
+  gap:3px;
+  pointer-events:auto;
+  border-radius:16px;
+  background:#0c2033e6;
+  border:1px solid #ffffff36;
+  box-shadow:0 4px 16px #04142238;
+}
+#top #layerRow .orb {
+  flex:1 1 60px;
+  width:60px;
+  min-width:0;
+  height:40px;
+  border-radius:11px;
+  border:0;
+  box-shadow:none;
+  backdrop-filter:none;
+  font:600 11px/1 system-ui;
+  gap:2px;
+  align-content:center;
+  background:transparent;
+  color:#e3eff6;
+}
+#top #layerRow .orb svg {width:19px;height:19px}
+#top #layerRow .orb[aria-pressed=true]{background:var(--ice);color:#09263a}
+#top #layerRow .orb:focus-visible{outline:2px solid white}
+#top #layerRow[hidden],#top #layerRow .orb[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){
+  #layerRow:not([hidden]){animation:layersIn .15s ease-out}
+  @keyframes layersIn{from{opacity:0;transform:translateY(-7px)}}
+}
+@media(max-height:510px) and (orientation:landscape){
+  #top #layerRow{top:calc(100% - 18px)}
+}
+@media(max-width:530px){
+  #top #layerRow{top:calc(54px + env(safe-area-inset-top));left:var(--side);gap:1px}
+  #top:has(#layersSwitch[aria-expanded=true]) #titleBlock{top:calc(111px + env(safe-area-inset-top))}
+  #top:has(#layersSwitch[aria-expanded=true]) #skyDay{top:calc(154px + env(safe-area-inset-top))}
+  #top #layerRow .orb{font-size:10px}
+}
+@media(max-width:440px){
+  #top #buildingsSwitch span{font-size:0}
+  #top #buildingsSwitch span::after{content:"City";font-size:10px}
+}
+
+@media(min-width:531px) and (max-width:860px){
+  #top:has(#layersSwitch[aria-expanded=true]) #skyDay{top:calc(132px + env(safe-area-inset-top))}
+}
+@media(max-width:1020px) and (min-height:511px){
+  #top:has(#layersSwitch[aria-expanded=true]) #modelPair{top:calc(135px + env(safe-area-inset-top))}
+}
+@media(max-width:530px){
+  #top:has(#layersSwitch[aria-expanded=true]) #modelPair{top:calc(151px + env(safe-area-inset-top))}
+}
 </style><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
 header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
 header #tourLink span{width:27px;height:27px;font-size:12px}
@@ -1853,6 +1926,19 @@ header #tourLink:hover{background:#245065}
 #updateApp.available{background:#a8edda;color:#092737}
 #updateNote:not(:empty){flex-basis:100%;color:#a8edda}
 #updateNotice{position:fixed;z-index:5000;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:#a8edda;color:#092737;padding:10px 16px;font-weight:600;border-radius:20px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none}
+
+/* Home restores discovery and the full map. Keep the tour clear of the title. */
+body>header:has(#tourLink){justify-content:flex-start}
+header #extent{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:12px;color:#a1e7ff;font:600 15px system-ui}
+header #tourLink+a{margin-left:auto}
+@media(max-width:1060px){
+  header #tourLink{position:static;margin-left:auto;transform:none}
+  header #tourLink+a{margin-left:8px}
+}
+@media(max-width:560px){
+  body>header:has(#tourLink) div svg{display:none}
+  header #extent{min-height:36px;padding:5px 9px}
+}
 </style></head>
   <body>
     <a href="./" id="back">← Choose location and hour</a><a href="./about.html">About &amp; credits</a><header>
@@ -2021,7 +2107,7 @@ header #tourLink:hover{background:#245065}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=23be2de4fa08").catch(() => {
+  import("./view.js?v=c802a45068dc").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

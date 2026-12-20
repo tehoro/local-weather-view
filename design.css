@@ -125,3 +125,16 @@ header #tourLink:hover{background:#245065}
 #updateApp.available{background:#a8edda;color:#092737}
 #updateNote:not(:empty){flex-basis:100%;color:#a8edda}
 #updateNotice{position:fixed;z-index:5000;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:#a8edda;color:#092737;padding:10px 16px;font-weight:600;border-radius:20px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none}
+
+/* Home restores discovery and the full map. Keep the tour clear of the title. */
+body>header:has(#tourLink){justify-content:flex-start}
+header #extent{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:12px;color:#a1e7ff;font:600 15px system-ui}
+header #tourLink+a{margin-left:auto}
+@media(max-width:1060px){
+  header #tourLink{position:static;margin-left:auto;transform:none}
+  header #tourLink+a{margin-left:8px}
+}
+@media(max-width:560px){
+  body>header:has(#tourLink) div svg{display:none}
+  header #extent{min-height:36px;padding:5px 9px}
+}

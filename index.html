@@ -1524,7 +1524,7 @@ h2 {
 #map .cityPanel button:hover {background:#28628a}
 #map .cityPanel small {color:#465865}
 #map:has(.cityPanel) .surveyControl {visibility:hidden}
-</style><script type="module" src="./saved.js?v=23be2de4fa08"></script><meta name="viewer-build" content="23be2de4fa08"><script type="module" src="./update.mjs?v=23be2de4fa08"></script><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
+</style><script type="module" src="./saved.js?v=c802a45068dc"></script><meta name="viewer-build" content="c802a45068dc"><script type="module" src="./update.mjs?v=c802a45068dc"></script><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
 header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
 header #tourLink span{width:27px;height:27px;font-size:12px}
 header #tourLink em{display:none;font-style:normal}
@@ -1651,11 +1651,24 @@ header #tourLink:hover{background:#245065}
 #updateApp.available{background:#a8edda;color:#092737}
 #updateNote:not(:empty){flex-basis:100%;color:#a8edda}
 #updateNotice{position:fixed;z-index:5000;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:#a8edda;color:#092737;padding:10px 16px;font-weight:600;border-radius:20px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none}
+
+/* Home restores discovery and the full map. Keep the tour clear of the title. */
+body>header:has(#tourLink){justify-content:flex-start}
+header #extent{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:12px;color:#a1e7ff;font:600 15px system-ui}
+header #tourLink+a{margin-left:auto}
+@media(max-width:1060px){
+  header #tourLink{position:static;margin-left:auto;transform:none}
+  header #tourLink+a{margin-left:8px}
+}
+@media(max-width:560px){
+  body>header:has(#tourLink) div svg{display:none}
+  header #extent{min-height:36px;padding:5px 9px}
+}
 </style></head>
 <body data-hosted>
-<header><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><a id="tourLink" href="./tour.mp4" aria-haspopup="dialog">
-  <span aria-hidden="true">▶</span> <b>Watch the tour</b><em>Tour</em> <small>1:27</small>
-</a><a href="./about.html">About &amp; credits</a><button id="extent">World map</button></header>
+<header><button type="button" id="extent" title="Home · Show all location options and the world map"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10 12 2l9 8v11h-6v-7H9v7H3Z"/></svg>Home</button><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><a id="tourLink" href="./tour.mp4?v=060" aria-haspopup="dialog">
+  <span aria-hidden="true">▶</span> <b>Watch the tour</b><em>Tour</em> <small>2:00</small>
+</a><a href="./about.html">About &amp; credits</a></header>
 <dialog id="tour" aria-labelledby="tourTitle">
   <form method="dialog"><strong id="tourTitle">Local Weather View · Tour</strong>
     <button aria-label="Close tour" autofocus>×</button>
@@ -1704,4 +1717,4 @@ header #tourLink:hover{background:#245065}
 <div id="map" aria-label="Interactive world map"><div id="hint">Choose a point on the map</div></div>
 </main>
 <footer><a href="./about.html#statistics">Anonymous usage statistics</a> · NSF NCAR AMPS · NOAA HRRR · Modified DWD ICON and ICON-EU · Source: MeteoSwiss · WRF by Neil Gordon · Modified ECMWF data © ECMWF 2026 · CC BY 4.0 · Terrain <a href="https://mapterhorn.com/attribution">© Mapterhorn</a> · Place search by Open-Meteo / GeoNames and geo.admin.ch · Address search via <a href="https://photon.komoot.io/">Photon</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="./about.html#sources">All credits</a> · <a href="https://github.com/tehoro/local-weather-view">GitHub</a></footer>
-<script src="./leaflet.js"></script><script src="./selector.js?v=23be2de4fa08"></script></body></html>
+<script src="./leaflet.js"></script><script src="./selector.js?v=c802a45068dc"></script></body></html>

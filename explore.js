@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=23be2de4fa08";
+import { countVisit } from "./usage.js?v=c802a45068dc";
 countVisit();
 import {
   available,
@@ -6,11 +6,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=23be2de4fa08";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=23be2de4fa08";
-import { dataset } from "./nz.js?v=23be2de4fa08";
-import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=23be2de4fa08";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=23be2de4fa08";
+} from "./regions.js?v=c802a45068dc";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=c802a45068dc";
+import { dataset } from "./nz.js?v=c802a45068dc";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=c802a45068dc";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=c802a45068dc";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -30,7 +30,7 @@ if (tour?.showModal) {
   };
 }
 
-import {viewpoints} from "./ross.js?v=23be2de4fa08";
+import {viewpoints} from "./ross.js?v=c802a45068dc";
 const models = {
   amps: ["AMPS", "890 m", "Ross Island", "#036f8b"],
   hrrr: ["HRRR", "3 km", "US & southern Canada", "#b12e61"],
@@ -229,7 +229,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       paris:[["Eiffel Tower",48.8583,2.2945,324]],
       la:[["Hollywood sign",34.1341,-118.32155,25]],
       sf:[["Transamerica Pyramid",37.795,-122.403,260],["Golden Gate Bridge",37.8199,-122.4783,227],["Bay Bridge",37.798,-122.377,160]],
-      boulder:[["NCAR Mesa Lab",39.978,-105.275,32,291]],
+      boulder:[["NCAR Mesa Lab",39.978,-105.275,32,291,260,75,-7]],
       denver:[["Colorado Convention Center",39.7424,-104.99665,26]],
       auckland:[["Sky Tower",-36.848466,174.762184,328],["Harbour Bridge",-36.8308,174.745,85]],
       geneva:[["Jet d’Eau",46.20739,6.15590,140]],
@@ -307,7 +307,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=23be2de4fa08");
+            const {overlay} = await import("./aerial-coverage.js?v=c802a45068dc");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
@@ -330,6 +330,9 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     $("reset").onclick = forget;
     $("extent").onclick = () => {
       forget();
+      $("query").value = "";
+      $("query").dispatchEvent(new Event("input", {bubbles:true}));
+      $("panel").scrollTop = 0;
       world();
     };
     $("handle").onclick = () =>
