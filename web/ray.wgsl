@@ -73,7 +73,11 @@ fn terrainSample(p:vec2f, accurate:bool)->f32 {
  return mix(v,h,smoothstep(0.,.15,a));
 }
 fn regional(p:vec2f)->f32 {return regionalSample(p,false);}
+// #if WOODS
+//|fn height(p:vec2f)->f32 {return canopyElevation(p,terrainSample(p,false));}
+// #else
 fn height(p:vec2f)->f32 {return terrainSample(p,false);}
+// #endif
 fn relief(p:vec2f)->f32 {return terrainSample(p,true);}
 fn weatherEdge(p:vec3f)->f32{
  let d=abs(p.xy-s.forecast.xy);
@@ -134,8 +138,27 @@ fn rainExtinction(p:vec3f)->f32{
  if(s.options.x==0.){return 0.;}
  let point=coordinates(p);
  var mass=textureSampleLevel(rain,lin,point,0.).x;
+// #if ENHANCED
+//| if(s.geo.w>0.){
+//|   let next=textureSampleLevel(nextRain,lin,point,0.).x;
+//|   let f=s.geo.w;
+//|   // Only the enhanced ICON renderer uses this. For a dying shaft, allow
+//|   // residual drops to fall out after the updraft stops feeding it.
+//|   // A 6 m/s descent delays clearance by ~2.8 minutes per km.
+//|   let fallDelay=clamp((2.5-p.z)/21.6,0.,.12);
+//|   let ending=1.-smoothstep(.48+fallDelay,.68+fallDelay,f);
+//|   mass=mix(mass,next,f)*select(1.,ending,next<.00001);
+//| }
+//| if(mass<.00001){return 0.;}
+//| // Narrow, vertically correlated curtains. The shaft axis already follows
+//| // the low-level wind in the forecast field.
+//| let track=vec3f(p.xy,p.z*.046);
+//| let bands=noise(track*1.07)+.48*noise(track*2.76)+.18*noise(track*6.2);
+//| return 2.24*pow(mass,.75)*clamp(.9+bands*4.6,.01,3.);
+// #else
  if(s.geo.w>0.){mass=mix(mass,textureSampleLevel(nextRain,lin,point,0.).x,s.geo.w);}
  return 2.24*pow(max(0.,mass),.75);
+// #endif
 }
 // Between forecast samples, blendedAir holds this frame's time-interpolated
 // volume, prepared once per frame by the blend pass in app.js.
@@ -329,6 +352,8 @@ fn fountain(origin:vec3f,d:vec3f,limit:f32)->vec2f {
 fn cloudBasis(p:vec3f)->vec3f{
  return vec3f(dot(p,vec3f(.36,.48,-.8)),dot(p,vec3f(-.8,.6,0.)),dot(p,vec3f(.48,.64,.6)));
 }
+// #if ENHANCED
+// #else
 // Passive condensate only. Accumulate overlapping Gaussian parcels analytically
 // along the ray so a small source is still resolved from across McMurdo Sound.
 // Units are kilometres except for wind (m/s) and parcel age (seconds).
@@ -381,6 +406,7 @@ fn erebus(eye:vec3f,d:vec3f,limit:f32,day:f32,light:vec3f)->vec4f {
  return vec4f(tint*alpha,alpha);
 }
 
+// #endif
 fn cloudWarp(p:vec3f)->vec3f{
  let r=cloudBasis(p);
  return vec3f(noise(r*.047),noise(p.yzx*.061+.341),noise(r.zxy*.073+.587));
@@ -392,11 +418,35 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
    // plane through the camera as the ray crosses a grid boundary.
    let detailWeight=.78*smoothstep(.00001,.00025,q);
    let qq=mix(q,volume(p+warp*vec3f(.98,.98,.79)).x,detailWeight);
+// #if ENHANCED
+//|   let high=smoothstep(6.4,8.6,p.z);
+//|   let upper=smoothstep(6.,10.,p.z);
+//|   let bulk=mix(q,qq,.28);
+//|   let weight=smoothstep(.005,.055,bulk)*mix(mix(.22,1.,smoothstep(.8,2.5,p.z)),smoothstep(.038,.14,bulk),smoothstep(8.,10.,p.z));
+//|   var f=0.;
+//|   if((qq>.0004 && high<1.) || upper>0.){f=noise(w*.48)+.5*noise(cloudBasis(w.zxy)*1.41)+.21*noise(cloudBasis(w.yxz)*4.2);}
+// #else
    let f=noise(w*.48)+.5*noise(cloudBasis(w.zxy)*1.41)+.21*noise(cloudBasis(w.yxz)*4.2);
+// #endif
    let c=max(0.,qq*(.72+f*1.65)-.055+f*.27)*smoothstep(.0004,.026,qq);
+// #if ENHANCED
+//|   var ice=0.;
+//|   if(upper>0. || high>0.){let st=(p-shift)*vec3f(.009,.084,.38);ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);}
+//|   let ambient=mix(c,ice,high);
+//|   var sculpt=0.;
+//|   if(weight>0.){
+//|    let dome=noise(cloudBasis(w.yzx)*.32)+.34*noise(w*.75)+.10*noise(w*1.5);
+//|    let skin=bulk*(1.+.62*dome)+.067*dome;
+//|    sculpt=smoothstep(.071,.13,skin)*(.32+.74*bulk);
+//|   }
+//|   let tendril=ice*clamp(.72+f*.93,.12,1.48);
+//|   let thin=mix(ambient,tendril,upper*.72);
+//|   return 27.*mix(thin,sculpt,weight);
+// #else
    let st=(p-shift)*vec3f(.009,.084,.38);
    let ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);
    return mix(c,ice,smoothstep(6.4,8.6,p.z))*27.;
+// #endif
 }
 // NASA LROC equirectangular map, east positive and centred at longitude zero.
 @group(0) @binding(21) var<storage,read> lunarMap:array<u32>;
@@ -462,6 +512,25 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
  }
  return strength*vec3f(.026,.033,.042);
 }
+// #if WOODS
+//|// Common sun path for the terrain and individual crowns.
+//|fn forestSunPath(hit:vec3f,sun:vec3f,extent:f32,low:bool)->vec2f{
+//|    var shade=0.;
+//|    var transmission=1.;
+//|    for(var k=.025;k<14.;k+=select(.027,.06,low)+k*.028){
+//|     let q=hit+sun*k;
+//|     if(q.z>9. || max(abs(q.x),abs(q.y))>extent){break;}
+//|     if(q.z<height(q.xy)-.007){transmission=.025;break;}
+//|    }
+//|    if(weatherEdge(hit)<51.){
+//|     for(var k=.2;k<19.;k+=.48){
+//|      let sample=hit+sun*k;
+//|      if(weatherEdge(sample)<31.5){shade+=cloud(sample);}
+//|     }
+//|    }
+//|    return vec2f(transmission,shade);
+//|}
+// #endif
 @fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
@@ -490,6 +559,15 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
  let airEnd=entry+30.;
  var stop=airEnd;
  var hitTerrain=false;
+// #if WOODS
+//| var sampledAt=-1.;
+//| var solarPath=vec2f(1.,0.);
+//| var city=vec4f(0.);
+//| if(textureDimensions(buildings).x>1u){city=textureLoad(buildings,vec2i(pix.xy),0);}
+//| let tree=city.r<0.;
+//| let opaqueCrown=tree && city.w>0. && city.w<=.33;
+//|
+// #endif
  var surface=0.;
  var seaLight=max(0.,sun.z);
  var t=entry+.003;
@@ -530,21 +608,52 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
    var bright=max(0.,dot(n,sun))*visible;
    var shade=0.;
    if(bright>0. && light.x>0.){
+// #if WOODS
+//|    if(!opaqueCrown || city.w>=t){
+//|      solarPath=forestSunPath(hit,sun,extent,low);
+//|      bright*=solarPath.x;
+//|      shade=solarPath.y;
+//|      sampledAt=t;
+// #else
     for(var k=.025;k<14.;k+=select(.027,.06,low)+k*.028){
      let q=hit+sun*k;
      if(q.z>9. || max(abs(q.x),abs(q.y))>extent){break;}
      if(q.z<height(q.xy)-.007){bright*=.025;break;}
+// #endif
     }
     // The city shadow atlas is available only above the horizontal.
+// #if WOODS
+//|    let receiver=vec3f(hit.xy-eye.xy,hit.z);
+//|    var cityVisibility=citySun(receiver,n);
+//|    if(grove.centre.z!=0. && t<1.2){
+//|      // Match the near cascade blend. Sample the canopy towards the sun
+//|      // for continuous shade in gaps beyond the detailed shadow pass.
+//|      let local=sunClip(receiver,true);
+//|      let fade=smoothstep(.74,.99,max(abs(local.x),abs(local.y)));
+//|      let wood=stand(x);
+//|      let reach=.009/max(.22,sun.z);
+//|      let upstream=stand(x+sun.xy*reach);
+//|      let cover=mix(wood.y,upstream.y,.58);
+//|      let canopyShade=.76*cover*(1.-smoothstep(.35,1.2,t));
+//|      let diffuse=.78*smoothstep(.16,.72,cover)*smoothstep(.025,.095,t);
+//|      cityVisibility=mix(cityVisibility,1.-canopyShade,diffuse*(1.-fade));
+//|      cityVisibility*=1.-fade*canopyShade;
+//|    }
+// #else
     let cityVisibility=citySun(vec3f(hit.xy-eye.xy,hit.z),n);
+// #endif
     bright*=mix(1.,cityVisibility,smoothstep(0.,.0093,sun.z));
     // Do not project the last forecast cell over distant ranges.
+// #if WOODS
+//|
+// #else
     if(weatherEdge(hit)<51.){
      for(var k=.2;k<19.;k+=.48){
       let sample=hit+sun*k;
       if(weatherEdge(sample)<31.5){shade+=cloud(sample);}
      }
     }
+// #endif
    }
    seaLight=mix(bright*exp(-shade*10.),seaLight,smoothstep(.25,.7,t/60.));
    let rough=noise(hit*1.8)+.46*noise(hit*7.)+.17*noise(hit*24.);
@@ -559,6 +668,9 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
      // Retain nearby boats and shoreline detail, soften distant tile seams.
      albedo=mix(photographed,albedo,lake*.85*smoothstep(.6,2.3,stop));
    }
+// #if WOODS
+//|   albedo=forestColour(x,stop,albedo,max(cover,lake));
+// #endif
    let directSun=bright*exp(-shade*10.);
    bg=albedo*(day*skylight(hit,directSun)*(.38+.72*n.z)+light*directSun*1.42+moonlight(hit,n));
    break;
@@ -598,12 +710,39 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
  // Draw only a city surface that is closer than the terrain. The volume
  // march then integrates the same haze, clouds and precipitation up to it.
  if(textureDimensions(buildings).x>1u){
+// #if WOODS
+//|  if(tree && city.w<stop){
+//|    city.r=-city.r-.001;
+//|    let root=eye+d*city.w;
+//|    var base=vec3f(.07,.127,.043);
+//|    if(s.geo.z>0.){base=photograph(root.xy,city.w,vec3f(0.,0.,1.),0.,base);}
+//|    let tint=crownTone(base)/vec3f(.103,.17,.055);
+//|    if(city.b<0.){
+//|      let packed=pack2x16float(vec2f(-city.b,0.))-1024u;
+//|      let albedo=vec3f(city.rg,f32(packed&127u)/508.)*tint;
+//|      var direct=f32(packed>>7u)/127.;
+//|      if(direct>0. && light.x>0.){
+//|        // During the canopy fade reuse nearby ground samples only.
+//|        if(abs(sampledAt-city.w)>.035){solarPath=forestSunPath(root,sun,extent,low);}
+//|        direct*=solarPath.x*exp(-solarPath.y*10.);
+//|      }
+//|      let diffuse=day*skylight(root,direct)*.94;
+//|      city=vec4f(albedo*(diffuse+light*direct*1.42),city.w);
+//|    }else{city=vec4f(city.rgb*tint,city.w);}
+//|  }
+// #else
   let city=textureLoad(buildings,vec2i(pix.xy),0);
+// #endif
   // Negative distance marks a streamed roof. Reproject the aerial
   // texture at the roof intersection and retain some neutral material
   // for registration errors, especially near tall buildings.
   if(city.w!=0. && abs(city.w)<stop){
+// #if WOODS
+//|   let blendTree=select(1.,1.-smoothstep(.33,.81,city.w),tree);
+//|   disc*=1.-blendTree;bg=mix(bg,city.xyz,blendTree);stop=mix(stop,abs(city.w),blendTree);surface*=1.-blendTree;
+// #else
    disc=0.;bg=city.xyz;stop=abs(city.w);surface=0.;
+// #endif
    if(city.w<0. && s.geo.z>0.){
     let roofPoint=eye+d*stop;
     let roof=photograph(roofPoint.xy,stop,vec3f(0.,0.,1.),snow(roofPoint),vec3f(.24));
@@ -619,6 +758,8 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   bg=mix(bg,white,water.x);disc*=1.-water.x;
   stop=mix(stop,water.y*.001,water.x);
  }
+// #if ENHANCED
+// #else
  var plume=vec4f(0.);
  var plumeDist=0.;
  if(s.jet.w<0. && s.sun.w>0.){
@@ -627,6 +768,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   plumeDist=dot(s.jet.xyz-eye,d);
   disc*=1.-plume.w;
  }
+// #endif
  let haze=sky(d,day,warm,true,.055,eye.z);
  // Clear air already scatters the adapted horizon colour. Keep the extra
  // twilight exposure for cloud and precipitation alone.
@@ -665,11 +807,14 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
  let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))));
  for(var i=0;i<440;i++){
   if(dist>=stop || (tr<.006 && (disc==0. || cloudPath>10.))){break;}
+// #if ENHANCED
+// #else
   if(plume.w>0. && dist>=plumeDist){
    col+=tr*plume.xyz*weatherExposure;
    tr*=1.-plume.w;
    plume=vec4f(0.);
   }
+// #endif
   // Resolve nearby cloud edges at 9–36 m, reverting to normal spacing
   // after one kilometre. Keep the faster flight preview bounded too.
   let spacing=min(.185,min(.009+dist*.027,.029+dist*.007));
@@ -693,7 +838,14 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
       clearance=min(clearance,ridgeClearance(pt));
      }
      let detail=noise(cloudBasis(pt-shift+warp*.64)*.48);
+// #if ENHANCED
+//|     let shade=mix(max(0.,oc*(.78+detail*1.3)-.033+.21*detail),oc*.51,smoothstep(6.4,8.6,pt.z));
+//|     let sw=cloudBasis(pt-shift+warp*.64);
+//|     let bill=noise(cloudBasis(sw.yzx)*.32)+.34*noise(sw*.75);
+//|     depth+=mix(shade,smoothstep(.048,.128,oc*(1.+.62*bill)+.067*bill)*(.24+.85*oc),smoothstep(.014,.073,oc)*smoothstep(.3,2.,pt.z))*ds*9.;
+// #else
      depth+=mix(max(0.,oc*(.78+detail*1.3)-.033+.21*detail),oc*.51,smoothstep(6.4,8.6,pt.z))*ds*9.;
+// #endif
      above+=cloud(p+vec3f(0,0,ds))*ds*5.;
      ds*=1.91;
     }
@@ -716,7 +868,11 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
     }
     let rim=exp(-depth*1.5);
     scatter=day*(vec3f(.057,.076,.11)+vec3f(.195,.225,.27)*exp(-above*.68))
+// #if ENHANCED
+//|      +direct*mix(1.,clearance,grazing)*((.62+.61*pow(mu,12.))*rim+(.41+.35*smoothstep(.018,.16,q))*exp(-depth*.18)+pow(mu,100.)*2.*rim);
+// #else
       +direct*mix(1.,clearance,grazing)*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
+// #endif
    }
   }
   let fog=select(hazeExt(p.z+dot(d.xy,d.xy)*dist*dist/12742.,warm),0.,s.hideHaze>0.);
@@ -724,7 +880,11 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   let snowExt=sampleAir.y*s.screen.z*3.0;
   let snowLight=day*vec3f(.37,.43,.52)+light*.18;
   let rainExt=rainExtinction(p);
+// #if ENHANCED
+//|  let rainLight=day*vec3f(.035,.047,.069)+light*.012;
+// #else
   let rainLight=day*vec3f(.24,.29,.35)+light*.12;
+// #endif
   let total=ext+fog+snowExt+rainExt;
   // Without haze a cloud-free sample has no extinction.
   if(total<=0.){dist+=step;continue;}
@@ -734,14 +894,84 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   tr*=1.-op;
   dist+=step;
  }
+// #if ENHANCED
+// #else
  if(plume.w>0.){
   let extra=max(0.,plumeDist-airEnd);
   let visibility=select(exp(-extra*hazeExt(3.9,warm)),1.,s.hideHaze>0.);
   let colour=mix(haze*plume.w,plume.xyz*weatherExposure,visibility);
   bg=colour+(1.-plume.w)*bg;
  }
+// #endif
  // Lift midtones before the filmic shoulder so illuminated clouds keep detail.
  col=pow(max(vec3f(0.),(col+tr*bg+disc*100.*s.solarBeam.rgb*exp(-cloudPath))*(1.04-.125*dot(uv,uv))),vec3f(1.13-.24*adapt));
  col=col*(1.+col*.16)/(1.+col*.89);
  return vec4f(pow(clamp(col,vec3f(0.),vec3f(1.)),vec3f(.4545)),1.);
 }
+// #if WOODS
+//|
+//|struct Grove { centre:vec4f, axes:vec4f }
+//|@group(0) @binding(22) var canopyMap:texture_2d<f32>;
+//|@group(0) @binding(23) var<uniform> grove:Grove;
+//|fn stand(p:vec2f)->vec2f{
+//| let q=p-s.flight.xy;
+//| if(grove.centre.z==0. || dot(q,q)>121.){return vec2f(0.);}
+//| let en=vec2f(dot(q,vec2f(s.geo.x,-s.geo.y)),dot(q,vec2f(s.geo.y,s.geo.x)));
+//| let xy=grove.centre.xy+1000.*(en.x*grove.axes.xy+en.y*grove.axes.zw)+vec2f(.136*en.x*en.y,-.068*en.x*en.x);
+//| return textureSampleLevel(canopyMap,rep,xy/30000.,0.).rg;
+//|}
+//|fn canopyElevation(p:vec2f,z:f32)->f32{
+//| let q=p-s.flight.xy;
+//| if(grove.centre.z==0. || dot(q,q)>121. || z<.0005){return z;}
+//| let dist=length(vec3f(q,z-eyeHeight-s.screen.w));
+//| let fade=smoothstep(.24,.81,dist)*(1.-smoothstep(2.5,7.,dist));
+//| if(fade<=0.){return z;}
+//| let wood=stand(p);
+//| return z+wood.x*.111*smoothstep(.09,.92,wood.y)*fade;
+//|}
+//|fn crownTone(base:vec3f)->vec3f{
+//| // Retain local variations in hue and brightness while damping bright holes in the imagery.
+//| let local=clamp(base,vec3f(.018,.040,.016),vec3f(.16,.225,.12));
+//| return mix(vec3f(.070,.127,.043),local,.53);
+//|}
+//|// Smooth crown-sized lobes at irregularly offset world positions.
+//|fn grain(k:vec2f)->vec2f{
+//| var v=fract(vec3f(k.xyx)*vec3f(.1031,.1030,.0973));
+//| v+=dot(v,v.yzx+33.33);
+//| return fract((v.xx+v.yz)*v.zy);
+//|}
+//|fn tuft(q:vec2f,light:vec2f)->f32{
+//| let cell=floor(q);
+//| let f=fract(q);
+//| var v=-1.;
+//| for(var i=0;i<4;i++){
+//|  let corner=vec2f(f32(i%2),f32(i/2));
+//|  let r=grain(cell+corner);
+//|  let d=f-corner-.68*(r-.5);
+//|  let h=1.-dot(d,d)*2.4;
+//|  v=max(v,h+.58*dot(d,light)+.22*r.x);
+//| }
+//| return clamp(v-.63,-.80,.58);
+//|}
+//|
+//|fn forestColour(p:vec2f,t:f32,albedo:vec3f,cover:f32)->vec3f{
+//| if(grove.centre.z==0. || t>=10.5){return albedo;}
+//| let wood=stand(p);
+//| if(wood.y<.01){return albedo;}
+//| let pixel=t*s.cam.z/s.screen.x;
+//| let a=vec3f(p,3.7);
+//| let coarse=noise(a*.68);
+//| let fine=1.-smoothstep(.001,.005,pixel);
+//| let crown=noise(a*2.25);
+//| let lightSide=noise((a+vec3f(s.sun.xy*.003,0.))*2.25);
+//| let dapple=noise(a*5.8)*fine;
+//| let depth=clamp((crown-lightSide)*1.3+.62*crown+.46*dapple,-.55,.61);
+//| let warp=vec2f(coarse,noise(a*.75+vec3f(.17,.23,.53)));
+//| let broad=tuft(vec2f(p.x*.82-p.y*.57,p.x*.57+p.y*.82)*61.+warp*.96,vec2f(.82*s.sun.x-.57*s.sun.y,.57*s.sun.x+.82*s.sun.y));
+//| let small=tuft(p*138.+warp*1.42,s.sun.xy);
+//| let grainAmount=.42*broad*(1.-smoothstep(.004,.012,pixel))+.54*small*(1.-smoothstep(.0015,.006,pixel));
+//| let shade=clamp(.88+grainAmount+coarse*.56+depth*(1.-smoothstep(.003,.009,pixel))+.12*(wood.x-.1),.22,1.65);
+//| let strength=smoothstep(.04,.84,wood.y+coarse*.23)*(1.-smoothstep(3.,10.5,t))*(1.-.85*cover);
+//| return mix(albedo,crownTone(albedo)*shade,strength);
+//|}
+// #endif

@@ -1,3 +1,4 @@
+import {variants, shader} from "./shaders.mjs";
 import { template } from "./template.mjs";
 import { withPreview } from "./cloud-preview.mjs";
 import { createHash } from "node:crypto";
@@ -35,7 +36,7 @@ const text = (f) => readFileSync(f, "utf8"),
 put("zones.js",text("node_modules/tz-lookup/tz.js")+"\nexport default tzlookup;\n");
 for (const path of [
   "pages/nz-lidar.png", "pages/canopy-nz.json",
-  "pages/nz-trees.js", "pages/woods-city.js", "pages/woods-ray.wgsl", "pages/woods-storm.wgsl",
+  "pages/nz-trees.js", "pages/woods-city.js",
   "pages/controls.jpg",
   "pages/tour.jpg",
   "pages/tour.mp4",
@@ -54,7 +55,7 @@ for (const path of [
     "shell.css",
     "display.js",
     "saved.js", "usage.js",
-    "library.mjs", "sync.mjs", "cloudkit-config.mjs", "settings.mjs", "update.mjs", "design.css", "storm.wgsl", "cloud-diagnostics.js",
+    "library.mjs", "sync.mjs", "cloudkit-config.mjs", "settings.mjs", "update.mjs", "design.css", "cloud-diagnostics.js",
     "saved.css",
   ].map((f) => "pages/" + f),
   "web/app.js",
@@ -67,7 +68,6 @@ for (const path of [
   "web/orthoborders.js", "web/us-border.js", "web/canada.js",
   "selector/about.html",
   "web/view.mjs", "web/moon.mjs", "web/moon-data.mjs",
-  "web/ray.wgsl",
   "web/examples/zermatt/noise.gz",
   "pages/ross.js",
   "pages/view.js",
@@ -97,8 +97,8 @@ for (const path of [
 ])
   copyFileSync(path, root + path.split("/").at(-1));
 const passes = text("tools/cloud-preview.wgsl");
-for (const file of ["ray.wgsl", "woods-ray.wgsl", "storm.wgsl", "woods-storm.wgsl"])
-  put(file, withPreview(text(root + file), passes));
+for (const file of Object.keys(variants))
+  put(file, withPreview(shader(file), passes));
 
 // Preserve the worldwide popularity order used by the label selector.
 // Include its complete 1.7 degree latitude and 25 degree longitude search margin.

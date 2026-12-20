@@ -1,3 +1,4 @@
+import {shader} from "./shaders.mjs";
 // Generate a single offline file from the same viewer and data as the static site.
 import { readFileSync as read, writeFileSync, mkdirSync } from "node:fs";
 import { scene as archive } from "../web/view.mjs";
@@ -5,7 +6,7 @@ const text = (name) => read("web/" + name, "utf8");
 const input = process.argv[2];
 const scene = input ? JSON.parse(read(input + "/scene.json", "utf8")) : archive;
 const root = "web/examples/zermatt/";
-const bundle = { scene, shader: text("ray.wgsl") };
+const bundle = { scene, shader: shader("ray.wgsl") };
 for (const id of [
   "peak",
   "alps",

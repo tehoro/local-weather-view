@@ -1,3 +1,4 @@
+import {variants,shader} from "../tools/shaders.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -70,9 +71,9 @@ function check(source,woods){
   const uses=sightUses(code,new Map(vars.map(m=>[m[3],+m[2]])));
   assert.deepEqual(uses,sorted(sightEntries(entries,{}).map(e=>e.binding)));
 }
-for(const file of ["web/ray.wgsl","pages/storm.wgsl","pages/woods-ray.wgsl","pages/woods-storm.wgsl"]){
+for (const file of Object.keys(variants)){
   test("WebGPU layout, frame resources and label shader agree for "+file,()=>{
-    const source=read(file), woods=file.includes("woods");
+    const source = shader(file), woods=file.includes("woods");
     check(source,woods);
     assert.throws(()=>check(source+"\n@group(0) @binding(29) var extra:sampler;",woods),assert.AssertionError);
   });

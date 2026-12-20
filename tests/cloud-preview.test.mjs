@@ -1,3 +1,4 @@
+import {variants,shader} from "../tools/shaders.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -5,9 +6,9 @@ import {withPreview} from "../tools/cloud-preview.mjs";
 
 const read = file => readFileSync(new URL("../"+file,import.meta.url),"utf8");
 const passes = read("tools/cloud-preview.wgsl");
-for (const file of ["web/ray.wgsl","pages/woods-ray.wgsl","pages/storm.wgsl","pages/woods-storm.wgsl"]) {
+for (const file of Object.keys(variants)) {
   test(file+" keeps the original full shader and adds three motion passes",()=>{
-    const source = read(file), result = withPreview(source,passes);
+    const source = shader(file), result = withPreview(source,passes);
     assert.ok(result.startsWith(source));
     for(const name of ["backdropPass","airPass","compositePass"])
       assert.equal(result.split("@fragment fn "+name+"(").length,2);
@@ -15,3 +16,13 @@ for (const file of ["web/ray.wgsl","pages/woods-ray.wgsl","pages/storm.wgsl","pa
     assert.throws(()=>withPreview(source.replace(" // Lift midtones",""),passes), /shader section/);
   });
 }
+
+import {createHash} from "node:crypto";
+const expected = JSON.parse(read("tests/shader-hashes.json"));
+test("generated shaders match the reviewed v0.5.1 sources byte for byte",()=>{
+  assert.deepEqual(Object.keys(variants).sort(),Object.keys(expected).sort());
+  for(const [file,hash] of Object.entries(expected))
+    assert.equal(createHash("sha256").update(shader(file)).digest("hex"),hash,file);
+  assert.throws(()=>shader("ray.wgsl","// #if WOODS"),/Unclosed/);
+  assert.throws(()=>shader("ray.wgsl","// #if TYPO"),/Invalid/);
+});
