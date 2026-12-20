@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=c802a45068dc";
-import { pilotControls } from "./pilot.js?v=c802a45068dc";
-import "./display.js?v=c802a45068dc";
-import { saved } from "./saved.js?v=c802a45068dc";
+import {organize} from "./settings.mjs?v=b2a93de44f63";
+import { pilotControls } from "./pilot.js?v=b2a93de44f63";
+import "./display.js?v=b2a93de44f63";
+import { saved } from "./saved.js?v=b2a93de44f63";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -176,11 +176,12 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=c802a45068dc" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=b2a93de44f63" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.0</b> · In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Weather &amp; atmosphere shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
+<p><b>Version 0.6.1</b> · Try <b>Layers → Lights</b> after dark to see landmark windows and the glow of city lights on low cloud.</p>
+<p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Weather &amp; atmosphere shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
 <p>The timeline speed controls seconds per forecast hour. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
 <p><b>Layers</b> stays open while you play. Try Stars and Lights independently at night. With Stars on, use Settings → Weather &amp; atmosphere to choose Naked eye or Astrophotography.</p>
 <p>The map icon returns to your last setup. On the map, <b>Home</b> restores the opening sidebar and world view. Choose another location keeps your zoom. After flying you can start again from the drone position.</p>

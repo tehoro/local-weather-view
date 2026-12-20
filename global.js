@@ -1,10 +1,10 @@
-import { solar } from "./weather.js?v=c802a45068dc";
-import { replayCover } from "./study.js?v=c802a45068dc";
-import { localClock } from "./time.mjs?v=c802a45068dc";
+import { solar } from "./weather.js?v=b2a93de44f63";
+import { replayCover } from "./study.js?v=b2a93de44f63";
+import { localClock } from "./time.mjs?v=b2a93de44f63";
 export { localClock };
-import {destination} from "./terrain.js?v=c802a45068dc";
+import {destination} from "./terrain.js?v=b2a93de44f63";
 // Local civil time at the launch point. No geolocation or time service required.
-import tzlookup from "./zones.js?v=c802a45068dc";
+import tzlookup from "./zones.js?v=b2a93de44f63";
 export const duration = 36*60;
 export function zone(lat,lon) {
   if(lat>=-78.45 && lat<=-76.55 && lon>=164.6 && lon<=170.4) return "Pacific/Auckland";
@@ -156,7 +156,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
   const iso=step=>new Date(start+step*3600000).toISOString();
   const light=(step,east=0,north=0)=>solar(new Date(start+step*3600000),p.lat+north/111160,
     p.lon+east/(111320*Math.cos(p.lat*Math.PI/180)),a,b);
-  const cam=q.has("webcam") ? await import("./webcam.js?v=c802a45068dc") : null;
+  const cam=q.has("webcam") ? await import("./webcam.js?v=b2a93de44f63") : null;
   const camera=cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam=camera ? {camera,time:start+p.step*3600000+(+q.get("minute")||0)*60000} : null;
   if(camera)$("titleBlock").append(cam.cameraLink(camera,()=>webcam.time));

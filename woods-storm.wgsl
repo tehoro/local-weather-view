@@ -691,6 +691,8 @@ fn forestSunPath(hit:vec3f,sun:vec3f,extent:f32,low:bool)->vec2f{
  stop=min(stop,airEnd);
  if(s.hideHaze>0. && s.sun.w==0.){stop=0.;}
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
+ let twilightAir=sun.z>-.1 && sun.z<.34;
+ var lowOpacity=0.;
  // Sample the entire interval. Restricting jitter to the middle third
  // leaves coherent gaps where shallow cloud crosses the view ray.
  let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))));
@@ -760,8 +762,18 @@ fn forestSunPath(hit:vec3f,sun:vec3f,extent:f32,low:bool)->vec2f{
   cloudPath+=(ext+snowExt+rainExt)*step;
   let op=1.-exp(-total*step);
   col+=tr*op*(fog*haze+weatherExposure*(ext*scatter+snowExt*snowLight+rainExt*rainLight))/total;
+  // Weight the visible part of the low atmosphere, including mist.
+  if(twilightAir){lowOpacity+=tr*op*(1.-smoothstep(1.2,3.,p.z-eyeHeight));}
   tr*=1.-op;
   dist+=step;
+ }
+ // Reduce cool lavender in dense overcast around twilight. Work on the
+ // accumulated air only, preserving direct light, warm sunsets and terrain.
+ if(lowOpacity>.08){
+   let grey=dot(col,vec3f(.2126,.7152,.0722));
+   let cool=1.-smoothstep(.02,.22,(col.r-col.b)/max(.001,grey));
+   let twilight=smoothstep(-.10,-.025,sun.z)*(1.-smoothstep(.18,.34,sun.z));
+   col=mix(col,vec3f(grey),.62*cool*twilight*smoothstep(.08,.7,lowOpacity));
  }
  // Lift midtones before the filmic shoulder so illuminated clouds keep detail.
  col=pow(max(vec3f(0.),(col+tr*bg+disc*100.*s.solarBeam.rgb*exp(-cloudPath))*(1.04-.125*dot(uv,uv))),vec3f(1.13-.24*adapt));
@@ -1089,6 +1101,8 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
  // twilight exposure for cloud and precipitation alone.
  let weatherExposure=1.+(2.6-1.85*adapt)*(1.-smoothstep(-.1,.04,sun.z));
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
+ let twilightAir=sun.z>-.1 && sun.z<.34;
+ var lowOpacity=0.;
  // Sample the entire interval. Restricting jitter to the middle third
  // leaves coherent gaps where shallow cloud crosses the view ray.
  let jitter=fract(52.982*fract(dot(pix.xy,vec2f(.06711056,.00583715))));
@@ -1158,8 +1172,18 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
   cloudPath+=(ext+snowExt+rainExt)*step;
   let op=1.-exp(-total*step);
   col+=tr*op*(fog*haze+weatherExposure*(ext*scatter+snowExt*snowLight+rainExt*rainLight))/total;
+  // Weight the visible part of the low atmosphere, including mist.
+  if(twilightAir){lowOpacity+=tr*op*(1.-smoothstep(1.2,3.,p.z-eyeHeight));}
   tr*=1.-op;
   dist+=step;
+ }
+ // Reduce cool lavender in dense overcast around twilight. Work on the
+ // accumulated air only, preserving direct light, warm sunsets and terrain.
+ if(lowOpacity>.08){
+   let grey=dot(col,vec3f(.2126,.7152,.0722));
+   let cool=1.-smoothstep(.02,.22,(col.r-col.b)/max(.001,grey));
+   let twilight=smoothstep(-.10,-.025,sun.z)*(1.-smoothstep(.18,.34,sun.z));
+   col=mix(col,vec3f(grey),.62*cool*twilight*smoothstep(.08,.7,lowOpacity));
  }
 
  return Air(col,tr,cloudPath);
