@@ -1372,9 +1372,9 @@ export function easternLandmarks(name, scene, ground, anchor) {
   return new Float32Array(out);
 }
 
-function stations(data,scene,ground){
- const scale=Math.cos(scene.lat*rad)/Math.cos(-77.848*rad);
- const x=(166.71-scene.lon)*111320*Math.cos(scene.lat*rad),y=(-77.848-scene.lat)*111160;
+function stations(data,scene,ground,area){
+ const scale=Math.cos(scene.lat*rad)/Math.cos(area.lat*rad);
+ const x=(area.lon-scene.lon)*111320*Math.cos(scene.lat*rad),y=(area.lat-scene.lat)*111160;
  const vertices=new Float32Array(data.reduce((s,g)=>s+g[2].length,0));
  let j=0;
  for(const [cx,cy,v] of data){
@@ -1382,7 +1382,7 @@ function stations(data,scene,ground){
    for(let i=0;i<v.length;i+=4){
      vertices[j++]=x+v[i]*.01*scale;
      vertices[j++]=y+v[i+1]*.01;
-     const base=cx===0 && cy===0 ? ground(vertices[j-2],vertices[j-1]) : z;
+     const base=area.name==="ross" && cx===0 && cy===0 ? ground(vertices[j-2],vertices[j-1]) : z;
      vertices[j++]=base+v[i+2]*.01;
      vertices[j++]=v[i+3];
    }
@@ -1406,7 +1406,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   } : undefined;
   function upload(tile, data) {
     tile.tower = tower;
-    const { vertices, ranges } = tile.key==="stations" ? {vertices:stations(data,scene,ground)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
+    const { vertices, ranges } = tile.key==="stations" ? {vertices:stations(data,scene,ground,area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
@@ -1508,7 +1508,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
       )
         return;
       const tiles = active ? nearby(area, scene, east, north, height) : [];
-      if(area.name==="ross" && active && Math.hypot((scene.lon-area.lon)*111320*Math.cos(scene.lat*rad)+east,(scene.lat-area.lat)*111160+north)<5500) tiles.push({key:"stations"});
+      if((area.name==="ross" || area.name==="otakicamp") && active && Math.hypot((scene.lon-area.lon)*111320*Math.cos(scene.lat*rad)+east,(scene.lat-area.lat)*111160+north)<5500) tiles.push({key:"stations"});
       if (skyline) {
         const cos = Math.cos(scene.lat * rad);
         tiles.unshift({

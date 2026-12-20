@@ -1,4 +1,4 @@
-import {library} from './library.mjs?v=183a4e5011df';
+import {library} from './library.mjs?v=111df09bb591';
 const $=id=>document.getElementById(id);
 function menu(button,control,title,top){
  const box=document.createElement('div');
