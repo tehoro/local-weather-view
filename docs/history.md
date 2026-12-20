@@ -75,3 +75,23 @@ Local Weather View 0.4.0 makes it easier to set up a view, return to the same ma
 - **Update app** on the map checks for a new build, including when launched from a phone or tablet home screen.
 
 [Open Local Weather View](https://localweatherview.neilgordon.me/) · [Help and credits](https://localweatherview.neilgordon.me/about.html)
+
+## Sunday 20 December 2026 · v0.5.0
+
+### Adaptive weather playback
+
+Detailed is the default for smooth playback with Adaptive quality. Choose **Settings → Display quality → Adaptive playback** to change it on this device.
+
+- **Detailed** aims for 20 fps and favours sharper scenery and clouds.
+- **Balanced** aims for 24 fps.
+- **Smooth** aims for 30 fps and favours fluid movement.
+
+The viewer adjusts resolution up to 1080 pixels wide during playback, then refines the image when paused. The targets depend on scene complexity and device performance. Fixed resolutions and the timeline speed control remain available.
+
+### Lower memory and data use
+
+The viewer uploads weather textures as needed, reuses grid and wind downloads and cancels obsolete requests after timeline jumps. Larger forecasts load progressively by default. **Settings → Playback → Preload entire forecast** saves a choice for each supported model and grid. Cloud rendering skips redundant calculations, and a failed GPU label check can disable labels while the weather continues.
+
+This release also includes New Zealand LiDAR trees, Ross Island AMPS forecasts and the Erebus plume, Bonn and Bologna buildings, and recovery of expired links at a similar local time.
+
+[Open Local Weather View](https://localweatherview.neilgordon.me/) · [Read the help](https://localweatherview.neilgordon.me/about.html)

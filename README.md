@@ -1,8 +1,27 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.4.0](https://github.com/tehoro/local-weather-view/releases/tag/v0.4.0) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.5.0](https://github.com/tehoro/local-weather-view/releases/tag/v0.5.0) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## What’s new in 0.5.0
+
+Choose **Settings → Display quality → Adaptive playback**. With **Adaptive** quality and **Smooth transitions** enabled, the viewer adjusts the rendering width up to 1080 pixels as the scene and device workload change. It sharpens the view again when you pause. You can still choose a fixed resolution.
+
+| Preference | Target | Best for |
+|---|---:|---|
+| **Detailed** (default) | 20 fps | Watching clouds, mountains and city detail |
+| Balanced | 24 fps | A mix of detail and fluid motion |
+| Smooth | 30 fps | Prioritising fluid playback in complex scenes |
+
+The browser remembers your choice. These are targets, so a light scene can run faster and a demanding one may fall short. The speed beside the timeline still controls seconds per forecast hour. Video recording has its own resolution.
+
+### Rendering and data use
+
+- The controller uses median render time and frame spacing over seven frames. It reduces width quickly under sustained load and restores it more gradually. The cloud shader skips texture calculations with no contribution to the result.
+- The hosted viewer uploads weather textures on demand and keeps up to eight recent weather groups after submission. Compressed data and decoded CPU frames have separate caches. This limit excludes terrain, imagery and other GPU resources.
+- Forecast loading shares grid and wind data and cancels obsolete requests when you jump along the timeline. **Settings → Playback → Preload entire forecast** saves a preference per model and grid. The default favours progressive loading for larger forecasts. An extended session may eventually fetch the same data.
+- A GPU error during a place-label visibility check now switches off labels while the weather view continues.
 
 ## New Zealand LiDAR trees
 
@@ -22,7 +41,7 @@ The paired elevation data covered about 232,100 km² before masking water. Cover
 - The initial build has 56,195 fine and 7,142 coarse tiles, about 2.59 GB compressed in R2. [The Worker](worker/trees.mjs) maps an allowlisted tile ID to one compressed byte range in a pack. Deploy with `wrangler deploy -c worker/trees.toml` after provisioning the indexed packs. The Worker accepts no arbitrary object paths or ranges. Publish changed data at a new versioned URL before updating the viewer.
 - [The browser](pages/nz-trees.js) converts flight positions to NZTM, requests nearby tiles and releases geometry as it leaves the view. Seeded irregular placement keeps the same trees in place as the camera moves. Nearby crowns and trunks give way to textured canopy on distant slopes. WebGPU calculates direct and diffuse lighting using the forecast cloud and terrain shadows. The separate woods shaders support both standard and convective weather rendering.
 
-## What’s new in 0.4.0
+## Previously in 0.4.0
 
 Local Weather View 0.4.0 makes it easier to set up a view, return to the same map and see how a storm evolves.
 

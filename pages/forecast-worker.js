@@ -1,9 +1,16 @@
 import { fieldSizes, mountFields } from "./fields.js";
-import { pack, wrfSurface } from "./wrf.js";
+import { pack, wrfSurface, prioritizeChunks } from "./wrf.js";
 import { atmosphere, halves } from "./weather.js";
+const running=new Map();
 self.onmessage = async ({
-  data: { request, manifest, time, warm, surface, id, files },
+  data: { request, manifest, time, warm, surface, id, files, prioritize, interval },
 }) => {
+  if(prioritize){
+    const keep=new Set(prioritize);
+    if(interval) prioritizeChunks(new Set([...keep].map(k=>Math.floor(k/interval))));
+    else for(const [step,ctrl] of running)if(!keep.has(step))ctrl.abort();
+    return;
+  }
   if (files) return mountFields(files);
   if (surface) {
     try {
@@ -26,8 +33,10 @@ self.onmessage = async ({
     return;
   }
   const { step } = request;
+  const ctrl=new AbortController();
+  running.set(step,ctrl);
   try {
-    const result = await atmosphere(request, manifest, time);
+    const result = await atmosphere(request, manifest, time,ctrl.signal);
     if (request.indexSurface) result.fieldSizes = fieldSizes();
     const { heights, codes, surface } = result.thermal;
     self.postMessage({ step, result }, [
@@ -38,5 +47,5 @@ self.onmessage = async ({
     ]);
   } catch (error) {
     self.postMessage({ step, error: error.message });
-  }
+  } finally {running.delete(step)}
 };

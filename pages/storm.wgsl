@@ -354,20 +354,25 @@ fn cloudExtinction(p:vec3f,q:f32,warp:vec3f,shift:vec3f)->f32{
    // plane through the camera as the ray crosses a grid boundary.
    let detailWeight=.78*smoothstep(.00001,.00025,q);
    let qq=mix(q,volume(p+warp*vec3f(.98,.98,.79)).x,detailWeight);
-   let f=noise(w*.48)+.5*noise(cloudBasis(w.zxy)*1.41)+.21*noise(cloudBasis(w.yxz)*4.2);
-   let c=max(0.,qq*(.72+f*1.65)-.055+f*.27)*smoothstep(.0004,.026,qq);
-   let st=(p-shift)*vec3f(.009,.084,.38);
-   let ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);
-   let ambient=mix(c,ice,smoothstep(6.4,8.6,p.z));
-   // Sharply bounded liquid turrets. Lower frequencies displace their surface,
-   // with fine texture confined to the thinner glaciated outflow.
-   let dome=noise(cloudBasis(w.yzx)*.32)+.34*noise(w*.75)+.10*noise(w*1.5);
+   let high=smoothstep(6.4,8.6,p.z);
+   let upper=smoothstep(6.,10.,p.z);
    let bulk=mix(q,qq,.28);
-   let skin=bulk*(1.+.62*dome)+.067*dome;
-   let sculpt=smoothstep(.071,.13,skin)*(.32+.74*bulk);
+   let weight=smoothstep(.005,.055,bulk)*mix(mix(.22,1.,smoothstep(.8,2.5,p.z)),smoothstep(.038,.14,bulk),smoothstep(8.,10.,p.z));
+   var f=0.;
+   if((qq>.0004 && high<1.) || upper>0.){f=noise(w*.48)+.5*noise(cloudBasis(w.zxy)*1.41)+.21*noise(cloudBasis(w.yxz)*4.2);}
+   let c=max(0.,qq*(.72+f*1.65)-.055+f*.27)*smoothstep(.0004,.026,qq);
+   var ice=0.;
+   if(upper>0. || high>0.){let st=(p-shift)*vec3f(.009,.084,.38);ice=q*clamp(.51+.61*(noise(st)+.38*noise(st*2.27)),.18,.89);}
+   let ambient=mix(c,ice,high);
+   var sculpt=0.;
+   if(weight>0.){
+    let dome=noise(cloudBasis(w.yzx)*.32)+.34*noise(w*.75)+.10*noise(w*1.5);
+    let skin=bulk*(1.+.62*dome)+.067*dome;
+    sculpt=smoothstep(.071,.13,skin)*(.32+.74*bulk);
+   }
    let tendril=ice*clamp(.72+f*.93,.12,1.48);
-   let thin=mix(ambient,tendril,smoothstep(6.,10.,p.z)*.72);
-   return 27.*mix(thin,sculpt,smoothstep(.005,.055,bulk)*mix(mix(.22,1.,smoothstep(.8,2.5,p.z)),smoothstep(.038,.14,bulk),smoothstep(8.,10.,p.z)));
+   let thin=mix(ambient,tendril,upper*.72);
+   return 27.*mix(thin,sculpt,weight);
 }
 // NASA LROC equirectangular map, east positive and centred at longitude zero.
 @group(0) @binding(21) var<storage,read> lunarMap:array<u32>;

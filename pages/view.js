@@ -32,7 +32,13 @@ function forecastLoader(p, manifest, run, model) {
         return promise;
       },
     };
-  worker.onmessage = ({ data: { step, result, error, packed } }) => {
+  worker.onmessage = ({ data: { step, result, error, packed, windTile } }) => {
+    if(windTile){
+      const {name,bytes}=windTile;
+      if(!pointTiles.has(manifest.base+"wind"+name))
+        pointTiles.set(manifest.base+"wind"+name,Promise.resolve(windRows(bytes,manifest.steps.length,manifest.wind)));
+      return;
+    }
     if (packed) {
       buffer.loaded = new Set(packed);
       buffer.changed?.();
@@ -67,6 +73,7 @@ function forecastLoader(p, manifest, run, model) {
         time: new Date(+run + step * (manifest.minutes || 60) * 60000),
       });
     });
+  load.prioritize=steps=>worker.postMessage({prioritize:steps,interval:manifest.km?manifest.interval:0});
   load.activate = () => {
     sources[model] = source;
     globalThis.loadForecast = load;
