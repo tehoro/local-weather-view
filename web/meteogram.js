@@ -111,6 +111,7 @@ export function meteogram(times, zone, seek, preview, zoneAt) {
     );
   }
   function mark(value, follow = false) {
+    const chartWidth=follow && hover===null ? surface.clientWidth:0;
     position = value;
     const current = data.get(Math.floor(value));
     if (!current && globalThis.viewerUI) {
@@ -129,13 +130,16 @@ export function meteogram(times, zone, seek, preview, zoneAt) {
       follow && drag === null
         ? Math.floor(value)
         : (hover ?? Math.floor(value));
-    pointer.style.left = x(drag === null ? value : hover);
+    const pos=x(drag===null?value:hover);
+    if(pointer.style.left!==pos)pointer.style.left=pos;
     const text = describe(i);
     if (output.textContent !== text) output.textContent = text;
-    surface.setAttribute("aria-valuenow", Math.floor(value));
-    surface.setAttribute("aria-valuetext", describe(Math.floor(value)));
-    if (follow && hover === null && surface.clientWidth > 0) {
-      const px = ((value + 0.5) * surface.clientWidth) / times.length;
+    const stepText=String(Math.floor(value));
+    if(surface.getAttribute("aria-valuenow")!==stepText)surface.setAttribute("aria-valuenow",stepText);
+    const desc=i===Math.floor(value)?text:describe(Math.floor(value));
+    if(surface.getAttribute("aria-valuetext")!==desc)surface.setAttribute("aria-valuetext",desc);
+    if(chartWidth>0) {
+      const px = ((value + 0.5) * chartWidth) / times.length;
       if (
         px < viewport.scrollLeft + 24 ||
         px > viewport.scrollLeft + viewport.clientWidth - 24

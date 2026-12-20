@@ -1,10 +1,16 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.5.0](https://github.com/tehoro/local-weather-view/releases/tag/v0.5.0) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.5.1](https://github.com/tehoro/local-weather-view/releases/tag/v0.5.1) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.5.0
+## What’s new in 0.5.1
+
+Adaptive playback and camera movement can now draw clouds and haze at half the width and height while keeping terrain and buildings at the selected preview resolution. The viewer checks distances along ridgelines and redraws pixels where neighbouring samples would blur the outline. Pause to see the full cloud detail. Fixed resolutions, saved images and video exports use the full calculation.
+
+During movement the browser can prepare the next frame while the GPU finishes the previous one. It waits before submitting more work so frames cannot pile up. The viewer also starts loading the forest shader earlier, caches the lunar position for up to one forecast minute during stationary playback, and uses smaller town lists for New Zealand and the Alpine region.
+
+## Adaptive playback
 
 Choose **Settings → Display quality → Adaptive playback**. With **Adaptive** quality and **Smooth transitions** enabled, the viewer adjusts the rendering width up to 1080 pixels as the scene and device workload change. It sharpens the view again when you pause. You can still choose a fixed resolution.
 

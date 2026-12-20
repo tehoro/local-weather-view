@@ -1,12 +1,13 @@
 // Mapterhorn Terrarium WebP. Sample only tiles intersecting the visible DEMs.
 const rad = Math.PI / 180;
 // Only the flight worker retains decoded tiles (1 MiB each).
-const recent = new Map();
+const recent = new Map(), offshore=new Set();
 async function tile(z, x, y) {
   const count=2**z;
   x=((x%count)+count)%count;
   if(y<0 || y>=count) return new Float32Array(512*512);
   const key = z + "/" + x + "/" + y;
+  if(offshore.has(key))return new Float32Array(512*512);
   if (recent.has(key)) {
     const value = recent.get(key);
     recent.delete(key);
@@ -18,7 +19,7 @@ async function tile(z, x, y) {
     { signal: AbortSignal.timeout(10000) },
   );
   // Offshore Mapterhorn tiles may be absent. Keep the rest of the horizon.
-  if (r.status === 404 && z<=11) return new Float32Array(512 * 512);
+  if (r.status === 404 && z<=11){offshore.add(key);return new Float32Array(512*512)}
   if (!r.ok) throw Object.assign(Error("Elevation unavailable"), {status:r.status});
   const img = await createImageBitmap(await r.blob(), {
     colorSpaceConversion: "none",

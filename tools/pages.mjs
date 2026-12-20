@@ -1,3 +1,4 @@
+import { withPreview } from "./cloud-preview.mjs";
 import { createHash } from "node:crypto";
 import { buildSync } from "esbuild";
 import {
@@ -94,6 +95,25 @@ for (const path of [
   "LICENSE",
 ])
   copyFileSync(path, root + path.split("/").at(-1));
+const passes = text("tools/cloud-preview.wgsl");
+for (const file of ["ray.wgsl", "woods-ray.wgsl", "storm.wgsl", "woods-storm.wgsl"])
+  put(file, withPreview(text(root + file), passes));
+
+// Preserve the worldwide popularity order used by the label selector.
+// Include its complete 1.7 degree latitude and 25 degree longitude search margin.
+const towns = JSON.parse(text("selector/towns.json"));
+for (const [region, south, north, west, east] of [
+  ["nz", -50.71, -31.29, 140, 205],
+  ["eu", 40.29, 52.23, -26, 43],
+]) {
+  const subset = [];
+  towns.forEach(([name, lat, lon], rank) => {
+    const x = region === "nz" && lon < 0 ? lon + 360 : lon;
+    if (lat >= south && lat <= north && x >= west && x <= east)
+      subset.push([name, lat, lon, rank]);
+  });
+  put("towns-" + region + ".json", JSON.stringify(subset));
+}
 // Bundle only the MP4 writer parts of Mediabunny for movie.js.
 const mediabunny = JSON.parse(text("node_modules/mediabunny/package.json")).version;
 buildSync({

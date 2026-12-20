@@ -129,7 +129,7 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.5.0</b> · In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and sharpens when paused. Fixed quality keeps your selected width.</p>
+<p><b>Version 0.5.1</b> · In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and sharpens when paused. Adaptive can soften clouds during motion. Pause to restore full detail. Fixed quality, snapshots and videos keep full cloud detail.</p>
 <p>The timeline speed controls seconds per forecast hour. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
 <p>The map returns to your previous location and zoom. After flying you can start again from the drone position.</p>
 <p>Shared links keep the original forecast while available. When it expires, the same view opens with the latest available forecast at a similar local time.</p>

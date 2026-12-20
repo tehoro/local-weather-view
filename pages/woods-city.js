@@ -84,7 +84,7 @@ fn leaves(p:vec3f)->f32{
  let day=.065+.935*smoothstep(-.105,.135,s.sun.z);
  let pos=vec3f(v.delta.xy,v.delta.z+${eye.toFixed(7)}+s.screen.w);
  if(v.kind>=100. && v.kind<102.){n=normalize(v.crown+vec3f(0.,0.,.00001));}
- let sun=max(0.,dot(n,s.sun.xyz))*smoothstep(0.,.16,s.sun.z)*citySun(pos,n);
+
  let k=v.kind;
  let courseWidth=fwidth(pos.z*1389.);
  let shade=fract(k*.618);
@@ -102,6 +102,7 @@ fn leaves(p:vec3f)->f32{
    let rim=1.-smoothstep(.02,.67,-dot(n,normalize(v.delta)));
    // Thin the edges more than the core. Keep the pattern fixed in the landscape.
    if(k<102. && mottling<-.42+.49*rim){discard;}
+ let sun=max(0.,dot(n,s.sun.xyz))*smoothstep(0.,.16,s.sun.z)*citySun(pos,n);
    let detail=.68+.32*fine;
    let hue=fract(k);
    let leaf=select(mix(vec3f(.035,.09,.035),vec3f(.19,.28,.066),hue),mix(vec3f(.02,.061,.041),vec3f(.091,.167,.055),hue),k>=101.);
@@ -115,7 +116,9 @@ fn leaves(p:vec3f)->f32{
    let blue=round(clamp(color.b*4.,0.,1.)*127.);
    let direct=round(clamp(leafSun,0.,1.)*127.);
    return vec4f(-color.r-.001,color.g,-unpack2x16float(1024u+u32(blue)+128u*u32(direct)).x,length(v.delta));
- } else if(k>=256.){
+ }
+ let sun=max(0.,dot(n,s.sun.xyz))*smoothstep(0.,.16,s.sun.z)*citySun(pos,n);
+ if(k>=256.){
    let rgb=u32(k);
    let tint=vec3f(f32(rgb>>16u),f32((rgb>>8u)&255u),f32(rgb&255u))/255.;
    color=tint*tint;
