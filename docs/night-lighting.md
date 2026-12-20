@@ -15,6 +15,9 @@ Use the [New Zealand extract from Geofabrik](https://download.geofabrik.de/austr
 
 ## Rendering
 
+* Landmark glazing uses the same time-dependent room lighting as ordinary façades. The Transamerica Pyramid uses separate materials for the window bands and crown so bridge steel stays dark. The crown is an illustration with no live lighting schedule.
+* The cloud shader combines local satellite intensity with the surrounding neighbourhood average. The greyscale source supplies brightness. A stable mix of amber and white light supplies colour. A separate twilight correction reduces cool colour casts in the visible lower atmosphere before the renderer adds the background and solar disc.
+
 * NASA Earth Observatory Black Marble 2016 provides display intensities. The renderer estimates diffuse glow in 72 directions, with a separate narrower component for towns beyond 5 km. Their contributions overlap. The renderer does not trace intervening terrain from every light to the atmosphere.
 * For the Auckland, Wellington–Kāpiti and Christchurch regions, street density supplies a lower bound in dim satellite pixels. Nearby streets have estimated pools of light every 35–43 metres. Roads marked unlit are excluded. The road classes and neighbourhood test are in tools/street-lights.py.
 * Facades use a repeatable pattern for each room and floor. Occupancy varies with approximate solar time. For harbour reflections the shader looks up visible facades in the existing city colour and depth buffer, correcting for camera height above water. Off-screen and occluded lights cannot be reconstructed. Neighbourhood brightness provides a diffuse contribution and a fallback beyond the city mesh.

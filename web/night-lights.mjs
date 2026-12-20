@@ -220,16 +220,16 @@ export function withLights(code,fast=true){
  // instead of looking up four map samples at every 9–185 metre step.
  let lightStep=select(.38,${fast?"1.55":".82"},low);
  let litAir=s.sun.z<.025 && lightData(2u)>0.;
- var fluxStart=0.;var fluxEnd=0.;var nextLight=-1.;`)
+ var fluxStart=vec3f(0.);var fluxEnd=vec3f(0.);var nextLight=-1.;`)
     .replaceAll('col+=tr*op*(fog*haze+', `
   var bounce=vec3f(0.);
   if(litAir && p.z<eyeHeight+8. && ext+snowExt+rainExt+fog>.0001){
     if(dist>nextLight){
       let anchor=floor(dist/lightStep)*lightStep;
       fluxStart=fluxEnd;
-      if(abs(anchor-nextLight)>.001){fluxStart=upFlux(eye.xy+d.xy*anchor);}
+      if(abs(anchor-nextLight)>.001){fluxStart=neighbourhoodLight(eye.xy+d.xy*anchor);}
       nextLight=anchor+lightStep;
-      fluxEnd=upFlux(eye.xy+d.xy*nextLight);
+      fluxEnd=neighbourhoodLight(eye.xy+d.xy*nextLight);
     }
     let localFlux=mix(fluxEnd,fluxStart,clamp((nextLight-dist)/lightStep,0.,1.));
     bounce=cloudBounce(p,cloudPath,localFlux)*(ext+snowExt*.92+rainExt*.45+fog*.31);
@@ -266,11 +266,23 @@ fn upFlux(p:vec2f)->f32{
  let xy=vec2f(lightData(0u),lightData(1u))+en*vec2f(lightData(2u),-${1/km});
  return litMap(${base+upwardOffset/4}u,240u,xy*.25-.5);
 }
-fn cloudBounce(p:vec3f,path:f32,flux:f32)->vec3f{
+// Blend local and neighbourhood radiance at march anchors only.
+// VIIRS is greyscale. Lamp colours are illustrative and fixed in map space.
+fn neighbourhoodLight(p:vec2f)->vec3f{
+ let en=eastNorth(p-s.flight.xy);
+ let xy=vec2f(lightData(0u),lightData(1u))+en*vec2f(lightData(2u),-${1/km});
+ let local=litMap(${base+header}u,960u,xy-.5);
+ let broad=litMap(${base+upwardOffset/4}u,240u,xy*.25-.5);
+ let strength=mix(broad,local,.46);
+ let white=clamp(.16+.20*local+.54*noise(vec3f(eastNorth(p)*1.45,1.27)),0.,1.);
+ let tint=mix(vec3f(1.08,.54,.20),vec3f(.91,.88,.81),white);
+ return tint*strength*strength;
+}
+fn cloudBounce(p:vec3f,path:f32,flux:vec3f)->vec3f{
  // Treat each neighbourhood as a broad emitter. Suppress the far side
  // of an opaque cloud and let high, thin clouds remain dark.
  let h=max(0.,p.z-eyeHeight);
- return vec3f(1.,.52,.235)*flux*flux*darkness()*(.36/(1.+.48*h*h))/(1.+.65*path);
+ return flux*darkness()*(.29/(1.+.48*h*h))/(1.+.65*path);
 }
 // Project a reflected sightline back into the existing city colour/depth
 // texture. The observer sits above the water so flipping screen Y alone
@@ -399,7 +411,7 @@ fn cityScatter(d:vec3f)->f32{
 fn cityPenalty(d:vec3f)->f32{return 1.6*log(1.+3.*cityScatter(d));}
 fn cityGlow(d:vec3f)->vec3f{
  let power=cityScatter(d);
- return vec3f(1.,.62,.35)*.062*power/(1.+.5*power);
+ return vec3f(1.,.74,.53)*.058*power/(1.+.5*power);
 }`;
 }
 
@@ -420,6 +432,22 @@ fn rooms(grid:vec2f,seed:f32,glass:bool,range:f32)->vec3f{
  let average=4.*halfWidth.x*halfWidth.y*occupancy*.5;
  let blur=smoothstep(.28,1.,range*s.cam.z*320./s.screen.x);
  return (1.-smoothstep(-.10,.025,s.sun.z))*mix(lit*mask*warm,average*vec3f(.95,.63,.45),blur);
+}
+fn landmarkLight(k:f32,pos:vec3f,n:vec3f,color:vec3f,range:f32)->vec3f{
+ if(s.forecast.z==0. || s.sun.z>=.025){return vec3f(0.);}
+ let night=1.-smoothstep(-.10,.025,s.sun.z);
+ if(k==73.){return night*vec3f(.82,.73,.56);}
+ if(k==72. || k==42.){
+   if(abs(n.z)>.68){return vec3f(0.);}
+   let xy=pos.xy+vec2f(dot(s.options.zw,s.geo.xy),dot(s.options.zw,vec2f(-s.geo.y,s.geo.x)));
+   let along=dot(normalize(vec2f(n.y,-n.x)),xy);
+   // Each explicit Pyramid ribbon carries one row of offices.
+   let band=k==72.;
+   let floorY=select(pos.z*275.,floor(pos.z/.0043+.5)+.5,band);
+   return rooms(vec2f(along*330.,floorY),select(37.,19.,band),true,range)*select(.78,1.25,band)
+     +night*vec3f(.012,.010,.008);
+ }
+ return color*vec3f(.085,.066,.045)*night;
 }`;
 
 // One retained colour/depth surface per renderer. Streaming can replace

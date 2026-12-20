@@ -312,7 +312,8 @@ export function california(name, scene, ground) {
     for(let j=0;j<4;j++){
       const t=(j+1)%4;
       for(const p of [lower[j],lower[t],edge[t],lower[j],edge[t],edge[j]])out.push(...p,44);
-      if(i>2)beam(edge[j],edge[t],.36,1.35,31);
+      // Window ribbons need a separate material from bridge steel.
+      if(i>2)beam(edge[j],edge[t],.36,1.35,72);
     }
     lower=edge;
   }
@@ -320,7 +321,12 @@ export function california(name, scene, ground) {
     const a=x+sign*12;
     beam([a,y,base+107],[a,y,base+203],6,10,44);
   }
-  for(let i=0;i<4;i++)for(const p of [lower[i],lower[(i+1)%4],[x,y,base+260]])out.push(...p,44);
+  const cap=ring(249,6*11/(260-48*4.3));
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    for(const p of [lower[i],lower[j],cap[j],lower[i],cap[j],cap[i]])out.push(...p,44);
+    for(const p of [cap[i],cap[j],[x,y,base+260]])out.push(...p,73);
+  }
 
   function crossing(start,end,width,z,top,k,towers){
     const [a,b]=start, dx=end[0]-a,dy=end[1]-b,L=Math.hypot(dx,dy);

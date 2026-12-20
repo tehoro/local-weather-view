@@ -10,6 +10,9 @@ for (const file of Object.keys(variants)) {
   test(file+" keeps the original full shader and adds three motion passes",()=>{
     const source = shader(file), result = withPreview(source,passes);
     assert.ok(result.startsWith(source));
+    // Both stills and motion need the twilight adjustment, including
+    // variants that omit the Erebus plume in the motion pass.
+    assert.equal(result.split("if(lowOpacity>.08)").length,3);
     for(const name of ["backdropPass","airPass","compositePass"])
       assert.equal(result.split("@fragment fn "+name+"(").length,2);
     assert.doesNotMatch(result.slice(result.indexOf("fn march(")),/plumeDist/);
@@ -19,7 +22,7 @@ for (const file of Object.keys(variants)) {
 
 import {createHash} from "node:crypto";
 const expected = JSON.parse(read("tests/shader-hashes.json"));
-test("generated shaders match the reviewed v0.6.0 solar-disc sources byte for byte",()=>{
+test("generated shaders match the reviewed v0.6.1 twilight sources byte for byte",()=>{
   assert.deepEqual(Object.keys(variants).sort(),Object.keys(expected).sort());
   for(const [file,hash] of Object.entries(expected))
     assert.equal(createHash("sha256").update(shader(file)).digest("hex"),hash,file);

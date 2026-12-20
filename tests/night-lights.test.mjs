@@ -50,6 +50,7 @@ test('weather, street and city passes share the lighting switch',()=>{
   for(const file of ['pages/woods-city.js','pages/paris.js']){
     const code=readFileSync(file,'utf8');
     assert.ok(code.includes('reflection+=rooms('));
+    assert.ok(code.includes('reflection+=landmarkLight('));
     assert.ok(code.includes('${windowShader}'));
   }
 });

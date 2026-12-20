@@ -181,9 +181,10 @@ test("California landmarks keep the sign on terrain and span both sides of the b
   }
   const vertices = (shape,k) => Array.from(shape.filter((_,i)=> i%4===2 && shape[i+1]===k));
   assert.ok(Math.abs(Math.max(...vertices(sign,44))-466.12) < .01);
-  assert.equal(Math.max(...vertices(bay,44).filter(z=>z<300)),270);
+  assert.equal(Math.max(...vertices(bay,73)),270);
   assert.ok(Math.max(...vertices(bay,47)) >= 227);
-  assert.ok(Math.max(...vertices(bay,31)) >= 160);
+  assert.equal(vertices(bay,72).length,46*4*36);
+  assert.ok(vertices(bay,31).length>0);
 });
 
 test("Wind Wand bends downwind and stays upright in calm conditions", async()=>{

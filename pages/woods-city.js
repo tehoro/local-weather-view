@@ -120,7 +120,9 @@ fn leaves(p:vec3f)->f32{
    return vec4f(-color.r-.001,color.g,-unpack2x16float(1024u+u32(blue)+128u*u32(direct)).x,length(v.delta));
  }
  let sun=max(0.,dot(n,s.sun.xyz))*smoothstep(0.,.16,s.sun.z)*citySun(pos,n);
- if(k>=256.){
+ if(k==72. || k==73.){
+   color=select(vec3f(.38,.44,.49),vec3f(.92),k==73.);
+ }else if(k>=256.){
    let rgb=u32(k);
    let tint=vec3f(f32(rgb>>16u),f32((rgb>>8u)&255u),f32(rgb&255u))/255.;
    color=tint*tint;
@@ -198,7 +200,9 @@ fn leaves(p:vec3f)->f32{
   }
   reflection+=rooms(grid,seed,glass,length(v.delta));
  }
- if(k>=40. && k<54.){reflection+=color*vec3f(.11,.075,.038)*s.forecast.z*(1.-smoothstep(-.10,.025,s.sun.z));}
+ if((k>=40. && k<54.) || k==72. || k==73.){
+   reflection+=landmarkLight(k,pos,n,color,length(v.delta));
+ }
  return vec4f(reflection+color*(day*vec3f(.24,.28,.36)*(.66+.34*n.z)+sun*vec3f(.8,.68,.5)),length(v.delta)*select(1.,-1.,${streamed} && k>=10. && k<20.));
 }`,
   });

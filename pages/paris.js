@@ -67,7 +67,9 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
  let shade=fract(k*.618);
  var color=mix(vec3f(.43,.39,.34),vec3f(.82,.78,.69),shade);
  var reflection=vec3f(0.);
- if(k>=256.){
+ if(k==72. || k==73.){
+   color=select(vec3f(.38,.44,.49),vec3f(.92),k==73.);
+ }else if(k>=256.){
    let rgb=u32(k);
    let tint=vec3f(f32(rgb>>16u),f32((rgb>>8u)&255u),f32(rgb&255u))/255.;
    color=tint*tint;
@@ -145,7 +147,9 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
   }
   reflection+=rooms(grid,seed,glass,length(v.delta));
  }
- if(k>=40. && k<54.){reflection+=color*vec3f(.11,.075,.038)*s.forecast.z*(1.-smoothstep(-.10,.025,s.sun.z));}
+ if((k>=40. && k<54.) || k==72. || k==73.){
+   reflection+=landmarkLight(k,pos,n,color,length(v.delta));
+ }
  return vec4f(reflection+color*(day*vec3f(.24,.28,.36)*(.66+.34*n.z)+sun*vec3f(.8,.68,.5)),length(v.delta)*select(1.,-1.,${streamed} && k>=10. && k<20.));
 }`,
   });
