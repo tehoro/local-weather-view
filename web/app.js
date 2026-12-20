@@ -1931,7 +1931,7 @@ async function start() {
   if(skyEngine)code=lightEngine.withLights(skyEngine.withStars(code));
   if(hosted){
     const label=document.createElement('label');
-    label.innerHTML='<input type="checkbox" id="nightSky"> Show stars, planets and Milky Way';
+    label.innerHTML='<input type="checkbox" id="nightSky" checked> Show stars, planets and Milky Way';
     const option=label.firstElementChild;
     $("spectral").closest('label').after(label);
     globalThis.viewerUI.rememberSetting("nightSky",option);

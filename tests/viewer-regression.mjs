@@ -50,6 +50,9 @@ try {
       await toggle(input);
       assert.equal(await page.getAttribute(id,"aria-pressed"),String(previous));
     };
+    assert.equal(await page.isChecked("#nightSky"),true);
+    assert.equal(await page.getAttribute("#starsSwitch","aria-pressed"),"true");
+    assert.equal(await page.inputValue("#nightMode"),"eye");
     await layer("#starsSwitch","#nightSky");
     await layer("#lightsSwitch","#artificialLights");
     if(variant.startsWith("woods"))await layer("#treesSwitch","#showTrees");
