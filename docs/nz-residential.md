@@ -1,6 +1,14 @@
 # New Zealand buildings and residential greenery
 
-The December 2026 layer combines [LINZ NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/) with supplementary Overture Maps buildings (2026-11-18.0) and locally reviewed additions at Ōtaki. Heights use LINZ 1 m surface elevations minus bare ground, with estimates for missing or inconsistent heights. The separately modelled Ōtaki Health Camp takes precedence. Roof shapes, colours and windows are illustrative.
+The December 2026 layer combines [LINZ NZ Building Outlines](https://data.linz.govt.nz/layer/101290-nz-building-outlines/) with supplementary Overture Maps buildings (2026-11-18.0) and locally reviewed additions at Ōtaki. Heights use LINZ 1 m surface elevations minus bare ground, with estimates for missing or inconsistent heights. The separately modelled Ōtaki Health Camp takes precedence. Colours and windows are illustrative.
+
+## LiDAR roofs in 0.6.6
+
+The roof pass assessed 3,492,360 buildings in 88,427 footprint tiles. It fitted 1,980,790 roofs across 72,745 tiles. For suitable single-ring footprints the fitter samples the 1 m surface minus terrain grid, tests gables and hips along the main footprint axes, then tries separate planes for more complex shapes. It requires at least 70% usable samples, at least 40 cm of modelled relief and a mean absolute height error no greater than 39 cm or 78% of the flat baseline, whichever is smaller. Trees, changes since the survey and small extensions can affect the result.
+
+During movement the viewer uses detailed geometry within roughly 300 m, simplified shapes out to about 800 m and original buildings farther away. A small overlap between bands reduces switching. Stationary views and exports use the full fitted shapes for loaded tiles.
+
+[Roof keys](https://localweatherview.neilgordon.me/nz-roofs-v1.bin) are a gzip-compressed JSON array. Append one to `https://lwv-nz-residential.neilgordon.workers.dev/roofs-v1/`. The [roof index](../worker/roof-index.json) maps these to immutable ranges. After gunzip, a little-endian uint32 byte count precedes the unchanged v1 footprint stream. Each subsequent record gives the footprint offset in 16-bit words (uint32), local centre in decimetres (two int16), roof vertex and wall endpoint counts (two uint16), then signed int16 XYZ triples in centimetres relative to the centre and building base. See [the decoder](../pages/buildings.js). Missing or unavailable supplements fall back to v1.
 
 In the vicinity of buildings, local peaks in vegetation at least one metre above ground are checked against aerial colour. Roofs and existing forest canopy are masked out. Low peaks have tighter spacing to suggest hedges. Flight dates vary by survey and may differ from imagery dates. A cluster may represent several plants or part of one hedge.
 

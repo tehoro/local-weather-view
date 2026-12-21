@@ -16,6 +16,8 @@ import {
 } from "node:fs";
 const root = (process.env.LWV_SITE_DIR || "dist/site") + "/";
 mkdirSync(root, { recursive: true });
+const roofs=JSON.parse(readFileSync("worker/roof-index.json","utf8"));
+writeFileSync(root+"nz-roofs-v1.bin",gzipSync(JSON.stringify(Object.keys(roofs.tiles).sort())));
 const residential=JSON.parse(readFileSync("worker/residential-index.json","utf8"));
 writeFileSync(root+"nz-residential-v1.bin",gzipSync(JSON.stringify(Object.keys(residential.tiles).sort())));
 if (existsSync(".cache/ea-v1")) cpSync(".cache/ea-v1", root+"ea-v1", {recursive:true});

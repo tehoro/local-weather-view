@@ -2980,7 +2980,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
     if (blocks) {
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
-        altitude, $("buildings").checked, detail, wandWind);
+        altitude, $("buildings").checked, detail, wandWind,
+        !!capture || movieDelta!=null || !(drag || playing));
       if(canopy)canopy.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,detail,cameraMSL(),clamp(Math.tan(fov*deg/2)/.65*1200/Math.max(720,cv.clientWidth* Math.min(1.5,devicePixelRatio)),.58,1.4));
     }
     // Below civil twilight the city shader has constant ambient light.

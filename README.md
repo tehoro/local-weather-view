@@ -1,8 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.5](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.5) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.6](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.6) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## What’s new in 0.6.6
+
+Fly low over Ōtaki, Auckland or another New Zealand town with **Layers → Buildings** on. Nearly two million buildings now have roof slopes estimated from LINZ LiDAR. Stop moving to see the full detail, including ridges and changes in pitch. During flight and playback the viewer simplifies more distant roofs to reduce the work per frame.
+
+We checked 3,492,360 buildings and fitted 1,980,790 roofs. Buildings with uncertain fits keep their previous shapes. Survey dates vary, so recent construction or alterations may be missing. See [how the roofs are fitted and delivered](docs/nz-residential.md).
 
 ## What’s new in 0.6.5
 
