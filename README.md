@@ -1,8 +1,18 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.4](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.4) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.5](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.5) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## What’s new in 0.6.5
+
+At night, try **Layers → Sky labels** to identify constellations and planets. In Settings, look under **Weather & sky** for stars and **Terrain & imagery** for artificial lighting. **Lights** still has its own button in Layers.
+
+Fly low over New Zealand to see houses, hedges and garden trees. Open **Layers** to switch Buildings and Trees separately. With Trees on, use **Settings → Terrain & imagery → Residential greenery** to compare the original forest with the extra planting. At lower adaptive resolutions the viewer samples each pixel four times for moving scenery to reduce shimmering on roofs and walls. The weather pass keeps its own resolution.
+
+The national build covers 35,319 survey cells and contains 3,492,360 buildings and 48,570,274 residential vegetation clusters. These clusters represent patches of greenery, so they cannot be counted as individual trees or shrubs.
+
+The national layer combines LINZ NZ Building Outlines with supplementary Overture footprints. Heights come from the difference between the LINZ surface and ground models where reliable, with size-based estimates elsewhere. Raised vegetation near mapped buildings is estimated from aerial colour and height after excluding roofs and existing canopy. Survey dates vary. A point can represent part of a hedge or several plants. See [tile delivery and credits](docs/nz-residential.md).
 
 ## What’s new in 0.6.4
 
@@ -27,7 +37,8 @@ Stars start on in **Naked eye** mode. The viewer remembers if you turn them off 
 - The new captioned tour covers all eight forecast areas. Watch snow fall at Grindelwald, visit the NCAR Mesa Lab in Boulder, compare layers over Wellington Harbour and fly over the trees on Kāpiti Island. The tour also shows how to record a San Francisco forecast.
 - **Home** at the top left of the map brings back search, saved views, featured locations, webcams and case studies and resets the world view. To pick a nearby point at the current zoom, use **Choose another location**. The map icon in the 3D viewer returns to your last setup.
 - **Layers** opens a compact row that stays open during playback. Toggle Clouds, Haze, Stars, Lights and Labels individually, plus Buildings and Trees where available. Blue means on. Tap Layers again to collapse it.
-- Use **Layers → Stars** to hide or show the night sky. Try a night hour and switch between Naked eye and Astrophotography under Settings → Weather & atmosphere. **Lights** starts on and can be turned off independently to compare skyglow or reduce graphics work.
+- **Layers → Sky labels** adds constellation names, dotted lines and planet markers on screen. Settings → Weather & sky also controls this guide. **Lights** stays independent, with its settings under Terrain & imagery.
+- Use **Layers → Stars** to hide or show the night sky. Try a night hour and switch between Naked eye and Astrophotography under Settings → Weather & sky. **Lights** starts on and can be turned off independently to compare skyglow or reduce graphics work.
 - Adaptive playback reuses the building and tree surface during stationary night views and simplifies reflected light and cloud illumination in motion. Pausing playback or finishing a timeline drag requests a detailed 1920-pixel-wide frame. High-quality video export reuses capture buffers and reports setup and encoding times. Dense urban night scenes may still run more slowly.
 
 ### How the night view works

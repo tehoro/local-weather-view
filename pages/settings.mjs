@@ -95,7 +95,7 @@ export function organize(scene){
  }
  for(const id of ['quality','smooth'])$(id).addEventListener('change',refreshTarget);
  refreshTarget();
- const weather=group('weather','Weather & atmosphere',()=>[$('skySwitch').getAttribute('aria-pressed')==='true'&&!document.body.classList.contains('globalView')?'Clouds':'',$('hazeSwitch').getAttribute('aria-pressed')==='true'?'Haze':'',on('spectral','Twilight')].filter(Boolean).join(' · ')||'Clear sky');
+ const weather=group('weather','Weather & sky',()=>[$('skySwitch').getAttribute('aria-pressed')==='true'&&!document.body.classList.contains('globalView')?'Clouds':'',$('hazeSwitch').getAttribute('aria-pressed')==='true'?'Haze':'',on('spectral','Twilight'),$('nightSky')?.checked?'Stars':'',$('skyLabels')?.checked?'Sky labels':''].filter(Boolean).join(' · ')||'Clear sky');
  const haze=document.createElement('input'), hazeLabel=document.createElement('label');
  haze.type='checkbox';haze.id='showHaze';
  hazeLabel.append(haze,' Show haze');
@@ -104,7 +104,7 @@ export function organize(scene){
  const particles=$('fall').closest('.group');
  particles.replaceWith(...particles.children);
  weather.append($('rainOption'),hazeLabel,$('camsOption'),$('camsNote'),parent('spectral'));
- const terrain=group('landGroup','Terrain & imagery',()=>[on('photo','Aerial imagery'),on('buildings','Buildings'),$('treeOption').hidden?'':on('showTrees','Trees')].filter(Boolean).join(' · ')||'Terrain');
+ const terrain=group('landGroup','Terrain & imagery',()=>[on('photo','Aerial imagery'),on('buildings','Buildings'),$('treeOption').hidden?'':on('showTrees','Trees'),$('artificialLights')?.checked?'Lights':''].filter(Boolean).join(' · ')||'Terrain');
  terrain.append(parent('photo'),$('photoNote'),$('eox'),$('cityOption'),$('treeOption'),$('ifsOption'),$('ifsNote'));
  $('quick').append(parent('names'));
  const camera=group('camera','Camera & controls',()=>[$('bearing').textContent,$('fov').textContent+' field of view',$('heightReadout').textContent].join(' · '));

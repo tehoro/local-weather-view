@@ -14,6 +14,22 @@ export async function openTrees(dev,scene,redraw) {
  const g={lat:scene.lat,lon:scene.lon,coverage,on:input.checked,
    refresh(){status.textContent=this.on?this.note||"Loading trees…":""}};
  g.atlas=forestAtlas(dev,g);
+ {
+   const label=document.createElement("label"),box=document.createElement("input");
+   box.type="checkbox";
+   box.id="gardens";
+   box.checked=g.gardens=new URLSearchParams(location.search).get("gardens")!=="0";
+   label.append(box," Residential greenery · NZ");
+   document.getElementById("treeOption").after(label);
+   box.onchange=()=>{g.gardens=box.checked;redraw()};
+   try{
+     const response=await fetch("./nz-residential-v1.bin",{signal:AbortSignal.timeout(10000)});
+     if(!response.ok)throw Error('Residential index');
+     const keys=await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+     g.gardenKeys=new Set(keys.filter(k=>k.startsWith('g_')).map(k=>k.slice(2)));
+     g.national={keys:new Set(keys)};
+   }catch{box.disabled=true;label.append(" · unavailable")}
+ }
  input.onchange=()=>{
    g.on=input.checked;
    try{localStorage.setItem(pref,g.on?"1":"0")}catch{}
@@ -100,21 +116,50 @@ export function regionalForest(dev,g,ground,redraw){
   }
   again();
  }
- function chunk(ix,iy,lod,data){
+ // Stream sparse garden points separately so forest downloads never wait for them.
+ const gardens=new Map();
+ async function loadGarden(key){
+   const entry={controller:new AbortController()};
+   gardens.set(key,entry);
+   try{
+     const r=await fetch("https://lwv-nz-residential.neilgordon.workers.dev/v1/g_"+key,{signal:entry.controller.signal});
+     if(!r.ok)throw Error(r.status);
+     const bytes=await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+     const view=new DataView(bytes),blocks=new Map();
+     for(let pos=0;pos<bytes.byteLength;){
+       const id=view.getUint16(pos,true),count=view.getUint16(pos+2,true);
+       pos+=4;
+       const points=[];
+       for(let k=0;k<count;k++,pos+=4){
+         const x=view.getUint8(pos),y=view.getUint8(pos+1);
+         points.push({x:x+.5,y:y+.5,id:x+y*100,h:view.getUint8(pos+2)/4,r:view.getUint8(pos+3)/20});
+       }
+       blocks.set(id,points);
+     }
+     entry.blocks=blocks;
+   }catch(e){
+     if(entry.controller.signal.aborted)return;
+     entry.failed=true;
+     setTimeout(()=>{if(gardens.get(key)===entry){gardens.delete(key);again()}},15000);
+   }
+   again();
+ }
+ function chunk(ix,iy,lod,data,points){
    const out=[],step=lod>=1?1:2;
    const [X,Y]=local(ix*100,iy*100),[U,V]=local(ix*100+100,iy*100),[W,Z0]=local(ix*100,iy*100+100);
-   for(const p of scatter[ix%5+5*(iy%5)]){
-     if(step===2 && p.id>=2500)break;
+   for(const p of points || scatter[ix%5+5*(iy%5)]){
+     if(points && lod===0 && p.h<3.5)continue;
+     if(!points && step===2 && p.id>=2500)break;
      let seed=bushSeed(ix,iy,p.id);
      const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
      // Vary each repeat without transferring trees over a block boundary.
-     const u=Math.max(.00001,Math.min(.99999,(p.x%100+1.55*(rand()-.5))/100));
-     const v=Math.max(.00001,Math.min(.99999,(p.y%100+1.55*(rand()-.5))/100));
+     const u=points?p.x/100:Math.max(.00001,Math.min(.99999,(p.x%100+1.55*(rand()-.5))/100));
+     const v=points?p.y/100:Math.max(.00001,Math.min(.99999,(p.y%100+1.55*(rand()-.5))/100));
      const col=ix%20*20+Math.floor(u*20),row=399-iy%20*20-Math.floor(v*20);
-     const base=data[col+400*row]*.5;
+     const base=points?p.h:data[col+400*row]*.5;
      if(!base)continue;
      const x=X+u*(U-X)+v*(W-X),y=Y+u*(V-Y)+v*(Z0-Y);
-     const z=ground(x,y),h=base*(.93+.14*rand()),r=Math.min(step===1?4.6:7.8,h*.52+(step===1?1.5:3.2))*(.90+.23*rand());
+     const z=ground(x,y),h=base*(.93+.14*rand()),r=points?p.r:Math.min(step===1?4.6:7.8,h*.52+(step===1?1.5:3.2))*(.90+.23*rand());
      const pine=conifers && h>12 && rand()<.85;
      const tint=100+rand()*.8+(pine?1:0);
      // Encode a smooth crown normal and tree colour in the existing material float.
@@ -142,6 +187,12 @@ export function regionalForest(dev,g,ground,redraw){
      }
      function vertex(a,c){out.push(a[0],a[1],a[2],a[3]??c)}
      function tri(a,b,c,k){vertex(a,k);vertex(b,k);vertex(c,k)}
+     if(points){
+       // One compact crown per cluster. Shrubs and hedges reach the ground.
+       const foot=h<3.5?-.12:-.02;
+       crown(x,y,z+foot*h,h*(1-foot),r,lod===0?4:5,tint);
+       continue;
+     }
      const f=pine?.25:.18;
      if(lod===2){
        const w=.13+h*.009;
@@ -174,6 +225,28 @@ export function regionalForest(dev,g,ground,redraw){
     const d=Math.hypot(i*100+50-a,j*100+50-b);
     if(d>1070)continue;
     const pack=Math.floor(i/20)+'_'+Math.floor(j/20);
+    if(g.gardens && g.gardenKeys?.has(pack) && d<610){
+      near.add(pack);
+      if(!gardens.has(pack))loadGarden(pack);
+      const garden=gardens.get(pack);
+      if(garden.failed)failed=true;
+      else if(!garden.blocks)pending=true;
+      const points=garden.blocks?.get(i%20+20*(j%20));
+      if(points){
+        // Cache block elevation for both stationary playback and flight.
+        if(points.elevation===undefined){
+          const [x,y]=local(i*100+50,j*100+50);
+          points.elevation=ground(x,y);
+        }
+        const distance=Math.hypot(d,msl-points.elevation)*zoom;
+        const key="garden"+i+"_"+j,old=tiles.get(key);
+        if(distance<(old?550:510)){
+          const lod=distance<(old?.lod===1?265:235)?1:0;
+          wanted.add(key);
+          if(old?.lod!==lod)jobs.push({i,j,key,lod,d,points});
+        }
+      }
+    }
     if(!available.has(pack))continue;
     near.add(pack);
     if(!cache.has(pack))request(pack);
@@ -192,13 +265,14 @@ export function regionalForest(dev,g,ground,redraw){
     jobs.push({i,j,key,lod,d,data:entry.data});
    }
   }
+  for(const [k,item] of gardens)if(!g.gardens || !near.has(k)){item.controller.abort();gardens.delete(k)}
   for(const [k,item] of cache)if(!near.has(k)){item.controller.abort();cache.delete(k)}
   for(const [k,item] of tiles)if(!wanted.has(k)){item.buffer?.destroy();tiles.delete(k)}
   if(!g.on)return;
   const start=performance.now();
   jobs.sort((a,b)=>a.d-b.d);
-  for(const {i,j,key,lod,data} of jobs){
-    const tile=chunk(i,j,lod,data);
+  for(const {i,j,key,lod,data,points} of jobs){
+    const tile=chunk(i,j,lod,data,points);
     tile.detail=detail;
     tiles.get(key)?.buffer?.destroy();
     tiles.set(key,tile);
@@ -264,4 +338,30 @@ export function forestAtlas(dev,g){
   return {pending:active||queue.length,failed:[...loaded.values()].some(o=>o.failed),exists:loaded.size};
  }
  return {follow,view:image.createView(),params};
+}
+
+// Project once per kilometre. Local affine bases retain NZTM grid convergence.
+export function nationalKey(scene,e,n){
+ const [x,y]=project(toGrid,scene.lon+e/(111320*Math.cos(scene.lat*Math.PI/180)),scene.lat+n/111160);
+ return 'b_'+Math.floor(x/1000)+'_'+Math.floor(y/1000);
+}
+export function nationalTiles(area,scene,e,n){
+ const sx=111320*Math.cos(scene.lat*Math.PI/180),sy=111160;
+ const [a,b]=project(toGrid,scene.lon+e/sx,scene.lat+n/sy);
+ const cx=Math.floor(a/1000),cy=Math.floor(b/1000),out=[];
+ function pos(i,j){
+   const [lon,lat]=project(fromGrid,i*1000,j*1000);
+   return [(lon-scene.lon)*sx,(lat-scene.lat)*sy];
+ }
+ for(let i=cx-2;i<=cx+2;i++)for(let j=cy-2;j<=cy+2;j++){
+   const key='b_'+i+'_'+j,distance=Math.hypot(i+.5-a/1000,j+.5-b/1000);
+   if(distance>2.15||!area.keys.has(key))continue;
+   const [x,y]=pos(i,j),[u,v]=pos(i+1,j),[w,z]=pos(i,j+1);
+   out.push({key,distance,x,y,scale:1,basis:[(u-x)/1000,(v-y)/1000,(w-x)/1000,(z-y)/1000]});
+ }
+ return out.sort((a,b)=>a.distance-b.distance);
+}
+export function tileCentre(i,j){
+ const [lon,lat]=project(fromGrid,1000*i+500,1000*j+500);
+ return [lat,lon];
 }

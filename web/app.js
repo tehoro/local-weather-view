@@ -2366,7 +2366,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   // read-only binding, including on devices at their binding limit.
   const illumination=lightEngine?.lights(dev,lunarBuffer,pixels.byteLength+128+8910420,invalidate);
   scene.lightsOn=illumination?.on;
-  let atlasStarted=false;
+  let atlasStarted=false,atlasReady=false;
   function loadAtlas(){
     if(atlasStarted)return;
     atlasStarted=true;
@@ -2374,7 +2374,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       if(!r.ok)throw Error('Missing sky atlas');
       const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       if(data.byteLength!==8910420)throw Error('Incomplete sky atlas');
-      q.writeBuffer(lunarBuffer,pixels.byteLength+128,data);invalidate();
+      q.writeBuffer(lunarBuffer,pixels.byteLength+128,data);atlasReady=true;invalidate();
     }).catch(()=>{atlasStarted=false;globalThis.viewerUI.feedback('Star map unavailable')});
   }
   const buf = dev.createBuffer({
@@ -2490,9 +2490,17 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
       const areas = response?.ok ? await response.json() : [];
-      const area = district(areas, scene);
+      // Keep city landmarks and distant skyline while replacing nearby tiles.
+      if (trees?.national) {
+        const national = {...trees.national, nationalTiles:treeModule.nationalTiles,
+          nationalKey:(e,n)=>treeModule.nationalKey(scene,e,n)};
+        for (const a of areas) if (a.lat < -33 && a.lat > -48 && a.lon > 165 && a.lon < 180)
+          Object.assign(a,national);
+        areas.push({...national,name:"national",lat:scene.lat,lon:scene.lon,radius:0});
+      }
+      const area = trees?.national ? district(areas.slice(0,-1),scene) || areas.at(-1) : district(areas,scene);
       if (!area && !trees) return;
-      const attribution=area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
+      const attribution=area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
       const { renderer } = trees ? await import("./woods-city.js") : await import("./paris.js");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
@@ -2549,6 +2557,37 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     setupBuildings().catch(e => console.warn("Building trial unavailable",e));
   }
   let labels, loadingLabels = false, entries;
+  let guide,guideLoading=false;
+  const guideLayer=document.createElement("canvas");
+  if(skyEngine){
+    guideLayer.id="skyGuide";guideLayer.hidden=true;
+    guideLayer.setAttribute("aria-hidden","true");
+    cv.after(guideLayer);
+    const option=document.createElement("input");
+    option.type="checkbox";option.id="skyLabels";
+    const skyLabel=document.createElement("label");
+    skyLabel.append(option," Sky labels · constellations and planets");
+    $("nightMode").closest("label").after(skyLabel);
+    globalThis.viewerUI.bindLayer("guideSwitch",option);
+    option.onchange=async()=>{
+      if(!option.checked){guide?.(null);invalidate();return}
+      if(!$("nightSky").checked)$("nightSky").click();
+      if(!guide&&!guideLoading){
+        guideLoading=true;
+        try{
+          const {createGuide}=await import("./sky-labels.mjs");
+          guide=await createGuide(dev,code+shadowCode,terrainConstants,guideLayer);
+        }catch(e){
+          console.warn("Sky guide failed",e);
+          if(option.checked)option.click();
+          globalThis.viewerUI.feedback("Sky labels unavailable");
+        }finally{guideLoading=false}
+      }
+      invalidate();
+    };
+    $("nightSky").addEventListener("change",()=>{if(!$("nightSky").checked&&option.checked)option.click()});
+    if(params.get("skyLabels")==="1")option.click();
+  }
   const names = $("names");
   async function toggleNames() {
     const layer = $("landmarks");
@@ -2822,12 +2861,15 @@ fn cloudSlope(a:f32,b:f32)->f32{
       if(sample.values)aerosol=aerosolProfile(sample.values,(scene.base+groundOffset)/1000,sample.levels);
       if($("camsNote").textContent!==sample.status)$("camsNote").textContent=sample.status;
     }
+    let guideSky;
     if(skyEngine){
       const night=light[2]<.005 && scene.night();
       if(night)loadAtlas();
       const optical=night?skyEngine.optics(cameraMSL(),z=>flightTemperature(frames.get(current())?.thermal,following?.thermal,f,cell,z)?.value):null;
-      q.writeBuffer(lunarBuffer,pixels.byteLength,skyEngine.celestial(Date.parse(scene.times[h])+f*stepMs,cameraCoordinates(scene,flight),home,night,optical,
-        night && scene.astroPhoto(),night && showHaze ? skyEngine.hazeColumn(cameraMSL(),aerosol) : 0));
+      const skyFrame=skyEngine.celestial(Date.parse(scene.times[h])+f*stepMs,cameraCoordinates(scene,flight),home,night,optical,
+        night && scene.astroPhoto(),night && showHaze ? skyEngine.hazeColumn(cameraMSL(),aerosol) : 0);
+      q.writeBuffer(lunarBuffer,pixels.byteLength,skyFrame);
+      if(guide && $("skyLabels").checked && night && atlasReady)guideSky=skyFrame;
     }
     const spectral = $("spectral").checked && mu < 0.32 && mu > -0.07;
     const beam = new Float32Array(33 * 4);
@@ -2948,8 +2990,13 @@ fn cloudSlope(a:f32,b:f32)->f32{
          ...wandWind,$("buildings").checked,trees?.on,illumination?.on(),
          Math.floor((Date.parse(scene.times[h])+f*stepMs)/60000)].join('/')
       : null;
+    // Extra samples for NZ drone flights only. Keep the weather pass and
+    // its adaptive budget independent of the geometry buffer dimensions.
+    const cityScale = trees?.national && low && (latched || flying()) &&
+      !capture && movieDelta == null && w<=720 && w*height<=550000 &&
+      $("buildings").checked ? 2 : 1;
     const surface =
-      city && ((canopy && trees.on) || ((!blocks || blocks.loaded.size) && $("buildings").checked)) ? city(cmd, w, height, light[2] > 0,nightKey) : noCity;
+      city && ((canopy && trees.on) || ((!blocks || blocks.loaded.size) && $("buildings").checked)) ? city(cmd, w*cityScale, height*cityScale, light[2] > 0,nightKey && nightKey+"/"+cityScale) : noCity;
     if (surface !== cityView) {
       left = null;
       cityView = surface;
@@ -2994,6 +3041,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
     encode();
     q.submit([cmd.finish()]);
     trimWeather();
+    if(guide&&!busy&&!still)guide(guideSky,{x:0,y:0,z:0,turn:(home-az)*deg,pitch:pitch*deg,
+      fov:fov*deg,w:cv.clientWidth,h:cv.clientHeight},entries);
     if (labels && names.checked && !busy && !still) {
       labels({
         x:flight.x/1000, y:flight.y/1000, z:(scene.eye-4+groundOffset+altitude)/1000,

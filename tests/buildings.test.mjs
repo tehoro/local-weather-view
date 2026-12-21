@@ -237,3 +237,19 @@ test("Ōtaki camp keeps the rotunda, lantern and wings in a bounded local mesh",
     assert.ok(vertices.every(Number.isSafeInteger));
   }
 });
+test("NZ residential roofs have a raised ridge and preserve the wall footprint", () => {
+  const tile = {...nearby(area,area,0,0,60)[0],hipped:true};
+  const data = mesh(house,tile,()=>0);
+  assert.equal(data.length,42*4);
+  assert.ok(data.every(Number.isFinite));
+  assert.ok(Math.max(...data.filter((_,i)=>i%4===2))>3.8);
+  assert.ok(data.filter((_,i)=>i%4===0).every(x=>x>=0&&x<=10));
+});
+
+test("NZ skyline ranges use the corresponding national detail key",()=>{
+  const data=Int16Array.from([0,0,house.length,0,...house]);
+  const tile={x:0,y:0,scale:1,nationalKey:(x,y)=>{assert.equal(x,5);assert.equal(y,4);return 'b_1757_5920'}};
+  const {vertices,ranges}=skylineMesh(data,tile,()=>0);
+  assert.deepEqual(ranges,[{key:'b_1757_5920',first:0,count:vertices.length/4}]);
+  assert.deepEqual(vertices,mesh(house,tile,()=>0));
+});

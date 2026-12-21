@@ -22,10 +22,21 @@ for (const file of Object.keys(variants)) {
 
 import {createHash} from "node:crypto";
 const expected = JSON.parse(read("tests/shader-hashes.json"));
-test("generated shaders match the reviewed v0.6.1 twilight sources byte for byte",()=>{
+test("generated shaders match the reviewed twilight and NZ flight sources byte for byte",()=>{
   assert.deepEqual(Object.keys(variants).sort(),Object.keys(expected).sort());
   for(const [file,hash] of Object.entries(expected))
     assert.equal(createHash("sha256").update(shader(file)).digest("hex"),hash,file);
   assert.throws(()=>shader("ray.wgsl","// #if WOODS"),/Unclosed/);
   assert.throws(()=>shader("ray.wgsl","// #if TYPO"),/Invalid/);
+});
+
+test("NZ flight resolves the enlarged geometry buffer in both rendering paths",()=>{
+  for(const file of Object.keys(variants)){
+    const full=shader(file);
+    const generated=withPreview(full,passes);
+    const copies=file.startsWith("woods-") ? 2 : 0;
+    for(const snippet of ["textureDimensions(buildings).x>u32(s.screen.x)",
+      "coverage=hits*.25", "roofShare=roofs/hits", "bg=mix(behind,bg,coverage)"])
+      assert.equal(generated.split(snippet).length-1,copies,file);
+  }
 });

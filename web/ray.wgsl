@@ -571,9 +571,30 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
 //| var sampledAt=-1.;
 //| var solarPath=vec2f(1.,0.);
 //| var city=vec4f(0.);
-//| if(textureDimensions(buildings).x>1u){city=textureLoad(buildings,vec2i(pix.xy),0);}
+//| var coverage=1.;
+//| var roofShare=1.;
+//| if(textureDimensions(buildings).x>u32(s.screen.x)){
+//|   // Resolve geometry before weather. Never average encoded leaf channels
+//|   // or signed roof/wall distances. Preserve uncovered ground at edges.
+//|   let corner=vec2i(pix.xy)*2;
+//|   var sum=vec3f(0.);var nearest=1e6;var walls=0.;var roofs=0.;
+//|   var foliage=vec4f(0.);var leaves=0.;
+//|   for(var i=0;i<4;i++){
+//|     let q=textureLoad(buildings,corner+vec2i(i%2,i/2),0);
+//|     if(q.r<0.){foliage=q;leaves+=1.;}
+//|     else if(q.w!=0.){
+//|       sum+=q.rgb;nearest=min(nearest,abs(q.w));
+//|       if(q.w<0.){roofs+=1.;}else{walls+=1.;}
+//|     }
+//|   }
+//|   let hits=walls+roofs;
+//|   if(hits>0. && hits>=leaves){
+//|     city=vec4f(sum/hits,select(nearest,-nearest,roofs>0.));
+//|     roofShare=roofs/hits;coverage=hits*.25;
+//|   }else{city=foliage;coverage=leaves*.25;}
+//| }else if(textureDimensions(buildings).x>1u){city=textureLoad(buildings,vec2i(pix.xy),0);}
 //| let tree=city.r<0.;
-//| let opaqueCrown=tree && city.w>0. && city.w<=.33;
+//| let opaqueCrown=coverage==1. && tree && city.w>0. && city.w<=.33;
 //|
 // #endif
  var surface=0.;
@@ -746,6 +767,7 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
   // for registration errors, especially near tall buildings.
   if(city.w!=0. && abs(city.w)<stop){
 // #if WOODS
+//|   let behind=bg;let behindDisc=disc;let behindSurface=surface;
 //|   let blendTree=select(1.,1.-smoothstep(.33,.81,city.w),tree);
 //|   disc*=1.-blendTree;bg=mix(bg,city.xyz,blendTree);stop=mix(stop,abs(city.w),blendTree);surface*=1.-blendTree;
 // #else
@@ -756,8 +778,16 @@ fn moonlight(hit:vec3f,n:vec3f)->vec3f{
     let roof=photograph(roofPoint.xy,stop,vec3f(0.,0.,1.),snow(roofPoint),vec3f(.24));
     let roofSun=citySun(vec3f(roofPoint.xy-eye.xy,roofPoint.z),vec3f(0.,0.,1.));
     let lighting=day*vec3f(.20,.28,.44)+light*max(0.,sun.z)*1.42*roofSun;
+// #if WOODS
+//|    bg=mix(bg,roof*lighting,.76*roofShare);
+// #else
     bg=mix(bg,roof*lighting,.76);
+// #endif
    }
+// #if WOODS
+//|   bg=mix(behind,bg,coverage);
+//|   disc=mix(behindDisc,disc,coverage);surface=mix(behindSurface,surface,coverage);
+// #endif
   }
  }
  if(s.jet.w>0.){

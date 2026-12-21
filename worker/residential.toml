@@ -1,0 +1,14 @@
+name = "lwv-nz-residential"
+main = "residential.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "lwv-forecast-fields"
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1096"
+simple = { limit = 1200, period = 60 }
+[observability]
+enabled = false

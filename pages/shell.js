@@ -8,6 +8,7 @@ const path = {
   shrink: "M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5",
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
   layers: "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  constellation: "M5 16L9 5L19 10L15 19L5 16 M3 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M17 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M13 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
   stars: "M10 3l2.2 6.8L19 12l-6.8 2.2L10 21l-2.2-6.8L1 12l6.8-2.2z M19 2v6m-3-3h6 M19 17v4m-2-2h4",
   bulb: "M9 17h6M10 21h4M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9 M12 17v-6l-2-2m2 2 2-2",
   city: "M2 21h20M4 21V3h10v18m0-12h6v12M7 7h.5m3 0h.5M7 11h.5m3 0h.5M7 15h.5m3 0h.5",
@@ -132,6 +133,7 @@ for(const [id,key,label,title] of [
   ["skySwitch","cloud","Clouds","Clouds and precipitation"],
   ["hazeSwitch","haze","Haze","Atmospheric haze"],
   ["starsSwitch","stars","Stars","Stars, planets and Milky Way"],
+  ["guideSwitch","constellation","Sky labels","Label visible planets and constellations"],
   ["lightsSwitch","bulb","Lights","Artificial lighting"],
   ["buildingsSwitch","city","Buildings","3D buildings"],
   ["treesSwitch","tree","Trees","Trees"],
@@ -180,11 +182,13 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.4</b> · Open the Ōtaki Health Camp building pin on the map for a view of the whole camp or a close look at its octagonal rotunda.</p>
+<p><b>Version 0.6.5</b> · Try <b>Layers → Sky labels</b> at night to identify constellations and planets. Fly low in New Zealand and use <b>Layers → Buildings</b> and <b>Trees</b>. With Trees on, compare gardens and hedges using <b>Settings → Terrain &amp; imagery → Residential greenery</b>. Survey dates and coverage vary.</p>
+<p>Open the Ōtaki Health Camp building pin on the map for a view of the whole camp or a close look at its octagonal rotunda.</p>
 <p><b>Shorelines</b> · Try <b>Layers → Lights</b> after dark beside a lake or harbour. Lights follow mapped shorelines and their reflections break up as the wind rises.</p>
-<p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Weather &amp; atmosphere shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
+<p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Weather &amp; sky shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
 <p>The timeline speed controls seconds per forecast hour. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
-<p><b>Layers</b> stays open while you play. The Stars layer starts on in Naked eye mode. Toggle Stars and Lights independently. With Stars on, use Settings → Weather &amp; atmosphere to choose Naked eye or Astrophotography.</p>
+<p><b>Sky labels</b> in Layers adds faint dotted lines and names for constellations. Gold rings identify planets. Look up after dark. Clouds, haze, twilight and the skyline can hide them. Switching Stars off hides the guide too.</p>
+<p><b>Layers</b> stays open while you play. The Stars layer starts on in Naked eye mode. Toggle Stars and Lights independently. Artificial lighting is under Settings → Terrain &amp; imagery. With Stars on, use Settings → Weather &amp; sky to choose Naked eye or Astrophotography.</p>
 <p>The map icon returns to your last setup. On the map, <b>Home</b> restores the opening sidebar and world view. Choose another location keeps your zoom. After flying you can start again from the drone position.</p>
 <p>Shared links keep the original forecast while available. When it expires, the same view opens with the latest available forecast at a similar local time.</p>
 <p>In Settings, use <b>Saved views &amp; sharing</b> for bookmarks, export, import and optional iCloud sync. Use <b>Playback</b> for transitions and <b>Display quality</b> for resolution.</p>

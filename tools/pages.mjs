@@ -16,6 +16,8 @@ import {
 } from "node:fs";
 const root = (process.env.LWV_SITE_DIR || "dist/site") + "/";
 mkdirSync(root, { recursive: true });
+const residential=JSON.parse(readFileSync("worker/residential-index.json","utf8"));
+writeFileSync(root+"nz-residential-v1.bin",gzipSync(JSON.stringify(Object.keys(residential.tiles).sort())));
 if (existsSync(".cache/ea-v1")) cpSync(".cache/ea-v1", root+"ea-v1", {recursive:true});
 // Generate with uv run tools/buildings.py. Keep pre-existing Pages
 // tiles when rebuilding without a local copy of the source extracts.
@@ -65,7 +67,7 @@ for (const path of [
     "saved.css",
   ].map((f) => "pages/" + f),
   "web/app.js",
-  "web/time.mjs", "web/night-sky.mjs", "web/night-lights.mjs", "web/stars-LICENSE.txt",
+  "web/time.mjs", "web/night-sky.mjs", "web/sky-labels.mjs", "web/sky-figures.json", "web/night-lights.mjs", "web/stars-LICENSE.txt",
   "web/meteogram.js",
   "web/movie.js",
   "web/export-credit.js",
@@ -271,7 +273,7 @@ const code = [
   "style.css",
   "ross.js", "view.js",
   "app.js",
-  "time.mjs", "night-sky.mjs", "night-lights.mjs",
+  "time.mjs", "night-sky.mjs", "sky-labels.mjs", "night-lights.mjs",
   "view.mjs", "moon.mjs", "moon-data.mjs",
   "forecast-worker.js",
   "wrf.js",

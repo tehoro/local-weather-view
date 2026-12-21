@@ -179,7 +179,7 @@ export function lights(dev,buffer,offset,refresh){
   const local=streets(dev,buffer,offset+streetOffset,refresh);
   const option=document.createElement('label');
   option.innerHTML='<input id="artificialLights" type="checkbox" checked> Artificial lighting';
-  document.getElementById('spectral').closest('label').after(option);
+  document.getElementById('landGroup').append(option);
   const toggle=option.firstElementChild;
   globalThis.viewerUI.rememberSetting('artificialLights',toggle);
   toggle.onchange=()=>refresh();
