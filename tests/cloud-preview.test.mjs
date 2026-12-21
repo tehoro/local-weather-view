@@ -40,3 +40,19 @@ test("NZ flight resolves the enlarged geometry buffer in both rendering paths",(
       assert.equal(generated.split(snippet).length-1,copies,file);
   }
 });
+
+test("rainbows use sunlit liquid rain in both still and motion passes",()=>{
+  for (const file of Object.keys(variants)) {
+    const result=withPreview(shader(file),passes);
+    for (const line of ["let bow=rainbowPhase(d,sun)", "if(bowActive && rainExt>.0005)",
+      "beamVisibility=bowSun(p,sun)", "snowExt*snowLight+rainExt*dropLight"]) {
+      assert.equal(result.split(line).length-1,2,file+" "+line);
+    }
+    assert.match(result,/let ca=-dot\(d,sun\)/);
+    assert.match(result,/s.options.x<1.5 \|\| sun.z<=0./);
+    const [primary,secondary]=Array.from(result.matchAll(/bowSpectrum\(angle,vec3f\(([^)]+)\)/g),
+      match=>match[1].split(",").map(Number));
+    const [r,g,b]=primary, [r2,g2,b2]=secondary;
+    assert.ok(39<b && b<g && g<r && r<43 && 50<r2 && r2<g2 && g2<b2 && b2<55,file);
+  }
+});

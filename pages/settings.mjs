@@ -103,7 +103,7 @@ export function organize(scene){
  haze.onchange=()=>{$('hazeSwitch').click();syncHaze()};
  const particles=$('fall').closest('.group');
  particles.replaceWith(...particles.children);
- weather.append($('rainOption'),hazeLabel,$('camsOption'),$('camsNote'),parent('spectral'));
+ weather.append($('rainOption'),$('bowOption'),hazeLabel,$('camsOption'),$('camsNote'),parent('spectral'));
  const terrain=group('landGroup','Terrain & imagery',()=>[on('photo','Aerial imagery'),on('buildings','Buildings'),$('treeOption').hidden?'':on('showTrees','Trees'),$('artificialLights')?.checked?'Lights':''].filter(Boolean).join(' · ')||'Terrain');
  terrain.append(parent('photo'),$('photoNote'),$('eox'),$('cityOption'),$('treeOption'),$('ifsOption'),$('ifsNote'));
  $('quick').append(parent('names'));

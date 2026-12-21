@@ -556,6 +556,7 @@ function sync() {
   $("fall").checked = air;
   $("pause").checked = !paused;
   $("rain").disabled = !show;
+  $("rainbows").disabled = !show || !$("rain").checked;
 
 }
 const raf = () => new Promise((r) => requestAnimationFrame(r));
@@ -1502,7 +1503,8 @@ $("quality").onchange = () => update();
 
 $("driftOption").hidden = !scene.windProfile;
 $("drift").onchange = $("spectral").onchange = () => update();
-$("rain").onchange = () => update();
+$("rainbows").checked = new URLSearchParams(location.search).get("rainbows")!=="0";
+$("rainbows").onchange = $("rain").onchange = () => update();
 $("az").oninput = (e) => {
   if (!busy) {
     az = +e.target.value;
@@ -2947,7 +2949,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
         +(photo && !!maps),
         f,
         ...(maps ?? []), ...Array(20 - (maps?.length ?? 0)).fill(0),
-        +($("rain").checked && show),
+        // Rain mode 0 off, 1 diffuse, 2 diffuse plus angular scattering.
+        $("rain").checked && show ? ($("rainbows").checked ? 2 : 1) : 0,
         +spectral,
         // The Paris mesh uses east/north km relative to the Eiffel Tower.
         cityOrigin[0] +
@@ -3004,7 +3007,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     }
     const a = live ? frames.get(live.step).group : groups[h];
     const b = f ? (live ? following.group : groups[h + 1]) : a;
-    $("rainOption").hidden = a.rain === noRain && b.rain === noRain;
+    $("bowOption").hidden = $("rainOption").hidden = a.rain === noRain && b.rain === noRain;
     if (f || withIce) {
       const before = f && live ? following.before : groups[h - 1]?.vol;
       const after = f && live ? following.after : groups[h + 2]?.vol;
