@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=9d9360f315cb";
-import { pilotControls } from "./pilot.js?v=9d9360f315cb";
-import "./display.js?v=9d9360f315cb";
-import { saved } from "./saved.js?v=9d9360f315cb";
+import {organize} from "./settings.mjs?v=0fe08269ff48";
+import { pilotControls } from "./pilot.js?v=0fe08269ff48";
+import "./display.js?v=0fe08269ff48";
+import { saved } from "./saved.js?v=0fe08269ff48";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -178,11 +178,12 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=9d9360f315cb" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=0fe08269ff48" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.5</b> · Try <b>Layers → Sky labels</b> at night to identify constellations and planets. Fly low in New Zealand and use <b>Layers → Buildings</b> and <b>Trees</b>. With Trees on, compare gardens and hedges using <b>Settings → Terrain &amp; imagery → Residential greenery</b>. Survey dates and coverage vary.</p>
+<p><b>Version 0.6.6</b> · Turn on <b>Layers → Buildings</b> and fly low over a New Zealand suburb to see roof slopes estimated from LiDAR. Pause to restore full detail. Where a fit was uncertain, the previous roof remains.</p>
+<p>Try <b>Layers → Sky labels</b> at night to identify constellations and planets. Fly low in New Zealand and use <b>Layers → Buildings</b> and <b>Trees</b>. With Trees on, compare gardens and hedges using <b>Settings → Terrain &amp; imagery → Residential greenery</b>. Survey dates and coverage vary.</p>
 <p>Open the Ōtaki Health Camp building pin on the map for a view of the whole camp or a close look at its octagonal rotunda.</p>
 <p><b>Shorelines</b> · Try <b>Layers → Lights</b> after dark beside a lake or harbour. Lights follow mapped shorelines and their reflections break up as the wind rises.</p>
 <p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Weather &amp; sky shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>

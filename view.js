@@ -1,17 +1,17 @@
-import { countVisit } from "./usage.js?v=9d9360f315cb";
-import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=9d9360f315cb";
-import { field, mountFields, windRows } from "./fields.js?v=9d9360f315cb";
-import { launch, zone } from "./global.js?v=9d9360f315cb";
-import { linkedRun, retimeLink, archive } from "./icon.js?v=9d9360f315cb";
-import { dataset } from "./nz.js?v=9d9360f315cb";
-import "./shell.js?v=9d9360f315cb";
+import { countVisit } from "./usage.js?v=0fe08269ff48";
+import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=0fe08269ff48";
+import { field, mountFields, windRows } from "./fields.js?v=0fe08269ff48";
+import { launch, zone } from "./global.js?v=0fe08269ff48";
+import { linkedRun, retimeLink, archive } from "./icon.js?v=0fe08269ff48";
+import { dataset } from "./nz.js?v=0fe08269ff48";
+import "./shell.js?v=0fe08269ff48";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
 const sources = {};
 let study;
 function forecastLoader(p, manifest, run, model) {
   const source = {manifest};
   if (!p.center) sources[model] = source;
-  const worker = new Worker("./forecast-worker.js?v=9d9360f315cb", { type: "module" });
+  const worker = new Worker("./forecast-worker.js?v=0fe08269ff48", { type: "module" });
   if (study) worker.postMessage({files:study.files});
   const pending = new Map();
   let failure;
@@ -89,7 +89,7 @@ function forecastLoader(p, manifest, run, model) {
   };
   return load;
 }
-import { terrain, streamTerrain } from "./terrain.js?v=9d9360f315cb";
+import { terrain, streamTerrain } from "./terrain.js?v=0fe08269ff48";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 // A one-degree tile contains many native cells. Decode it once per visit.
 
@@ -218,10 +218,10 @@ async function start() {
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
     Object.assign(scene,{sources,studyControls,countVisit});
-    return import("./app.js?v=9d9360f315cb");
+    return import("./app.js?v=0fe08269ff48");
   }
   if(q.get("global")==="1"){
-    const {solar} = await import("./weather.js?v=9d9360f315cb");
+    const {solar} = await import("./weather.js?v=0fe08269ff48");
     await launch(url,adapter,status,terrain,streamTerrain,solar,study);
     await finish();
     return;
@@ -427,15 +427,15 @@ async function start() {
           : {}),
       };
     });
-  const cam = !nz && !iconAU && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=9d9360f315cb") : null;
+  const cam = !nz && !iconAU && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=0fe08269ff48") : null;
   const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam = camera ? {camera, time: +time} : null;
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));
   globalThis.localPack = {
     webcam,
     replaced,
-    erebus: amps ? (await import("./ross.js?v=9d9360f315cb")).erebus(p,manifest) : null,
-    ampsSurface: amps ? await (await import("./ross.js?v=9d9360f315cb")).surface(p,manifest) : null,
+    erebus: amps ? (await import("./ross.js?v=0fe08269ff48")).erebus(p,manifest) : null,
+    ampsSurface: amps ? await (await import("./ross.js?v=0fe08269ff48")).surface(p,manifest) : null,
     id: "pages",
     models,
     center,

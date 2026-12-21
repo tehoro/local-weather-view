@@ -126,6 +126,94 @@ export function skyTower(x, y, base) {
   return new Float32Array(out);
 }
 
+let roofKeys;
+async function hasRoof(key){
+  if(!key.startsWith("b_"))return false;
+  roofKeys??=fetch("./nz-roofs-v1.bin",{signal:AbortSignal.timeout(8000)})
+    .then(async r=>{
+      if(!r.ok)throw Error("Missing roof index");
+      return new Set(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json());
+    }).catch(e=>{
+      console.warn("Roof index unavailable",e);
+      return new Set();
+    });
+  return (await roofKeys).has(key);
+}
+export function roofTile(bytes){
+  const length=new DataView(bytes).getUint32(0,true);
+  const data=new Int16Array(bytes,4,length/2), models=new Map();
+  for(let pos=4+length;pos<bytes.byteLength;){
+    const index=new DataView(bytes).getUint32(pos,true);
+    const [cx,cy,n,w]=new Int16Array(bytes,pos+4,4);
+    if(index>=data.length||n<=0||n%3||w<=0||w%2)throw Error("Invalid roof section");
+    const xyz=new Int16Array(bytes,pos+12,3*(n+w));
+    models.set(index,{cx:cx*.1,cy:cy*.1,n,w,xyz});
+    pos+=12+xyz.byteLength;
+  }
+  return {data,models};
+}
+
+// Cache geometry once. Only repack a tile when a roof crosses a distance band.
+export function roofLevels(data,tile,ground){
+  const starts=new Map(), ends=new Map();
+  const base=mesh(data,{...tile,starts,roofs:null},ground);
+  const fine=mesh(data,{...tile,starts:ends},ground);
+  const [xx,yx,xy,yy]=tile.basis||[tile.scale,0,0,1];
+  const parts=[];
+  let cursor=0,capacity=base.length;
+  for(const [i,m] of [...tile.roofs].sort((a,b)=>a[0]-b[0])){
+    const next=i+5+data[i]+2*data[i+1]+data[i+2];
+    const far=base.subarray(starts.get(i),starts.get(next));
+    const near=fine.subarray(ends.get(i),ends.get(next));
+    const x=tile.x+xx*m.cx+xy*m.cy,y=tile.y+yx*m.cx+yy*m.cy;
+    let mid=near;
+    if(near.length>=far.length*1.2){
+      mid=far.slice();
+      // Keep the cheap hip on rectangles. Otherwise use the largest
+      // measured facet, limiting its rise over the whole footprint.
+      const v=m.xyz;
+      let area=0,gx=0,gy=0;
+      for(let j=0;j<m.n*3;j+=9){
+        const a=v[j+3]-v[j],b=v[j+4]-v[j+1],c=v[j+5]-v[j+2];
+        const d=v[j+6]-v[j],e=v[j+7]-v[j+1],f=v[j+8]-v[j+2];
+        const det=a*e-b*d;
+        if(Math.abs(det)>area){
+          area=Math.abs(det);gx=(c*e-b*f)/det;gy=(a*f-c*d)/det;
+        }
+      }
+      const slope=j=>(mid[j]-x)*(xx*gx+xy*gy)+(mid[j+1]-y)*(yx*gx+yy*gy);
+      const hip=far.length>4*(6*data[i+1]+data[i+2]);
+      let span=1.2;
+      for(let j=0;j<mid.length;j+=4)span=Math.max(span,Math.abs(slope(j)));
+      for(let j=0;j<mid.length;j+=4){
+        if(mid[j+3]>0)mid[j+3]=near[3];
+        if(!hip && mid[j+2]>far[2])mid[j+2]+=slope(j)*1.2/span;
+      }
+    }
+    parts.push({prefix:base.subarray(cursor,starts.get(i)),x,y,levels:[near,mid,far],level:-1});
+    capacity+=Math.max(0,near.length-far.length);
+    cursor=starts.get(next);
+  }
+  const vertices=new Float32Array(capacity);
+  return {vertices,length:0,pick(east,north,full){
+    let changed=!this.length;
+    for(const p of parts){
+      const d=(east-p.x)**2+(north-p.y)**2;
+      const level=full||d<(p.level===0?325:300)**2?0:d<(p.level===1?840:800)**2?1:2;
+      if(level!==p.level){changed=true;p.level=level}
+    }
+    if(!changed)return false;
+    let pos=0;
+    for(const p of parts){
+      vertices.set(p.prefix,pos);pos+=p.prefix.length;
+      const chunk=p.levels[p.level];vertices.set(chunk,pos);pos+=chunk.length;
+    }
+    vertices.set(base.subarray(cursor),pos);
+    this.length=pos+base.length-cursor;
+    return true;
+  }};
+}
+
 export function mesh(data, tile, ground) {
   // Coordinates are in metres relative to the launch, heights in metres MSL.
   // Each wall meets the lowest sampled ground, including on steep streets.
@@ -161,6 +249,12 @@ export function mesh(data, tile, ground) {
         tower = skyTower(x,y,ground(x,y));
       }
     }
+    const model=tile.roofs?.get(i);
+    if(model){
+      size+=4*(model.n+3*model.w);
+      i+=5+rings+2*n+indices;
+      continue;
+    }
     if(hips && n===4 && rings===1 && indices===6 && data[i+3]>=25 && data[i+3]<=72){
       const p=i+6;
       const side=(j,k)=>Math.hypot(data[p+j]-data[p+k],data[p+j+1]-data[p+k+1])*.1;
@@ -181,6 +275,7 @@ export function mesh(data, tile, ground) {
       n = data[i + 1],
       indices = data[i + 2],
       height = data[i + 3] / 10;
+    tile.starts?.set(i,offset);
     const ends = i + 5,
       xy = ends + rings,
       roof = xy + 2 * n;
@@ -216,6 +311,25 @@ export function mesh(data, tile, ground) {
       out[offset++] = z;
       out[offset++] = kind;
     }
+    const model=tile.roofs?.get(i);
+    if(model){
+      const {cx,cy,n:count,w,xyz}=model;
+      const base=Math.max(sum/n,high+Math.min(1.5,height*.4)-height);
+      const material=[0x59616a,0x8d938e,0x616964,0x855f52,0xb8b8b2,0x454b50,0x67786f][seed%7];
+      function point(k,kind,foot=false){
+        const u=cx+xyz[k*3]*.01,v=cy+xyz[k*3+1]*.01;
+        out[offset++]=tile.x+xx*u+xyNorth*v;
+        out[offset++]=tile.y+yx*u+yy*v;
+        out[offset++]=foot?bottom:base+xyz[k*3+2]*.01;
+        out[offset++]=kind;
+      }
+      for(let j=0;j<count;j++)point(j,material);
+      for(let j=count;j<count+w;j+=2){
+        point(j,shade,true);point(j+1,shade,true);point(j,shade);
+        point(j,shade);point(j+1,shade,true);point(j+1,shade);
+      }
+      i=roof+indices;continue;
+    }
     let a = 0;
     for (let r = 0; r < rings; r++) {
       const end = data[ends + r];
@@ -246,6 +360,7 @@ export function mesh(data, tile, ground) {
     }else for (let k = 0; k < indices; k++) vertex(data[roof + k], top, 10 + seed % 7);
     i = roof + indices;
   }
+  tile.starts?.set(data.length,offset);
   return out;
 }
 
@@ -1465,13 +1580,16 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
     x: (174.762184 - scene.lon) * 111320 * Math.cos(scene.lat * rad),
     y: (-36.848466 - scene.lat) * 111160,
   } : undefined;
+  let eye=[0,0,true];
   function upload(tile, data) {
     tile.tower = tower;
     tile.hipped = tile.key.startsWith("b_");
-    const { vertices, ranges } = tile.key==="stations" ? {vertices:stations(data,scene,ground,area.nationalTiles ? areas.find(a=>a.name==="otakicamp") : area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
+    const lod=tile.roofs?.size?roofLevels(data,tile,ground):null;
+    lod?.pick(...eye);
+    const { vertices, ranges } = lod || (tile.key==="stations" ? {vertices:stations(data,scene,ground,area.nationalTiles ? areas.find(a=>a.name==="otakicamp") : area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"
-      ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
+      ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) });
     const buffer = device.createBuffer({
       size: vertices.byteLength,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
@@ -1480,7 +1598,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
     loaded.get(tile.key)?.buffer.destroy();
     loaded.set(tile.key, {
       buffer,
-      count: vertices.length / 4,
+      lod, count: (lod?.length ?? vertices.length) / 4,
       ranges,
       data,
       tile,
@@ -1492,6 +1610,20 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
     const ctl = new AbortController();
     pending.set(key, ctl);
     try {
+      if(await hasRoof(key)){
+        try{
+          const r=await fetch("https://lwv-nz-residential.neilgordon.workers.dev/roofs-v1/"+key,{signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(8000)])});
+          if(!r.ok)throw Error("missing roof tile");
+          const {data,models}=roofTile(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+          if(ctl.signal.aborted)return;
+          tile.roofs=models;
+          upload(tile,data);
+          retries.delete(key);redraw();return;
+        }catch(e){
+          if(ctl.signal.aborted)return;
+          tile.roofs=null;console.warn("Roof fallback",key,e);
+        }
+      }
       const response = await fetch(
         key.startsWith("b_") ? "https://lwv-nz-residential.neilgordon.workers.dev/v1/"+key : "./buildings-v1/" + (key==="stations" && area.nationalTiles ? "otakicamp" : area.name) + "/" + key + ".bin" +
           (area.revision ? "?v="+area.revision : area.name === "boulder" && (key === "skyline" || key === "-2_-4") ? "?v=2" : ""),
@@ -1537,7 +1669,17 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   }
   return {
     loaded,
-    follow(east, north, height, enabled, detail, wind=[0,0]) {
+    follow(east, north, height, enabled, detail, wind=[0,0], full=true) {
+      if(enabled && (full!==eye[2] || Math.hypot(east-eye[0],north-eye[1])>=32)){
+        eye=[east,north,full];
+        for(const entry of loaded.values()){
+          const l=entry.lod;
+          if(l?.pick(...eye)){
+            device.queue.writeBuffer(entry.buffer,0,l.vertices,0,l.length);
+            entry.count=l.length/4;
+          }
+        }
+      }
       if (districtGroup.length > 1) {
         const next = district(districtGroup, {
           lat: scene.lat + north/111160,
