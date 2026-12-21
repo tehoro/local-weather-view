@@ -129,6 +129,8 @@ export function skyTower(x, y, base) {
 export function mesh(data, tile, ground) {
   // Coordinates are in metres relative to the launch, heights in metres MSL.
   // Each wall meets the lowest sampled ground, including on steep streets.
+  // Simple pitched roofs on near-rectangular low buildings only.
+  const hips = tile.hipped ? new Map() : null;
   let size = 0, landmark = -1, tower;
   for (let i = 0; i < data.length;) {
     const rings = data[i],
@@ -143,13 +145,30 @@ export function mesh(data, tile, ground) {
       throw Error("Invalid building tile");
     // Replace only the Auckland footprint whose first point falls on
     // the pod rim. Do so before allocating either level of detail.
-    if (tile.tower && data[i+3] === 3280) {
+    if (tile.tower && (data[i+3] === 3280 || tile.key==="b_1757_5920")) {
       const {x,y} = tile.tower;
       const first = i + 5 + rings;
-      if (Math.hypot(tile.x + data[first]*.1*tile.scale - x,
-                     tile.y + data[first+1]*.1 - y) < 24) {
+      // The national footprint has an estimated height. Identify it in NZTM.
+      let match=Math.hypot(tile.x + data[first]*.1*tile.scale - x,
+                           tile.y + data[first+1]*.1 - y) < 24;
+      if(tile.basis){
+        let dx=0,dy=0;
+        for(let j=0;j<n;j++){dx+=data[first+2*j];dy+=data[first+2*j+1]}
+        match=Math.hypot(dx/(10*n)-109.816,dy/(10*n)-488.418)<10;
+      }
+      if (match) {
         landmark = i;
         tower = skyTower(x,y,ground(x,y));
+      }
+    }
+    if(hips && n===4 && rings===1 && indices===6 && data[i+3]>=25 && data[i+3]<=72){
+      const p=i+6;
+      const side=(j,k)=>Math.hypot(data[p+j]-data[p+k],data[p+j+1]-data[p+k+1])*.1;
+      const l=side(0,2), w=side(2,4), span=Math.min(l,w);
+      if(span>3 && span<18 && Math.max(l,w)<34 && Math.abs(l-side(4,6))<.7 &&
+          Math.abs(w-side(6,0))<.7 && Math.abs(side(0,4)-side(2,6))<.9){
+        hips.set(i,{start:l>w?0:1, inset:.42*span/Math.max(l,w), rise:Math.min(2,span*.16)});
+        size+=4*12;
       }
     }
     size += i === landmark ? tower.length : 4 * (6 * n + indices);
@@ -171,8 +190,9 @@ export function mesh(data, tile, ground) {
       i = roof + indices;
       continue;
     }
-    const x = (k) => tile.x + data[xy + 2 * k] * 0.1 * tile.scale;
-    const y = (k) => tile.y + data[xy + 2 * k + 1] * 0.1;
+    const [xx,yx,xyNorth,yy]=tile.basis || [tile.scale,0,0,1];
+    const x = (k) => tile.x + (xx*data[xy+2*k]+xyNorth*data[xy+2*k+1])*.1;
+    const y = (k) => tile.y + (yx*data[xy+2*k]+yy*data[xy+2*k+1])*.1;
     let low = Infinity,
       high = -Infinity,
       sum = 0;
@@ -182,7 +202,8 @@ export function mesh(data, tile, ground) {
       high = Math.max(high, z);
       sum += z;
     }
-    const top = Math.max(sum / n + height, high + Math.min(1.5, height * 0.4));
+    const hip=hips?.get(i);
+    const top = Math.max(sum / n + height - (hip ? hip.rise*.35 : 0), high + Math.min(1.5, height * 0.4));
     const bottom = low - 3;
     // Identical seed for skyline and detailed meshes. Negative kinds encode
     // facade RGB, material, height class and seed exactly in a float32.
@@ -209,7 +230,20 @@ export function mesh(data, tile, ground) {
       }
       a = end;
     }
-    for (let k = 0; k < indices; k++) vertex(data[roof + k], top, 10 + seed % 7);
+    if(hip){
+      const corners=Array.from({length:4},(_,j)=>(j+hip.start)%4);
+      const [a,b,c,d]=corners;
+      const ridge=(f,t)=>((1-t)*(f(a)+f(d))+t*(f(b)+f(c)))*.5;
+      const material=[0x59616a,0x8d938e,0x616964,0x855f52,0xb8b8b2,0x454b50,0x67786f][seed%7];
+      for(const v of [a,b,5,a,5,4,b,c,5,c,d,4,c,4,5,d,a,4]){
+        if(v<4)vertex(v,top,material);
+        else{
+          const t=v===4?hip.inset:1-hip.inset;
+          out.set([ridge(x,t),ridge(y,t),top+hip.rise,material],offset);
+          offset+=4;
+        }
+      }
+    }else for (let k = 0; k < indices; k++) vertex(data[roof + k], top, 10 + seed % 7);
     i = roof + indices;
   }
   return out;
@@ -225,6 +259,33 @@ export function skylineMesh(data, tile, ground) {
     const words = (data[i+2] & 65535) + (data[i+3] & 65535) * 65536;
     i += 4;
     if (!words || i + words > data.length) throw Error("Invalid skyline section");
+    // City skyline sections and NZTM detail tiles have different origins.
+    // Regroup by footprint centre once so the draw pass skips loaded tiles.
+    if(tile.nationalKey){
+      const groups=new Map();
+      const ox=tile.x+x*1000*tile.scale,oy=tile.y+y*1000;
+      for(let j=i;j<i+words;){
+        const n=data[j+1],start=j+5+data[j],end=start+2*n+data[j+2];
+        if(!n || end>i+words || end<=j)throw Error("Invalid skyline footprint");
+        let dx=0,dy=0;
+        for(let k=start;k<start+2*n;k+=2){dx+=data[k];dy+=data[k+1]}
+        const key=tile.nationalKey(ox+dx*.1*tile.scale/n,oy+dy*.1/n);
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(data.subarray(j,end));
+        j=end;
+      }
+      for(const [key,rows] of groups){
+        const merged=new Int16Array(rows.reduce((len,r)=>len+r.length,0));
+        let at=0;
+        for(const row of rows){merged.set(row,at);at+=row.length}
+        const part=mesh(merged,{x:ox,y:oy,scale:tile.scale,tower:tile.tower},ground);
+        parts.push(part);
+        ranges.push({key,first:count,count:part.length/4});
+        count+=part.length/4;
+      }
+      i+=words;
+      continue;
+    }
     const part = mesh(data.subarray(i, i+words), {
       x: tile.x + x * 1000 * tile.scale, y: tile.y + y * 1000, scale: tile.scale, tower: tile.tower,
     }, ground);
@@ -1406,7 +1467,8 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   } : undefined;
   function upload(tile, data) {
     tile.tower = tower;
-    const { vertices, ranges } = tile.key==="stations" ? {vertices:stations(data,scene,ground,area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
+    tile.hipped = tile.key.startsWith("b_");
+    const { vertices, ranges } = tile.key==="stations" ? {vertices:stations(data,scene,ground,area.nationalTiles ? areas.find(a=>a.name==="otakicamp") : area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) };
@@ -1431,7 +1493,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
     pending.set(key, ctl);
     try {
       const response = await fetch(
-        "./buildings-v1/" + area.name + "/" + key + ".bin" +
+        key.startsWith("b_") ? "https://lwv-nz-residential.neilgordon.workers.dev/v1/"+key : "./buildings-v1/" + (key==="stations" && area.nationalTiles ? "otakicamp" : area.name) + "/" + key + ".bin" +
           (area.revision ? "?v="+area.revision : area.name === "boulder" && (key === "skyline" || key === "-2_-4") ? "?v=2" : ""),
         {
           signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(12000)]),
@@ -1507,12 +1569,17 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
         Math.hypot(east - last.east, north - last.north) < 150
       )
         return;
-      const tiles = active ? nearby(area, scene, east, north, height) : [];
+      const tiles = !active ? [] : area.nationalTiles ? area.nationalTiles(area,scene,east,north) : nearby(area,scene,east,north,height);
       if((area.name==="ross" || area.name==="otakicamp") && active && Math.hypot((scene.lon-area.lon)*111320*Math.cos(scene.lat*rad)+east,(scene.lat-area.lat)*111160+north)<5500) tiles.push({key:"stations"});
+      if(area.nationalTiles && area.name!=="otakicamp" && active){
+        const camp=areas.find(a=>a.name==="otakicamp");
+        if(camp && Math.hypot((scene.lon-camp.lon)*111320*Math.cos(scene.lat*rad)+east,(scene.lat-camp.lat)*111160+north)<2400)
+          tiles.push({key:"stations"});
+      }
       if (skyline) {
         const cos = Math.cos(scene.lat * rad);
         tiles.unshift({
-          key: "skyline",
+          key: "skyline", nationalKey:area.nationalKey,
           x: (area.lon - scene.lon) * 111320 * cos,
           y: (area.lat - scene.lat) * 111160,
           scale: cos / Math.cos(area.lat * rad),

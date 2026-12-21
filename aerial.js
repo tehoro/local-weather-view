@@ -1,9 +1,9 @@
-import canada from "./canada.js?v=111df09bb591";
+import canada from "./canada.js?v=9d9360f315cb";
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=111df09bb591";
-import usa from "./us-border.js?v=111df09bb591";
-import borders from "./orthoborders.js?v=111df09bb591";
-import rings from "./border.js?v=111df09bb591";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=9d9360f315cb";
+import usa from "./us-border.js?v=9d9360f315cb";
+import borders from "./orthoborders.js?v=9d9360f315cb";
+import rings from "./border.js?v=9d9360f315cb";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
 export function inSwitzerland({ lat, lon }) {

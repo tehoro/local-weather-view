@@ -158,7 +158,7 @@ function waterGrid(dev,buffer,offset,refresh,near){
     try{
       // Avoid flashing synthetic lights across lakes on the first frame.
       if(!center && !retry)dev.queue.writeBuffer(buffer,offset+8,new Float32Array([-1]));
-      worker=new Worker('./water.mjs?v=111df09bb591',{type:'module'});
+      worker=new Worker('./water.mjs?v=9d9360f315cb',{type:'module'});
       worker.onerror=e=>fail(e.message);
       worker.onmessage=({data})=>{
         if(!(data instanceof Uint32Array))return fail(data);
@@ -179,7 +179,7 @@ export function lights(dev,buffer,offset,refresh){
   const local=streets(dev,buffer,offset+streetOffset,refresh);
   const option=document.createElement('label');
   option.innerHTML='<input id="artificialLights" type="checkbox" checked> Artificial lighting';
-  document.getElementById('spectral').closest('label').after(option);
+  document.getElementById('landGroup').append(option);
   const toggle=option.firstElementChild;
   globalThis.viewerUI.rememberSetting('artificialLights',toggle);
   toggle.onchange=()=>refresh();

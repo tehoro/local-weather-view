@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.6.4">Version 0.6.4</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.6.5">Version 0.6.5</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -97,9 +97,11 @@
         do not contain webcam photographs.</p>
       <h2>Layers and night views</h2>
       <p>New in 0.6.1 · Try <strong>Lights</strong> before sunrise in San Francisco. Look for the lit crown and office windows on the Transamerica Pyramid. Low cloud reflects a mix of warm and cool light across the city. Lamp colours and occupied rooms are simulated.</p>
+      <p>Try <b>Layers → Sky labels</b> at night to identify constellations and planets. Fly low anywhere in New Zealand to explore mapped houses and gardens. Under <strong>Layers</strong>, toggle Buildings and Trees independently. With Trees enabled, switch <strong>Residential greenery</strong> under Settings → Terrain &amp; imagery to compare nearby shrubs, hedges and garden trees. The extra greenery appears within about 600 m. Survey years vary, so newer houses and planting may be missing. Adaptive flight smooths small building edges at lower resolutions.</p>
       <p>Tap the stacked <strong>Layers</strong> icon in the top toolbar to open a second row. Leave it open while you play the forecast. Blue means on. Tap Layers again to tuck it away. Buildings and Trees appear where available.</p>
-      <p>The <strong>Stars</strong> layer starts on in Naked eye mode. Choose a night hour to see the Milky Way, stars and five bright planets. The viewer remembers your choices. Under Settings → Weather &amp; atmosphere, choose Naked eye or Astrophotography for a brighter sky. Cloud, haze, moonlight and skyglow can hide faint stars.</p>
-      <p><strong>Lights</strong> starts on. Try toggling it under low cloud or over a harbour. Wind breaks up reflections. Window lights, roads and skyglow are estimates. Turning Lights off can improve playback in busy city views.</p>
+      <p>The <strong>Stars</strong> layer starts on in Naked eye mode. Choose a night hour to see the Milky Way, stars and five bright planets. The viewer remembers your choices. Under Settings → Weather &amp; sky, choose Naked eye or Astrophotography for a brighter sky. Cloud, haze, moonlight and skyglow can hide faint stars.</p>
+      <p>Turn on <strong>Sky labels</strong> in Layers or Settings → Weather &amp; sky. Pale blue lines join visible stars and gold rings identify planets. Clouds, terrain and twilight can hide them. Turning Stars off also switches off Sky labels. The guide appears on screen only. Constellation lines adapted from <a href="https://github.com/ofrohn/d3-celestial">D3 Celestial</a> by Olaf Frohn (<a href="./stars-LICENSE.txt">licence</a>).</p>
+      <p><strong>Lights</strong> starts on. Use the separate Lights button in Layers or Artificial lighting in Settings → Terrain &amp; imagery. Try toggling it under low cloud or over a harbour. Wind breaks up reflections. Window lights, roads and skyglow are estimates. Turning Lights off can improve playback in busy city views.</p>
       <h2>Adaptive playback</h2>
       <p>While you move or play a forecast, Adaptive can simplify clouds and haze while keeping the landscape sharp. Pause to see full cloud detail. Saved images and videos use the full cloud calculation.</p>
       <p>Under <strong>Settings → Display quality</strong>, select Adaptive. Turn on Smooth transitions in Playback.
@@ -155,7 +157,7 @@
         convective rainfall and diagnosed cloud bases and tops where available. Winds at three levels
         guide the anvil spread. Upper-level ice can keep a remnant visible after the tower weakens.
         The model estimates convection over a grid cell. The viewer illustrates possible clouds within
-        it, so the exact shape and position of a thunderstorm are uncertain. Under Weather &amp; atmosphere,
+        it, so the exact shape and position of a thunderstorm are uncertain. Under Weather &amp; sky,
         clear Enhanced ICON clouds to reload the standard view.</p>
       <h2>New Zealand</h2>
       <p>Explore <a href="./?nz=1">Lower North Island at 1 km every 20 minutes</a>
@@ -410,6 +412,8 @@
           The viewer requests tiles covering the approximate area in view from <a href="https://openfreemap.org/">OpenFreeMap</a>,
           using <a href="https://openmaptiles.org/">OpenMapTiles</a> and data ©
           <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</dd>
+        <dt>New Zealand buildings and residential greenery</dt>
+        <dd>Heights estimated from LINZ <a href="https://data.linz.govt.nz/layer/122082/">1 m DSM</a> and <a href="https://data.linz.govt.nz/layer/121859/">1 m DEM</a>, CC BY 4.0. Footprints adapted from <a href="https://data.linz.govt.nz/layer/101290-nz-building-outlines/">LINZ NZ Building Outlines</a> (CC BY 4.0) and Overture Maps, supplemented in Ōtaki by roofs detected in LINZ LiDAR and checked against aerial imagery, and by outlines around the Ōtaki pond traced from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0). Storeys or size guide missing heights. Roof shapes and colours are illustrative. The optional residential greenery layer combines the same LINZ elevations and aerial colours near buildings. <a href="https://github.com/tehoro/local-weather-view/blob/v0.6.5/docs/nz-residential.md">National tile data and licensing</a>. Shrubs and tree crowns are estimates and may miss newer planting or include other raised objects.</dd>
         <dt>Ōtaki Children’s Health Camp</dt>
         <dd>Building layout adapted from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0).
           See <a href="https://www.heritage.org.nz/list-details/4098/Listing">Heritage New Zealand</a>
