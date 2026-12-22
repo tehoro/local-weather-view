@@ -78,7 +78,7 @@ export function mount(context) {
     set=cache.get(halos);
     try {
       if(!set && key) set=JSON.parse(sessionStorage.getItem("bows:"+key));
-      if(set?.previewVersion!==(halos?3:2) || !!set?.halos!==halos)set=null;
+      if(set?.previewVersion!==(halos?3:context().m.rainColumns?4:2) || !!set?.halos!==halos)set=null;
     }catch{set=null}
     menu.hidden=true;
     header.querySelector("strong").textContent=halos?"Find halos & sundogs":"Find a rainbow";
@@ -191,7 +191,7 @@ export function mount(context) {
     list.replaceChildren();
     foot.replaceChildren();
     panel.scrollTop = 0;
-    info.textContent = title + " · " + radius + " km · ";
+    info.textContent = title + (!halos && m.rainColumns ? " · Estimated rain" : "") + " · " + radius + " km · ";
     const range = document.createElement("button");
     range.id = "bowRange";
     range.textContent = radius === 50 ? "Extend to 80 km" : "Limit to 50 km";
@@ -200,9 +200,9 @@ export function mount(context) {
     range.disabled = true;
     range.onclick = () => open(true, true);
     info.append(range);
-    if (!halos && m.precipitationProfiles === false) {
+    if (!halos && m.precipitationProfiles === false && !m.rainColumns) {
       status.textContent =
-        "This forecast has no native 3D rain profiles. Switch to ICON-CH1 to search.";
+        "This run has no 3D rain data. Try a newer forecast or another model.";
       return;
     }
     if (
@@ -246,7 +246,7 @@ export function mount(context) {
       const id = previous?.id || crypto.randomUUID();
       set = {
         ...data,
-        halos,previewVersion: halos?3:2,
+        halos,previewVersion: halos?3:m.rainColumns?4:2,
         radius,
         id,
         start,

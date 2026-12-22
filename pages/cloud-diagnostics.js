@@ -92,7 +92,7 @@ function decks(d){
  }
  d.occ=occ;d.L=liquid*(1-share)/Math.max(.18,water);d.I=.23*ice*(1-share)/Math.max(.18,frozen);
 }
-function plume(d,e,n,q){
+function plume(d,e,n,q,estimatedRain){
  const {base,top,H,tower:{drift,strength,scale:s,ax,ay},rain,w,c}=d;
  const dx=e-c.e,dy=n-c.v;
  if(dx*dx+dy*dy>256)return;
@@ -101,7 +101,7 @@ function plume(d,e,n,q){
  for(let k=0;k<=120&&Z[k]<=top;k++){
    const z=Z[k];
    if(z<base){
-     if(rain>=.05){
+     if(!estimatedRain && rain>=.05){
        const t=(base-z)/(6*wind),radius=s*(1.22+.75*Math.sqrt(Math.min(2,rain)));
        const r=((dx-w[0]*t)**2+((dy-w[1]*t)/1.14)**2)/radius**2;
        q[242+k]+=1e4*Math.exp(-(r**1.28))*rain/21.6*Math.min(12,151/(3.34*radius**2));
@@ -209,7 +209,7 @@ function anvils(history,step,axis){
  }
  return {bytes:active?bytes:new Uint8Array(0),axis:active?axis:[0,0,0,0]};
 }
-export async function diagnostics({base,eu=false,step,tiles,gridTile,unpack,halves,field,tileLat,tileLon,scale,a,b}){
+export async function diagnostics({base,estimatedRain=false,eu=false,step,tiles,gridTile,unpack,halves,field,tileLat,tileLon,scale,a,b}){
  const history={},start=Math.max(1,step-5),end=Math.min(36,step+1);
  for(let h=start;h<=end;h++)history[h]=[];
  const packs=await Promise.all(tiles.map(async name=>{
@@ -319,7 +319,7 @@ export async function diagnostics({base,eu=false,step,tiles,gridTile,unpack,halv
    // Add only the missing layer water, then take the maximum with core
    // opacity so a resolved part of a tower is never counted twice.
    if(eu)for(let k=0;k<121;k++){profile[k*2]+=q[k*2]*sum;q[k*2]=0;}
-   for(const d of towers)if((e-d.c.e)**2+(v-d.c.v)**2<=256)plume(d,e,v,q);
+   for(const d of towers)if((e-d.c.e)**2+(v-d.c.v)**2<=256)plume(d,e,v,q,estimatedRain);
    if(eu){
      for(let k=0;k<121;k++){
        profile[2*k]=Math.max(profile[2*k],q[2*k]*sum);

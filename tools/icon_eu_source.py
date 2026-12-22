@@ -23,6 +23,7 @@ SHORT = {
     "FR_LAND": "lsm",
     "QC": "clwmr",
     "QI": "QI",
+    "TQR": "tcolr",
     "T": "t",
     "U": "u",
     "V": "v",
@@ -80,6 +81,7 @@ def latest(hours, cadence, prefix=prefix):
             ("QI", LAYERS),
             ("T", 1),
             ("SNOW_GSP", None),
+            ("TQR", None),
         ]:
             try:
                 listing = fetch(prefix(field, level) + stamp(cycle) + "/s/").decode()
@@ -112,6 +114,7 @@ def jobs(hour):
             "V_10M",
             "H_SNOW",
             "W_SNOW",
+            "TQR",
             "RAIN_GSP",
             "RAIN_CON",
             "SNOW_GSP",

@@ -112,7 +112,7 @@ def split_regions(folder, au):
     if not nz_tiles or not au_tiles or len(nz_tiles) + len(au_tiles) != len(tiles):
         raise ValueError("Unexpected regional boundaries")
     diagnostics = [str(100 + h) for h in meta["steps"]] if meta.get("cloudDiagnostics") else []
-    for group in ["grid", "wind", "series", *map(str, meta["steps"]), *diagnostics]:
+    for group in ["grid", "wind", "series", "200", *map(str, meta["steps"]), *diagnostics]:
         (au / group).mkdir(parents=True, exist_ok=True)
         for tile in au_tiles:
             name = tile + ".bin"

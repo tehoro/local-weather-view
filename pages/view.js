@@ -278,7 +278,7 @@ async function start() {
       document.querySelector("#met summary b").textContent =
         label + " meteogram";
       document.querySelector("#met small").textContent =
-        "Local time · Nearest " + label + (amps ? " cell · Hourly totals · Rain/snow split estimated from temperature" : hrrr ? " cell · Hourly precipitation ending at the labelled time" : " cell · Surface precipitation only");
+        "Local time · Nearest " + label + (amps ? " cell · Hourly totals · Rain/snow split estimated from temperature" : hrrr ? " cell · Hourly precipitation ending at the labelled time" : manifest.rainColumns ? " cell · Estimated 3D rain" : " cell · Surface precipitation only");
     }
   }
   if (pair) {

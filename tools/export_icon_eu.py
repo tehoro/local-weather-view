@@ -168,6 +168,10 @@ def export(source, folder, scratch, hours, *, area=None):
         scratch / "winds", mode="w+", dtype="<f4", shape=(hours, 6, len(lat))
     )
     before = (np.zeros_like(lat), np.zeros_like(lat))
+    # Group 200 contains a complete timeline per tile. Keep grid-scale
+    # instantaneous mass separate from the two hourly precipitation amounts.
+    columns = np.memmap(scratch / "rain", mode="w+", dtype="<f2", shape=(hours, 3, len(lat)))
+    previous_grid = 0
     previous = 0
     for i, hour in enumerate(steps):
         source.download(hour)
@@ -177,10 +181,16 @@ def export(source, folder, scratch, hours, *, area=None):
                 winds[i, 2 * j + k] = source.read(hour, f, l)
         write_tiles(folder / str(hour), tiles, *frame)
         del frame
+        grid = source.read(hour, "RAIN_GSP")
+        columns[i, 0] = np.maximum(0, source.read(hour, "TQR"))
+        columns[i, 1] = np.maximum(0, grid - previous_grid)
+        columns[i, 2] = np.maximum(0, source.read(hour, "RAIN_CON") - previous)
+        previous_grid = grid
         previous, diagnostics = cloud_fields(source, hour, previous, bool(area))
         write_tiles(folder / str(100 + hour), tiles, *diagnostics)
         del diagnostics
         print("Packed", source.cycle, hour, len(tiles), "tiles", flush=True)
+    write_tiles(folder / "200", tiles, columns)
     write_tiles(folder / "series", tiles, series)
     write_winds(folder / "wind", tiles, lat, lon, zc[np.array(WINDS) - 1] / 1000, winds)
     manifest = dict(
@@ -194,6 +204,7 @@ def export(source, folder, scratch, hours, *, area=None):
         steps=steps,
         tiles=list(tiles),
         precipitationProfiles=False,
+        rainColumns=1,
         snowCover="estimated from SWE",
         source="DWD ICON global, modified" if area else "DWD ICON-EU, modified",
         wind=wind_tiles.FORMAT,
@@ -215,6 +226,7 @@ def validate(site, run, steps, *, model="icon-eu", points=None):
         or m["levels"] != LAYERS
         or m["tileDegrees"] != TILE
         or m["precipitationProfiles"] is not False
+        or m.get("rainColumns") != 1
         or m["minutes"] != 60
         or len(set(tiles)) != len(tiles)
         or len(ring) < 4
@@ -236,6 +248,9 @@ def validate(site, run, steps, *, model="icon-eu", points=None):
         count += n
         if extra or not n or len(read("series")) != 10 * n * len(steps):
             raise ValueError("Incomplete EU grid or series " + tile)
+        rain = np.frombuffer(read(200), "<f2")
+        if rain.size != 3 * len(steps) * n or not np.isfinite(rain).all() or (rain < 0).any():
+            raise ValueError("Invalid rain columns " + tile)
         try:
             wind = wind_tiles.decode(
                 (folder / "wind" / name).read_bytes(), len(steps), m.get("wind")

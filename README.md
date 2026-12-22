@@ -1,10 +1,16 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.8](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.8) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.9](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.9) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.8
+## What’s new in 0.6.9
+
+**Rainbows and Find a Rainbow** now work with ICON-EU and global ICON over New Zealand and Australia. Open Atmospheric optics, turn on Rainbows and choose **Find Rainbows** with clouds and rain enabled.
+
+Results marked **Estimated rain** use DWD’s total rainwater in each atmospheric column, hourly grid-scale and convective rainfall, cloud and temperature to estimate where liquid drops occur. The viewer and finder share this estimate. Individual showers can be misplaced or missed, especially on the 13 km grid. Older forecasts without the extra fields retain surface precipitation only.
+
+## Atmospheric optics
 
 Look for a pale 22° ring around the Moon, a coloured halo around the Sun or bright sundogs on either side. Tap **Atmospheric optics** beside **Layers** in a supported forecast. Tap **Rainbows** or **Halos & sundogs** to switch each effect on or off, or choose **Find ›** beside the one you want.
 
@@ -20,13 +26,13 @@ The [finder](pages/rainbow-worker.js) samples forecast times and locations withi
 
 Look opposite the Sun when showers pass. Sunlit rain can produce a primary rainbow and a fainter secondary bow with reversed colours.
 
-The finder checks for visible arcs at 5, 50 and 150 m above ground and favours nearby low viewpoints on land. It runs on your device and downloads forecast tiles as needed. Showers, sunlight and foreground obstructions can differ from the simulation.
+The finder checks for visible arcs at 50 and 150 m above ground (also 5 m for native rain profiles) and favours nearby low viewpoints on land. It runs on your device and downloads forecast tiles as needed. Showers, sunlight and foreground obstructions can differ from the simulation.
 
 ### How the rainbow search works
 
 The [renderer](web/ray.wgsl) traces sunlight back from liquid drops along the viewing ray, accounting for cloud and terrain shadow. The colours depend on the angle from the point opposite the Sun. The darker band between bows appears only where rain is illuminated. Turn **Show rainbows** off under **Settings → Weather & sky** to compare the same view.
 
-The [finder](pages/rainbow.js) uses the active run and grid, including WRF 1 km and 5 km, ICON-CH1 and HRRR. It needs three-dimensional rain profiles. A [browser worker](pages/rainbow-worker.js) screens surface rain at suitable Sun angles, checks shortlisted forecasts in three dimensions and samples the expected primary arc against elevation and cloud. It picks the lowest height retaining at least 75% of the strongest simulated signal at each candidate. The list groups similar views and reports up to eight suggestions in destination local time. The ranking is a visual estimate, not a probability. Screening can miss isolated showers, and the quick check omits buildings and trees.
+The [finder](pages/rainbow.js) uses the active run and grid, including WRF 1 km and 5 km, ICON-CH1 and HRRR. It uses native rain profiles where available and [estimates them for DWD ICON](pages/icon-rain.js) when column data is available. A [browser worker](pages/rainbow-worker.js) screens surface rain at suitable Sun angles, checks shortlisted forecasts in three dimensions and samples the expected primary arc against elevation and cloud. It picks the lowest height retaining at least 75% of the strongest simulated signal at each candidate. The list groups similar views and reports up to eight suggestions in destination local time. The ranking is a visual estimate, not a probability. Screening can miss isolated showers, and the quick check omits buildings and trees.
 
 ## What’s new in 0.6.6
 
@@ -149,9 +155,9 @@ Open the map in a WebGPU-capable browser with an internet connection. No install
 | [AMPS](https://localweatherview.neilgordon.me/?model=amps) | Ross Island, Antarctica at 890 m. Hourly through 39 hours from 00 and 12 UTC. Open **Featured locations → Antarctica** for Scott Base, McMurdo Station and six more views. |
 | [HRRR](https://localweatherview.neilgordon.me/?model=hrrr) | The contiguous US, parts of southern Canada and northern Mexico at 3 km. Hourly forecasts through 36 hours from 00, 06, 12 and 18 UTC. |
 | [ICON-CH1](https://localweatherview.neilgordon.me/?icon=ch) | Swiss Alps and surrounding areas. Select a Swiss webcam viewpoint and open the operator’s website in a separate window or revisit the 13 December 2026 demonstration forecast. |
-| [ICON over Australia](https://localweatherview.neilgordon.me/?icon=au) | Mainland Australia, Tasmania and surrounding waters. Global ICON at about 13 km, hourly to 36 hours from 00 and 12 UTC. Surface precipitation rates only. |
-| [ICON over New Zealand](https://localweatherview.neilgordon.me/?icon=nz) | DWD global ICON at about 13 km. Hourly to 36 hours from 00 and 12 UTC. Surface precipitation rates only. |
-| [ICON-EU](https://localweatherview.neilgordon.me/?icon=eu) | European forecasts at about 6.5 km resolution for 36 hours. Surface precipitation rates only. |
+| [ICON over Australia](https://localweatherview.neilgordon.me/?icon=au) | Mainland Australia, Tasmania and surrounding waters. Global ICON at about 13 km, hourly to 36 hours from 00 and 12 UTC. Surface rates and estimated rain profiles. |
+| [ICON over New Zealand](https://localweatherview.neilgordon.me/?icon=nz) | DWD global ICON at about 13 km. Hourly to 36 hours from 00 and 12 UTC. Surface rates and estimated rain profiles. |
+| [ICON-EU](https://localweatherview.neilgordon.me/?icon=eu) | European forecasts at about 6.5 km resolution for 36 hours. Surface rates and estimated rain profiles. |
 | [Compare ICON models](https://localweatherview.neilgordon.me/?pair=1) | Switch between Swiss and European forecasts at the same viewpoint, model run and time. |
 | [Lower North Island](https://localweatherview.neilgordon.me/?nz=1) | New Zealand WRF at 1 km resolution, with 20-minute forecast steps. |
 | [New Zealand](https://localweatherview.neilgordon.me/?nz=5) | Nationwide WRF at 5 km resolution, also at 20-minute steps. |

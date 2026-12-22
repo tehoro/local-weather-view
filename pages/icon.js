@@ -37,6 +37,11 @@ export async function iconRun(model, run, root = roots[model]) {
     (model !== "ch" && !(manifest.spacingKm > 0 && manifest.levels > 1))
   )
     throw Error("Inconsistent forecast manifest. Choose another run.");
+  // The first two cycles received the extra tiles after their immutable
+  // manifests had been published. Subsequent publishers declare them.
+  if (["iconz","iconau","eu"].includes(model) && root === roots[model] &&
+      ["2026122112","2026122200"].includes(run) && manifest.precipitationProfiles === false)
+    manifest.rainColumns = 1;
   return { ...manifest, base };
 }
 

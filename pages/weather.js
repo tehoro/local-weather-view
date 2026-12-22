@@ -1,3 +1,4 @@
+import { estimatedRain, rainInputs } from "./icon-rain.js";
 import { field } from "./fields.js";
 import { wrf, readings } from "./wrf.js";
 // Native ICON columns are grouped in geographic tiles. Download only those
@@ -117,7 +118,10 @@ export async function atmosphere(p, manifest, time, signal) {
           land = new Uint8Array(g, 10 * n, n),
           levels = new Uint16Array(g.slice(11 * n)),
           surface = new Uint16Array(f, 0, n * 8),
-          rain = new Uint8Array(rainBytes ?? n * levelsPerCell),
+          rain = manifest.rainColumns ?
+            estimatedRain(g, f, await rainInputs(manifest,name,n,unpack),
+              manifest.steps.indexOf(Number(step)),n,levelsPerCell,halves) :
+            new Uint8Array(rainBytes ?? n * levelsPerCell),
           temperature =
             f.byteLength === n * (frameSize + levelsPerCell)
               ? new Uint8Array(f, frameSize * n, levelsPerCell * n)
@@ -214,7 +218,7 @@ export async function atmosphere(p, manifest, time, signal) {
     return (c.profile = q);
   }
   const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js").then(m=>m.diagnostics({
-    base,eu:manifest.model==="icon-eu",step:Number(step),gridTile,field,unpack,halves,tileLat,tileLon,scale,a,b,
+    base,estimatedRain:!!manifest.rainColumns,eu:manifest.model==="icon-eu",step:Number(step),gridTile,field,unpack,halves,tileLat,tileLon,scale,a,b,
     tiles:manifest.tiles.filter(name=>{
       const [x,y]=name.split("_").map(Number);
       return x<=tileLon+95/scale && x+2>=tileLon-95/scale &&
