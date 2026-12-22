@@ -1,8 +1,22 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.6](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.6) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.7](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.7) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## What’s new in 0.6.7
+
+Look opposite the Sun when showers pass. Sunlit rain can now produce a primary rainbow and a fainter secondary bow with reversed colours.
+
+Tap the **rainbow beside Layers** in a supported forecast to search the full timeline within 50 km of the camera. Choose **Extend to 80 km** to look farther afield. Tap a result to jump to its place, local time and viewing direction. Reopen the list to try another result or return to **Original view**.
+
+The finder checks for visible arcs at 5, 50 and 150 m above ground and favours nearby low viewpoints on land. It runs on your device and downloads forecast tiles as needed. Showers, sunlight and foreground obstructions can differ from the simulation.
+
+### How the rainbow search works
+
+The [renderer](web/ray.wgsl) traces sunlight back from liquid drops along the viewing ray, accounting for cloud and terrain shadow. The colours depend on the angle from the point opposite the Sun. The darker band between bows appears only where rain is illuminated. Turn **Show rainbows** off under **Settings → Weather & sky** to compare the same view.
+
+The [finder](pages/rainbow.js) uses the active run and grid, including WRF 1 km and 5 km, ICON-CH1 and HRRR. It needs three-dimensional rain profiles. A [browser worker](pages/rainbow-worker.js) screens surface rain at suitable Sun angles, checks shortlisted forecasts in three dimensions and samples the expected primary arc against elevation and cloud. It picks the lowest height retaining at least 75% of the strongest simulated signal at each candidate. The list groups similar views and reports up to eight suggestions in destination local time. The ranking is a visual estimate, not a probability. Screening can miss isolated showers, and the quick check omits buildings and trees.
 
 ## What’s new in 0.6.6
 
