@@ -1,6 +1,6 @@
-import { fieldSizes, mountFields } from "./fields.js?v=0fe08269ff48";
-import { pack, wrfSurface, prioritizeChunks } from "./wrf.js?v=0fe08269ff48";
-import { atmosphere, halves } from "./weather.js?v=0fe08269ff48";
+import { fieldSizes, mountFields } from "./fields.js?v=07424c091912";
+import { pack, wrfSurface, prioritizeChunks } from "./wrf.js?v=07424c091912";
+import { atmosphere, halves } from "./weather.js?v=07424c091912";
 const running=new Map();
 self.onmessage = async ({
   data: { request, manifest, time, warm, surface, id, files, prioritize, interval },

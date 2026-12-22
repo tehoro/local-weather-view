@@ -75,7 +75,7 @@ function projection(p,m,patch,a,b,keys) {
       +v*((1-u)*nodes[n+stride][c]+u*nodes[n+stride+1][c]);
   };
 }
-async function raster(p, z, patch, progress) {
+export async function raster(p, z, patch, progress) {
   // Bound projected tile counts at high latitudes.
   if (p.global) z += Math.min(0,Math.ceil(Math.log2(Math.cos(p.lat*rad)/0.72)));
   const { width, height, dx, x, y } = patch;
@@ -296,7 +296,7 @@ export function streamTerrain(p, publish, unavailable) {
       if (++attempts <= 2) retry = setTimeout(pump, 15000 * attempts);
     };
     try {
-      if (!worker) worker = new Worker("./terrain.js?v=0fe08269ff48", { type: "module" });
+      if (!worker) worker = new Worker("./terrain.js?v=07424c091912", { type: "module" });
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         if (!data.bits) return failed();
@@ -343,7 +343,7 @@ export function regionalLoader({lat, lon, bearing, global}) {
   let worker, pending;
   return (center) => {
     if (pending) return pending;
-    worker ??= new Worker("./terrain.js?v=0fe08269ff48", { type: "module" });
+    worker ??= new Worker("./terrain.js?v=07424c091912", { type: "module" });
     pending = new Promise((resolve, reject) => {
       worker.onerror = () => {
         worker.terminate();

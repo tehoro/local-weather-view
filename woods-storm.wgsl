@@ -463,6 +463,40 @@ fn forestSunPath(hit:vec3f,sun:vec3f,extent:f32,low:bool)->vec2f{
     }
     return vec2f(transmission,shade);
 }
+// Radius about the antisolar direction, in degrees. Broad RGB responses
+// approximate dispersion convolved with the solar disc and pixel footprint.
+fn bowSpectrum(angle:f32, centres:vec3f, width:f32)->vec3f{
+ let delta=(vec3f(angle)-centres)/width;
+ return exp(-.5*delta*delta);
+}
+fn rainbowPhase(d:vec3f,sun:vec3f)->vec3f{
+ let ca=-dot(d,sun);
+ if(s.options.x<1.5 || sun.z<=0. || ca<.55){return vec3f(0.);}
+ let angle=degrees(acos(clamp(ca,-1.,1.)));
+ let blur=min(.65,degrees(s.cam.z/s.screen.x)*.45);
+ let primary=bowSpectrum(angle,vec3f(42.0,41.22,40.38),.39+blur);
+ let secondary=bowSpectrum(angle,vec3f(50.95,52.20,53.50),.68+blur);
+ // The inner glow and Alexander's band modify only sunlit rain.
+ let inside=1.-smoothstep(39.,42.,angle);
+ let band=smoothstep(42.,43.,angle)*(1.-smoothstep(50.,51.,angle));
+ return (primary*1.1+secondary*.235+vec3f(.088*inside-.068*band))*smoothstep(0.,.06,sun.z);
+}
+// Probe along the solar beam from the drops, not from the observer.
+// Reuse each estimate over a short stretch of the viewing ray.
+fn bowSun(p:vec3f,sun:vec3f)->f32{
+ var depth=0.;
+ var clear=1.;
+ var last=0.;
+ for(var k=.12;k<27.;k=k*1.44+.14){
+  let pt=p+sun*k;
+  if(pt.z>16. || weatherEdge(pt)>31.5){break;}
+  if(pt.z<4.9){clear=min(clear,ridgeClearance(pt));}
+  depth+=cloud(pt)*(k-last)*9.;
+  if(depth>6. || clear<.01){return 0.;}
+  last=k;
+ }
+ return clear*exp(-depth);
+}
 @fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
@@ -715,6 +749,10 @@ fn forestSunPath(hit:vec3f,sun:vec3f,extent:f32,low:bool)->vec2f{
  stop=min(stop,airEnd);
  if(s.hideHaze>0. && s.sun.w==0.){stop=0.;}
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
+ let bow=rainbowPhase(d,sun);
+ let bowActive=any(bow!=vec3f(0.));
+ var nextBeam=0.;
+ var beamVisibility=0.;
  let twilightAir=sun.z>-.1 && sun.z<.34;
  var lowOpacity=0.;
  // Sample the entire interval. Restricting jitter to the middle third
@@ -780,12 +818,20 @@ fn forestSunPath(hit:vec3f,sun:vec3f,extent:f32,low:bool)->vec2f{
   let snowLight=day*vec3f(.37,.43,.52)+light*.18;
   let rainExt=rainExtinction(p);
   let rainLight=day*vec3f(.035,.047,.069)+light*.012;
+  var dropLight=rainLight;
+  if(bowActive && rainExt>.0005){
+   if(dist>=nextBeam){
+    beamVisibility=bowSun(p,sun);
+    nextBeam=dist+select(.32,.65,low);
+   }
+   dropLight=max(vec3f(0.),rainLight+bow*light*beamVisibility);
+  }
   let total=ext+fog+snowExt+rainExt;
   // Without haze a cloud-free sample has no extinction.
   if(total<=0.){dist+=step;continue;}
   cloudPath+=(ext+snowExt+rainExt)*step;
   let op=1.-exp(-total*step);
-  col+=tr*op*(fog*haze+weatherExposure*(ext*scatter+snowExt*snowLight+rainExt*rainLight))/total;
+  col+=tr*op*(fog*haze+weatherExposure*(ext*scatter+snowExt*snowLight+rainExt*dropLight))/total;
   // Weight the visible part of the low atmosphere, including mist.
   if(twilightAir){lowOpacity+=tr*op*(1.-smoothstep(1.2,3.,p.z-eyeHeight));}
   tr*=1.-op;
@@ -1149,6 +1195,10 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
  // twilight exposure for cloud and precipitation alone.
  let weatherExposure=1.+(2.6-1.85*adapt)*(1.-smoothstep(-.1,.04,sun.z));
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
+ let bow=rainbowPhase(d,sun);
+ let bowActive=any(bow!=vec3f(0.));
+ var nextBeam=0.;
+ var beamVisibility=0.;
  let twilightAir=sun.z>-.1 && sun.z<.34;
  var lowOpacity=0.;
  // Sample the entire interval. Restricting jitter to the middle third
@@ -1214,12 +1264,20 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
   let snowLight=day*vec3f(.37,.43,.52)+light*.18;
   let rainExt=rainExtinction(p);
   let rainLight=day*vec3f(.035,.047,.069)+light*.012;
+  var dropLight=rainLight;
+  if(bowActive && rainExt>.0005){
+   if(dist>=nextBeam){
+    beamVisibility=bowSun(p,sun);
+    nextBeam=dist+select(.32,.65,low);
+   }
+   dropLight=max(vec3f(0.),rainLight+bow*light*beamVisibility);
+  }
   let total=ext+fog+snowExt+rainExt;
   // Without haze a cloud-free sample has no extinction.
   if(total<=0.){dist+=step;continue;}
   cloudPath+=(ext+snowExt+rainExt)*step;
   let op=1.-exp(-total*step);
-  col+=tr*op*(fog*haze+weatherExposure*(ext*scatter+snowExt*snowLight+rainExt*rainLight))/total;
+  col+=tr*op*(fog*haze+weatherExposure*(ext*scatter+snowExt*snowLight+rainExt*dropLight))/total;
   // Weight the visible part of the low atmosphere, including mist.
   if(twilightAir){lowOpacity+=tr*op*(1.-smoothstep(1.2,3.,p.z-eyeHeight));}
   tr*=1.-op;
