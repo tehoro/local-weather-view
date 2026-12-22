@@ -19,7 +19,7 @@ body {
 body > * {
   font-size: 16px;
 }
-body > :not(#guide, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
+body > :not(#guide, #bows, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
   display: none !important;
 }
 body [hidden] {
@@ -1373,3 +1373,24 @@ body.piloting #waterCredit { bottom:calc(206px + env(safe-area-inset-bottom)) }
  #top:has(#layersSwitch[aria-expanded=true]) #titleBlock{top:calc(151px + env(safe-area-inset-top))}
  #top:has(#layersSwitch[aria-expanded=true]) #skyDay{top:calc(194px + env(safe-area-inset-top))}
 }
+
+#bows {
+  position:fixed; right:var(--side); z-index:100; width:min(354px,92vw);
+  max-height:calc(100dvh - 148px); overflow:auto; overscroll-behavior:contain;
+  border-radius:20px; background:#071b2ef5; color:white; padding:0 16px 10px;
+  box-sizing:border-box; border:1px solid #ffffff35; box-shadow:0 8px 32px #0005;
+  font:15px/1.4 system-ui; touch-action:pan-y; pointer-events:auto;
+}
+#bows:not([hidden]) {display:flex;flex-direction:column}
+#bows div {overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y}
+#bows header,#bows footer {display:flex;align-items:center;justify-content:space-between;position:sticky;background:#081d31;z-index:1}
+#bows header {top:0;font-size:18px}
+#bows footer {bottom:0;padding:0}
+#bows button,#bows a {background:none;border:none;color:var(--ice);font:inherit;text-decoration:none;padding:10px 0;cursor:pointer}
+#bows header button {width:44px;font-size:24px}
+#bows small,#bows span,#bows b {display:block}
+#bows small,#bows p {color:#bed2df;font-size:13px}
+#bows div a {display:block;border-top:1px solid #ffffff26}
+#bows div a:hover,#bows div a:active {background:#68d7fa18}
+#bows div a::after {content:"›";float:right;font-size:24px;margin:-48px 3px 0}
+#bows span {color:white}

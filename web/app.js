@@ -3078,6 +3078,23 @@ fn cloudSlope(a:f32,b:f32)->f32{
   scene.countVisit?.(scene);
   animate = makeFlakes(dev, fmt);
   ready = true;
+  if (hosted && live && !scene.study && !scene.global && scene.sources?.[scene.model]?.manifest &&
+      (scene.models || scene.sources[scene.model].manifest.precipitationProfiles !== false)) {
+    if (params.has("bowSet")) {
+      $("rain").checked = true;
+      show = true;
+      update();
+    }
+    import("./rainbow.js").then(({mount}) => mount(() => {
+      const model = activeModel?.model || scene.model;
+      const m = scene.sources[model].manifest;
+      const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
+      url.searchParams.set("cycle",m.run);
+      url.searchParams.delete("bowSet");
+      if (playing) stopPlay();
+      return {model,m,steps,origin:cameraCoordinates(scene,flight),run:scene.run,zone:scene.zone,start:url.href};
+    }));
+  }
   if (scene.nextForecast) followWeather();
   if ($("snapshot")) $("snapshot").disabled = false;
   if (models) installComparison();
