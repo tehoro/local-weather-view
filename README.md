@@ -1,10 +1,20 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.13](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.13) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.14](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.14) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.13
+## What’s new in 0.6.14
+
+- **A map for drone flights.** The inset above the controls shows your starting point, flight trail and field of view. Tap it to hover and open the larger map. Drag or pinch to explore, then tap a destination and choose **Move here** to jump there at the same height above ground.
+- **Weather on the map.** In a live forecast, choose **Cloud** for an estimate of cloud overhead, or **Rain & snow** for surface precipitation. Adjust the opacity to see the roads beneath. Tap a point for a reading, then scrub or play the forecast to see how conditions change. The overlays follow the map as you pan and zoom.
+- **Take the selected time into flight.** Choose **Back to flight** or **Move here** to use the time on the map. **Reset time** restores the time you opened it. The main timeline also has shortcuts to **Now**, sunrise and sunset when available.
+- **Fly farther.** **Limits** shows the model boundary in orange and the flight limit in dashed blue. Use **Model** or tap beyond a limit and choose **Options** to start a new flight with an available forecast for that time or with clear skies.
+- **Smoother flight.** **Hold AGL** follows the broad shape of the land so small bumps and dips cause less camera movement. Tap the scenery to hide or bring back the controls and inset. Cruise continues with the controls hidden.
+
+[Try a flight over the Kāpiti Coast](https://localweatherview.neilgordon.me/view.html?nz=1&lat=-40.957&lon=174.978&axis=190&bearing=190&height=100&pitch=-1&fov=85&spacing=20&step=10&drone=1) · [Drone map guide](https://localweatherview.neilgordon.me/about.html#drone-map)
+
+## Playback and recording in 0.6.13
 
 - **Sharper playback.** Detailed can reach 1280 pixels wide when the device has sustained spare capacity. The viewer adjusts separately for playback and camera movement. Pause or finish scrubbing to let the image sharpen to 1920 pixels.
 - **Local dates on the timeline.** Look for day changes and a Now marker when the forecast includes the current time. Drag to see the date, time and time zone at the viewpoint.

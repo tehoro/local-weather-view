@@ -1,5 +1,5 @@
 import { fieldSizes, mountFields } from "./fields.js";
-import { pack, wrfSurface, prioritizeChunks } from "./wrf.js";
+import { pack, mapSurface, wrfSurface, prioritizeChunks } from "./wrf.js";
 import { atmosphere, halves } from "./weather.js";
 const running=new Map();
 self.onmessage = async ({
@@ -16,7 +16,7 @@ self.onmessage = async ({
     try {
       self.postMessage({
         step: id,
-        result: wrfSurface(surface, manifest, halves),
+        result: surface.mapStep != null ? mapSurface(surface.mapStep, manifest, surface.includeGrid) : wrfSurface(surface, manifest, halves),
       });
     } catch (error) {
       self.postMessage({ step: id, error: error.message });

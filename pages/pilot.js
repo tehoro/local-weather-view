@@ -75,6 +75,7 @@ export function pilotControls({
   exit,
   home,
   feedback,
+  atEdge,
   blocked,
   formatSpeed,
 }) {
@@ -269,6 +270,7 @@ export function pilotControls({
     waitingSince = 0;
     if (edge) {
       brake();
+      if (atEdge?.(edge)) return;
       feedback((waiting ? "Unable to load " + waiting : edge) + " · Hovering");
       return;
     }
@@ -399,6 +401,10 @@ export function pilotControls({
   return {
     brake,
     sync,
+    speed: () => kph,
+    restoreSpeed(value) {
+      if (value>=10 && value<=limit) { kph=value; speedUnits(); }
+    },
     follow: () => $("hold").value === "agl",
     set(on, angle) {
       brake();

@@ -89,6 +89,14 @@ const { chromium } = require("playwright-core"),
     await p.click("#fly");
     assert(await p.isVisible("#pilot"));
     assert(await p.isVisible("#cruiseSpeed"));
+    // A scenery tap should hide the instruments without leaving drone mode.
+    for (const visible of [false, true]) {
+      await p.touchscreen.tap(220, 250);
+      await p.locator("#pilot").waitFor({state: visible ? "visible" : "hidden"});
+      assert.equal(await pressed(), "true");
+      for (const id of ["top", "bottom", "cruiseSpeed", "navDock"])
+        assert.equal(await p.isVisible("#" + id), visible, id);
+    }
     assert.equal(await p.locator("#pace,#brake").count(),0);
     const speed = kph => p.locator("#cruiseSpeed").evaluate((slider,kph)=>{
       slider.value=kph;

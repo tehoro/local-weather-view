@@ -249,6 +249,35 @@ export function surfaceOffset(pos, base, regional, original, detail, center = {x
   return blend(pos, original, z);
 }
 
+// A centred cosine window preserves constant grades without lag on climbs.
+// Sample the existing DEM along the travel vector. Only the camera path is
+// filtered; the height readout and clearance still use the actual ground.
+const taps = 32;
+const weights = Array.from({length:taps}, (_,i) => (1+Math.cos(i*Math.PI/taps))/2);
+export function followProfile(ground, x, y, dx, dy, eye, target) {
+  const distance = Math.hypot(dx,dy);
+  if (!distance) return eye;
+  const radius = Math.min(64, Math.max(10, target * .65));
+  const scale = radius / (distance*taps);
+  const sx = dx*scale, sy = dy*scale;
+  function mean(a,b) {
+    let sum = ground(a,b);
+    for (let i=1; i<taps; i++) {
+      sum += weights[i]*(ground(a+i*sx,b+i*sy) + ground(a-i*sx,b-i*sy));
+    }
+    return sum/taps;
+  }
+  // Carry any initial offset through a turn or a DEM change, then ease it
+  // out by distance, independently of frame rate. Never feed it into target.
+  const residual = eye - mean(x,y) - target;
+  let next = target + mean(x+dx,y+dy) + residual*Math.exp(-distance/(radius*.36));
+  // Retain the existing two-metre ground floor even on long frames.
+  const steps = Math.ceil(distance);
+  for (let i=1; i<=steps; i++)
+    next = Math.max(next, ground(x+dx*i/steps,y+dy*i/steps)+2);
+  return next;
+}
+
 export function flightDelta(angle, right, forward) {
   return [
     forward * Math.cos(angle) + right * Math.sin(angle),

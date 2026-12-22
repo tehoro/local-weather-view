@@ -1,6 +1,7 @@
 import { countVisit } from "./usage.js";
 import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js";
 import { field, mountFields, windRows } from "./fields.js";
+import { solar } from "./weather.js";
 import { launch, zone } from "./global.js";
 import { linkedRun, retimeLink, archive } from "./icon.js";
 import { dataset } from "./nz.js";
@@ -225,11 +226,10 @@ async function start() {
   function finish(){
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
-    Object.assign(scene,{sources,studyControls,countVisit});
+    Object.assign(scene,{sources,studyControls,countVisit,solar});
     return import("./app.js");
   }
   if(q.get("global")==="1"){
-    const {solar} = await import("./weather.js");
     await launch(url,adapter,status,terrain,streamTerrain,solar,study);
     await finish();
     return;

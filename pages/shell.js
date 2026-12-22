@@ -183,7 +183,10 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.13 · Playback and recording</b> · Drag the timeline to see the local date and time. Day markers and <b>Now</b> help you find your place. In <b>Camera → Record video</b>, choose <b>Next 6 h</b> from the selected time, <b>Today</b> at the viewpoint or <b>Full timeline</b>.</p>
+<p><b>Version 0.6.14 · Drone map</b> · Tap the drone, then the inset above the controls to hover and pause the clock. North stays up. The arrow shows your heading and the blue fan shows your field of view. Drag or pinch to explore. Choose <b>Centre</b> to return to the drone.</p>
+<p><b>Weather along your route</b> · Choose <b>Cloud</b> for estimated cloud overhead or <b>Rain &amp; snow</b> for surface rates. Blue shows rain and purple shows snow. Darker shades mean heavier precipitation. Hatching means missing data. Adjust <b>Opacity</b> to see the map beneath. Tap a point for readings. Zoom in if the area is too large.</p>
+<p><b>Choose a time</b> · With a weather layer on, scrub, step or play through the current forecast run. The map shows the last loaded time while updating. Choose <b>Back to flight</b> to use the selected time or tap a destination and choose <b>Move here</b> to jump there at the same height above ground. <b>Reset time</b> restores the time when you opened the map.</p>
+<p><b>Playback and recording</b> · Drag the timeline to see the local date and time. Tap <b>Now</b> or a sunrise or sunset symbol to jump to that minute. The times use the Sun’s centre at a level horizon. Hills and clouds can hide it. In <b>Camera → Record video</b>, choose <b>Next 6 h</b> from the selected time, <b>Today</b> at the viewpoint or <b>Full timeline</b>.</p>
 <p><b>Playback and video</b> · Hold a view steady while playing or recording to let the viewer reuse the terrain. Weather and lighting still change with time. For a smooth movie, choose <b>Camera → Record video → High</b> where available and keep the tab visible.</p>
 <p><b>Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
 <p>Tap <b>Find ›</b> beside either layer to search within 50 km of your camera, or <b>Extend to 80 km</b>. Tap a result to jump to its local time and view. Heights are metres above ground (AGL). Reopen the same finder for <b>Original view</b> or <b>Search from here</b>.</p>
@@ -201,7 +204,9 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <p>Shared links keep the original forecast while available. When it expires, the same view opens with the latest available forecast at a similar local time.</p>
 <p>In Settings, use <b>Saved views &amp; sharing</b> for bookmarks, export, import and optional iCloud sync. Use <b>Playback</b> for transitions and <b>Display quality</b> for resolution.</p>
 <p>Enhanced ICON clouds illustrate storm structure from model estimates. Individual towers and anvils are approximate.</p>
-<p>Tap the scenery to hide or restore the toolbar. Drag to look around, pinch or scroll to zoom, and double-tap to level the view.</p>
+<p>Tap the scenery to hide or restore the toolbar, timeline, drone controls and inset map. Cruise continues while the controls are hidden. Drag to look around, pinch or scroll to zoom, and double-tap in drone mode to level the view.</p>
+<p><b>Flight limits</b> · Tap <b>Limits</b> on the expanded map to see the forecast boundary in orange and the flight limit in dashed blue. Tap beyond either line and choose <b>Options</b>, or use <b>Model</b> anywhere to change forecast or fly under clear skies at the selected time. The drone hovers at a limit and offers the same choices. Switching starts a new flight and sets a new Home.</p>
+<p>Restart Cruise when ready. Use the minus button to tuck the inset away.</p>
 <p>Swipe the drone handle down to fold the panel or up to reopen it. You can also click or tap the handle.</p>
 <h2>Buttons</h2>
 ${guideItems.map(([key,title,desc]) =>
@@ -210,7 +215,7 @@ ${guideItems.map(([key,title,desc]) =>
 <article><h2>Set up your flight</h2>
 <p><b>Speed slider</b> Set manual and cruise speed up to 2,000 km/h or 1,250 mph. Uses wind units.</p>
 <p><b>Hold MSL</b> Keep altitude above mean sea level. The drone climbs to clear terrain.</p>
-<p><b>Hold AGL</b> Follow the terrain at a set height above ground.</p>
+<p><b>Hold AGL</b> Follow the broad shape of the terrain. The drone smooths out small bumps and dips, so the actual height shown can vary around your chosen height.</p>
 <p><b>Cruise</b> Fly straight ahead from hover or continue moving. Tap again to hover.</p>
 <p><b>Home</b> Return to your starting view.</p></article>
 <article><h2>Fly and aim</h2>

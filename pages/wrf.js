@@ -237,6 +237,18 @@ export function readings(c, m) {
   return { rows, windProfile, heights };
 }
 
+// Share only the requested surface fields with the expanded map. Never
+// transfer the flight worker's own grid or its multi-hour backing buffers.
+export function mapSurface(step, manifest, includeGrid=true) {
+  if (!series || !grid || !manifest.steps.includes(step)) return null;
+  const tiles = new Map();
+  for (const [key, bytes] of series) {
+    const n = bytes.byteLength / (40 * manifest.steps.length);
+    tiles.set(key, new Uint16Array(bytes, step * 40 * n, 5 * n).slice());
+  }
+  return {grid:includeGrid ? grid : null, tiles};
+}
+
 // Surface packs already cover all forecast times and the entire flight area.
 export function wrfSurface({ tile, index, count }, manifest, halves) {
   const fields = new Uint16Array(series.get(tile));
