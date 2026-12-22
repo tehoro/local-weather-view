@@ -1,8 +1,8 @@
-import { encodePhoto, creditVideo } from "./export-credit.js?v=04bd86476b5f";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=04bd86476b5f";
-import { localClock } from "./time.mjs?v=04bd86476b5f";
-import { movie, movieSize } from "./movie.js?v=04bd86476b5f";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=04bd86476b5f";
+import { encodePhoto, creditVideo } from "./export-credit.js?v=80031d82db2d";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=80031d82db2d";
+import { localClock } from "./time.mjs?v=80031d82db2d";
+import { movie, movieSize } from "./movie.js?v=80031d82db2d";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=80031d82db2d";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -23,7 +23,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=04bd86476b5f";
+} from "./view.mjs?v=80031d82db2d";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -1921,18 +1921,18 @@ async function start() {
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
     try {
-      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=04bd86476b5f" : "woods-ray.wgsl?v=04bd86476b5f")).text())().catch(()=>null);
-      treeModule = await import("./nz-trees.js?v=04bd86476b5f");
+      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=80031d82db2d" : "woods-ray.wgsl?v=80031d82db2d")).text())().catch(()=>null);
+      treeModule = await import("./nz-trees.js?v=80031d82db2d");
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();invalidate()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
   let code = trees
-    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=04bd86476b5f" : "woods-ray.wgsl?v=04bd86476b5f")).text())
+    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=80031d82db2d" : "woods-ray.wgsl?v=80031d82db2d")).text())
     : typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=04bd86476b5f" : "ray.wgsl?v=04bd86476b5f")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=80031d82db2d" : "ray.wgsl?v=80031d82db2d")).text()
       : bundle.shader;
-  const skyEngine=hosted ? await import("./night-sky.mjs?v=04bd86476b5f") : null;
-  const lightEngine=hosted ? await import("./night-lights.mjs?v=04bd86476b5f") : null;
+  const skyEngine=hosted ? await import("./night-sky.mjs?v=80031d82db2d") : null;
+  const lightEngine=hosted ? await import("./night-lights.mjs?v=80031d82db2d") : null;
   if(skyEngine)code=lightEngine.withLights(skyEngine.withStars(code));
   if(hosted){
     const label=document.createElement('label');
@@ -2185,7 +2185,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=04bd86476b5f");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=80031d82db2d");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2274,7 +2274,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=04bd86476b5f");
+      const module = await import("./aerial.js?v=80031d82db2d");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
@@ -2338,7 +2338,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=04bd86476b5f")
+    import("./lakes.js?v=80031d82db2d")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
       .then(loaded => {
         if (!loaded) return;
@@ -2470,7 +2470,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=04bd86476b5f");
+      const { paris } = await import("./paris.js?v=80031d82db2d");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -2490,7 +2490,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=04bd86476b5f"),
+        import("./buildings.js?v=80031d82db2d"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
@@ -2506,7 +2506,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const area = trees?.national ? district(areas.slice(0,-1),scene) || areas.at(-1) : district(areas,scene);
       if (!area && !trees) return;
       const attribution=area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = trees ? await import("./woods-city.js?v=04bd86476b5f") : await import("./paris.js?v=04bd86476b5f");
+      const { renderer } = trees ? await import("./woods-city.js?v=80031d82db2d") : await import("./paris.js?v=80031d82db2d");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         if (trees) {
@@ -2580,7 +2580,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       if(!guide&&!guideLoading){
         guideLoading=true;
         try{
-          const {createGuide}=await import("./sky-labels.mjs?v=04bd86476b5f");
+          const {createGuide}=await import("./sky-labels.mjs?v=80031d82db2d");
           guide=await createGuide(dev,code+shadowCode,terrainConstants,guideLayer);
         }catch(e){
           console.warn("Sky guide failed",e);
@@ -2601,7 +2601,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=04bd86476b5f");
+        const { landmarks } = await import("./landmarks.js?v=80031d82db2d");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants, error=>{
           console.warn("Label visibility unavailable",error);
           labels=null;
@@ -3102,7 +3102,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       show = true;
       update();
     }
-    import("./rainbow.js?v=04bd86476b5f").then(({mount}) => mount(() => {
+    import("./rainbow.js?v=80031d82db2d").then(({mount}) => mount(() => {
       const model = activeModel?.model || scene.model;
       const m = scene.sources[model].manifest;
       const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
@@ -3842,7 +3842,7 @@ $("record").onclick = async () => {
       videoConfig,
       fixedEncoder,
       fps,
-    } = await import("./movie.js?v=04bd86476b5f");
+    } = await import("./movie.js?v=80031d82db2d");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));
