@@ -1,6 +1,6 @@
 // LINZ Topo50 lake outlines, CC BY 4.0. See tools/lakes.py.
 // Work in the same launch-relative coordinates as the DEM and labels.
-import { position } from "./landmarks.js?v=2f1d9b8258ca";
+import { position } from "./landmarks.js?v=fde4315da588";
 
 export function nearbyLakes(scene, lakes) {
   const result = [];

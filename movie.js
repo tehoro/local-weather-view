@@ -1,4 +1,5 @@
-import { weatherText, hasSnowRate } from "./meteogram.js?v=2f1d9b8258ca";
+import {todayRange} from "./timeline.mjs?v=fde4315da588";
+import { weatherText, hasSnowRate } from "./meteogram.js?v=fde4315da588";
 
 // Freeze the viewport ratio before opening the recording dialog. Codecs
 // generally need even dimensions. Keep the GPU budget similar on rotation.
@@ -208,7 +209,7 @@ export async function fixedEncoder(canvas, count) {
   if (!config)
     throw Error("30 fps unavailable for this size. Try Quick recording.");
   const { Output, Mp4OutputFormat, StreamTarget, EncodedVideoPacketSource, EncodedPacket } =
-    await import("./mediabunny.mjs?v=2f1d9b8258ca");
+    await import("./mediabunny.mjs?v=fde4315da588");
   // Keep encoded media in Blob chunks. The muxer updates the MP4 header
   // after the last sample, without a second full-size JS buffer.
   let file = new Blob([], { type: "video/mp4" });
@@ -431,6 +432,23 @@ export function chooseRange(
     form.elements[select.name + "Current"].onclick = () =>
       set(Math.round(current / stride) * stride);
     set(select === start ? 0 : end);
+  }
+  // Work in forecast minutes so a local day can be 23 or 25 hours.
+  function range(a,b){
+    for(const [name,n] of [["start",a],["stop",b]]){
+      const slider=form.elements[name+"Minute"];
+      slider.value=n;
+      slider.oninput();
+    }
+  }
+  const six=form.querySelector("#sixMovie"), today=form.querySelector("#dayMovie");
+  if(six && today){
+    const here=Math.min(end,Math.round(current/stride)*stride);
+    six.disabled=here>=end;
+    six.onclick=()=>range(here,Math.min(end,here+360));
+    const times=todayRange(label.zone,origin,end,stride);
+    today.disabled=!times;
+    today.onclick=()=>{if(times)range(...times)};
   }
   form.querySelector("#allMovie").onclick = () => {
     start.value = 0;

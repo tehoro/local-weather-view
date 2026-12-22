@@ -1,5 +1,5 @@
-import {field} from "./fields.js?v=2f1d9b8258ca";
-import {destination} from "./terrain.js?v=2f1d9b8258ca";
+import {field} from "./fields.js?v=fde4315da588";
+import {destination} from "./terrain.js?v=fde4315da588";
 export async function surface(p,manifest){
  const response=await field(manifest.base+"ground.bin",true,{signal:AbortSignal.timeout(18000)});
  if(!response.ok) throw Error("Ross Island surface unavailable");

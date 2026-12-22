@@ -1,9 +1,13 @@
-import {stationaryTerrain} from "./stationary-terrain.mjs?v=2f1d9b8258ca";
-import { encodePhoto, creditVideo } from "./export-credit.js?v=2f1d9b8258ca";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=2f1d9b8258ca";
-import { localClock } from "./time.mjs?v=2f1d9b8258ca";
-import { movie, movieSize } from "./movie.js?v=2f1d9b8258ca";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=2f1d9b8258ca";
+import {timelineLabels} from "./timeline.mjs?v=fde4315da588";
+import {makeFlakes} from "./precipitation.mjs?v=fde4315da588";
+import {recoverView} from "./recovery.mjs?v=fde4315da588";
+import {motionController,motionWidth,frameTimer} from "./adaptive.mjs?v=fde4315da588";
+import {stationaryTerrain} from "./stationary-terrain.mjs?v=fde4315da588";
+import { encodePhoto, creditVideo } from "./export-credit.js?v=fde4315da588";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=fde4315da588";
+import { localClock } from "./time.mjs?v=fde4315da588";
+import { movie, movieSize } from "./movie.js?v=fde4315da588";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=fde4315da588";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -24,7 +28,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=2f1d9b8258ca";
+} from "./view.mjs?v=fde4315da588";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -562,61 +566,26 @@ function sync() {
 }
 const raf = () => new Promise((r) => requestAnimationFrame(r));
 let times = [];
-// Automatic quality. Landscape frames are 1440 or 720 px wide as before.
-// Portrait frames get the pixel count of a 4:3 frame instead of growing
-// taller, and no frame exceeds the display itself. Slow devices scale this
-// down, and recover when frames become fast again.
-let pausedDetail=false;
-const quality = {
-  full: { width: 1440, scale: 1, target: 50, slow: 0, fast: 0 },
-  preview: { width: 720, scale: 1, target: 25, slow: 0, fast: 0 },
-};
-// Only smooth Adaptive playback uses this independent width budget.
-const cruise={width:720,samples:[],last:0,fast:0,changed:0,target:20};
-function cruiseWidth(){
- const aspect=cv.clientWidth/Math.max(1,cv.clientHeight);
- return Math.max(160,8*Math.floor(Math.min(cruise.width,cruise.width*Math.sqrt(.75*aspect),cv.clientWidth*devicePixelRatio)/8));
+let pausedDetail=false, sharpenTimer, gpuTimer;
+const playbackQuality=motionController(20,1280);
+const {cruise,steer}=playbackQuality;
+const interactive=motionController(30,960,392);
+let fullScale=1, slowFrames=0, fastFrames=0;
+function adaptFull(ms) {
+  slowFrames=ms>65 ? slowFrames+1 : 0;
+  fastFrames=ms<27.5 ? fastFrames+1 : 0;
+  if(slowFrames>=2){fullScale=Math.max(.3,fullScale*.75);slowFrames=0}
+  if(fastFrames>=4){fullScale=Math.min(1,fullScale*1.25);fastFrames=0}
 }
-function steer(ms,now){
- const c=cruise,gap=now-c.last;c.last=now;
- if(gap>1000){c.samples=[];c.fast=0;return}
- if(now-c.changed<350)return;
- c.samples.push([ms,gap]);
- if(c.samples.length<7)return;
- const median=i=>c.samples.map(v=>v[i]).sort((a,b)=>a-b)[3];
- const cost=median(0),cadence=median(1),budget=1000/c.target;
- c.samples=[];
- // Leave room for scheduling. Ignore isolated stalls and buffering.
- const slow=cost>budget*.98 || (cadence>budget*1.12 && cost>budget*.65);
- c.fast=cost<budget*.68 && cadence<budget*1.02?c.fast+1:0;
- let next=c.width;
- if(slow)next=Math.max(320,Math.round(c.width*Math.max(.76,Math.min(.91,Math.sqrt(.82*budget/cost)))/16)*16);
- else if(c.fast>=3 && now-c.changed>1450){
-   const factor=Math.min(1.25,Math.sqrt(.81*budget/Math.max(1,cost)));
-   next=Math.min(1080,Math.round(c.width*factor/8)*8);
- }
- if(next!==c.width){c.width=next;c.changed=now;c.fast=0}
-}
-function autoWidth(preview) {
-  const level = quality[preview ? "preview" : "full"],
-    aspect = cv.clientWidth / Math.max(1, cv.clientHeight),
-    widest = level.width * Math.sqrt(level.scale),
-    budget = Math.sqrt(((widest * widest * 3) / 4) * aspect);
-  const width = Math.min(widest, budget, cv.clientWidth * devicePixelRatio);
-  return Math.max(160, Math.floor(width / 8) * 8);
-}
-function adapt(preview, ms) {
-  const level = quality[preview ? "preview" : "full"];
-  // Require consistent evidence before resizing the canvas.
-  level.slow = ms > level.target * 1.3 ? level.slow + 1 : 0;
-  level.fast = ms < level.target * 0.55 ? level.fast + 1 : 0;
-  if (level.slow >= (preview ? 4 : 2) && level.scale > 0.3) {
-    level.scale = Math.max(0.3, level.scale * 0.75);
-    level.slow = 0;
-  } else if (level.fast >= (preview ? 20 : 4) && level.scale < 1) {
-    level.scale = Math.min(1, level.scale * 1.25);
-    level.fast = 0;
-  }
+function requestDetail(){
+  clearTimeout(sharpenTimer);
+  pausedDetail=false;
+  sharpenTimer=setTimeout(()=>{
+    if(!playing && !busy && !drag && seeking===null && !failed){
+      pausedDetail=true;
+      if($("quality").value==="auto")invalidate();
+    }
+  },160);
 }
 function update(moving = false) {
   if (busy) return;
@@ -649,18 +618,24 @@ async function draw(inFrame=false) {
     // Particle animation uses its own overlay. A stationary scene can
     // retain a single full-quality ray trace even while flakes move.
     const sharpen=pausedDetail && !playing && !motion && q==="auto" && !captureFrame && movieDelta==null && seeking===null;
-    const width = sharpen ? 1920 : sustained ? cruiseWidth() : q === "auto" ? autoWidth(preview) : Number(q),
+    const steady=sustained && !drag && !flying() && !latched;
+    const desired=steady ? cruise.width : preview ? interactive.cruise.width : 1440*Math.sqrt(fullScale);
+    const width = sharpen ? 1920 : q === "auto" ? motionWidth(desired,cv.clientWidth,cv.clientHeight,devicePixelRatio) : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
     const ms = await render(width, height, preview);
-    if (sustained) {
+    const done=performance.now();
+    const gpu=gpuTimer?.recent(width,height,done) || 0;
+    if (steady) {
       const target = Number($("playbackTarget")?.value) || 20;
       if (target !== cruise.target) {
         cruise.target = target;
+        if(target!==20)cruise.width=Math.min(1080,cruise.width);
         cruise.fast = cruise.last = cruise.changed = 0;
         cruise.samples = [];
       }
-      if (playing && !drag) steer(ms, performance.now());
-    } else if (q === "auto" && !sharpen) adapt(preview, ms);
+      if (playing && !drag) steer(ms,done,gpu);
+    } else if(preview)interactive.steer(ms,done,gpu);
+    else if(q==="auto" && !sharpen)adaptFull(ms);
     animate();
     const now = performance.now();
     times = times.filter((t) => now - t < 650);
@@ -851,12 +826,15 @@ $("seek").hidden = !canPlay;
 bar.max = endMinute;
 $("seekStart").textContent = formatTime(origin);
 $("seekEnd").textContent = formatTime(origin + endMinute * 60000);
+const timelineDay=hosted && endMinute>0
+  ? timelineLabels({scene,endMinute,origin,$,bar,formatTime,zoneAt})
+  : null;
 function positionBar(value) {
   const t = origin + value * 60000;
   if (scene.webcam) scene.webcam.time = t;
   const label = formatTime(t);
   bar.value = value;
-  bar.setAttribute("aria-valuetext", label + " " + zoneAt(t));
+  bar.setAttribute("aria-valuetext", (timelineDay ? timelineDay(value)+" · " : "") + label + " " + zoneAt(t));
   $("seekTime").textContent = label;
   if (seeking !== null && hosted)
     $("clock").textContent = label + " " + zoneAt(t);
@@ -1085,7 +1063,7 @@ function playbackUI() {
   showTime();
 }
 function stopPlay(reset = false) {
-  if(playing && hosted && !busy)pausedDetail=true;
+  if(playing && hosted && !busy)requestDetail();
   if (playing || seeking !== null) hourMessage("");
   seeking = null;
   clearTimeout(seekTimer);
@@ -1362,6 +1340,7 @@ function seekTime(value, commit = false) {
       hourMessage("");
       if (commit && hosted)
         history.replaceState(history.state, "", viewLink(step, minute));
+      if(commit && hosted)requestDetail();
       update(!commit);
     } catch (e) {
       if (id !== generation) return;
@@ -1370,7 +1349,7 @@ function seekTime(value, commit = false) {
       update();
     }
   }
-  if (commit && hosted) pausedDetail=true;
+
   if (commit || cached) applyTime();
   else if (hosted) seekTimer = setTimeout(applyTime, 130);
 }
@@ -1395,8 +1374,8 @@ async function bufferAhead(step, id, limit = lastHour) {
 }
 async function play() {
   pausedDetail=false;
-  cruise.last = cruise.fast = 0;
-  cruise.samples = [];
+  clearTimeout(sharpenTimer);
+  playbackQuality.reset();
   const id = ++generation;
   const clock = playbackClock(intervalMinutes, elapsed);
   let started = false;
@@ -1940,10 +1919,15 @@ async function start() {
     throw Error(
       "No WebGPU adapter found. Try Chrome with hardware acceleration enabled.",
     );
-  const dev = await a.requestDevice(),
+  const wantTimer=hosted && a.features?.has("timestamp-query");
+  const dev = wantTimer ? await a.requestDevice({requiredFeatures:["timestamp-query"]}).catch(async()=>{
+    const fallback=await navigator.gpu.requestAdapter();
+    return fallback.requestDevice();
+  }) : await a.requestDevice(),
     q = dev.queue,
     ctx = cv.getContext("webgpu"),
     fmt = navigator.gpu.getPreferredCanvasFormat();
+  gpuTimer=frameTimer(dev);
   deviceName =
     [
       a.info?.vendor,
@@ -1955,27 +1939,30 @@ async function start() {
       .join(" · ") || "GPU";
   $("device").textContent = "WebGPU · " + deviceName;
   dev.onuncapturederror = (e) => fail(e.error.message);
-  dev.lost.then((i) =>
-    fail("GPU connection lost. Reload the page. " + i.message),
-  );
+  dev.lost.then(info => {
+    const safe = hosted && ready && !busy && !captureFrame && !movieURL &&
+      !document.querySelector('a[href^="blob:"]') && !document.hidden && !latched;
+    if (!recoverView(info, safe, () => viewLink(current(), Math.floor(fraction()*intervalMinutes+1e-8))))
+      fail("GPU connection lost. Reload the page. " + info.message);
+  });
   ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
   let treeModule,woodSource;
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
     try {
-      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=2f1d9b8258ca" : "woods-ray.wgsl?v=2f1d9b8258ca")).text())().catch(()=>null);
-      treeModule = await import("./nz-trees.js?v=2f1d9b8258ca");
+      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=fde4315da588" : "woods-ray.wgsl?v=fde4315da588")).text())().catch(()=>null);
+      treeModule = await import("./nz-trees.js?v=fde4315da588");
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();invalidate()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
   let code = trees
-    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=2f1d9b8258ca" : "woods-ray.wgsl?v=2f1d9b8258ca")).text())
+    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=fde4315da588" : "woods-ray.wgsl?v=fde4315da588")).text())
     : typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=2f1d9b8258ca" : "ray.wgsl?v=2f1d9b8258ca")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=fde4315da588" : "ray.wgsl?v=fde4315da588")).text()
       : bundle.shader;
-  const skyEngine=hosted ? await import("./night-sky.mjs?v=2f1d9b8258ca") : null;
-  const lightEngine=hosted ? await import("./night-lights.mjs?v=2f1d9b8258ca") : null;
-  if(skyEngine)code=lightEngine.withLights(skyEngine.withStars(code));
+  const skyEngine=hosted ? await import("./night-sky.mjs?v=fde4315da588") : null;
+  const lightEngine=hosted ? await import("./night-lights.mjs?v=fde4315da588") : null;
+  if(skyEngine)code=lightEngine.composeSky(code,skyEngine.withStars);
   if(hosted){
     const label=document.createElement('label');
     label.innerHTML='<input type="checkbox" id="nightSky" checked> Show stars, planets and Milky Way';
@@ -2247,7 +2234,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=2f1d9b8258ca");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=fde4315da588");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2340,7 +2327,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=2f1d9b8258ca");
+      const module = await import("./aerial.js?v=fde4315da588");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
@@ -2404,7 +2391,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=2f1d9b8258ca")
+    import("./lakes.js?v=fde4315da588")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
       .then(loaded => {
         if (!loaded) return;
@@ -2548,7 +2535,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=2f1d9b8258ca");
+      const { paris } = await import("./paris.js?v=fde4315da588");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -2568,7 +2555,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=2f1d9b8258ca"),
+        import("./buildings.js?v=fde4315da588"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
@@ -2584,7 +2571,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const area = trees?.national ? district(areas.slice(0,-1),scene) || areas.at(-1) : district(areas,scene);
       if (!area && !trees) return;
       const attribution=area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = trees ? await import("./woods-city.js?v=2f1d9b8258ca") : await import("./paris.js?v=2f1d9b8258ca");
+      const { renderer } = trees ? await import("./woods-city.js?v=fde4315da588") : await import("./paris.js?v=fde4315da588");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         if (trees) {
@@ -2658,7 +2645,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       if(!guide&&!guideLoading){
         guideLoading=true;
         try{
-          const {createGuide}=await import("./sky-labels.mjs?v=2f1d9b8258ca");
+          const {createGuide}=await import("./sky-labels.mjs?v=fde4315da588");
           guide=await createGuide(dev,code+shadowCode,terrainConstants,guideLayer);
         }catch(e){
           console.warn("Sky guide failed",e);
@@ -2679,7 +2666,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=2f1d9b8258ca");
+        const { landmarks } = await import("./landmarks.js?v=fde4315da588");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants, error=>{
           console.warn("Label visibility unavailable",error);
           labels=null;
@@ -3129,8 +3116,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
       +low,region.x,region.y,detail?.patch.x,detail?.patch.y,terrainRev,terrainCeiling,
       trees?.on,trees?.groundRevision].join("/") : null;
     const cachedGround=groundCache?.select(cmd,sceneGroup,w,height,groundKey);
+    const timing=low && !capture && (drag || playing) ? gpuTimer?.begin(cmd,w,height) : null;
     const run = (stage, views, group) => {
       const pass = cmd.beginRenderPass({
+        timestampWrites:timing?.pass(),
         colorAttachments: views.map((view) => ({
           view, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1],
         })),
@@ -3144,7 +3133,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     };
     const encode = () => {
       if (!previewPipes || !low || !show || capture || busy || movieDelta != null ||
-          !(playing || drag) || w > 1080) return run(cachedGround?.full ?? fullPipe, [image]);
+          !(playing || drag) || w > 1280) return run(cachedGround?.full ?? fullPipe, [image]);
       const [backdropPipe, airPipe, compositePipe] = previewPipes;
       airBound??=dev.createBindGroup({layout:airLayout,entries:entries.filter(e=>e.binding!==13)});
       const t = splitTargets(w, height);
@@ -3153,7 +3142,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
       run(compositePipe, [image], t.compositeGroup);
     };
     encode();
+    timing?.resolve();
     q.submit([cmd.finish()]);
+    timing?.read();
     trimWeather();
     if(guide&&!busy&&!still)guide(guideSky,{x:0,y:0,z:0,turn:(home-az)*deg,pitch:pitch*deg,
       fov:fov*deg,w:cv.clientWidth,h:cv.clientHeight},entries);
@@ -3191,7 +3182,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
   document.body.classList.add("rendered");
   if (scene.replaced) globalThis.viewerUI.feedback("The original forecast has expired. Showing the latest available run.", 6500);
   scene.countVisit?.(scene);
-  animate = makeFlakes(dev, fmt);
+  animate = makeFlakes(dev, fmt, $("flakes"), cv, cameraWeather, snowAppearance, () => ({
+    ready,show,air,scene,groundOffset,altitude,busy,captureFrame,failed,paused,movieDelta,home,az,deg,pitch,fov,
+  }));
   ready = true;
   if (hosted && live && !scene.study && !scene.global && scene.sources?.[scene.model]?.manifest) {
     if(params.has("haloSet")) {show=true;update();}
@@ -3200,7 +3193,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       show = true;
       update();
     }
-    import("./rainbow.js?v=2f1d9b8258ca").then(({mount}) => mount(() => {
+    import("./rainbow.js?v=fde4315da588").then(({mount}) => mount(() => {
       const model = activeModel?.model || scene.model;
       const m = scene.sources[model].manifest;
       const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
@@ -3577,227 +3570,6 @@ function cameraLabel() {
           " g/m³ · Estimated wind " +
           speed;
 }
-function makeFlakes(dev, fmt) {
-  const layer = $("flakes"),
-    context = layer.getContext("webgpu");
-  context.configure({ device: dev, format: fmt, alphaMode: "premultiplied" });
-  const code = `
- struct Inputs{cam:vec4f,wind:vec4f,size:vec4f,shift:vec4f}
- @group(0) @binding(0) var<uniform> u:Inputs;
- struct Vertex{@builtin(position) clip:vec4f,@location(0) xy:vec2f,@location(1) alpha:f32}
- fn rand(a:u32)->f32{
-   var x=a*1664525u+1013904223u;x^=x>>16u;x*=2246822519u;x^=x>>13u;
-   return f32(x)/4294967296.;
- }
- @vertex fn vs(@builtin(vertex_index) j:u32,@builtin(instance_index) i:u32)->Vertex{
-   // A second, compact volume keeps some particles within arm's reach.
-   let drop=i>=u32(u.size.w);
-   let nearLens=i>=u32(u.size.z) && !drop;
-   let span=select(select(16.,3.,nearLens),7.,drop);
-   let r=select(select(i,i-u32(u.size.z)+150000u,nearLens),i-u32(u.size.w)+160000u,drop)*31u;
-   let seed=vec3f(rand(r),rand(r+1u),rand(r+2u));
-   // Slow the foreground display while keeping the model wind bearing.
-   let t=u.wind.z;
-   let phase=6.283185*rand(r+3u);
-   let spin=6.283185*rand(r+17u);
-   let freq=.55+.61*rand(r+19u);
-   let speed=select(.026+.035*rand(r+4u),.19,drop);
-   let wind=u.wind.xy*speed;
-   let fall=select(.085+.095*rand(r+5u),.94+.65*rand(r+5u),drop);
-   let sweep=vec2f(sin(t*.42+seed.y*4.),cos(t*.53+seed.x*3.))*.084;
-   let drift=vec2f(sin(freq*t+phase),cos(.87*freq*t+spin))*(.065+.075*rand(r+26u));
-   let swirl=vec2f(cos(1.93*freq*t+spin),sin(1.57*freq*t+phase))*.025;
-   let lift=.044*sin(t*freq+spin)+.016*cos(t*1.72*freq+phase);
-   let wobble=select(1.,.06,drop);
-   let p=(fract(seed+vec3f(u.shift.xy*speed+wobble*(sweep+drift+swirl),wobble*lift-select(u.cam.w,t,drop)*fall)/span)-.5)*span;
-   let dir=vec2f(cos(u.cam.x),sin(u.cam.x));
-   let forward=dot(dir,p.xy);
-   let depth=forward*cos(u.cam.y)+p.z*sin(u.cam.y);
-   let pos=vec2f(dot(p.xy,vec2f(dir.y,-dir.x)),p.z*cos(u.cam.y)-forward*sin(u.cam.y));
-   let corner=array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3))[j];
-   let scale=2./(max(.15,depth)*u.cam.z);
-   // Work in units of frame width, independent of the terrain render target.
-   let focus=1.-smoothstep(.32,1.7,depth);
-   let size=rand(r+6u);
-   // Only the largest flakes get the dendritic aggregation boost.
-   let factor=u.shift.z*(1.+u.shift.w*smoothstep(.90,1.,size));
-   let physical=(.0012+.0053*size*size)*factor;
-   let projected=physical*scale*.5;
-   let blur=.0048*focus/max(.32,depth);
-   let radius=select(min(.022,sqrt(projected*projected+blur*blur+.00000175*factor)),min(.0015,.00035+.00033*scale),drop);
-   let angle=spin+t*freq;
-   let axis=vec2f(cos(angle),sin(angle));
-   let shape=vec2f(1.,mix(.63+.32*rand(r+8u),1.,focus));
-   var offset=mat2x2f(axis,vec2f(-axis.y,axis.x))*(corner*shape);
-   // A short virtual exposure stretches near flakes along their projected motion.
-   if(drop){
-     // Short camera exposure, projected along the drop's motion.
-     let vf=dot(wind,dir);
-     let vd=vf*cos(u.cam.y)-fall*sin(u.cam.y);
-     let velocity=vec2f(dot(wind,vec2f(dir.y,-dir.x)),-fall*cos(u.cam.y)-vf*sin(u.cam.y));
-     let travel=velocity-pos*(vd/max(.15,depth));
-     let along=travel/max(.00001,length(travel));
-     offset=corner+along*dot(corner,along)*min(14.,length(travel)*scale*.002/radius);
-   }else if(depth>.16 && depth<2. && abs(pos.x)<depth*u.cam.z && abs(pos.y)<depth*u.cam.z){
-     let driftSpeed=freq*(.065+.075*rand(r+26u))*vec2f(cos(freq*t+phase),-.87*sin(.87*freq*t+spin));
-     let velocity=wind+driftSpeed+.084*vec2f(.42*cos(t*.42+seed.y*4.),-.53*sin(t*.53+seed.x*3.))
-       +.025*freq*vec2f(-1.93*sin(1.93*freq*t+spin),1.57*cos(1.57*freq*t+phase));
-     let vz=-fall*u.wind.w+freq*(.044*cos(t*freq+spin)-.02752*sin(t*1.72*freq+phase));
-     let vf=dot(velocity,dir);
-     let vdepth=vf*cos(u.cam.y)+vz*sin(u.cam.y);
-     let vpos=vec2f(dot(velocity,vec2f(dir.y,-dir.x)),vz*cos(u.cam.y)-vf*sin(u.cam.y));
-     let travel=(vpos-pos*(vdepth/depth))*scale*.005;
-     let along=travel/max(length(travel),.000001);
-     let stretch=min(.65,length(travel)/radius)*(1.-smoothstep(1.,2.,depth));
-     offset+=along*dot(offset,along)*stretch;
-   }
-   let aspect=u.size.x/u.size.y;
-   let clip=(pos*scale+offset*radius*2.)*vec2f(1.,aspect);
-   let fade=1.-smoothstep(.25*span,.49*span,length(p));
-   let alpha=select(min(1.,factor/(1.+.06*max(0.,depth)*(1.-min(1.,factor)))),.19,drop)*fade*smoothstep(.16,.45,depth)*(.56+.41*rand(r+9u))*(1.-.56*focus);
-   return Vertex(vec4f(clip,0.,1.),corner,alpha);
- }
- @fragment fn fs(in:Vertex)->@location(0) vec4f {
-   let a=in.alpha*(1.-smoothstep(.05,1.,length(in.xy)));
-   return vec4f(vec3f(.89,.95,1.)*a,a);
- }`;
-  const mod = dev.createShaderModule({ code });
-  const blend = {
-    srcFactor: "one",
-    dstFactor: "one-minus-src-alpha",
-    operation: "add",
-  };
-  const pipeline = dev.createRenderPipeline({
-    layout: "auto",
-    vertex: { module: mod, entryPoint: "vs" },
-    fragment: {
-      module: mod,
-      entryPoint: "fs",
-      targets: [{ format: fmt, blend: { color: blend, alpha: blend } }],
-    },
-  });
-  const buffer = dev.createBuffer({
-    size: 64,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
-  const group = dev.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer } }],
-  });
-  let last = 0,
-    time = 0,
-    token = 0;
-  let settling = 0;
-  let shiftX = 0,
-    shiftY = 0;
-  function tick(now, target) {
-    token = 0;
-    const {
-      amount,
-      rain,
-      x: east,
-      y: north,
-      solid,
-      temperature,
-    } = cameraWeather();
-    const appearance = snowAppearance(temperature?.value, solid);
-    if (
-      !ready ||
-      !show ||
-      !air ||
-      (amount < 0.001 && rain < 0.0003) ||
-      scene.base + groundOffset + altitude >= 16000 ||
-      (busy && !captureFrame) ||
-      failed
-    ) {
-      layer.hidden = true;
-      last = 0;
-      return;
-    }
-    layer.hidden = false;
-    // Adaptive varies the ray-traced width. Flakes stay at
-    // display resolution throughout a gesture, including the final refinement.
-    const w = target
-      ? target.width
-      : Math.min(
-          2048,
-          Math.max(1, Math.round(cv.clientWidth * devicePixelRatio)),
-        );
-    const height = target
-      ? target.height
-      : Math.max(
-          1,
-          Math.round((w * cv.clientHeight) / Math.max(1, cv.clientWidth)),
-        );
-    if (!target && (layer.width !== w || layer.height !== height)) {
-      layer.width = w;
-      layer.height = height;
-    }
-    if (!paused) {
-      const dt = movieDelta ?? Math.min(0.08, (now - last) / 1000);
-      time += dt;
-      // Integrate speed so flying through a thermal gradient never moves
-      // already visible flakes retroactively. Rain keeps its own clock.
-      settling += dt * appearance.fall;
-      shiftX += dt * east;
-      shiftY += dt * north;
-    }
-    last = now;
-
-    const distant = Math.min(
-      120000,
-      Math.round(390000 * amount * appearance.count),
-    );
-    const nearby = Math.round(3200 * Math.sqrt(distant / 120000));
-    const drops = Math.min(30000, Math.round(rain * 95000));
-    dev.queue.writeBuffer(
-      buffer,
-      0,
-      new Float32Array([
-        (home - az) * deg,
-        pitch * deg,
-        2 * Math.tan((fov * deg) / 2),
-        settling,
-        east,
-        north,
-        time,
-        appearance.fall,
-        w,
-        height,
-        distant,
-        distant + nearby,
-        shiftX,
-        shiftY,
-        appearance.scale,
-        appearance.clusters,
-      ]),
-    );
-    const cmd = dev.createCommandEncoder();
-    const pass = cmd.beginRenderPass({
-      colorAttachments: [
-        {
-          view: (target || context.getCurrentTexture()).createView(),
-          loadOp: target ? "load" : "clear",
-          clearValue: [0, 0, 0, 0],
-          storeOp: "store",
-        },
-      ],
-    });
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(0, group);
-    pass.draw(3, distant + nearby + drops);
-    pass.end();
-    dev.queue.submit([cmd.finish()]);
-    if (!paused && !captureFrame) token = requestAnimationFrame(tick);
-  }
-  return (immediate = false, target) => {
-    if (immediate === true) {
-      if (token) cancelAnimationFrame(token);
-      tick(performance.now(), target);
-    } else if (!token) token = requestAnimationFrame(tick);
-  };
-}
-
 function headingDegrees() {
   return Math.round(az) % 360;
 }
@@ -3950,7 +3722,7 @@ $("record").onclick = async () => {
       videoConfig,
       fixedEncoder,
       fps,
-    } = await import("./movie.js?v=2f1d9b8258ca");
+    } = await import("./movie.js?v=fde4315da588");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));

@@ -1,8 +1,9 @@
-import { estimatedRain, rainInputs } from "./icon-rain.js?v=2f1d9b8258ca";
-import { raster } from "./terrain.js?v=2f1d9b8258ca";
-import { solar, halves } from "./weather.js?v=2f1d9b8258ca";
-import { surfaceBytes, restoreHeights } from "./wrf.js?v=2f1d9b8258ca";
-import { surfaceRoot, volumeRoot } from "./fields.js?v=2f1d9b8258ca";
+import { optics } from "./optics.mjs?v=fde4315da588";
+import { estimatedRain, rainInputs } from "./icon-rain.js?v=fde4315da588";
+import { raster } from "./terrain.js?v=fde4315da588";
+import { solar, halves } from "./weather.js?v=fde4315da588";
+import { surfaceBytes, restoreHeights } from "./wrf.js?v=fde4315da588";
+import { surfaceRoot, volumeRoot } from "./fields.js?v=fde4315da588";
 
 const rad = Math.PI / 180,
   wrap = (x) => ((x + 540) % 360) - 180;
@@ -41,7 +42,7 @@ export function arcSignal({ east, north, alt }, eye, air, land) {
   const a = alt * rad,
     c = Math.cos(a),
     s = Math.sin(a);
-  const R = 41.2 * rad,
+  const R = optics.primaryGreen * rad,
     ca = Math.cos(R),
     sa = Math.sin(R);
   const signals = [];
@@ -67,10 +68,10 @@ export function arcSignal({ east, north, alt }, eye, air, land) {
       if (!q) break;
       const length = r - last;
       last = r;
-      const rain = 2.24 * q.rain ** 0.75;
+      const rain = optics.rainScale * q.rain ** optics.rainExponent;
       const extinction = 0.03 + rain + 9 * q.cloud + 3 * q.snow;
       const opacity = -Math.expm1(-extinction * length);
-      if (rain > 0.0005) {
+      if (rain > optics.rainThreshold) {
         let depth = 0,
           prev = 0;
         for (let k = 0.12; k < 22 && depth < 6; k = k * 1.44 + 0.14) {
@@ -336,7 +337,7 @@ export async function search({
   // Sample the nearest tiles first and spread the budget across the timeline.
   let lunarSky;
   if (halos) {
-    ({lunarSky}=await import("./moon.mjs?v=2f1d9b8258ca"));
+    ({lunarSky}=await import("./moon.mjs?v=fde4315da588"));
     for (const tile of tiles.values()) {
       const chunks=new Map();
       const near=tile.cells.reduce((d,c)=>Math.min(c.dist,d),Infinity);
@@ -484,7 +485,7 @@ export async function search({
           // Integrate slant optical depth at the source and around its ring.
           const sectors=night?12:8;
           const rays=Array.from({length:sectors+1},(_,j)=>{
-            const r=j?22*rad:0,u=j*Math.PI/(sectors/2);
+            const r=j?optics.haloRadius*rad:0,u=j*Math.PI/(sectors/2);
             const forward=Math.cos(r)*Math.cos(a)-Math.sin(r)*Math.sin(a)*Math.cos(u);
             const side=Math.sin(r)*Math.sin(u);
             const b=bearing*rad;

@@ -1846,6 +1846,66 @@ body.piloting #waterCredit { bottom:calc(206px + env(safe-area-inset-bottom)) }
 #bows nav button {min-height:48px;padding:8px 6px}
 #bows nav button:first-child {flex:1;text-align:left;color:white}
 #bows nav button[aria-pressed=false],#bows nav button:disabled {color:#b3c0cc}
+
+/* Timeline markers and compact controls */
+#transport #seek{position:relative;padding-bottom:11px;overflow:visible}
+#seekStart,#seekEnd{font-size:12px;white-space:nowrap}
+#dayTicks{position:absolute;pointer-events:none;z-index:1}
+#dayTicks span{position:absolute;transform:translateX(-50%);top:15px;font:600 12px system-ui;white-space:nowrap;color:#d8e8ed}
+#dayTicks .now{color:#ffca82}
+#dayTicks .tickOnly{font-size:0}
+#dayTicks span::before{content:"";position:absolute;background:currentColor;top:-21px;height:12px;width:2px;left:50%}
+#dragDate{position:absolute;bottom:100%;transform:translateX(-50%);font:bold 14px system-ui;background:#092131f7;color:#bef0ff;padding:8px 12px;border:1px solid #88cede;border-radius:12px;pointer-events:none;white-space:nowrap;z-index:7}
+#readings::before,#direction #flightWeather::before{font-size:12px;color:#d0e3ea}
+#readings::before{content:"Surface"}
+#direction #flightWeather::before{content:"At camera  "}
+#clip .actions{display:flex;flex-wrap:wrap;gap:8px}
+#clip .actions button,#transport button,#top #layerRow .orb{min-height:44px}
+#transport button,#bottom #graph{min-width:44px}
+#transport #progress{height:44px}
+@media(max-width:960px){
+  #bottom #stripCredits:not(:empty){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 8px;pointer-events:auto;line-height:1.15}
+  #bottom #stripCredits :is(#aerialCredit,#linzCredit,#buildingCredit,#waterCredit){
+    position:static!important;max-width:100%!important;width:auto!important;text-align:center!important;white-space:normal!important;font-size:11px!important;overflow-wrap:anywhere;
+  }
+  #readings{flex-wrap:wrap;gap:3px 8px}
+  #seekStart,#seekEnd{display:none}
+  #bottom #graph{height:44px;width:44px}
+}
+@media(max-width:690px) and (orientation:portrait){
+  #bottom #transport{flex-direction:column-reverse;gap:0}
+  #transport #seek{width:100%;flex:none}
+  #transport nav{justify-content:center;width:100%;gap:10px}
+  #strip{column-gap:4px}
+  #bottom #readings{font-size:12px}
+  #top #layerRow .orb{font-size:12px}
+  #bottom #stripCredits:not(:empty){max-height:14dvh;overflow:auto}
+  body.piloting .flightDeck{bottom:var(--flight-bottom)}
+}
+@media(max-height:510px) and (max-width:960px) and (orientation:landscape){
+  body.piloting #top #layerRow{left:var(--side);right:auto;max-width:calc(100vw - 365px - var(--side));flex-wrap:wrap;top:56px}
+  body.piloting #top #layerRow .orb{flex:1 0 55px}
+  body.piloting #bottom #stripCredits{max-width:calc(100vw - 350px - 2 * var(--side));max-height:48px;overflow:auto}
+  body.piloting .flightDeck{bottom:var(--flight-bottom)}
+  #bottom #strip{row-gap:0}
+  #bottom #readings{font-size:12px}
+}
+
+@media(max-width:960px) and (orientation:portrait){
+ body.piloting #pilot .flightDeck{bottom:var(--flight-bottom)}
+ #bottom #stripCredits{margin-bottom:6px}
+}
+@media(max-height:510px) and (max-width:960px) and (orientation:landscape){
+ body.piloting #top #layerRow .orb,body.piloting #top #layerRow #guideSwitch{flex:1 0 22%;font-size:11px}
+}
+#dayTicks span::before{pointer-events:none}
+#dayTicks span[hidden]{display:none}
+#dayTicks .now{z-index:2}
+#direction #flightWeather{min-height:1.1em}
+#top #layerRow .orb{min-width:44px}
+#transport nav button{min-height:44px}
+#stripCredits{pointer-events:auto}
+#bottom #stripCredits a{pointer-events:auto}
 </style><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
 header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
 header #tourLink span{width:27px;height:27px;font-size:12px}
@@ -2156,7 +2216,7 @@ header #tourLink+a{margin-left:auto}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=2f1d9b8258ca").catch(() => {
+  import("./view.js?v=fde4315da588").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

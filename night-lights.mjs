@@ -158,7 +158,7 @@ function waterGrid(dev,buffer,offset,refresh,near){
     try{
       // Avoid flashing synthetic lights across lakes on the first frame.
       if(!center && !retry)dev.queue.writeBuffer(buffer(),offset+8,new Float32Array([-1]));
-      worker=new Worker('./water.mjs?v=2f1d9b8258ca',{type:'module'});
+      worker=new Worker('./water.mjs?v=fde4315da588',{type:'module'});
       worker.onerror=e=>fail(e.message);
       worker.onmessage=({data})=>{
         if(!(data instanceof Uint32Array))return fail(data);
@@ -558,4 +558,25 @@ export function nightSurfaceCache(){
     key=next;
     return same;
   };
+}
+
+// Check both the full and motion passes. A shader edit that silently loses
+// a single occurrence would otherwise change the sky while the camera moves.
+export function composeSky(source, withStars) {
+  function expect(text, marker, count) {
+    if (text.split(marker).length !== count + 1)
+      throw Error("Unexpected sky shader section " + marker + ". Reload to refresh the viewer.");
+  }
+  expect(source, "+moonDisc(d);", 2);
+  const stars = withStars(source);
+  expect(stars, "+starlight(d);", 2);
+  const lit = withLights(stars);
+  for (const [marker, count] of [
+    ["+starlight(d)+cityGlow(d);", 2], ["bg+=nightGround(hit.xy", 2],
+    ["bg+=nightGround(eye.xy", 2], ["cityGlow(d)*.6", 3],
+    ["water+=nightWater", 2], ["let lightStep=", 2],
+    ["col+=tr*op*(bounce", 2], ["let pollution=cityPenalty(d)", 1],
+    ["let diffuseLimit=6.4-1.4*pollution", 1],
+  ]) expect(lit, marker, count);
+  return lit;
 }
