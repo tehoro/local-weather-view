@@ -75,7 +75,7 @@ function projection(p,m,patch,a,b,keys) {
       +v*((1-u)*nodes[n+stride][c]+u*nodes[n+stride+1][c]);
   };
 }
-async function raster(p, z, patch, progress) {
+export async function raster(p, z, patch, progress) {
   // Bound projected tile counts at high latitudes.
   if (p.global) z += Math.min(0,Math.ceil(Math.log2(Math.cos(p.lat*rad)/0.72)));
   const { width, height, dx, x, y } = patch;

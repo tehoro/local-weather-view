@@ -1,3 +1,4 @@
+import { raster } from "./terrain.js";
 import { solar, halves } from "./weather.js";
 import { surfaceBytes, restoreHeights } from "./wrf.js";
 import { surfaceRoot, volumeRoot } from "./fields.js";
@@ -33,18 +34,144 @@ export function aim(date, p) {
     bearing: (Math.atan2(-east, -north) / rad + 360) % 360,
   };
 }
-export function select(rows, minutes) {
+// A sparse sky preview. Integrate the primary bow's contribution only, in km,
+// along the 41.2 degree cone, with a second ray from each drop towards the sun.
+export function arcSignal({ east, north, alt }, eye, air, land) {
+  const a = alt * rad,
+    c = Math.cos(a),
+    s = Math.sin(a);
+  const R = 41.2 * rad,
+    ca = Math.cos(R),
+    sa = Math.sin(R);
+  const signals = [];
+  for (let j = -12; j <= 12; j++) {
+    const u = j * 7 * rad,
+      v = sa * Math.cos(u),
+      side = sa * Math.sin(u);
+    const forward = ca * c + v * s;
+    const dx = (-east * forward + north * side) / c,
+      dy = (-north * forward - east * side) / c;
+    const dz = v * c - ca * s;
+    // Only the portion in the sky, inside a 95 degree view.
+    if (dz < 0 || Math.abs(side) > forward * 1.09) continue;
+    let transmission = 1,
+      signal = 0,
+      last = 0;
+    for (let r = 0.12; r < 12 && transmission > 0.025; r = r * 1.21 + 0.115) {
+      const x = r * dx,
+        y = r * dy,
+        h = eye + r * dz * 1000;
+      if (h <= land(x, y)) break;
+      const q = air(x, y, h);
+      if (!q) break;
+      const length = r - last;
+      last = r;
+      const rain = 2.24 * q.rain ** 0.75;
+      const extinction = 0.03 + rain + 9 * q.cloud + 3 * q.snow;
+      const opacity = -Math.expm1(-extinction * length);
+      if (rain > 0.0005) {
+        let depth = 0,
+          prev = 0;
+        for (let k = 0.12; k < 22 && depth < 6; k = k * 1.44 + 0.14) {
+          const bx = x + k * east,
+            by = y + k * north,
+            z = h + k * s * 1000;
+          if (z <= land(bx, by)) {
+            depth = 99;
+            break;
+          }
+          const beam = air(bx, by, z);
+          if (!beam) break;
+          depth += (beam.cloud + 0.11 * beam.snow) * 9 * (k - prev);
+          prev = k;
+        }
+        signal +=
+          ((transmission * opacity * rain) / extinction) * Math.exp(-depth);
+      }
+      transmission *= 1 - opacity;
+    }
+    signals.push(signal);
+  }
+  // Require adjacent illuminated samples so one glint cannot win.
+  let best = 0,
+    total = 0;
+  for (let i = 1; i < signals.length; i++) {
+    const part = Math.min(signals[i - 1], signals[i]);
+    best = Math.max(best, part);
+    total += part;
+  }
+  return 0.35 * best + (0.65 * total) / Math.max(1, signals.length - 1);
+}
+
+const mass = Float32Array.from(
+  { length: 256 },
+  (_, i) => Math.expm1(i / 20) / 1e4,
+);
+async function preview(row) {
+  const { probe, ...view } = row;
+  const { p, km, bins, id, levels, z, sample, cloud, rain, snow, sun } = probe;
+  // A small height patch only. No imagery, vector layers or scene creation.
+  const patch = await raster(
+    { ...view, bearing: 90, global: true },
+    11,
+    { width: 32, height: 32, x: 16, y: 16, dx: 0.375 },
+    () => {},
+  );
+  const land = (x, y) => {
+    const i = 16 + Math.round(x / 0.375),
+      j = 16 + Math.round(y / 0.375);
+    return i >= 0 && i < 32 && j >= 0 && j < 32 ? patch[j * 32 + i] : 0;
+  };
+  function air(x, y, h) {
+    const xx = x + p.x,
+      yy = y + p.y;
+    let cell = bins.get(id(xx, yy));
+    if (!cell || Math.hypot(cell.x - xx, cell.y - yy) > km * 0.85) {
+      let d = km * 1.25;
+      cell = null;
+      for (let a = -1; a <= 1; a++)
+        for (let b = -1; b <= 1; b++) {
+          const q = bins.get(id(xx + a * km, yy + b * km));
+          if (!q) continue;
+          const r = Math.hypot(q.x - xx, q.y - yy);
+          if (r < d) {
+            cell = q;
+            d = r;
+          }
+        }
+    }
+    if (!cell || h < cell.ground) return null;
+    const i = cell.i;
+    let k = 0;
+    while (k < levels - 1 && z(k, i) < h) k++;
+    const lo = Math.max(0, k - 1);
+    const f = Math.max(
+      0,
+      Math.min(1, (h - z(lo, i)) / Math.max(1, z(k, i) - z(lo, i))),
+    );
+    const value = (a) =>
+      mass[sample(a, lo, i)] * (1 - f) + mass[sample(a, k, i)] * f;
+    return { rain: value(rain), cloud: value(cloud), snow: value(snow) };
+  }
+  const signal = arcSignal(sun, land(0, 0) + view.height, air, land);
+  if (signal < 0.012) return null;
+  return { ...view, signal, score: signal * (0.45 + 0.55 * view.score) };
+}
+
+export function select(rows, minutes, limit = 8) {
   const picks = [];
   for (const p of rows.sort((a, b) => b.score - a.score)) {
     if (
-      picks.filter((q) => p.step === q.step).length >= 2 ||
+      picks.filter((q) => p.step === q.step).length >= (limit > 8 ? 5 : 2) ||
       picks.some(
-        (q) => Math.abs(p.step - q.step) * minutes <= 40 && distance(p, q) < 13,
+        (q) =>
+          Math.abs(p.step - q.step) * minutes <= 40 &&
+          distance(p, q) < (limit > 8 ? 6 : 13),
       )
     )
       continue;
     picks.push(p);
-    if (picks.length === 8) break;
+    if (picks.length === limit) break;
   }
   return picks;
 }
@@ -254,6 +381,11 @@ export async function search({
           base + (wrf ? 98 : inline ? 27 + 2 * levels : 16) * n,
           levels * n,
         );
+        const snow = new Uint8Array(
+          buf,
+          cloud.byteOffset + levels * n,
+          levels * n,
+        );
         const rain =
           separate ||
           new Uint8Array(
@@ -303,6 +435,19 @@ export async function search({
               Math.min(1, alt / 9, (43 - alt) / 15)) /
             (1 + dist / 100);
           rows.push({
+            probe: {
+              p,
+              km,
+              bins,
+              id,
+              levels,
+              z,
+              sample,
+              cloud,
+              rain,
+              snow,
+              sun: { east, north, alt },
+            },
             step,
             lat,
             lon,
@@ -317,8 +462,17 @@ export async function search({
     },
     "Checking sunlight and falling rain",
   );
+  const checked = prior.filter((p) => p.signal >= 0.012);
+  await pool(
+    select(rows, minutes, 24),
+    async (row) => {
+      const result = await preview(row);
+      if (result) checked.push(result);
+    },
+    "Checking the visible rainbow arc",
+  );
   return {
-    results: select([...rows, ...prior], minutes),
+    results: select(checked, minutes),
     missed,
     limited: jobs.length > shortlist.length,
   };
