@@ -182,7 +182,8 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.11 · Playback and video</b> · Hold a view steady while playing or recording to let the viewer reuse the terrain. Weather and lighting still change with time. For a smooth movie, choose <b>Camera → Record video → High</b> where available and keep the tab visible.</p>
+<p><b>Version 0.6.12 · Moonrise</b> · Try scrubbing through moonrise in a mountain valley. The soft glow now follows the skyline as the Moon emerges from behind a ridge.</p>
+<p><b>Playback and video</b> · Hold a view steady while playing or recording to let the viewer reuse the terrain. Weather and lighting still change with time. For a smooth movie, choose <b>Camera → Record video → High</b> where available and keep the tab visible.</p>
 <p><b>Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
 <p>Tap <b>Find ›</b> beside either layer to search within 50 km of your camera, or <b>Extend to 80 km</b>. Tap a result to jump to its local time and view. Heights are metres above ground (AGL). Reopen the same finder for <b>Original view</b> or <b>Search from here</b>.</p>
 <p>In the simulated sky, look for a 22° ring around the Sun or Moon and bright sundogs either side of the Sun. Lunar results favour thin, widespread ice cloud. Searches sample the forecast and cannot predict crystal orientation.</p>

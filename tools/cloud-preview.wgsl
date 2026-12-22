@@ -7,7 +7,7 @@
 @group(1) @binding(1) var airTarget:texture_2d<u32>;
 @fragment fn backdropPass(@builtin(position) pix:vec4f)->@location(0) vec4u{
  let b=backdrop(pix.xy);
- return vec4u(pack2x16float(b.bg.rg),pack2x16float(vec2f(b.bg.b,b.disc)),bitcast<u32>(b.stop),0u);
+ return vec4u(pack2x16float(b.bg.rg),pack2x16float(vec2f(b.bg.b,b.disc)),bitcast<u32>(b.stop),bitcast<u32>(b.skyShare));
 }
 fn backdropStop(p:vec2i)->f32{return bitcast<f32>(textureLoad(backdropTarget,p,0).z);}
 @fragment fn airPass(@builtin(position) pix:vec4f)->@location(0) vec4u{
@@ -53,5 +53,5 @@ fn backdropStop(p:vec2i)->f32{return bitcast<f32>(textureLoad(backdropTarget,p,0
  var a=Air(sum.rgb/max(weight,1e-6),sum.a/max(weight,1e-6),path/max(weight,1e-6));
  // Silhouettes with no matching neighbour march at full resolution.
  if(weight<.02){a=march(pix.xy,stop,bd.y);}
- return finish(pix.xy,a,bg,bd.y);
+ return finish(pix.xy,a,bg,bd.y,bitcast<f32>(packed.w));
 }

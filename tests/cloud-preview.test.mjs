@@ -70,3 +70,17 @@ test("solar and lunar rings use ice prism angles and cloud shading in still and 
     assert.match(result,/s\.thermal\[0\]\.x>90\./);
   }
 });
+
+test("Milford Sound ridge occludes the lunar glow, including during motion",()=>{
+  for (const file of Object.keys(variants)) {
+    const source = shader(file);
+    const result = withPreview(source, passes);
+    assert.match(source,/skyShare=select\(1\.,0\.,hitTerrain \|\| surface>0\.\)/);
+    assert.match(source, file.startsWith("woods") ? /skyShare\*=1\.-blendTree\*coverage/ : /skyShare=0\.;disc=0\.;bg=city/);
+    assert.equal(result.split("aureole*veil*skyShare*tr").length-1,2);
+    const march = result.slice(result.indexOf("fn march("),result.indexOf("fn finish("));
+    assert.doesNotMatch(march,/aureole|skyShare/);
+    assert.match(result,/bitcast<u32>\(b.skyShare\)/);
+    assert.match(result,/finish\(pix.xy,a,bg,bd.y,bitcast<f32>\(packed.w\)\)/);
+  }
+});
