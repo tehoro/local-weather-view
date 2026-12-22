@@ -19,6 +19,7 @@ jobs:
       - run: npm ci
       - run: npm test && npm run build
       - run: node tools/pages.mjs
+      - run: npm run test:boot
   python:
     runs-on: ubuntu-24.04
     steps:

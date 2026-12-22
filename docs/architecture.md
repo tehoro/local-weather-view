@@ -1,4 +1,22 @@
-# From a fixed viewpoint to a map selection
+# Local Weather View architecture
+
+## Hosted viewer
+
+The selector opens a URL with the model, forecast run, step, location and camera. The inline bootstrap in `pages/boot.js` can offer Retry even when the versioned `pages/view.js` fails to load. `tools/pages.mjs` assembles the distribution and versions its module graph. Register each new module in both its copy list and its version list.
+
+- The field Worker serves the published model packs. The browser keeps a moving window of decoded weather and reuses recent data on a reverse scrub. Read [forecast publication](forecast-fields.md) before changing the format.
+- `web/app.js` owns camera state, forecast transitions, render scheduling and capture. `web/adaptive.mjs` handles motion quality and optional GPU timing. `web/precipitation.mjs` draws the separate rain and snow layer and can also draw into a movie frame. The standalone build in `tools/build.mjs` embeds these modules.
+- `web/ray.wgsl` is the source for four generated shaders. `tools/cloud-preview.mjs` adds the motion passes. Hosted builds add the night sky and lights, then optionally cache terrain intersections and normals for a stationary camera. Weather and lighting continue to update. The finder uses `pages/optics.mjs`. Its shared values are checked against the shader at build time.
+- `pages/buildings.js` streams tiles and builds ordinary meshes. `pages/landmark-meshes.js` contains the procedural landmark geometry. Check geometry counts before changing material codes.
+- `web/movie.js` owns the recording controls. High quality capture overlaps GPU readback with rendering and preserves presentation order. Keep the forecast clock independent of actual encoding speed.
+- A lost graphics device can trigger one reload per 90 seconds for an active hosted view. A blocked session store, active flight, capture or pending download leaves the user in control.
+
+## Release checks
+
+CI runs a network-independent browser test on built files. It simulates a missing startup module, taps Retry and checks all four assembled shader sources. It does not compile GPU code. Run `npm run verify:release` on a WebGPU Mac with Chrome and current forecasts for the additional live rendering, controls and snapshot checks. Set `LWV_SITE_DIR` to a staging directory seeded with the Pages assets. Verify a representative high quality movie separately. Keep private tests outside the published directory.
+
+## Historical design notes
+
 
 ## Original prototype
 

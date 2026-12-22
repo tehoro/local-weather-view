@@ -91,9 +91,9 @@ export function organize(scene){
    target.disabled=!auto||!smooth;
    $('playbackHint').textContent=!auto?'Select Adaptive quality to use this setting.':
      !smooth?'Enable Smooth transitions under Playback.':
-     'Target frame rate · up to 1080 px during playback';
+     target.value==='20'?'Detailed · up to 1280 px during playback':'Up to 1080 px during playback';
  }
- for(const id of ['quality','smooth'])$(id).addEventListener('change',refreshTarget);
+ for(const id of ['quality','smooth','playbackTarget'])$(id).addEventListener('change',refreshTarget);
  refreshTarget();
  const weather=group('weather','Weather & sky',()=>[$('skySwitch').getAttribute('aria-pressed')==='true'&&!document.body.classList.contains('globalView')?'Clouds':'',$('hazeSwitch').getAttribute('aria-pressed')==='true'?'Haze':'',on('spectral','Twilight'),$('nightSky')?.checked?'Stars':'',$('skyLabels')?.checked?'Sky labels':''].filter(Boolean).join(' · ')||'Clear sky');
  const haze=document.createElement('input'), hazeLabel=document.createElement('label');

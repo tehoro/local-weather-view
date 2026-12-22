@@ -76,7 +76,7 @@ intro.prepend(back);
 const bottom = document.createElement("div");
 bottom.id = "bottom";
 bottom.innerHTML =
-  '<div id="strip"><div id="when"><span id="day"></span></div><div id="stripCredits"></div><div id="readings">' +
+  '<div id="stripCredits"></div><div id="strip"><div id="when"><span id="day"></span></div><div id="readings">' +
   ["temp", "wind", "rain", "snow"]
     .map(
       (k) =>
@@ -99,6 +99,7 @@ bottom.innerHTML =
   button("graph", "chart", "Meteogram") +
   '</div><div id="transport"></div>';
 $("met").open = false;
+bottom.querySelector("#readings").setAttribute("aria-label","Surface weather");
 bottom.querySelector("#direction").prepend($("angle"));
 bottom.querySelector("#transport").append(nav, $("seek"));
 bottom.append($("met"));
@@ -132,9 +133,9 @@ intro.addEventListener("keydown",event=>{
 for(const [id,key,label,title] of [
   ["skySwitch","cloud","Clouds","Clouds and precipitation"],
   ["hazeSwitch","haze","Haze","Atmospheric haze"],
-  ["starsSwitch","stars","Stars","Stars, planets and Milky Way"],
+  ["starsSwitch","stars","Stars","Stars, planets and Milky Way · visible after dark"],
   ["guideSwitch","constellation","Sky labels","Label visible planets and constellations"],
-  ["lightsSwitch","bulb","Lights","Artificial lighting"],
+  ["lightsSwitch","bulb","Lights","Artificial lighting · visible after dark"],
   ["buildingsSwitch","city","Buildings","3D buildings"],
   ["treesSwitch","tree","Trees","Trees"],
   ["nameSwitch","tag","Labels","Peak and place names"],
@@ -182,7 +183,7 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.12 · Moonrise</b> · Try scrubbing through moonrise in a mountain valley. The soft glow now follows the skyline as the Moon emerges from behind a ridge.</p>
+<p><b>Version 0.6.13 · Playback and recording</b> · Drag the timeline to see the local date and time. Day markers and <b>Now</b> help you find your place. In <b>Camera → Record video</b>, choose <b>Next 6 h</b> from the selected time, <b>Today</b> at the viewpoint or <b>Full timeline</b>.</p>
 <p><b>Playback and video</b> · Hold a view steady while playing or recording to let the viewer reuse the terrain. Weather and lighting still change with time. For a smooth movie, choose <b>Camera → Record video → High</b> where available and keep the tab visible.</p>
 <p><b>Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
 <p>Tap <b>Find ›</b> beside either layer to search within 50 km of your camera, or <b>Extend to 80 km</b>. Tap a result to jump to its local time and view. Heights are metres above ground (AGL). Reopen the same finder for <b>Original view</b> or <b>Search from here</b>.</p>
@@ -192,7 +193,7 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <p>Try <b>Layers → Sky labels</b> at night to identify constellations and planets. Fly low in New Zealand and use <b>Layers → Buildings</b> and <b>Trees</b>. With Trees on, compare gardens and hedges using <b>Settings → Terrain &amp; imagery → Residential greenery</b>. Survey dates and coverage vary.</p>
 <p>Open the Ōtaki Health Camp building pin on the map for a view of the whole camp or a close look at its octagonal rotunda.</p>
 <p><b>Shorelines</b> · Try <b>Layers → Lights</b> after dark beside a lake or harbour. Lights follow mapped shorelines and their reflections break up as the wind rises.</p>
-<p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Terrain &amp; imagery shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
+<p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. During playback, Detailed can reach 1280 pixels wide when the device has spare capacity. Balanced and Smooth can reach 1080 pixels. The view sharpens to 1920 pixels when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Terrain &amp; imagery shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
 <p>The timeline speed controls seconds per forecast hour. The thin blue line shows downloaded weather. Leave preloading off to save memory on long forecasts. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
 <p><b>Sky labels</b> in Layers adds faint dotted lines and names for constellations. Gold rings identify planets. Look up after dark. Clouds, haze, twilight and the skyline can hide them. Switching Stars off hides the guide too.</p>
 <p><b>Layers</b> stays open while you play. The Stars layer starts on in Naked eye mode. Toggle Stars and Lights independently. Artificial lighting is under Settings → Terrain &amp; imagery. With Stars on, use Settings → Weather &amp; sky to choose Naked eye or Astrophotography.</p>
@@ -246,18 +247,18 @@ const options = $("options"),
   quick = $("quick");
 $("when").prepend($("clock"));
 
-// Reuse the live source links in the space freed by moving heading into the deck.
-const portraitPhone = matchMedia("(max-width:530px) and (orientation:portrait)");
+// On narrow screens group live credits in their own row above the readings.
+const narrowView = matchMedia("(max-width:960px)");
 const sceneFrame = $("view").parentElement;
 function placeCredits() {
-  const inline = portraitPhone.matches && document.body.matches(".piloting:not(.clearView)") && !$("met").open;
+  const inline = narrowView.matches && !document.body.classList.contains("clearView");
   const target = inline ? $("stripCredits") : sceneFrame;
   for (const id of ["linzCredit", "aerialCredit", "buildingCredit", "waterCredit"]) {
     const credit = $(id);
     if (credit && credit.parentElement !== target) target.append(credit);
   }
 }
-portraitPhone.addEventListener("change", placeCredits);
+narrowView.addEventListener("change", placeCredits);
 const creditsObserver = new MutationObserver(placeCredits);
 creditsObserver.observe(sceneFrame, {childList:true});
 creditsObserver.observe(document.body, {attributeFilter:["class"]});
@@ -266,8 +267,10 @@ placeCredits();
 // Allow for wrapped credits, the safe area and the shorter Global footer.
 new ResizeObserver(() => {
   const strip = $("strip");
+  const credits=$("stripCredits");
+  const edge=credits.offsetHeight && matchMedia("(orientation:portrait)").matches ? credits : strip;
   if (strip.offsetHeight)
-    document.body.style.setProperty("--flight-bottom", (bottom.offsetHeight - strip.offsetTop + 10) + "px");
+    document.body.style.setProperty("--flight-bottom", (bottom.offsetHeight - edge.offsetTop + 10) + "px");
 }).observe(bottom);
 
 quick.insertAdjacentHTML("afterbegin", '<button id="book">Saved views, iCloud &amp; case studies</button>');
@@ -311,7 +314,7 @@ ${[
 </div>`,
   )
   .join("")}
-<div class="actions"><button type="button" id="allMovie">Full timeline</button><button type="submit" id="startMovie">Start recording</button></div></form>`,
+<div class="actions"><button type="button" id="sixMovie">Next 6 h</button><button type="button" id="dayMovie">Today</button><button type="button" id="allMovie">Full timeline</button><button type="submit" id="startMovie">Start recording</button></div></form>`,
 );
 $("movieDialog").setAttribute("aria-label", "Record video");
 $("quick").append($("record"));

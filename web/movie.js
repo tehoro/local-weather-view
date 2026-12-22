@@ -1,3 +1,4 @@
+import {todayRange} from "./timeline.mjs";
 import { weatherText, hasSnowRate } from "./meteogram.js";
 
 // Freeze the viewport ratio before opening the recording dialog. Codecs
@@ -431,6 +432,23 @@ export function chooseRange(
     form.elements[select.name + "Current"].onclick = () =>
       set(Math.round(current / stride) * stride);
     set(select === start ? 0 : end);
+  }
+  // Work in forecast minutes so a local day can be 23 or 25 hours.
+  function range(a,b){
+    for(const [name,n] of [["start",a],["stop",b]]){
+      const slider=form.elements[name+"Minute"];
+      slider.value=n;
+      slider.oninput();
+    }
+  }
+  const six=form.querySelector("#sixMovie"), today=form.querySelector("#dayMovie");
+  if(six && today){
+    const here=Math.min(end,Math.round(current/stride)*stride);
+    six.disabled=here>=end;
+    six.onclick=()=>range(here,Math.min(end,here+360));
+    const times=todayRange(label.zone,origin,end,stride);
+    today.disabled=!times;
+    today.onclick=()=>{if(times)range(...times)};
   }
   form.querySelector("#allMovie").onclick = () => {
     start.value = 0;

@@ -51,6 +51,10 @@ const js = [
   text("time.mjs").replace(/^export /gm, ""),
   text("view.mjs").replace(/^export /gm, ""),
   text("meteogram.js").replace(/^export /gm, ""),
+  text("precipitation.mjs").replace(/^export /gm, ""),
+  text("recovery.mjs").replace(/^export /gm, ""),
+  text("timeline.mjs").replace(/^export /gm, ""),
+  text("adaptive.mjs").replace(/^export /gm, ""),
   text("app.js").replace(/^import [^;]+;/gm, ""),
 ].join("\n");
 if (/\bimport\s|<\/script/i.test(js))

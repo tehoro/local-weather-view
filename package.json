@@ -1,6 +1,6 @@
 {
   "name": "local-weather-view",
-  "version": "0.6.12",
+  "version": "0.6.13",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -8,6 +8,8 @@
     "test": "node --test tests/*.test.mjs",
     "build": "node tools/build.mjs",
     "serve": "python3 -m http.server 18746 --bind 127.0.0.1 --directory web",
+    "test:boot": "node tests/browser-boot.mjs",
+    "verify:release": "npm test && npm run build && node tools/pages.mjs && npm run test:boot && node tests/viewer-regression.mjs",
     "test:viewer": "node tools/pages.mjs && node tests/viewer-regression.mjs"
   },
   "dependencies": {

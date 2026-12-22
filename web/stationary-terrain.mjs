@@ -12,6 +12,7 @@ export function terrainSource(code) {
   const normal=segment("   let delta=mix(.005,.016,", "   surface=shore*");
 
   const tail=segment("   break;\n  }\n  last=t;\n  t+=clamp(gap*.35", " // The planet continues");
+  const advance=tail.slice(tail.indexOf("  last=t;"));
   const setup=segment(" var entry=0.;"," let airEnd=entry+30.;");
   for(const block of [march,normal,tail])
     if(code.split(block).length!==3)throw Error("Unexpected terrain variant");
@@ -27,10 +28,7 @@ export function terrainSource(code) {
 `+camera+setup+march+point+normal+`
    return bitcast<vec4u>(vec4f(t,n));
   }
-  last=t;
-  t+=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),.29);
- }
- return vec4u(0u);
+${advance} return vec4u(0u);
 }`;
 }
 

@@ -1,3 +1,4 @@
+import {optics} from "../pages/optics.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -5,9 +6,10 @@ import {shader,variants} from "../tools/shaders.mjs";
 const read=name=>readFileSync(new URL("../pages/"+name,import.meta.url),"utf8");
 test("finder cone samples the green primary band and uses the renderer rain extinction law",()=>{
   const finder=read("rainbow-worker.js");
-  const cone=Number(finder.match(/const R = ([0-9.]+) /)[1]);
-  assert.ok(finder.includes("2.24 * q.rain ** 0.75"));
-  assert.ok(finder.includes("rain > 0.0005"));
+  const cone=optics.primaryGreen;
+  assert.ok(finder.includes("optics.primaryGreen * rad"));
+  assert.ok(finder.includes("optics.rainScale * q.rain ** optics.rainExponent"));
+  assert.ok(finder.includes("rain > optics.rainThreshold"));
   for(const name of Object.keys(variants)){
     const code=shader(name);
     assert.ok(code.includes("2.24*pow(mass,.75)") || code.includes("2.24*pow(max(0.,mass),.75)"));

@@ -1,10 +1,19 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.12](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.12) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.13](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.13) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.12
+## What’s new in 0.6.13
+
+- **Sharper playback.** Detailed can reach 1280 pixels wide when the device has sustained spare capacity. The viewer adjusts separately for playback and camera movement. Pause or finish scrubbing to let the image sharpen to 1920 pixels.
+- **Local dates on the timeline.** Look for day changes and a Now marker when the forecast includes the current time. Drag to see the date, time and time zone at the viewpoint.
+- **Shorter recordings.** In **Camera → Record video**, choose **Next 6 h** from the selected time, **Today** at the location or **Full timeline**. You can adjust either end before recording.
+- **Small screens and recovery.** Credits have their own row on narrow screens. If the graphics device disconnects, the viewer can reopen the same view once in 90 seconds. It skips automatic recovery during flight, capture and pending downloads.
+
+The build now checks that lighting and optics stay consistent across rendering paths. See the [architecture notes](docs/architecture.md) for the browser and rendering tests.
+
+## Moonrise in 0.6.12
 
 **Moonrise behind a ridge.** Mountains, buildings and trees now hide the soft glow around the Moon wherever they block the sky. The glow stays visible on the sky side of a silhouette as you pan, play the forecast or export a photo or movie.
 
@@ -113,7 +122,7 @@ During movement the browser can prepare the next frame while the GPU finishes th
 
 ## Adaptive playback
 
-Choose **Settings → Display quality → Adaptive playback**. With **Adaptive** quality and **Smooth transitions** enabled, the viewer adjusts the rendering width up to 1080 pixels as the scene and device workload change. It sharpens the view again when you pause. You can still choose a fixed resolution.
+Choose **Settings → Display quality → Adaptive playback**. With **Adaptive** quality and **Smooth transitions** enabled, the viewer adjusts the rendering width as the scene and device workload change. Detailed can reach 1280 pixels during playback. Balanced and Smooth can reach 1080 pixels. It sharpens the view again when you pause. You can still choose a fixed resolution.
 
 | Preference | Target | Best for |
 |---|---:|---|

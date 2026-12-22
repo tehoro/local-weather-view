@@ -33,3 +33,22 @@ export function shader(name, source=master) {
   if(block)throw Error("Unclosed shader block "+block);
   return output.join("\n");
 }
+
+import {optics} from "../pages/optics.mjs";
+
+// Keep the standalone shader usable as-is. A changed renderer or finder
+// must also update its counterpart before the site build can succeed.
+export function verifyOptics(source) {
+  const decimal = value => String(value).replace(/^0\./, ".");
+  for (const token of [
+    "vec3f(42.0," + optics.primaryGreen + ",40.38)",
+    "(angle-" + optics.haloRadius + ".)",
+    "rainExt>" + decimal(optics.rainThreshold) + ")",
+    ...["mass", "max(0.,mass)"].map(mass =>
+      optics.rainScale + "*pow(" + mass + "," + decimal(optics.rainExponent) + ")"),
+  ]) {
+    if (source.split(token).length !== 2)
+      throw Error("Optics mismatch in ray.wgsl near " + token);
+  }
+}
+verifyOptics(master);

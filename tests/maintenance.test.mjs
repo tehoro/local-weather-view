@@ -107,3 +107,17 @@ for (const file of Object.keys(variants)){
     assert.throws(()=>check(source+"\n@group(0) @binding(29) var extra:sampler;",woods),assert.AssertionError);
   });
 }
+
+import {composeSky} from "../web/night-lights.mjs";
+import {verifyOptics} from "../tools/shaders.mjs";
+test("hosted shader assembly detects partial or duplicate replacements",()=>{
+  for(const variant of Object.keys(variants)){
+    const src=withPreview(shader(variant),readFileSync("tools/cloud-preview.wgsl","utf8"));
+    assert.equal(composeSky(src,withStars),withLights(withStars(src)));
+    assert.throws(()=>composeSky(src.replace("+moonDisc(d);",";"),withStars),/sky shader/);
+    assert.throws(()=>composeSky(src+"+moonDisc(d);",withStars),/sky shader/);
+    assert.throws(()=>composeSky(src,s=>s),/sky shader/);
+  }
+  const master=readFileSync("web/ray.wgsl","utf8");
+  assert.throws(()=>verifyOptics(master.replace("41.22","40.22")),/Optics mismatch/);
+});

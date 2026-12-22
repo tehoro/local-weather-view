@@ -1,3 +1,4 @@
+import { optics } from "./optics.mjs";
 import { estimatedRain, rainInputs } from "./icon-rain.js";
 import { raster } from "./terrain.js";
 import { solar, halves } from "./weather.js";
@@ -41,7 +42,7 @@ export function arcSignal({ east, north, alt }, eye, air, land) {
   const a = alt * rad,
     c = Math.cos(a),
     s = Math.sin(a);
-  const R = 41.2 * rad,
+  const R = optics.primaryGreen * rad,
     ca = Math.cos(R),
     sa = Math.sin(R);
   const signals = [];
@@ -67,10 +68,10 @@ export function arcSignal({ east, north, alt }, eye, air, land) {
       if (!q) break;
       const length = r - last;
       last = r;
-      const rain = 2.24 * q.rain ** 0.75;
+      const rain = optics.rainScale * q.rain ** optics.rainExponent;
       const extinction = 0.03 + rain + 9 * q.cloud + 3 * q.snow;
       const opacity = -Math.expm1(-extinction * length);
-      if (rain > 0.0005) {
+      if (rain > optics.rainThreshold) {
         let depth = 0,
           prev = 0;
         for (let k = 0.12; k < 22 && depth < 6; k = k * 1.44 + 0.14) {
@@ -484,7 +485,7 @@ export async function search({
           // Integrate slant optical depth at the source and around its ring.
           const sectors=night?12:8;
           const rays=Array.from({length:sectors+1},(_,j)=>{
-            const r=j?22*rad:0,u=j*Math.PI/(sectors/2);
+            const r=j?optics.haloRadius*rad:0,u=j*Math.PI/(sectors/2);
             const forward=Math.cos(r)*Math.cos(a)-Math.sin(r)*Math.sin(a)*Math.cos(u);
             const side=Math.sin(r)*Math.sin(u);
             const b=bearing*rad;
