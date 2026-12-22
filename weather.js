@@ -1,11 +1,37 @@
-import { estimatedRain, rainInputs } from "./icon-rain.js?v=80031d82db2d";
-import { field } from "./fields.js?v=80031d82db2d";
-import { wrf, readings } from "./wrf.js?v=80031d82db2d";
+import { estimatedRain, rainInputs } from "./icon-rain.js?v=2b0892cee3cb";
+import { field } from "./fields.js?v=2b0892cee3cb";
+import { wrf, readings } from "./wrf.js?v=2b0892cee3cb";
 // Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
 // One camera per page. Its native grid is shared across all forecast hours.
 const gridTiles = new Map();
+// One bounded plan per worker. Keep only numeric positions, slots and
+// double-precision weights. Never keep a frame, its columns or profiles.
+let lastPlan;
+function interpolationPlan(bins, km, nearest){
+  const sorted=[...bins.values()].flat().sort((a,b)=>a.x-b.x || a.y-b.y);
+  const old=lastPlan;
+  if(old && old.km===km && old.xy.length===2*sorted.length &&
+      sorted.every((c,i)=>old.xy[2*i]===c.x && old.xy[2*i+1]===c.y))
+    return {plan:old,sorted,hit:true};
+  const xy=new Float64Array(sorted.length*2);
+  const slots=new Map();
+  sorted.forEach((c,i)=>{xy[2*i]=c.x;xy[2*i+1]=c.y;slots.set(c,i)});
+  const indices=new Int32Array(4096*3).fill(-1),coeff=new Float64Array(indices.length);
+  for(let i=0;i<4096;i++){
+    const near=nearest(i%64-32,(i>>6)-32,true);
+    if(!near.length || near[0][1]>1.45)continue;
+    for(let j=0;j<near.length;j++){
+      const [other,r]=near[j];
+      indices[3*i+j]=slots.get(other);
+      coeff[3*i+j]=1/(r+.002);
+    }
+  }
+  const plan={km,xy,indices,coeff,bytes:xy.byteLength+indices.byteLength+coeff.byteLength};
+  lastPlan=plan;
+  return {plan,sorted,hit:false};
+}
 async function gridTile(base, name) {
   if (!gridTiles.has(base + name))
     gridTiles.set(base + name, unpack(base + "grid/" + name).catch(e=>{
@@ -178,6 +204,7 @@ export async function atmosphere(p, manifest, time, signal) {
   const size = 4096,
     raw = new Uint8Array(size * (242 + 12 + 121)),
     ground = new DataView(raw.buffer, 242 * size);
+  let rainPresent = false;
   function plane(j, i, value) {
     const v = Math.fround(Math.max(0, value));
     const bits =
@@ -217,7 +244,7 @@ export async function atmosphere(p, manifest, time, signal) {
     }
     return (c.profile = q);
   }
-  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=80031d82db2d").then(m=>m.diagnostics({
+  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=2b0892cee3cb").then(m=>m.diagnostics({
     base,estimatedRain:!!manifest.rainColumns,eu:manifest.model==="icon-eu",step:Number(step),gridTile,field,unpack,halves,tileLat,tileLon,scale,a,b,
     tiles:manifest.tiles.filter(name=>{
       const [x,y]=name.split("_").map(Number);
@@ -229,25 +256,24 @@ export async function atmosphere(p, manifest, time, signal) {
     return null;
   }):null;
   const ice=diagnostics?.ice ?? (manifest.enhancedClouds ? {bytes:new Uint8Array(0),axis:[0,0,0,0]} : null);
+  const {plan,sorted,hit}=interpolationPlan(bins,km,nearest);
+  const profile=new Float32Array(363);
   const cells = [],
     weights = [];
   let partial = false;
   for (let i = 0; i < size; i++) {
     const x = (i % 64) - 32,
       y = (i >> 6) - 32;
-    const near = nearest(x, y, true);
-    if (!near.length || near[0][1] > 1.45) {
-      partial = true;
-      continue;
-    }
-    const c = (cells[i] = near[0][0]);
-    const profile = new Float32Array(363);
+    const start=3*i;
+    if(plan.indices[start]<0){partial=true;continue}
+    const c=(cells[i]=sorted[plan.indices[start]]);
+    profile.fill(0);
     let sum = 0,
       line = 0,
       confidence = 0,
       cover = 0;
-    for (const [other, r] of near) {
-      const w = 1 / (r + 0.002);
+    for(let j=start;j<start+3 && plan.indices[j]>=0;j++){
+      const other=sorted[plan.indices[j]], w=plan.coeff[j];
       sum += w;
       if (nz) {
         line += other.val(7) * w;
@@ -263,11 +289,13 @@ export async function atmosphere(p, manifest, time, signal) {
         255,
         Math.round(Math.log1p(profile[j] / sum) * 20),
       );
-    for (let l = 0; l < 121; l++)
-      raw[(254 + l) * size + i] = Math.min(
+    for (let l = 0; l < 121; l++) {
+      const rainCode = raw[(254 + l) * size + i] = Math.min(
         255,
         Math.round(Math.log1p(profile[242 + l] / sum) * 20),
       );
+      if (rainCode) rainPresent=true;
+    }
     plane(0, i, cover / sum / 100);
     if (nz) {
       plane(1, i, line / sum);
@@ -333,7 +361,7 @@ export async function atmosphere(p, manifest, time, signal) {
   }
   const swath = { cells: [], z: [], amount: [[], []] },
     indices = new Map();
-  for (let j = 0; j < 3600; j++)
+  if (!p.skipSwath) for (let j = 0; j < 3600; j++)
     for (const r of [0, 2, 4, 6, 8.45]) {
       const angle = (bearing - j * 0.1) * rad,
         c = nearest(r * Math.cos(angle), r * Math.sin(angle));
@@ -348,12 +376,12 @@ export async function atmosphere(p, manifest, time, signal) {
   const [temp, u, v, depth, , , before, after] = center.s;
   // Sort independently of tile arrival order so each cell keeps the same
   // column across frames, even when a different set of requests wins a race.
-  const local = [...bins.values()]
-    .flat()
-    .filter((c) => Math.max(Math.abs(c.x), Math.abs(c.y)) <= 28 + km)
-    .sort((a, b) => a.x - b.x || a.y - b.y);
+  const local=sorted.filter(c=>Math.max(Math.abs(c.x),Math.abs(c.y))<=28+km);
   return {
-    raw,ice,
+    raw,ice,rainPresent,
+    // Ground elevation lives in plane 5. Any nonzero cover, line, or
+    // confidence in planes 0..4 retains the ordinary coverage path.
+    snowPresent: new Uint16Array(raw.buffer,242*size,5*size).some(Boolean),
     thermal: thermalColumns(local, nz, levelsPerCell),
     locations: p.indexSurface
       ? local.map((c, slot) => ({

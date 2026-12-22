@@ -1,6 +1,6 @@
-import { fieldSizes, mountFields } from "./fields.js?v=80031d82db2d";
-import { pack, wrfSurface, prioritizeChunks } from "./wrf.js?v=80031d82db2d";
-import { atmosphere, halves } from "./weather.js?v=80031d82db2d";
+import { fieldSizes, mountFields } from "./fields.js?v=2b0892cee3cb";
+import { pack, wrfSurface, prioritizeChunks } from "./wrf.js?v=2b0892cee3cb";
+import { atmosphere, halves } from "./weather.js?v=2b0892cee3cb";
 const running=new Map();
 self.onmessage = async ({
   data: { request, manifest, time, warm, surface, id, files, prioritize, interval },
@@ -36,7 +36,7 @@ self.onmessage = async ({
   const ctrl=new AbortController();
   running.set(step,ctrl);
   try {
-    const result = await atmosphere(request, manifest, time,ctrl.signal);
+    const result = await atmosphere({...request,skipSwath:true}, manifest, time,ctrl.signal);
     if (request.indexSurface) result.fieldSizes = fieldSizes();
     const { heights, codes, surface } = result.thermal;
     self.postMessage({ step, result }, [

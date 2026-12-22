@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=80031d82db2d";
-import { pilotControls } from "./pilot.js?v=80031d82db2d";
-import "./display.js?v=80031d82db2d";
-import { saved } from "./saved.js?v=80031d82db2d";
+import {organize} from "./settings.mjs?v=2b0892cee3cb";
+import { pilotControls } from "./pilot.js?v=2b0892cee3cb";
+import "./display.js?v=2b0892cee3cb";
+import { saved } from "./saved.js?v=2b0892cee3cb";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -178,11 +178,12 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=80031d82db2d" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=2b0892cee3cb" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.10 · Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
+<p><b>Version 0.6.11 · Playback and video</b> · Hold a view steady while playing or recording to let the viewer reuse the terrain. Weather and lighting still change with time. For a smooth movie, choose <b>Camera → Record video → High</b> where available and keep the tab visible.</p>
+<p><b>Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
 <p>Tap <b>Find ›</b> beside either layer to search within 50 km of your camera, or <b>Extend to 80 km</b>. Tap a result to jump to its local time and view. Heights are metres above ground (AGL). Reopen the same finder for <b>Original view</b> or <b>Search from here</b>.</p>
 <p>In the simulated sky, look for a 22° ring around the Sun or Moon and bright sundogs either side of the Sun. Lunar results favour thin, widespread ice cloud. Searches sample the forecast and cannot predict crystal orientation.</p>
 <p>Rainbows appear opposite the Sun in sunlit showers. Enable rain under <b>Settings → Weather &amp; sky</b>. <b>Estimated rain</b> marks ICON-EU and global ICON results over Australia and New Zealand. These use column rainwater, temperature, clouds and hourly rain to estimate where drops occur. The forecast rain field controls how dense the rain looks across the sky. The finder uses the same profiles and favours low viewpoints. Trees or buildings may block a suggested view.</p>
@@ -190,8 +191,8 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <p>Try <b>Layers → Sky labels</b> at night to identify constellations and planets. Fly low in New Zealand and use <b>Layers → Buildings</b> and <b>Trees</b>. With Trees on, compare gardens and hedges using <b>Settings → Terrain &amp; imagery → Residential greenery</b>. Survey dates and coverage vary.</p>
 <p>Open the Ōtaki Health Camp building pin on the map for a view of the whole camp or a close look at its octagonal rotunda.</p>
 <p><b>Shorelines</b> · Try <b>Layers → Lights</b> after dark beside a lake or harbour. Lights follow mapped shorelines and their reflections break up as the wind rises.</p>
-<p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Weather &amp; sky shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
-<p>The timeline speed controls seconds per forecast hour. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
+<p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. The viewer adjusts up to 1080 pixels wide and renders at 1920 pixels wide when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Terrain &amp; imagery shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
+<p>The timeline speed controls seconds per forecast hour. The thin blue line shows downloaded weather. Leave preloading off to save memory on long forecasts. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
 <p><b>Sky labels</b> in Layers adds faint dotted lines and names for constellations. Gold rings identify planets. Look up after dark. Clouds, haze, twilight and the skyline can hide them. Switching Stars off hides the guide too.</p>
 <p><b>Layers</b> stays open while you play. The Stars layer starts on in Naked eye mode. Toggle Stars and Lights independently. Artificial lighting is under Settings → Terrain &amp; imagery. With Stars on, use Settings → Weather &amp; sky to choose Naked eye or Astrophotography.</p>
 <p>The map icon returns to your last setup. On the map, <b>Home</b> restores the opening sidebar and world view. Choose another location keeps your zoom. After flying you can start again from the drone position.</p>

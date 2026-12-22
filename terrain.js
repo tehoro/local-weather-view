@@ -1,6 +1,7 @@
 // Mapterhorn Terrarium WebP. Sample only tiles intersecting the visible DEMs.
 const rad = Math.PI / 180;
 // Only the flight worker retains decoded tiles (1 MiB each).
+let firstBuild=false;
 const recent = new Map(), offshore=new Set();
 async function tile(z, x, y) {
   const count=2**z;
@@ -33,7 +34,7 @@ async function tile(z, x, y) {
   for (let i = 0; i < values.length; i++)
     values[i] =
       pixels[i * 4] * 256 + pixels[i * 4 + 1] + pixels[i * 4 + 2] / 256 - 32768;
-  if (typeof document === "undefined") {
+  if (typeof document === "undefined" && !firstBuild) {
     recent.set(key, values);
     if (recent.size > 24) recent.delete(recent.keys().next().value);
   }
@@ -296,7 +297,7 @@ export function streamTerrain(p, publish, unavailable) {
       if (++attempts <= 2) retry = setTimeout(pump, 15000 * attempts);
     };
     try {
-      if (!worker) worker = new Worker("./terrain.js?v=80031d82db2d", { type: "module" });
+      if (!worker) worker = new Worker("./terrain.js?v=2b0892cee3cb", { type: "module" });
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         if (!data.bits) return failed();
@@ -343,7 +344,7 @@ export function regionalLoader({lat, lon, bearing, global}) {
   let worker, pending;
   return (center) => {
     if (pending) return pending;
-    worker ??= new Worker("./terrain.js?v=80031d82db2d", { type: "module" });
+    worker ??= new Worker("./terrain.js?v=2b0892cee3cb", { type: "module" });
     pending = new Promise((resolve, reject) => {
       worker.onerror = () => {
         worker.terminate();
@@ -358,7 +359,16 @@ export function regionalLoader({lat, lon, bearing, global}) {
 }
 
 if (typeof document === "undefined" && typeof self !== "undefined") {
-  self.onmessage = async ({ data: { p, x, y, regional } }) => {
+  self.onmessage = async ({ data: { p, x, y, regional, initial } }) => {
+    if(initial){
+      try{
+        firstBuild=true;
+        const land=await terrain(p,progress=>self.postMessage({progress}));
+        const transfers=[land.alps,land.peak,land.far].filter(Boolean).map(a=>a.buffer||a);
+        self.postMessage({land},transfers);
+      }catch{self.postMessage({error:true})}
+      return;
+    }
     const patch = regional ? {
       width: 2048, height: 2048, x: 1024 - x / 18, y: 1024 - y / 18, dx: .018,
     } : {

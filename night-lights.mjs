@@ -83,7 +83,7 @@ function streets(dev,buffer,offset,refresh){
       }
     await Promise.all(tasks);
     const available=field.some(Boolean);
-    if(available)dev.queue.writeBuffer(buffer,offset+16,field);
+    if(available)dev.queue.writeBuffer(buffer(),offset+16,field);
     active={left,top,available};
   }
   return (pos,on)=>{
@@ -101,10 +101,10 @@ function streets(dev,buffer,offset,refresh){
     if(on && active?.available && dist<1024){
       if(shown && u===active.u && v===active.v)return;
       active.u=u;active.v=v;
-      dev.queue.writeBuffer(buffer,offset,new Float32Array([u,v,24000/(111.32*Math.cos(pos.lat*Math.PI/180)),-31200/111.16]));
+      dev.queue.writeBuffer(buffer(),offset,new Float32Array([u,v,24000/(111.32*Math.cos(pos.lat*Math.PI/180)),-31200/111.16]));
       shown=true;
     }else if(shown){
-      dev.queue.writeBuffer(buffer,offset,new Float32Array(4));
+      dev.queue.writeBuffer(buffer(),offset,new Float32Array(4));
       shown=false;
     }
   };
@@ -151,22 +151,22 @@ function waterGrid(dev,buffer,offset,refresh,near){
       worker=null;
       retry=performance.now()+60000;
       if(!center){
-        dev.queue.writeBuffer(buffer,offset+8,new Float32Array([0]));
+        dev.queue.writeBuffer(buffer(),offset+8,new Float32Array([0]));
         refresh();
       }
     }
     try{
       // Avoid flashing synthetic lights across lakes on the first frame.
-      if(!center && !retry)dev.queue.writeBuffer(buffer,offset+8,new Float32Array([-1]));
-      worker=new Worker('./water.mjs?v=80031d82db2d',{type:'module'});
+      if(!center && !retry)dev.queue.writeBuffer(buffer(),offset+8,new Float32Array([-1]));
+      worker=new Worker('./water.mjs?v=2b0892cee3cb',{type:'module'});
       worker.onerror=e=>fail(e.message);
       worker.onmessage=({data})=>{
         if(!(data instanceof Uint32Array))return fail(data);
         worker.terminate();
         worker=null;
         center=[east,north];
-        dev.queue.writeBuffer(buffer,offset,new Float32Array([east,north,1,0]));
-        dev.queue.writeBuffer(buffer,offset+16,data);
+        dev.queue.writeBuffer(buffer(),offset,new Float32Array([east,north,1,0]));
+        dev.queue.writeBuffer(buffer(),offset+16,data);
         refresh();
       };
       worker.postMessage({lat:pos.lat,lon:pos.lon,near});
@@ -230,8 +230,8 @@ export function lights(dev,buffer,offset,refresh){
       }
     await Promise.all(work);
     await fillStreets(field,left,top).catch(e=>console.warn(e));
-    dev.queue.writeBuffer(buffer,offset+4*header,field);
-    dev.queue.writeBuffer(buffer,offset+upwardOffset,upward(field));
+    dev.queue.writeBuffer(buffer(),offset+4*header,field);
+    dev.queue.writeBuffer(buffer(),offset+upwardOffset,upward(field));
     active={left,top,field};
   }
   function follow(pos,sun,flight){
@@ -249,7 +249,7 @@ export function lights(dev,buffer,offset,refresh){
       }).finally(()=>{loading=null;refresh()});
     }
     if(!on || !active || dist>=N/2){
-      if(enabled)dev.queue.writeBuffer(buffer,offset,new Float32Array(4));
+      if(enabled)dev.queue.writeBuffer(buffer(),offset,new Float32Array(4));
       enabled=false;
       return;
     }
@@ -259,9 +259,9 @@ export function lights(dev,buffer,offset,refresh){
     const c=Math.cos(pos.lat*Math.PI/180);
     if(!active.sky || Math.hypot((u-active.x)*c,v-active.y)>1.5){
       Object.assign(active,skyBins(active.field,u,v,c),{x:u,y:v});
-      dev.queue.writeBuffer(buffer,offset+16,active.sky);
+      dev.queue.writeBuffer(buffer(),offset+16,active.sky);
     }
-    dev.queue.writeBuffer(buffer,offset,new Float32Array([u,v,1/(km*c),active.ambient]));
+    dev.queue.writeBuffer(buffer(),offset,new Float32Array([u,v,1/(km*c),active.ambient]));
     enabled=true;
   }
   return {follow,on:()=>enabled};

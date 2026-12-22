@@ -1,4 +1,4 @@
-import {windowShader,nightSurfaceCache} from "./night-lights.mjs?v=80031d82db2d";
+import {windowShader,nightSurfaceCache} from "./night-lights.mjs?v=2b0892cee3cb";
 // IGN BD TOPO, December 2026. Rasterize the nearest city surface into
 // linear colour and ray distance. The weather pass integrates up to it.
 export async function paris(device, uniforms, eye, shadowCode, compare) {
@@ -272,9 +272,30 @@ fn leaves(p:vec3f)->f32{
     }
   }
   const reuse=nightSurfaceCache();
-  function render(cmd, w, h, daylight, nightKey) {
+  // The atlas is projected from the sun. Camera yaw, pitch, zoom and
+  // output dimensions only affect the colour pass.
+  let previousSun = null;
+  const atlasTiles = [];
+  function unchangedAtlas(key) {
+    if (!key) { previousSun = null; atlasTiles.length = 0; return false; }
+    let same = key === previousSun, i = 0;
+    function check(value) {
+      if (atlasTiles[i] !== value) same = false;
+      atlasTiles[i++] = value;
+    }
+    for (const tile of tiles.values()) {
+      check(tile.buffer); check(tile.count); check(tile.revision); check(tile.ranges);
+      if (tile.ranges) for (const part of tile.ranges) check(tiles.has(part.key));
+    }
+    if (i !== atlasTiles.length) same = false;
+    atlasTiles.length = i;
+    previousSun = key;
+    return same;
+  }
+  function render(cmd, w, h, daylight, nightKey, sunKey) {
     if(reuse(nightKey,tiles))return view;
-    if (daylight) {
+    const reused = unchangedAtlas(daylight ? sunKey : null);
+    if (daylight && !reused) {
       const pass = cmd.beginRenderPass({
         colorAttachments: [],
         depthStencilAttachment: {

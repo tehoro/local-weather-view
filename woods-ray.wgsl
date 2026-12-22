@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,5>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f, forecast:vec4f, thermal:array<vec4f,4> }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,5>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f, forecast:vec4f, thermal:array<vec4f,4>, ceiling:vec4f }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -81,6 +81,7 @@ fn weatherEdge(p:vec3f)->f32{
 }
 fn coverage(p:vec3f, field:texture_3d<f32>)->f32 {
  let layers=f32(textureDimensions(field).z);
+ if(layers==2.){return 0.;}
  let uv=select((p.xy-s.forecast.xy+32.5)/64.,(p.xy/3.+64.5)/129.,layers==7.);
  let base=textureSampleLevel(field,lin,vec3f(uv,.5/layers),0.).x;
  let line=textureSampleLevel(field,lin,vec3f(uv,1.5/layers),0.).x;
@@ -249,7 +250,11 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  var weight=0.;
  let nz=textureNumLayers(aerial)==6u;
  let layers=select(3,5,nz);
- for(var i=0;i<layers;i++){
+ // An opaque fine layer fully replaces the underlying imagery. Keep
+ // the original arithmetic for fades, holes and partial coverage.
+ var samples:array<vec4f,5>;
+ var coarse=0;
+ for(var i=layers-1;i>=0;i--){
    let m=s.maps[i];
    if(m.z==0.){continue;}
    let uv=m.xy+en*m.zw;
@@ -262,6 +267,13 @@ fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
    let footprint=dist*s.cam.z/s.screen.x*f32(textureDimensions(aerial,0).x)*m.z;
    let sample=textureSampleLevel(aerial,lin,uv,i,clamp(log2(max(1.,footprint)),0.,4.));
    let opacity=blend*sample.a;
+   samples[i]=vec4f(sample.rgb,opacity);
+   if(opacity==1.){coarse=i;break;}
+ }
+ for(var i=coarse;i<layers;i++){
+   let sample=samples[i];
+   let opacity=sample.a;
+   if(opacity==0.){continue;}
    let sum=opacity+weight*(1.-opacity);
    rgb=mix(rgb,sample.rgb,opacity/max(.00001,sum));
    weight=sum;
@@ -479,7 +491,7 @@ fn forestSunPath(hit:vec3f,sun:vec3f,extent:f32,low:bool)->vec2f{
      if(q.z>9. || max(abs(q.x),abs(q.y))>extent){break;}
      if(q.z<height(q.xy)-.007){transmission=.025;break;}
     }
-    if(weatherEdge(hit)<51.){
+    if(s.sun.w>0. && weatherEdge(hit)<51.){
      for(var k=.2;k<19.;k+=.48){
       let sample=hit+sun*k;
       if(weatherEdge(sample)<31.5){shade+=cloud(sample);}
@@ -652,7 +664,7 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
  // Grazing rays over valleys and lakes must be able to reach the far shore.
  for(var i=0;i<1600;i++){
   let p=eye+t*d;
-  if(max(abs(p.x),abs(p.y))>extent || t-entry>radius || (p.z+dot(t*d.xy,t*d.xy)/12742.>9. && d.z>=0.)){break;}
+  if(max(abs(p.x),abs(p.y))>extent || t-entry>radius || (p.z+dot(t*d.xy,t*d.xy)/12742.>s.ceiling.x && d.z>=0.)){break;}
   let gap=p.z-height(p.xy)+dot(t*d.xy,t*d.xy)/12742.;
   if(gap<0.){
    for(var j=0;j<7;j++){
@@ -1122,7 +1134,7 @@ fn backdrop(pix:vec2f)->Backdrop{
  // Grazing rays over valleys and lakes must be able to reach the far shore.
  for(var i=0;i<1600;i++){
   let p=eye+t*d;
-  if(max(abs(p.x),abs(p.y))>extent || t-entry>radius || (p.z+dot(t*d.xy,t*d.xy)/12742.>9. && d.z>=0.)){break;}
+  if(max(abs(p.x),abs(p.y))>extent || t-entry>radius || (p.z+dot(t*d.xy,t*d.xy)/12742.>s.ceiling.x && d.z>=0.)){break;}
   let gap=p.z-height(p.xy)+dot(t*d.xy,t*d.xy)/12742.;
   if(gap<0.){
    for(var j=0;j<7;j++){
