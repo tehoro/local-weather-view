@@ -771,7 +771,10 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
   let land=day*vec3f(.028,.038,.043)+light*max(0.,sun.z)*vec3f(.045,.052,.039);
   bg=mix(bg,mix(water,land,landTint),surface);
  }
- if(hitTerrain || surface>0.){disc=0.;}
+ // March distance is capped at 30 km or reset when haze is disabled.
+ // Track the actual visible sky separately, including subpixel geometry.
+ var skyShare=select(1.,0.,hitTerrain || surface>0.);
+ disc*=skyShare;
  // Draw only a city surface that is closer than the terrain. The volume
  // march then integrates the same haze, clouds and precipitation up to it.
  if(textureDimensions(buildings).x>1u){
@@ -800,6 +803,7 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
   if(city.w!=0. && abs(city.w)<stop){
    let behind=bg;let behindDisc=disc;let behindSurface=surface;
    let blendTree=select(1.,1.-smoothstep(.33,.81,city.w),tree);
+   skyShare*=1.-blendTree*coverage;
    disc*=1.-blendTree;bg=mix(bg,city.xyz,blendTree);stop=mix(stop,abs(city.w),blendTree);surface*=1.-blendTree;
    if(city.w<0. && s.geo.z>0.){
     let roofPoint=eye+d*stop;
@@ -815,7 +819,7 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
  if(s.jet.w>0.){
   let water=fountain(eye,d,stop*1000.);
   let white=vec3f(.71,.81,.94)*day+light*.43;
-  bg=mix(bg,white,water.x);disc*=1.-water.x;
+  bg=mix(bg,white,water.x);disc*=1.-water.x;skyShare*=1.-water.x;
   stop=mix(stop,water.y*.001,water.x);
  }
  var plume=vec4f(0.);
@@ -824,7 +828,7 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
   let limit=select(180.,stop,hitTerrain || surface>0. || stop!=airEnd);
   plume=erebus(eye,d,limit,day,light);
   plumeDist=dot(s.jet.xyz-eye,d);
-  disc*=1.-plume.w;
+  disc*=1.-plume.w;skyShare*=1.-plume.w;
  }
  let haze=sky(d,day,warm,true,.055,eye.z);
  // Clear air already scatters the adapted horizon colour. Keep the extra
@@ -975,14 +979,6 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
    let strength=(1.-exp(-3.*sheet.x))*exp(-.47*sheet.x);
    col+=iceOptics.ring*weatherExposure*strength*visible*moonTransmission(source);
  }
- // Diffuse lunar aureole through thin cloud. Opaque foreground still wins.
- if(s.sun.z<-.06 && s.thermal[0].x<90. && s.moon.z>0. && d.z>0.){
-   let a=max(0.,1.-dot(d,s.moon.xyz));
-   let aureole=.107*exp(-840.*a)+.023*exp(-105.*a);
-   let veil=.48+.52*(1.-exp(-3.*cloudPath));
-   col+=vec3f(1.,.98,.94)*aureole*veil*tr*pow(s.lunarSun.w,3.)*
-       (1.-smoothstep(-.17,-.06,s.sun.z))*smoothstep(0.,.13,s.moon.z);
- }
  // Reduce cool lavender in dense overcast around twilight. Work on the
  // accumulated air only, preserving direct light, warm sunsets and terrain.
  if(lowOpacity>.08){
@@ -996,6 +992,15 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
   let visibility=select(exp(-extra*hazeExt(3.9,warm)),1.,s.hideHaze>0.);
   let colour=mix(haze*plume.w,plume.xyz*weatherExposure,visibility);
   bg=colour+(1.-plume.w)*bg;
+ }
+ // Diffuse lunar aureole. Apply the full-resolution sky fraction after
+ // upsampling the weather so a neighbouring sky ray cannot light a ridge.
+ if(skyShare>0. && s.sun.z<-.06 && s.thermal[0].x<90. && s.moon.z>0. && d.z>0.){
+   let a=max(0.,1.-dot(d,s.moon.xyz));
+   let aureole=.107*exp(-840.*a)+.023*exp(-105.*a);
+   let veil=.48+.52*(1.-exp(-3.*cloudPath));
+   col+=vec3f(1.,.98,.94)*aureole*veil*skyShare*tr*pow(s.lunarSun.w,3.)*
+       (1.-smoothstep(-.17,-.06,s.sun.z))*smoothstep(0.,.13,s.moon.z);
  }
  // Lift midtones before the filmic shoulder so illuminated clouds keep detail.
  col=pow(max(vec3f(0.),(col+tr*bg+disc*100.*s.solarBeam.rgb*exp(-cloudPath))*(1.04-.125*dot(uv,uv))),vec3f(1.13-.24*adapt));
@@ -1068,7 +1073,7 @@ fn forestColour(p:vec2f,t:f32,albedo:vec3f,cover:f32)->vec3f{
  return mix(albedo,crownTone(albedo)*shade,strength);
 }
 
-struct Backdrop{bg:vec3f,disc:f32,stop:f32}
+struct Backdrop{bg:vec3f,disc:f32,stop:f32,skyShare:f32}
 fn backdrop(pix:vec2f)->Backdrop{
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
@@ -1241,7 +1246,10 @@ fn backdrop(pix:vec2f)->Backdrop{
   let land=day*vec3f(.028,.038,.043)+light*max(0.,sun.z)*vec3f(.045,.052,.039);
   bg=mix(bg,mix(water,land,landTint),surface);
  }
- if(hitTerrain || surface>0.){disc=0.;}
+ // March distance is capped at 30 km or reset when haze is disabled.
+ // Track the actual visible sky separately, including subpixel geometry.
+ var skyShare=select(1.,0.,hitTerrain || surface>0.);
+ disc*=skyShare;
  // Draw only a city surface that is closer than the terrain. The volume
  // march then integrates the same haze, clouds and precipitation up to it.
  if(textureDimensions(buildings).x>1u){
@@ -1270,6 +1278,7 @@ fn backdrop(pix:vec2f)->Backdrop{
   if(city.w!=0. && abs(city.w)<stop){
    let behind=bg;let behindDisc=disc;let behindSurface=surface;
    let blendTree=select(1.,1.-smoothstep(.33,.81,city.w),tree);
+   skyShare*=1.-blendTree*coverage;
    disc*=1.-blendTree;bg=mix(bg,city.xyz,blendTree);stop=mix(stop,abs(city.w),blendTree);surface*=1.-blendTree;
    if(city.w<0. && s.geo.z>0.){
     let roofPoint=eye+d*stop;
@@ -1285,7 +1294,7 @@ fn backdrop(pix:vec2f)->Backdrop{
  if(s.jet.w>0.){
   let water=fountain(eye,d,stop*1000.);
   let white=vec3f(.71,.81,.94)*day+light*.43;
-  bg=mix(bg,white,water.x);disc*=1.-water.x;
+  bg=mix(bg,white,water.x);disc*=1.-water.x;skyShare*=1.-water.x;
   stop=mix(stop,water.y*.001,water.x);
  }
  var plume=vec4f(0.);
@@ -1294,7 +1303,7 @@ fn backdrop(pix:vec2f)->Backdrop{
   let limit=select(180.,stop,hitTerrain || surface>0. || stop!=airEnd);
   plume=erebus(eye,d,limit,day,light);
   plumeDist=dot(s.jet.xyz-eye,d);
-  disc*=1.-plume.w;
+  disc*=1.-plume.w;skyShare*=1.-plume.w;
  }
  let haze=sky(d,day,warm,true,.055,eye.z);
  // Clear air already scatters the adapted horizon colour. Keep the extra
@@ -1328,7 +1337,7 @@ fn backdrop(pix:vec2f)->Backdrop{
  // Keep the weather volume bounded even with clear-air scattering off.
  stop=min(stop,airEnd);
  if(s.hideHaze>0. && s.sun.w==0.){stop=0.;}
- return Backdrop(bg,disc,stop);
+ return Backdrop(bg,disc,stop,skyShare);
 }
 struct Air{col:vec3f,tr:f32,path:f32}
 fn march(pix:vec2f,stop:f32,disc:f32)->Air{
@@ -1467,14 +1476,6 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
    let strength=(1.-exp(-3.*sheet.x))*exp(-.47*sheet.x);
    col+=iceOptics.ring*weatherExposure*strength*visible*moonTransmission(source);
  }
- // Diffuse lunar aureole through thin cloud. Opaque foreground still wins.
- if(s.sun.z<-.06 && s.thermal[0].x<90. && s.moon.z>0. && d.z>0.){
-   let a=max(0.,1.-dot(d,s.moon.xyz));
-   let aureole=.107*exp(-840.*a)+.023*exp(-105.*a);
-   let veil=.48+.52*(1.-exp(-3.*cloudPath));
-   col+=vec3f(1.,.98,.94)*aureole*veil*tr*pow(s.lunarSun.w,3.)*
-       (1.-smoothstep(-.17,-.06,s.sun.z))*smoothstep(0.,.13,s.moon.z);
- }
  // Reduce cool lavender in dense overcast around twilight. Work on the
  // accumulated air only, preserving direct light, warm sunsets and terrain.
  if(lowOpacity>.08){
@@ -1485,7 +1486,7 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
  }
  return Air(col,tr,cloudPath);
 }
-fn finish(pix:vec2f,a:Air,bg:vec3f,disc:f32)->vec4f{
+fn finish(pix:vec2f,a:Air,bg:vec3f,disc:f32,skyShare:f32)->vec4f{
  let uv=(pix.xy-.5*s.screen.xy)/s.screen.x*s.cam.z;
  let dir=vec2f(cos(s.cam.x),sin(s.cam.x));
  let d=normalize(vec3f(dir*(cos(s.cam.y)+uv.y*sin(s.cam.y))+vec2f(dir.y,-dir.x)*uv.x,sin(s.cam.y)-uv.y*cos(s.cam.y)));
@@ -1502,6 +1503,15 @@ fn finish(pix:vec2f,a:Air,bg:vec3f,disc:f32)->vec4f{
  let low=s.cam.w>0.;
  var col=a.col;
  let tr=a.tr;let cloudPath=a.path;
+ // Diffuse lunar aureole. Apply the full-resolution sky fraction after
+ // upsampling the weather so a neighbouring sky ray cannot light a ridge.
+ if(skyShare>0. && s.sun.z<-.06 && s.thermal[0].x<90. && s.moon.z>0. && d.z>0.){
+   let a=max(0.,1.-dot(d,s.moon.xyz));
+   let aureole=.107*exp(-840.*a)+.023*exp(-105.*a);
+   let veil=.48+.52*(1.-exp(-3.*cloudPath));
+   col+=vec3f(1.,.98,.94)*aureole*veil*skyShare*tr*pow(s.lunarSun.w,3.)*
+       (1.-smoothstep(-.17,-.06,s.sun.z))*smoothstep(0.,.13,s.moon.z);
+ }
  // Lift midtones before the filmic shoulder so illuminated clouds keep detail.
  col=pow(max(vec3f(0.),(col+tr*bg+disc*100.*s.solarBeam.rgb*exp(-cloudPath))*(1.04-.125*dot(uv,uv))),vec3f(1.13-.24*adapt));
  col=col*(1.+col*.16)/(1.+col*.89);
@@ -1516,7 +1526,7 @@ fn finish(pix:vec2f,a:Air,bg:vec3f,disc:f32)->vec4f{
 @group(1) @binding(1) var airTarget:texture_2d<u32>;
 @fragment fn backdropPass(@builtin(position) pix:vec4f)->@location(0) vec4u{
  let b=backdrop(pix.xy);
- return vec4u(pack2x16float(b.bg.rg),pack2x16float(vec2f(b.bg.b,b.disc)),bitcast<u32>(b.stop),0u);
+ return vec4u(pack2x16float(b.bg.rg),pack2x16float(vec2f(b.bg.b,b.disc)),bitcast<u32>(b.stop),bitcast<u32>(b.skyShare));
 }
 fn backdropStop(p:vec2i)->f32{return bitcast<f32>(textureLoad(backdropTarget,p,0).z);}
 @fragment fn airPass(@builtin(position) pix:vec4f)->@location(0) vec4u{
@@ -1562,5 +1572,5 @@ fn backdropStop(p:vec2i)->f32{return bitcast<f32>(textureLoad(backdropTarget,p,0
  var a=Air(sum.rgb/max(weight,1e-6),sum.a/max(weight,1e-6),path/max(weight,1e-6));
  // Silhouettes with no matching neighbour march at full resolution.
  if(weight<.02){a=march(pix.xy,stop,bd.y);}
- return finish(pix.xy,a,bg,bd.y);
+ return finish(pix.xy,a,bg,bd.y,bitcast<f32>(packed.w));
 }

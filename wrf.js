@@ -1,4 +1,4 @@
-import { field, volumeRoot, surfaceRoot } from "./fields.js?v=2b0892cee3cb";
+import { field, volumeRoot, surfaceRoot } from "./fields.js?v=2f1d9b8258ca";
 // One worker per camera. Keep the time series and only two chunks of volumes.
 let grid, series, geometry;
 const chunks = new Map();

@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=2b0892cee3cb";
-import { pilotControls } from "./pilot.js?v=2b0892cee3cb";
-import "./display.js?v=2b0892cee3cb";
-import { saved } from "./saved.js?v=2b0892cee3cb";
+import {organize} from "./settings.mjs?v=2f1d9b8258ca";
+import { pilotControls } from "./pilot.js?v=2f1d9b8258ca";
+import "./display.js?v=2f1d9b8258ca";
+import { saved } from "./saved.js?v=2f1d9b8258ca";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -178,11 +178,12 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=2b0892cee3cb" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=2f1d9b8258ca" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.11 · Playback and video</b> · Hold a view steady while playing or recording to let the viewer reuse the terrain. Weather and lighting still change with time. For a smooth movie, choose <b>Camera → Record video → High</b> where available and keep the tab visible.</p>
+<p><b>Version 0.6.12 · Moonrise</b> · Try scrubbing through moonrise in a mountain valley. The soft glow now follows the skyline as the Moon emerges from behind a ridge.</p>
+<p><b>Playback and video</b> · Hold a view steady while playing or recording to let the viewer reuse the terrain. Weather and lighting still change with time. For a smooth movie, choose <b>Camera → Record video → High</b> where available and keep the tab visible.</p>
 <p><b>Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
 <p>Tap <b>Find ›</b> beside either layer to search within 50 km of your camera, or <b>Extend to 80 km</b>. Tap a result to jump to its local time and view. Heights are metres above ground (AGL). Reopen the same finder for <b>Original view</b> or <b>Search from here</b>.</p>
 <p>In the simulated sky, look for a 22° ring around the Sun or Moon and bright sundogs either side of the Sun. Lunar results favour thin, widespread ice cloud. Searches sample the forecast and cannot predict crystal orientation.</p>
