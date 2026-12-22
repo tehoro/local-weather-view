@@ -1394,3 +1394,7 @@ body.piloting #waterCredit { bottom:calc(206px + env(safe-area-inset-bottom)) }
 #bows div a:hover,#bows div a:active {background:#68d7fa18}
 #bows div a::after {content:"›";float:right;font-size:24px;margin:-48px 3px 0}
 #bows span {color:white}
+#bows nav section {display:flex;justify-content:space-between;gap:10px;border-top:1px solid #ffffff24}
+#bows nav button {min-height:48px;padding:8px 6px}
+#bows nav button:first-child {flex:1;text-align:left;color:white}
+#bows nav button[aria-pressed=false],#bows nav button:disabled {color:#b3c0cc}

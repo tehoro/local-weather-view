@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,5>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f, forecast:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,5>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f, forecast:vec4f, thermal:array<vec4f,4> }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -493,6 +493,72 @@ fn bowSpectrum(angle:f32, centres:vec3f, width:f32)->vec3f{
  let delta=(vec3f(angle)-centres)/width;
  return exp(-.5*delta*delta);
 }
+// Approximate minimum deviation through 60-degree ice prisms. Evaluate the
+// phase once per ray. The cloud march supplies local opacity and shadow.
+struct IcePhase { ring:vec3f, dog:vec3f }
+fn icePhase(d:vec3f)->IcePhase{
+ if(s.thermal[0].x>90. || s.sun.w<=0.){return IcePhase();}
+ let lunar=s.sun.z<-.06;
+ let src=select(s.sun.xyz,s.moon.xyz,lunar);
+ let mu=dot(d,src);
+ if(src.z<=0. || mu>.945 || mu<.77 || d.z<0.){return IcePhase();}
+ let angle=degrees(acos(clamp(mu,-1.,1.)));
+ // The red edge is nearest the source. Broaden the outer edge for the
+ // range of ray paths through randomly oriented crystals.
+ let inner=vec3f(21.55,21.97,22.45);
+ let x=(angle-inner)/select(vec3f(.43),vec3f(1.25),vec3f(angle)>inner);
+ let band=exp(-x*x);
+ let fade=smoothstep(.01,.17,src.z);
+ if(lunar){
+   let phase=pow(s.lunarSun.w,4.)*fade*(1.-smoothstep(-.17,-.06,s.sun.z));
+   // A pale inner rim and a gradual outward falloff in low light.
+   let offset=(angle-22.)/select(.85,2.45,angle>22.);
+   let pale=mix(vec3f(exp(-offset*offset)),band,.035);
+   return IcePhase(pale*phase*.014,vec3f(0.));
+ }
+ var dog=vec3f(0.);
+ // Skew rays through near-horizontal plates have an effective refractive
+ // index that increases with solar altitude. Their azimuth moves outwards.
+ if(src.z<.82 && abs(d.z-src.z)<.08){
+   let cos2=1.-src.z*src.z;
+   let n=sqrt((1.31*1.31-src.z*src.z)/cos2);
+   let deviation=2.*asin(min(.999,n*.5))-1.04719755;
+   let sep=acos(clamp(dot(d.xy,src.xy)*inverseSqrt(max(.001,(1.-d.z*d.z)*cos2)),-1.,1.));
+   let dx=degrees(sep-deviation)*sqrt(cos2);
+   let dy=degrees(d.z-src.z)/sqrt(cos2);
+   let tint=mix(vec3f(1.,.33,.095),vec3f(.76,.91,1.),smoothstep(-.35,1.15,dx));
+   dog=tint*exp(-pow(abs(dy)/1.36,2.)-pow(abs(dx)/select(.64,2.7,dx>0.),2.))
+       *(1.-smoothstep(.38,.82,src.z))*fade;
+ }
+ return IcePhase(band*fade*1.24,dog);
+}
+fn coldCloud(z:f32)->f32{
+ let h=clamp(z,0.,14.99);
+ let i=u32(h);
+ let t=mix(s.thermal[i/4u][i%4u],s.thermal[(i+1u)/4u][(i+1u)%4u],fract(h));
+ return 1.-smoothstep(-25.,-7.,t);
+}
+fn moonTransmission(p:vec3f)->f32{
+   // Follow the actual moonbeam only for cold cloud on the ring.
+   var optical=0.;
+   var prev=0.;
+   for(var r=.1;r<30.;r=r*1.7+.12){
+     let pt=p+s.moon.xyz*r;
+     if(pt.z>16. || weatherEdge(pt)>31.){break;}
+     optical+=cloud(pt)*(r-prev)*9.;
+     if(optical>6.){return 0.;}
+     prev=r;
+   }
+   return exp(-optical);
+ }
+fn iceScatter(phase:IcePhase,p:vec3f,depth:f32,direct:vec3f)->vec3f{
+ let h=clamp(p.z,0.,14.99);
+ let i=u32(h);
+ let t=mix(s.thermal[i/4u][i%4u],s.thermal[(i+1u)/4u][(i+1u)%4u],fract(h));
+ let ice=1.-smoothstep(-25.,-7.,t);
+ let plate=smoothstep(-40.,-16.,t)*(1.-smoothstep(-14.,-7.,t));
+ return (phase.ring*ice+phase.dog*plate*6.)*direct*exp(-1.5*depth);
+}
 fn rainbowPhase(d:vec3f,sun:vec3f)->vec3f{
  let ca=-dot(d,sun);
  if(s.options.x<1.5 || sun.z<=0. || ca<.55){return vec3f(0.);}
@@ -781,6 +847,12 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
  stop=min(stop,airEnd);
  if(s.hideHaze>0. && s.sun.w==0.){stop=0.;}
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
+ let iceOptics=icePhase(d);
+ let lunarRing=s.sun.z<-.06 && iceOptics.ring.x>.00008;
+ var sheet=vec3f(0.);
+ // Horizontal tangent to the ring. Sample the forecast sheet without
+ // procedural billows, retaining real breaks and foreground attenuation.
+ let tangent=cross(d,s.moon.xyz)*.17;
  let bow=rainbowPhase(d,sun);
  let bowActive=any(bow!=vec3f(0.));
  var nextBeam=0.;
@@ -804,6 +876,15 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
   let p=eye+d*(dist+step*jitter);
   if(p.z>16. || (s.sun.w>0. && weatherEdge(p)>31.5)){break;}
   let sampleAir=volume(p);let q=sampleAir.x;
+  if(lunarRing && p.z>1. && q>.00001){
+    let cold=coldCloud(p.z);
+    if(cold>.0){
+      let side=tangent*dist;
+      let neighbours=.5*(volume(p-side).x+volume(p+side).x);
+      let tau=9.*step*min(.09,mix(q,neighbours,.55))*cold;
+      sheet+=tau*vec3f(1.,dist,tr);
+    }
+  }
   var ext=0.;var scatter=vec3f(0.);
   if(q>.00001){
    let warp=cloudWarp(p);
@@ -844,6 +925,9 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
     let rim=exp(-depth*1.5);
     scatter=day*(vec3f(.057,.076,.11)+vec3f(.195,.225,.27)*exp(-above*.68))
       +direct*mix(1.,clearance,grazing)*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
+    if(s.sun.z>=-.06 && any(iceOptics.ring+iceOptics.dog>vec3f(.0001)) && p.z>1.){
+     scatter+=iceScatter(iceOptics,p,depth,direct);
+    }
    }
   }
   let fog=select(hazeExt(p.z+dot(d.xy,d.xy)*dist*dist/12742.,warm),0.,s.hideHaze>0.);
@@ -870,6 +954,22 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
   if(twilightAir){lowOpacity+=tr*op*(1.-smoothstep(1.2,3.,p.z-eyeHeight));}
   tr*=1.-op;
   dist+=step;
+ }
+ // One beam estimate per sightline at the cold layer's optical centroid.
+ // Thin sheets saturate gently. Thick cloud masks the halo.
+ if(lunarRing && sheet.x>.0001){
+   let source=eye+d*(sheet.y/sheet.x);
+   let visible=sheet.z/sheet.x;
+   let strength=(1.-exp(-3.*sheet.x))*exp(-.47*sheet.x);
+   col+=iceOptics.ring*weatherExposure*strength*visible*moonTransmission(source);
+ }
+ // Diffuse lunar aureole through thin cloud. Opaque foreground still wins.
+ if(s.sun.z<-.06 && s.thermal[0].x<90. && s.moon.z>0. && d.z>0.){
+   let a=max(0.,1.-dot(d,s.moon.xyz));
+   let aureole=.107*exp(-840.*a)+.023*exp(-105.*a);
+   let veil=.48+.52*(1.-exp(-3.*cloudPath));
+   col+=vec3f(1.,.98,.94)*aureole*veil*tr*pow(s.lunarSun.w,3.)*
+       (1.-smoothstep(-.17,-.06,s.sun.z))*smoothstep(0.,.13,s.moon.z);
  }
  // Reduce cool lavender in dense overcast around twilight. Work on the
  // accumulated air only, preserving direct light, warm sunsets and terrain.
@@ -1243,6 +1343,12 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
  // twilight exposure for cloud and precipitation alone.
  let weatherExposure=1.+(2.6-1.85*adapt)*(1.-smoothstep(-.1,.04,sun.z));
  var col=vec3f(0.);var tr=1.;var dist=entry+.03;
+ let iceOptics=icePhase(d);
+ let lunarRing=s.sun.z<-.06 && iceOptics.ring.x>.00008;
+ var sheet=vec3f(0.);
+ // Horizontal tangent to the ring. Sample the forecast sheet without
+ // procedural billows, retaining real breaks and foreground attenuation.
+ let tangent=cross(d,s.moon.xyz)*.17;
  let bow=rainbowPhase(d,sun);
  let bowActive=any(bow!=vec3f(0.));
  var nextBeam=0.;
@@ -1262,6 +1368,15 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
   let p=eye+d*(dist+step*jitter);
   if(p.z>16. || (s.sun.w>0. && weatherEdge(p)>31.5)){break;}
   let sampleAir=volume(p);let q=sampleAir.x;
+  if(lunarRing && p.z>1. && q>.00001){
+    let cold=coldCloud(p.z);
+    if(cold>.0){
+      let side=tangent*dist;
+      let neighbours=.5*(volume(p-side).x+volume(p+side).x);
+      let tau=9.*step*min(.09,mix(q,neighbours,.55))*cold;
+      sheet+=tau*vec3f(1.,dist,tr);
+    }
+  }
   var ext=0.;var scatter=vec3f(0.);
   if(q>.00001){
    let warp=cloudWarp(p);
@@ -1302,6 +1417,9 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
     let rim=exp(-depth*1.5);
     scatter=day*(vec3f(.057,.076,.11)+vec3f(.195,.225,.27)*exp(-above*.68))
       +direct*mix(1.,clearance,grazing)*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
+    if(s.sun.z>=-.06 && any(iceOptics.ring+iceOptics.dog>vec3f(.0001)) && p.z>1.){
+     scatter+=iceScatter(iceOptics,p,depth,direct);
+    }
    }
   }
   let fog=select(hazeExt(p.z+dot(d.xy,d.xy)*dist*dist/12742.,warm),0.,s.hideHaze>0.);
@@ -1328,6 +1446,22 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
   if(twilightAir){lowOpacity+=tr*op*(1.-smoothstep(1.2,3.,p.z-eyeHeight));}
   tr*=1.-op;
   dist+=step;
+ }
+ // One beam estimate per sightline at the cold layer's optical centroid.
+ // Thin sheets saturate gently. Thick cloud masks the halo.
+ if(lunarRing && sheet.x>.0001){
+   let source=eye+d*(sheet.y/sheet.x);
+   let visible=sheet.z/sheet.x;
+   let strength=(1.-exp(-3.*sheet.x))*exp(-.47*sheet.x);
+   col+=iceOptics.ring*weatherExposure*strength*visible*moonTransmission(source);
+ }
+ // Diffuse lunar aureole through thin cloud. Opaque foreground still wins.
+ if(s.sun.z<-.06 && s.thermal[0].x<90. && s.moon.z>0. && d.z>0.){
+   let a=max(0.,1.-dot(d,s.moon.xyz));
+   let aureole=.107*exp(-840.*a)+.023*exp(-105.*a);
+   let veil=.48+.52*(1.-exp(-3.*cloudPath));
+   col+=vec3f(1.,.98,.94)*aureole*veil*tr*pow(s.lunarSun.w,3.)*
+       (1.-smoothstep(-.17,-.06,s.sun.z))*smoothstep(0.,.13,s.moon.z);
  }
  // Reduce cool lavender in dense overcast around twilight. Work on the
  // accumulated air only, preserving direct light, warm sunsets and terrain.

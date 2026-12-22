@@ -1842,6 +1842,10 @@ body.piloting #waterCredit { bottom:calc(206px + env(safe-area-inset-bottom)) }
 #bows div a:hover,#bows div a:active {background:#68d7fa18}
 #bows div a::after {content:"›";float:right;font-size:24px;margin:-48px 3px 0}
 #bows span {color:white}
+#bows nav section {display:flex;justify-content:space-between;gap:10px;border-top:1px solid #ffffff24}
+#bows nav button {min-height:48px;padding:8px 6px}
+#bows nav button:first-child {flex:1;text-align:left;color:white}
+#bows nav button[aria-pressed=false],#bows nav button:disabled {color:#b3c0cc}
 </style><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
 header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
 header #tourLink span{width:27px;height:27px;font-size:12px}
@@ -2068,6 +2072,7 @@ header #tourLink+a{margin-left:auto}
       <label hidden id="treeOption"><input type="checkbox" id="showTrees" checked> 3D trees <small id="treeStatus"></small></label>
       <label hidden id="cityOption"><input type="checkbox" id="buildings" checked> Paris buildings · IGN BD TOPO®</label>
       <label id="rainOption" hidden><input type="checkbox" id="rain" checked> Rain haze</label>
+      <label id="haloOption"><input type="checkbox" id="halos" checked> Solar and lunar halos &amp; sundogs</label>
       <label id="bowOption" hidden><input type="checkbox" id="rainbows" checked> Show rainbows</label>
       <label class="alt">Height above ground<input type="range" id="height" min="0" max="1000" step="1"><output id="heightReadout" for="height"></output></label>
       <div class="group"><button id="villageView">Across the valley</button><button id="summitView">Eiger</button></div>
@@ -2151,7 +2156,7 @@ header #tourLink+a{margin-left:auto}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=07424c091912").catch(() => {
+  import("./view.js?v=fbf917aba90b").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });
