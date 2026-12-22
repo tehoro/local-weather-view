@@ -1,4 +1,4 @@
-import { zone as localZone } from "./global.js";
+import { zone as localZone, localClock } from "./global.js";
 const compass = (dy, dx) =>
   ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
     (Math.round((Math.atan2(dx, dy) * 4) / Math.PI) + 8) % 8
@@ -101,17 +101,13 @@ export function mount(context) {
       panel.style.top = button.getBoundingClientRect().bottom + 9 + "px";
   }
   function render() {
+    document.getElementById("bowRange").disabled = false;
     const { results, origin, missed, limited, start, id, run, minutes } = set;
     const fmt = (p) =>
-      new Intl.DateTimeFormat("en-NZ", {
-        timeZone: localZone(p.lat, p.lon),
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-        timeZoneName: "short",
-      });
+      localClock(
+        localZone(p.lat, p.lon),
+        set.model === "wrf" ? "en-NZ" : "en-GB",
+      );
     status.textContent =
       (missed ? "Incomplete search. " : "") +
       (results.length
@@ -122,7 +118,7 @@ export function mount(context) {
       const a = document.createElement("a");
       a.href = jump(start, p, id);
       a.innerHTML = "<b></b><span></span><small></small>";
-      a.children[0].textContent = fmt(p).format(
+      a.children[0].textContent = fmt(p).option(
         Date.parse(run) + p.step * minutes * 60000,
       );
       a.children[1].textContent = p.name;
@@ -135,9 +131,11 @@ export function mount(context) {
         Math.round(p.dist) +
         " km " +
         dir +
-        " from start · Look " +
+        " · Look " +
         p.bearing +
-        "°";
+        "° · " +
+        p.height +
+        " m AGL";
       list.append(a);
     }
     if (key === id && new URL(start).origin === location.origin) {
@@ -151,8 +149,18 @@ export function mount(context) {
     again.onclick = () => open(true);
     foot.append(again);
   }
-  function open(fresh = false) {
-    const { m, steps, origin, run, zone, start, model } = context();
+  function open(fresh = false, resize = false) {
+    const { m, steps, run, zone, model, ...current } = context();
+    const same = set && set.model === model && set.base === m.base;
+    const { origin, start } = resize && same ? set : current;
+    const radius = resize
+      ? set?.radius === 80
+        ? 50
+        : 80
+      : same && !fresh
+        ? set.radius || 50
+        : 50;
+    const previous = resize && same ? set : null;
     const title = m.km ? "WRF " + m.km + " km" : model.toUpperCase();
     panel.hidden = false;
     button.setAttribute("aria-expanded", "true");
@@ -160,7 +168,15 @@ export function mount(context) {
     list.replaceChildren();
     foot.replaceChildren();
     panel.scrollTop = 0;
-    info.textContent = title + " · 50 km from start · Full timeline";
+    info.textContent = title + " · " + radius + " km · ";
+    const range = document.createElement("button");
+    range.id = "bowRange";
+    range.textContent = radius === 50 ? "Extend to 80 km" : "Limit to 50 km";
+    range.title = radius === 50 ? "Extend to 80 km" : "Reduce to 50 km";
+    range.setAttribute("aria-label", range.title);
+    range.disabled = true;
+    range.onclick = () => open(true, true);
+    info.append(range);
     if (m.precipitationProfiles === false) {
       status.textContent =
         "This forecast has no native 3D rain profiles. Switch to ICON-CH1 to search.";
@@ -204,9 +220,10 @@ export function mount(context) {
       const towns = await places;
       if (w !== worker) return;
       for (const p of data.results) p.name = label(p, towns);
-      const id = crypto.randomUUID();
+      const id = previous?.id || crypto.randomUUID();
       set = {
         ...data,
+        radius,
         id,
         start,
         origin,
@@ -221,7 +238,9 @@ export function mount(context) {
       } catch {}
       render();
     };
-    w.postMessage({ m, origin, steps, run });
+    if (previous && radius === 80) {
+      w.postMessage({ m, origin, steps, run, radius, prior: previous.results });
+    } else w.postMessage({ m, origin, steps, run, radius });
   }
   button.onclick = () => (panel.hidden ? open() : close());
   header.querySelector("button").onclick = close;

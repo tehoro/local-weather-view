@@ -48,7 +48,14 @@ export function select(rows, minutes) {
   }
   return picks;
 }
-export async function search({ m, origin, run, steps }) {
+export async function search({
+  m,
+  origin,
+  run,
+  steps,
+  radius = 50,
+  prior = [],
+}) {
   const wrf = !!m.km,
     inline = ["hrrr", "amps"].includes(m.model);
   const km = m.km || m.spacingKm || 1,
@@ -92,19 +99,17 @@ export async function search({ m, origin, run, steps }) {
   function add(key, n, width, i, lat, lon, ground) {
     lon = wrap(lon);
     const dist = distance(origin, { lat, lon });
-    if (dist > 50) return;
+    if (dist > radius) return;
     if (!tiles.has(key)) tiles.set(key, { key, n, width, cells: [] });
-    tiles
-      .get(key)
-      .cells.push({
-        lat,
-        lon,
-        ground,
-        dist,
-        i,
-        x: wrap(lon - origin.lon) * scale,
-        y: (lat - origin.lat) * 111.2,
-      });
+    tiles.get(key).cells.push({
+      lat,
+      lon,
+      ground,
+      dist,
+      i,
+      x: wrap(lon - origin.lon) * scale,
+      y: (lat - origin.lat) * 111.2,
+    });
   }
   if (!times.length) return { results: [], missed };
   if (wrf) {
@@ -132,8 +137,9 @@ export async function search({ m, origin, run, steps }) {
     const keys = m.tiles.filter((key) => {
       const [x, y] = key.split("_").map(Number);
       return (
-        Math.abs(wrap(x + d / 2 - origin.lon)) <= d / 2 + 51 / scale &&
-        Math.abs(y + d / 2 - origin.lat) <= d / 2 + 0.46
+        Math.abs(wrap(x + d / 2 - origin.lon)) <=
+          d / 2 + (radius + 1) / scale &&
+        Math.abs(y + d / 2 - origin.lat) <= d / 2 + (radius + 1) / 111
       );
     });
     await pool(
@@ -312,7 +318,7 @@ export async function search({ m, origin, run, steps }) {
     "Checking sunlight and falling rain",
   );
   return {
-    results: select(rows, minutes),
+    results: select([...rows, ...prior], minutes),
     missed,
     limited: jobs.length > shortlist.length,
   };
