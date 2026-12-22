@@ -1,4 +1,4 @@
-import { volumeRoot, surfaceRoot } from "./fields.js?v=fbf917aba90b";
+import { volumeRoot, surfaceRoot } from "./fields.js?v=04bd86476b5f";
 
 // The native grid and surface series keep their original time indices.
 // Fetch one extra cloud sample either side of a smooth interval.
@@ -59,6 +59,7 @@ export function planFields(m, sizes, support) {
       const cells =
         (8000 * (m.tileDegrees || 1) ** 2) / (m.spacingKm || 1) ** 2;
       if (!hourly) add(key, m.base + key, cells * 100);
+      if (m.rainColumns) add("200/" + tile, m.base + "200/" + tile, cells * 6 * m.steps.length);
       for (const dir of ["wind/", "series/"]) {
         const name = dir + tile;
         add(

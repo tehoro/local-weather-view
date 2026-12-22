@@ -149,7 +149,7 @@ fn rainExtinction(p:vec3f)->f32{
  // the low-level wind in the forecast field.
  let track=vec3f(p.xy,p.z*.046);
  let bands=noise(track*1.07)+.48*noise(track*2.76)+.18*noise(track*6.2);
- return 2.24*pow(mass,.75)*clamp(.9+bands*4.6,.01,3.);
+ return 2.24*pow(mass,.75)*clamp(1.+bands*.85,.6,1.45);
 }
 // Between forecast samples, blendedAir holds this frame's time-interpolated
 // volume, prepared once per frame by the blend pass in app.js.

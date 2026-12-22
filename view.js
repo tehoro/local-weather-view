@@ -1,17 +1,17 @@
-import { countVisit } from "./usage.js?v=fbf917aba90b";
-import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=fbf917aba90b";
-import { field, mountFields, windRows } from "./fields.js?v=fbf917aba90b";
-import { launch, zone } from "./global.js?v=fbf917aba90b";
-import { linkedRun, retimeLink, archive } from "./icon.js?v=fbf917aba90b";
-import { dataset } from "./nz.js?v=fbf917aba90b";
-import "./shell.js?v=fbf917aba90b";
+import { countVisit } from "./usage.js?v=04bd86476b5f";
+import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=04bd86476b5f";
+import { field, mountFields, windRows } from "./fields.js?v=04bd86476b5f";
+import { launch, zone } from "./global.js?v=04bd86476b5f";
+import { linkedRun, retimeLink, archive } from "./icon.js?v=04bd86476b5f";
+import { dataset } from "./nz.js?v=04bd86476b5f";
+import "./shell.js?v=04bd86476b5f";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
 const sources = {};
 let study;
 function forecastLoader(p, manifest, run, model) {
   const source = {manifest};
   if (!p.center) sources[model] = source;
-  const worker = new Worker("./forecast-worker.js?v=fbf917aba90b", { type: "module" });
+  const worker = new Worker("./forecast-worker.js?v=04bd86476b5f", { type: "module" });
   if (study) worker.postMessage({files:study.files});
   const pending = new Map();
   let failure;
@@ -89,7 +89,7 @@ function forecastLoader(p, manifest, run, model) {
   };
   return load;
 }
-import { terrain, streamTerrain } from "./terrain.js?v=fbf917aba90b";
+import { terrain, streamTerrain } from "./terrain.js?v=04bd86476b5f";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 // A one-degree tile contains many native cells. Decode it once per visit.
 
@@ -218,10 +218,10 @@ async function start() {
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
     Object.assign(scene,{sources,studyControls,countVisit});
-    return import("./app.js?v=fbf917aba90b");
+    return import("./app.js?v=04bd86476b5f");
   }
   if(q.get("global")==="1"){
-    const {solar} = await import("./weather.js?v=fbf917aba90b");
+    const {solar} = await import("./weather.js?v=04bd86476b5f");
     await launch(url,adapter,status,terrain,streamTerrain,solar,study);
     await finish();
     return;
@@ -278,7 +278,7 @@ async function start() {
       document.querySelector("#met summary b").textContent =
         label + " meteogram";
       document.querySelector("#met small").textContent =
-        "Local time · Nearest " + label + (amps ? " cell · Hourly totals · Rain/snow split estimated from temperature" : hrrr ? " cell · Hourly precipitation ending at the labelled time" : " cell · Surface precipitation only");
+        "Local time · Nearest " + label + (amps ? " cell · Hourly totals · Rain/snow split estimated from temperature" : hrrr ? " cell · Hourly precipitation ending at the labelled time" : manifest.rainColumns ? " cell · Estimated 3D rain" : " cell · Surface precipitation only");
     }
   }
   if (pair) {
@@ -427,15 +427,15 @@ async function start() {
           : {}),
       };
     });
-  const cam = !nz && !iconAU && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=fbf917aba90b") : null;
+  const cam = !nz && !iconAU && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=04bd86476b5f") : null;
   const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam = camera ? {camera, time: +time} : null;
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));
   globalThis.localPack = {
     webcam,
     replaced,
-    erebus: amps ? (await import("./ross.js?v=fbf917aba90b")).erebus(p,manifest) : null,
-    ampsSurface: amps ? await (await import("./ross.js?v=fbf917aba90b")).surface(p,manifest) : null,
+    erebus: amps ? (await import("./ross.js?v=04bd86476b5f")).erebus(p,manifest) : null,
+    ampsSurface: amps ? await (await import("./ross.js?v=04bd86476b5f")).surface(p,manifest) : null,
     id: "pages",
     models,
     center,

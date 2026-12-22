@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=fbf917aba90b";
-import { pilotControls } from "./pilot.js?v=fbf917aba90b";
-import "./display.js?v=fbf917aba90b";
-import { saved } from "./saved.js?v=fbf917aba90b";
+import {organize} from "./settings.mjs?v=04bd86476b5f";
+import { pilotControls } from "./pilot.js?v=04bd86476b5f";
+import "./display.js?v=04bd86476b5f";
+import { saved } from "./saved.js?v=04bd86476b5f";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -178,14 +178,14 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=fbf917aba90b" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=04bd86476b5f" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.8 · Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
+<p><b>Version 0.6.9 · Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
 <p>Tap <b>Find ›</b> beside either layer to search within 50 km of your camera, or <b>Extend to 80 km</b>. Tap a result to jump to its local time and view. Heights are metres above ground (AGL). Reopen the same finder for <b>Original view</b> or <b>Search from here</b>.</p>
 <p>In the simulated sky, look for a 22° ring around the Sun or Moon and bright sundogs either side of the Sun. Lunar results favour thin, widespread ice cloud. Searches sample the forecast and cannot predict crystal orientation.</p>
-<p>Rainbows appear opposite the Sun in sunlit showers. Enable rain under <b>Settings → Weather &amp; sky</b>. The finder needs 3D rain profiles and favours low viewpoints. Trees or buildings may block a suggested view.</p>
+<p>Rainbows appear opposite the Sun in sunlit showers. Enable rain under <b>Settings → Weather &amp; sky</b>. <b>Estimated rain</b> marks ICON-EU and global ICON results over Australia and New Zealand. These use column rainwater, temperature, clouds and hourly rain to estimate the height of showers. The finder uses the same profiles and favours low viewpoints. Trees or buildings may block a suggested view.</p>
 <p>Turn on <b>Layers → Buildings</b> and fly low over a New Zealand suburb to see roof slopes estimated from LiDAR. Pause to restore full detail. Where a fit was uncertain, the previous roof remains.</p>
 <p>Try <b>Layers → Sky labels</b> at night to identify constellations and planets. Fly low in New Zealand and use <b>Layers → Buildings</b> and <b>Trees</b>. With Trees on, compare gardens and hedges using <b>Settings → Terrain &amp; imagery → Residential greenery</b>. Survey dates and coverage vary.</p>
 <p>Open the Ōtaki Health Camp building pin on the map for a view of the whole camp or a close look at its octagonal rotunda.</p>

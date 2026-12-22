@@ -488,7 +488,7 @@ async function addressSearch(q, signal) {
     throw error;
   } finally {
     // Exactly one anonymous event for a dispatched lookup. Never send the URL.
-    import("./usage.js?v=fbf917aba90b").then(m => m.countPhoton(outcome)).catch(() => {});
+    import("./usage.js?v=04bd86476b5f").then(m => m.countPhoton(outcome)).catch(() => {});
   }
   if (addressCache.size >= 40) addressCache.delete(addressCache.keys().next().value);
   addressCache.set(key, rows);
@@ -665,7 +665,7 @@ function hours() {
   }
 }
 if (hosted) {
-  import("./explore.js?v=fbf917aba90b")
+  import("./explore.js?v=04bd86476b5f")
     .then(({ init }) => {
       explorer = init({
         map,

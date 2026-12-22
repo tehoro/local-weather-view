@@ -1,7 +1,8 @@
-import { raster } from "./terrain.js?v=fbf917aba90b";
-import { solar, halves } from "./weather.js?v=fbf917aba90b";
-import { surfaceBytes, restoreHeights } from "./wrf.js?v=fbf917aba90b";
-import { surfaceRoot, volumeRoot } from "./fields.js?v=fbf917aba90b";
+import { estimatedRain, rainInputs } from "./icon-rain.js?v=04bd86476b5f";
+import { raster } from "./terrain.js?v=04bd86476b5f";
+import { solar, halves } from "./weather.js?v=04bd86476b5f";
+import { surfaceBytes, restoreHeights } from "./wrf.js?v=04bd86476b5f";
+import { surfaceRoot, volumeRoot } from "./fields.js?v=04bd86476b5f";
 
 const rad = Math.PI / 180,
   wrap = (x) => ((x + 540) % 360) - 180;
@@ -111,13 +112,13 @@ const heightsAGL = [5, 50, 150];
 const minimumSignal = 0.012;
 
 // Keep the lowest view retaining at least 75% of the strongest arc.
-export function chooseView(view, measure, offshore) {
-  const trials = heightsAGL.map((height) => ({
+export function chooseView(view, measure, offshore, elevated = false) {
+  const trials = (elevated ? heightsAGL.slice(1) : heightsAGL).map((height) => ({
     height,
     signal: measure(height),
   }));
   const threshold = Math.max(
-    minimumSignal,
+    elevated ? 0.018 : minimumSignal,
     0.75 * Math.max(...trials.map((t) => t.signal)),
   );
   const best = trials.find((t) => t.signal >= threshold);
@@ -189,6 +190,7 @@ async function preview(row) {
     view,
     (height) => arcSignal(sun, land(0, 0) + height, air, land),
     offshore,
+    probe.estimated,
   );
 }
 
@@ -334,7 +336,7 @@ export async function search({
   // Sample the nearest tiles first and spread the budget across the timeline.
   let lunarSky;
   if (halos) {
-    ({lunarSky}=await import("./moon.mjs?v=fbf917aba90b"));
+    ({lunarSky}=await import("./moon.mjs?v=04bd86476b5f"));
     for (const tile of tiles.values()) {
       const chunks=new Map();
       const near=tile.cells.reduce((d,c)=>Math.min(c.dist,d),Infinity);
@@ -351,7 +353,8 @@ export async function search({
     [...tiles.values()],
     async (tile) => {
       const { key, n, cells } = tile;
-      const data = await read(
+      if (m.rainColumns) tile.columns = await rainInputs(m,key,n,path=>read(path+".bin"));
+      const data = tile.columns ? null : await read(
         wrf
           ? surfaceRoot(m) + "s-" + key + ".bin"
           : m.base + "series/" + key + ".bin?hours=" + m.steps.join("-"),
@@ -367,14 +370,16 @@ export async function search({
           : data,
       );
       const stride = wrf ? 20 : 5;
-      if (s.length !== stride * n * m.steps.length)
+      if (!tile.columns && s.length !== stride * n * m.steps.length)
         throw Error("Incomplete rain series");
       const chunks = new Map();
       for (const t of times) {
         let wet = 0,
           peak = 0;
         for (const p of cells) {
-          const r = halves[s[(stride * t.j + 3) * n + p.i]];
+          const r = tile.columns ?
+            Math.max(halves[tile.columns[3*t.j*n+p.i]] * 5, halves[tile.columns[(3*t.j+2)*n+p.i]] * .35)
+            : halves[s[(stride * t.j + 3) * n + p.i]];
           if (r > 0.001) {
             wet++;
             peak = Math.max(peak, r);
@@ -425,6 +430,7 @@ export async function search({
       const separate =
         halos || wrf || inline
           ? null
+          : tile.columns ? estimatedRain(tile.grid,buf,tile.columns,m.steps.indexOf(chunk),n,levels,halves)
           : new Uint8Array(
               await read(m.base + chunk + "/rain-" + key + ".bin"),
             );
@@ -558,6 +564,7 @@ export async function search({
             (1 + dist / 100);
           rows.push({
             probe: {
+              estimated: !!m.rainColumns,
               p,
               km,
               bins,
