@@ -18,10 +18,11 @@ function label(p, towns) {
   }
   return name;
 }
-function jump(start, p, key) {
+function jump(start, p, key, halos) {
   const url = new URL(start),
     q = url.searchParams;
   for (const name of [
+    "haloSet","bowSet","runTest",
     "flyX",
     "flyY",
     "minute",
@@ -40,9 +41,8 @@ function jump(start, p, key) {
     bearing: p.bearing,
     axis: p.bearing,
     pitch: p.pitch,
-    fov: 95,
-    rainbows: 1,
-    bowSet: key,
+    fov: halos ? 82 : 95,
+    ...(halos ? {halos:1,haloSet:key} : {rainbows:1,bowSet:key}),
   }))
     q.set(k, v);
   return url.href;
@@ -51,46 +51,65 @@ export function mount(context) {
   const button = document.createElement("button");
   button.id = "findRainbow";
   button.className = "orb";
-  button.title = "Find a rainbow";
+  button.title = "Atmospheric optics";
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-expanded", "false");
   button.setAttribute("aria-controls", "bows");
-  button.innerHTML =
-    '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round">' +
-    ["#ff997e", "#ffe28c", "#82edcb", "#94bcff"]
-      .map((c, i) => {
-        const r = 10 - i * 2.8;
-        return (
-          '<path stroke="' +
-          c +
-          '" d="M' +
-          (12 - r) +
-          " 17 a" +
-          r +
-          " " +
-          r +
-          " 0 0 1 " +
-          2 * r +
-          ' 0"/>'
-        );
-      })
-      .join("") +
-    "</svg>";
+  button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round"><circle cx="12" cy="11" r="8.5" stroke="#ffe2a2" stroke-width="1.5"/><circle cx="12" cy="11" r="3" fill="#ffe2a2" stroke="none"/><path d="M3 20 Q12 8 21 20" stroke="#fa977e" stroke-width="1.8"/><path d="M6 21 Q12 13 18 21" stroke="#80e5ff" stroke-width="1.8"/></svg>';
   document.getElementById("layersSwitch").before(button);
   const panel = document.createElement("section");
   panel.id = "bows";
-  panel.setAttribute("aria-label", "Find a rainbow");
+  panel.setAttribute("aria-label", button.title);
   panel.hidden = true;
   panel.innerHTML =
-    '<header><strong>Find a rainbow</strong><button aria-label="Close rainbow search">×</button></header><small></small><p role="status"></p><div></div><footer></footer>';
+    '<header><strong>Atmospheric optics</strong><button aria-label="Close optics">×</button></header><small></small><p role="status"></p><div></div><footer></footer>';
   document.body.append(panel);
   const [header, info, status, list, foot] = panel.children;
   let worker, set;
-  const key = new URL(location.href).searchParams.get("bowSet");
-  try {
-    if (key) set = JSON.parse(sessionStorage.getItem("bows:" + key));
-    if (set?.previewVersion !== 2) set = null;
-  } catch {}
+  let halos=false, key;
+  const cache=new Map();
+  const menu=document.createElement("nav");
+  header.after(menu);
+  function choose(isHalo) {
+    worker?.terminate();
+    worker=null;
+    halos=isHalo;
+    key=new URL(location.href).searchParams.get(halos?"haloSet":"bowSet");
+    set=cache.get(halos);
+    try {
+      if(!set && key) set=JSON.parse(sessionStorage.getItem("bows:"+key));
+      if(set?.previewVersion!==(halos?3:2) || !!set?.halos!==halos)set=null;
+    }catch{set=null}
+    menu.hidden=true;
+    header.querySelector("strong").textContent=halos?"Find halos & sundogs":"Find a rainbow";
+    open();
+  }
+  function dropdown(){
+    panel.hidden=false;
+    button.setAttribute("aria-expanded","true");
+    header.querySelector("strong").textContent=button.title;
+    menu.hidden=false;
+    menu.replaceChildren();
+    for(const [id,title] of [["rainbows","Rainbows"],["halos","Halos & sundogs"]]){
+      const row=document.createElement("section");
+      const toggle=document.createElement("button"), find=document.createElement("button");
+      const input=document.getElementById(id);
+      function sync(){
+        toggle.textContent=(input.checked?"✓ ":"○ ")+title;
+        toggle.setAttribute("aria-pressed",String(input.checked));
+        toggle.disabled=input.disabled;
+      }
+      toggle.onclick=()=>{input.click();sync()};
+      sync();
+      find.textContent="Find ›";
+      find.setAttribute("aria-label","Find "+title);
+      find.onclick=()=>choose(id==="halos");
+      row.append(toggle,find);menu.append(row);
+    }
+    info.replaceChildren();list.replaceChildren();foot.replaceChildren();
+    status.textContent="Tap a layer to switch it on or off. Find searches the forecast nearby.";
+    position();
+  }
   function close() {
     worker?.terminate();
     worker = null;
@@ -115,14 +134,17 @@ export function mount(context) {
         ? "Nearby, low viewpoints preferred."
         : "No clear arc found in the sky check.") +
       (limited ? " Sky check limited to shortlisted showers." : "");
+    if(halos)status.textContent=(missed?"Incomplete search. ":"")+
+      (results.length?"Lunar results favour thin, widespread cloud. Crystal orientation is uncertain.":"No promising cold cloud found.")+
+      (limited?" Sampled times and areas.":"");
     for (const p of results) {
       const a = document.createElement("a");
-      a.href = jump(start, p, id);
+      a.href = jump(start, p, id, halos);
       a.innerHTML = "<b></b><span></span><small></small>";
       a.children[0].textContent = fmt(p).option(
         Date.parse(run) + p.step * minutes * 60000,
       );
-      a.children[1].textContent = p.name;
+      a.children[1].textContent = (halos?(p.night?"Lunar · ":"Solar · "):"")+p.name;
       const dir = compass(
         p.lat - origin.lat,
         (((p.lon - origin.lon + 540) % 360) - 180) *
@@ -178,7 +200,7 @@ export function mount(context) {
     range.disabled = true;
     range.onclick = () => open(true, true);
     info.append(range);
-    if (m.precipitationProfiles === false) {
+    if (!halos && m.precipitationProfiles === false) {
       status.textContent =
         "This forecast has no native 3D rain profiles. Switch to ICON-CH1 to search.";
       return;
@@ -194,7 +216,7 @@ export function mount(context) {
     )
       return render();
     set = null;
-    status.textContent = "Looking for sun and showers…";
+    status.textContent = halos?"Checking ice cloud…":"Looking for sun and showers…";
     const places = fetch(m.km ? "towns-nz.json" : "towns.json", {
       signal: AbortSignal.timeout(7000),
     })
@@ -224,7 +246,7 @@ export function mount(context) {
       const id = previous?.id || crypto.randomUUID();
       set = {
         ...data,
-        previewVersion: 2,
+        halos,previewVersion: halos?3:2,
         radius,
         id,
         start,
@@ -236,15 +258,16 @@ export function mount(context) {
         minutes: m.minutes || 60,
       };
       try {
+        cache.set(halos,set);
         sessionStorage.setItem("bows:" + id, JSON.stringify(set));
       } catch {}
       render();
     };
     if (previous && radius === 80) {
-      w.postMessage({ m, origin, steps, run, radius, prior: previous.results });
-    } else w.postMessage({ m, origin, steps, run, radius });
+      w.postMessage({ halos,m, origin, steps, run, radius, prior: previous.results });
+    } else w.postMessage({ halos,m, origin, steps, run, radius });
   }
-  button.onclick = () => (panel.hidden ? open() : close());
+  button.onclick = () => (panel.hidden ? dropdown() : close());
   header.querySelector("button").onclick = close;
   document.addEventListener(
     "pointerdown",

@@ -209,6 +209,15 @@ export function select(rows, minutes, limit = 8) {
   }
   return picks;
 }
+// Reward a continuous, translucent ice veil. The squared sum divided by
+// sum of squares estimates the number of equally bright sectors. Empty
+// or obscured directions reduce coverage even if one patch is very bright.
+export function lunarSheetScore(sum, squares, sectors) {
+  if (!squares || !sectors) return 0;
+  const coverage = Math.min(1, sum * sum / (sectors * squares));
+  return (8 * sum / sectors) * coverage * coverage;
+}
+
 export async function search({
   m,
   origin,
@@ -216,6 +225,7 @@ export async function search({
   steps,
   radius = 50,
   prior = [],
+  halos = false,
 }) {
   const wrf = !!m.km,
     inline = ["hrrr", "amps"].includes(m.model);
@@ -231,7 +241,7 @@ export async function search({
     }))
     .filter((t) => {
       const { alt } = aim(t.date, origin);
-      return alt > 0 && alt < 43;
+      return halos || alt > 0 && alt < 43;
     });
   const tiles = new Map(),
     jobs = [],
@@ -320,6 +330,22 @@ export async function search({
     );
   }
   if (!tiles.size) throw Error("No nearby forecast cells available");
+  // Halo candidates need cold cloud, including dry surface periods.
+  // Sample the nearest tiles first and spread the budget across the timeline.
+  let lunarSky;
+  if (halos) {
+    ({lunarSky}=await import("./moon.mjs"));
+    for (const tile of tiles.values()) {
+      const chunks=new Map();
+      const near=tile.cells.reduce((d,c)=>Math.min(c.dist,d),Infinity);
+      for (const t of times) {
+        const chunk=wrf?Math.floor(t.step/m.interval):t.step;
+        if (!chunks.has(chunk)) chunks.set(chunk,{tile,key:tile.key,chunk,frames:[],rank:-near});
+        chunks.get(chunk).frames.push(t);
+      }
+      jobs.push(...chunks.values());
+    }
+  } else
   // Screen every native forecast time. Prefer a wet/dry boundary to widespread rain.
   await pool(
     [...tiles.values()],
@@ -380,7 +406,7 @@ export async function search({
     lined.add(j.chunk);
   }
   jobs.sort((a, b) => Number(b.first) - Number(a.first));
-  const shortlist = jobs.slice(0, wrf ? 36 : 14);
+  const shortlist = jobs.slice(0, halos ? (wrf ? 28 : 36) : wrf ? 36 : 14);
   await pool(
     shortlist,
     async ({ tile, chunk, frames, key }) => {
@@ -397,7 +423,7 @@ export async function search({
         : 1;
       if (wrf && m.deltaHeight) restoreHeights(buf, width, n, count);
       const separate =
-        wrf || inline
+        halos || wrf || inline
           ? null
           : new Uint8Array(
               await read(m.base + chunk + "/rain-" + key + ".bin"),
@@ -420,7 +446,7 @@ export async function search({
           cloud.byteOffset + levels * n,
           levels * n,
         );
-        const rain =
+        const rain = halos ? null :
           separate ||
           new Uint8Array(
             buf,
@@ -438,6 +464,69 @@ export async function search({
             ? low[k * n + i] + 256 * low[(k + 49) * n + i]
             : heights[(levels - 1 - k) * n + i];
         const sample = (a, k, i) => a[(wrf ? k : levels - 1 - k) * n + i];
+        if (halos) {
+          const offset=wrf?(245*count+49*(step%m.interval))*n:snow.byteOffset+levels*n;
+          if (buf.byteLength<offset+levels*n) throw Error("Temperature profile missing");
+          const temp=new Uint8Array(buf,offset,levels*n);
+          const sun=aim(date,origin);
+          const night=sun.alt < -8;
+          const moon=night?lunarSky(+date,origin,0,0):null;
+          const alt=night?Math.asin(moon[2])/rad:sun.alt;
+          if(alt<9 || (night && moon[7]<.55))continue;
+          const bearing=night?(360+Math.atan2(-moon[1],moon[0])/rad)%360:(sun.bearing+180)%360;
+          const a=alt*rad;
+          // Integrate slant optical depth at the source and around its ring.
+          const sectors=night?12:8;
+          const rays=Array.from({length:sectors+1},(_,j)=>{
+            const r=j?22*rad:0,u=j*Math.PI/(sectors/2);
+            const forward=Math.cos(r)*Math.cos(a)-Math.sin(r)*Math.sin(a)*Math.cos(u);
+            const side=Math.sin(r)*Math.sin(u);
+            const b=bearing*rad;
+            return [forward*Math.sin(b)+side*Math.cos(b),forward*Math.cos(b)-side*Math.sin(b),
+              Math.cos(r)*Math.sin(a)+Math.sin(r)*Math.cos(a)];
+          });
+          let best;
+          for(const p of cells){
+            if(!Number.isFinite(p.ground))continue;
+            let score=0,clear=0,arcs=0,squares=0;
+            for(const [j,[dx,dy,dz]] of rays.entries()){
+              if(dz<.08)continue;
+              let depth=0,signal=0,k=0;
+              for(let r=.3;r<30 && depth<4;r+=.6){
+                const q=bins.get(id(p.x+dx*r,p.y+dy*r));
+                if(!q)continue;
+                const h=p.ground+80+1000*r*dz;
+                if(h<q.ground){depth=9;break}
+                while(k<levels-1 && z(k,q.i)<h)k++;
+                while(k>0 && z(k-1,q.i)>h)k--;
+                if(h>z(k,q.i))break;
+                const tau=5.4*mass[sample(cloud,k,q.i)];
+                const code=sample(temp,k,q.i);
+                if(h>1000 && code!==255 && code<136)
+                  signal+=tau*Math.min(1,(136-code)/36);
+                depth+=tau;
+              }
+              if(!j){clear=Math.exp(-depth);if(clear<.04)break;continue}
+              if(signal>.015)arcs++;
+              if(night){
+                // A thick deck obscures the Moon even when it contains ice.
+                const part=(1-Math.exp(-3*signal))*Math.exp(-1.5*depth);
+                score+=part;
+                squares+=part*part;
+              }else score+=signal*Math.exp(-depth);
+            }
+            if(night){
+              if(arcs<sectors/2)continue;
+              score=lunarSheetScore(score,squares,sectors);
+            }
+            score*=clear*(night?moon[7]**4:1);
+            if(arcs>=2 && score>.045 && (!best || score>best.score))
+              best={step,lat:p.lat,lon:p.lon,dist:p.dist,height:80,score,
+                bearing:Math.round(bearing)%360,pitch:Math.min(80,Math.round(alt)),night};
+          }
+          if(best)rows.push(best);
+          continue;
+        }
         for (const p of cells) {
           const { i, lat, lon, ground, dist } = p;
           let drops = 0;
@@ -492,8 +581,9 @@ export async function search({
         }
       }
     },
-    "Checking sunlight and falling rain",
+    halos?"Checking cold cloud around the Sun and Moon":"Checking sunlight and falling rain",
   );
+  if(halos)return {results:select([...prior,...rows],minutes),missed,limited:jobs.length>shortlist.length};
   const checked = prior.filter(
     (p) => heightsAGL.includes(p.height) && p.signal >= minimumSignal,
   );

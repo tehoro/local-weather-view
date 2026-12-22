@@ -1503,6 +1503,9 @@ $("quality").onchange = () => update();
 
 $("driftOption").hidden = !scene.windProfile;
 $("drift").onchange = $("spectral").onchange = () => update();
+$("halos").checked = params.get("halos")!=="0";
+$("haloOption").hidden = !!scene.global;
+$("halos").onchange = () => update();
 $("rainbows").checked = new URLSearchParams(location.search).get("rainbows")!=="0";
 $("rainbows").onchange = $("rain").onchange = () => update();
 $("az").oninput = (e) => {
@@ -2380,7 +2383,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     }).catch(()=>{atlasStarted=false;globalThis.viewerUI.feedback('Star map unavailable')});
   }
   const buf = dev.createBuffer({
-    size: (10 + 3 + 33 + 5 + 6) * 16,
+    size: (10 + 3 + 33 + 5 + 6 + 4) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -2828,6 +2831,19 @@ fn cloudSlope(a:f32,b:f32)->f32{
       buffer.unmap();
     }
   }
+  // Share the camera column with the flight thermometer. No additional
+  // forecast requests or GPU textures. 99 marks unavailable/disabled.
+  const profile = new Float32Array(16);
+  function haloTemperatures(f){
+    if (!show || !$("halos").checked || !cell || scene.global) return profile.fill(99);
+    const a=frames.get(current())?.thermal;
+    for(let i=0;i<16;i++) {
+      const t=flightTemperature(a,following?.thermal,f,cell,i*1000);
+      if(!t)return profile.fill(99);
+      profile[i]=t.value;
+    }
+    return profile;
+  }
   let moonKey,moon,pendingFrame,lastSubmit;
   function cachedMoon(ms,pos,z,angle,capture){
     const key=[Math.floor(ms/60000),pos.lat,pos.lon,z,angle].join('/');
@@ -2977,6 +2993,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         weatherCenter.x/1000, weatherCenter.y/1000, +!!illumination?.on(),
         // Local solar hours. Reduce occupancy after the evening peak.
         .62-.38*Math.cos(((Date.parse(scene.times[h])+f*stepMs)/3600000+scene.lon/15-2)*Math.PI/12),
+        ...haloTemperatures(f),
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -3078,8 +3095,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
   scene.countVisit?.(scene);
   animate = makeFlakes(dev, fmt);
   ready = true;
-  if (hosted && live && !scene.study && !scene.global && scene.sources?.[scene.model]?.manifest &&
-      (scene.models || scene.sources[scene.model].manifest.precipitationProfiles !== false)) {
+  if (hosted && live && !scene.study && !scene.global && scene.sources?.[scene.model]?.manifest) {
+    if(params.has("haloSet")) {show=true;update();}
     if (params.has("bowSet")) {
       $("rain").checked = true;
       show = true;
@@ -3091,6 +3108,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
       url.searchParams.set("cycle",m.run);
       url.searchParams.delete("bowSet");
+      url.searchParams.delete("haloSet");
       if (playing) stopPlay();
       return {model,m,steps,origin:cameraCoordinates(scene,flight),run:scene.run,zone:scene.zone,start:url.href};
     }));

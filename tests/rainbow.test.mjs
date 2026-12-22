@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  aim,
+  aim, lunarSheetScore,
   distance,
   select,
   arcSignal,
@@ -83,4 +83,12 @@ test("prefer nearby land when signals are otherwise equal", () => {
     chooseView({ dist, score: 0.6 }, () => 0.09, offshore).score;
   assert.ok(rank(7, false) > rank(60, false));
   assert.ok(rank(7, false) > rank(7, true));
+});
+
+test("lunar finder favours an even veil over bright isolated patches", () => {
+  const score = (xs) => lunarSheetScore(xs.reduce((a,x)=>a+x,0),
+    xs.reduce((a,x)=>a+x*x,0),xs.length);
+  assert.equal(score([0,0,0,0]),0);
+  assert.ok(score([.2,.2,.2,.2]) > score([.4,0,.4,0]));
+  assert.ok(score([.2,.2,.2,.2]) > score([.1,.1,.1,.1]));
 });

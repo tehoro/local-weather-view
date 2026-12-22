@@ -56,3 +56,17 @@ test("rainbows use sunlit liquid rain in both still and motion passes",()=>{
     assert.ok(39<b && b<g && g<r && r<43 && 50<r2 && r2<g2 && g2<b2 && b2<55,file);
   }
 });
+
+test("solar and lunar rings use ice prism angles and cloud shading in still and motion passes",()=>{
+  const minimum = n => 360 / Math.PI * Math.asin(n / 2) - 60;
+  for (const file of Object.keys(variants)) {
+    const result=withPreview(shader(file),passes);
+    for(const line of ["let iceOptics=icePhase(d)", "iceScatter(iceOptics,p,depth,direct)"])
+      assert.equal(result.split(line).length-1,2,file);
+    const [r,g,b]=result.match(/let inner=vec3f\(([^)]+)\)/)[1].split(",").map(Number);
+    assert.ok(r<g && g<b && Math.abs(g-22)<.1);
+    assert.ok(Math.abs(r-minimum(1.306))<.1 && Math.abs(b-minimum(1.317))<.1);
+    assert.match(result,/p\+s\.moon\.xyz\*r/);
+    assert.match(result,/s\.thermal\[0\]\.x>90\./);
+  }
+});

@@ -1,14 +1,24 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.7](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.7) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.8](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.8) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.7
+## What’s new in 0.6.8
 
-Look opposite the Sun when showers pass. Sunlit rain can now produce a primary rainbow and a fainter secondary bow with reversed colours.
+Look for a pale 22° ring around the Moon, a coloured halo around the Sun or bright sundogs on either side. Tap **Atmospheric optics** beside **Layers** in a supported forecast. Tap **Rainbows** or **Halos & sundogs** to switch each effect on or off, or choose **Find ›** beside the one you want.
 
-Tap the **rainbow beside Layers** in a supported forecast to search the full timeline within 50 km of the camera. Choose **Extend to 80 km** to look farther afield. Tap a result to jump to its place, local time and viewing direction. Reopen the list to try another result or return to **Original view**.
+The search runs in your browser using the active forecast. Start within 50 km of the camera and choose **Extend to 80 km** to search farther. Select a result to jump to its local time, location and viewing direction. Open the same finder again to try another suggestion, return to **Original view** or **Search from here**. Keep clouds on. Rainbows also need rain enabled and a model with three-dimensional rain data.
+
+### How halos and sundogs work
+
+The [sky renderer](web/ray.wgsl) uses the forecast temperature profile near the camera as an approximation for nearby clouds. It estimates where ice might form, then checks illumination and intervening cloud. Sundogs favour conditions suitable for horizontal ice plates. Their separation changes with solar elevation. Lunar halos use the Moon’s phase, a softer outer edge and light scattered through thin ice cloud.
+
+The [finder](pages/rainbow-worker.js) samples forecast times and locations within a download budget. It checks cloud towards the Sun or Moon and around the expected ring. At night it favours a thin, widespread veil over isolated bright patches. Crystal shape and orientation are unknown, so suggestions indicate plausible views and can miss events.
+
+## Rainbows
+
+Look opposite the Sun when showers pass. Sunlit rain can produce a primary rainbow and a fainter secondary bow with reversed colours.
 
 The finder checks for visible arcs at 5, 50 and 150 m above ground and favours nearby low viewpoints on land. It runs on your device and downloads forecast tiles as needed. Showers, sunlight and foreground obstructions can differ from the simulation.
 

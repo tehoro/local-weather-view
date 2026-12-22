@@ -182,9 +182,10 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.7 · Find a Rainbow</b> · Tap the rainbow beside Layers to look for sunlit showers across the forecast timeline. Search within 50 km of the camera or tap <b>Extend to 80 km</b>. The button appears on forecasts with 3D rain data.</p>
-<p>Tap a result to jump to the suggested view. Times are local to each destination. Heights are metres above ground (AGL). Reopen the rainbow list to choose another view, return to <b>Original view</b> or <b>Search from here</b>.</p>
-<p>Look away from the Sun for a bow and sometimes a fainter second arc. Clouds and rain must be on. Toggle <b>Settings → Weather &amp; sky → Show rainbows</b> to compare. The search favours nearby low views. Trees, buildings and shifting showers can hide the arc.</p>
+<p><b>Version 0.6.8 · Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
+<p>Tap <b>Find ›</b> beside either layer to search within 50 km of your camera, or <b>Extend to 80 km</b>. Tap a result to jump to its local time and view. Heights are metres above ground (AGL). Reopen the same finder for <b>Original view</b> or <b>Search from here</b>.</p>
+<p>In the simulated sky, look for a 22° ring around the Sun or Moon and bright sundogs either side of the Sun. Lunar results favour thin, widespread ice cloud. Searches sample the forecast and cannot predict crystal orientation.</p>
+<p>Rainbows appear opposite the Sun in sunlit showers. Enable rain under <b>Settings → Weather &amp; sky</b>. The finder needs 3D rain profiles and favours low viewpoints. Trees or buildings may block a suggested view.</p>
 <p>Turn on <b>Layers → Buildings</b> and fly low over a New Zealand suburb to see roof slopes estimated from LiDAR. Pause to restore full detail. Where a fit was uncertain, the previous roof remains.</p>
 <p>Try <b>Layers → Sky labels</b> at night to identify constellations and planets. Fly low in New Zealand and use <b>Layers → Buildings</b> and <b>Trees</b>. With Trees on, compare gardens and hedges using <b>Settings → Terrain &amp; imagery → Residential greenery</b>. Survey dates and coverage vary.</p>
 <p>Open the Ōtaki Health Camp building pin on the map for a view of the whole camp or a close look at its octagonal rotunda.</p>
