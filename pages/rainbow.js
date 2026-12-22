@@ -89,7 +89,7 @@ export function mount(context) {
   const key = new URL(location.href).searchParams.get("bowSet");
   try {
     if (key) set = JSON.parse(sessionStorage.getItem("bows:" + key));
-    if (set?.previewVersion !== 1) set = null;
+    if (set?.previewVersion !== 2) set = null;
   } catch {}
   function close() {
     worker?.terminate();
@@ -112,7 +112,7 @@ export function mount(context) {
     status.textContent =
       (missed ? "Incomplete search. " : "") +
       (results.length
-        ? "Strongest likely arcs first."
+        ? "Nearby, low viewpoints preferred."
         : "No clear arc found in the sky check.") +
       (limited ? " Sky check limited to shortlisted showers." : "");
     for (const p of results) {
@@ -224,7 +224,7 @@ export function mount(context) {
       const id = previous?.id || crypto.randomUUID();
       set = {
         ...data,
-        previewVersion: 1,
+        previewVersion: 2,
         radius,
         id,
         start,

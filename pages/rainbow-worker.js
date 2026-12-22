@@ -107,6 +107,31 @@ const mass = Float32Array.from(
   { length: 256 },
   (_, i) => Math.expm1(i / 20) / 1e4,
 );
+const heightsAGL = [5, 50, 150];
+const minimumSignal = 0.012;
+
+// Keep the lowest view retaining at least 75% of the strongest arc.
+export function chooseView(view, measure, offshore) {
+  const trials = heightsAGL.map((height) => ({
+    height,
+    signal: measure(height),
+  }));
+  const threshold = Math.max(
+    minimumSignal,
+    0.75 * Math.max(...trials.map((t) => t.signal)),
+  );
+  const best = trials.find((t) => t.signal >= threshold);
+  if (!best) return null;
+  const preference = best.height === 5 ? 1 : best.height === 50 ? 0.88 : 0.72;
+  const score =
+    (best.signal *
+      (0.45 + 0.55 * view.score) *
+      preference *
+      (offshore ? 0.32 : 1)) /
+    (1 + view.dist / 160);
+  return { ...view, ...best, score };
+}
+
 async function preview(row) {
   const { probe, ...view } = row;
   const { p, km, bins, id, levels, z, sample, cloud, rain, snow, sun } = probe;
@@ -140,7 +165,10 @@ async function preview(row) {
           }
         }
     }
-    if (!cell || h < cell.ground) return null;
+    if (!cell) return null;
+    // A low camera may start below the model's smoothed terrain. Continue
+    // through the unsampled layer until the ray reaches a forecast level.
+    if (h < cell.ground) return { cloud: 0, snow: 0, rain: 0 };
     const i = cell.i;
     let k = 0;
     while (k < levels - 1 && z(k, i) < h) k++;
@@ -153,9 +181,15 @@ async function preview(row) {
       mass[sample(a, lo, i)] * (1 - f) + mass[sample(a, k, i)] * f;
     return { rain: value(rain), cloud: value(cloud), snow: value(snow) };
   }
-  const signal = arcSignal(sun, land(0, 0) + view.height, air, land);
-  if (signal < 0.012) return null;
-  return { ...view, signal, score: signal * (0.45 + 0.55 * view.score) };
+  // A sea-level neighbourhood is a proxy for open water. Keep coastal
+  // viewpoints with nearby raised land at full weight.
+  const offsets = [-0.375, 0, 0.375];
+  const offshore = offsets.every((x) => offsets.every((y) => land(x, y) === 0));
+  return chooseView(
+    view,
+    (height) => arcSignal(sun, land(0, 0) + height, air, land),
+    offshore,
+  );
 }
 
 export function select(rows, minutes, limit = 8) {
@@ -412,12 +446,11 @@ export async function search({
           if (drops < 40) continue;
           const { east, north, alt, bearing } = aim(date, p);
           if (alt < 1.5 || alt > 41.5) continue;
-          const height =
-            ground < 10 ? 95 : Math.round(Math.min(410, 190 + ground * 0.45));
+          // Screen the sun path near the middle camera height.
           let depth = 0;
           for (let r = 0.3; r < 21; r = r * 1.42 + 0.4) {
             const q = bins.get(id(p.x + r * east, p.y + r * north)) || p;
-            const h = ground + height + 100 + r * 1000 * Math.sin(alt * rad);
+            const h = ground + 50 + 100 + r * 1000 * Math.sin(alt * rad);
             if (h < q.ground) {
               depth = 99;
               break;
@@ -453,7 +486,6 @@ export async function search({
             lon,
             dist,
             score,
-            height,
             bearing: Math.round(bearing) % 360,
             pitch: Math.round((42 - alt) * 0.46),
           });
@@ -462,7 +494,9 @@ export async function search({
     },
     "Checking sunlight and falling rain",
   );
-  const checked = prior.filter((p) => p.signal >= 0.012);
+  const checked = prior.filter(
+    (p) => heightsAGL.includes(p.height) && p.signal >= minimumSignal,
+  );
   await pool(
     select(rows, minutes, 24),
     async (row) => {

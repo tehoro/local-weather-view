@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aim, distance, select, arcSignal } from "../pages/rainbow-worker.js";
+import {
+  aim,
+  distance,
+  select,
+  arcSignal,
+  chooseView,
+} from "../pages/rainbow-worker.js";
 
 test("Wellington morning search looks away from the sun", () => {
   const p = aim(new Date("2026-12-21T19:40Z"), { lat: -41.34, lon: 174.764 });
@@ -44,4 +50,37 @@ test("sky check excludes rain below an elevated camera and obscured drops", () =
     arcSignal(sun, 500, () => ({ snow: 0.1, cloud: 0, rain: 0 }), flat),
     0,
   );
+});
+
+test("prefer the lowest clear arc and cap automatic views at 150 m", () => {
+  const view = { dist: 14, score: 0.7 };
+  const tried = [];
+  const low = chooseView(
+    view,
+    (h) => {
+      tried.push(h);
+      return h === 5 ? 0.075 : 0.095;
+    },
+    false,
+  );
+  assert.deepEqual(tried, [5, 50, 150]);
+  assert.equal(low.height, 5);
+  assert.equal(
+    chooseView(view, (h) => (h === 5 ? 0.025 : 0.1), false).height,
+    50,
+  );
+  assert.equal(
+    chooseView(view, (h) => (h === 150 ? 0.1 : 0), false).height,
+    150,
+  );
+  assert.equal(
+    chooseView(view, () => 0.001, false),
+    null,
+  );
+});
+test("prefer nearby land when signals are otherwise equal", () => {
+  const rank = (dist, offshore) =>
+    chooseView({ dist, score: 0.6 }, () => 0.09, offshore).score;
+  assert.ok(rank(7, false) > rank(60, false));
+  assert.ok(rank(7, false) > rank(7, true));
 });
