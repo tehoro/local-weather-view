@@ -150,11 +150,9 @@ fn rainExtinction(p:vec3f)->f32{
 //|   mass=mix(mass,next,f)*select(1.,ending,next<.00001);
 //| }
 //| if(mass<.00001){return 0.;}
-//| // Narrow, vertically correlated curtains. The shaft axis already follows
-//| // the low-level wind in the forecast field.
-//| let track=vec3f(p.xy,p.z*.046);
-//| let bands=noise(track*1.07)+.48*noise(track*2.76)+.18*noise(track*6.2);
-//| return 2.24*pow(mass,.75)*clamp(1.+bands*.85,.6,1.45);
+//| // Let the forecast rain field provide the spatial variation. Vertical
+//| // noise projects into spokes even at moderate viewing elevations.
+//| return 2.24*pow(mass,.75);
 // #else
  if(s.geo.w>0.){mass=mix(mass,textureSampleLevel(nextRain,lin,point,0.).x,s.geo.w);}
  return 2.24*pow(max(0.,mass),.75);

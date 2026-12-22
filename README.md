@@ -1,10 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.9](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.9) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.10](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.10) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.9
+## What’s new in 0.6.10
+
+Rain in ICON-EU and global ICON views now follows the forecast rain field without an added vertical texture. This removes artificial spokes that could appear when looking up through showers. The rainbow calculation and finder are unchanged.
+
+### Finding rainbows in DWD ICON
 
 **Rainbows and Find a Rainbow** now work with ICON-EU and global ICON over New Zealand and Australia. Open Atmospheric optics, turn on Rainbows and choose **Find Rainbows** with clouds and rain enabled.
 

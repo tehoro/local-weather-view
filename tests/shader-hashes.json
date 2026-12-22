@@ -1,6 +1,6 @@
 {
   "ray.wgsl": "a1a483fb8dadd8aa2339438cd5050c54cc48ac54d6f012bad85d256555fb5f8f",
-  "storm.wgsl": "7eb6fe1cf89f08eb6eafa2c537fe5561f48877e9098f508af137273cdde185bb",
+  "storm.wgsl": "b6f60adc0466f2a2d88017e53f0db25c9cf70967b78510267efa92d811894ca4",
   "woods-ray.wgsl": "fab4ed75f327b647c6413050e75994309451d90474fbc4540c9baa1b8b29a304",
-  "woods-storm.wgsl": "6a3f41ff27f3fe87e57f9be7db99fa1023be061f5688b7622dd504959fd0df09"
+  "woods-storm.wgsl": "2def44aa4a30aaffa5bebb9b32b74f1dcae85be3c9f474b52b35b6f3025fe8d8"
 }
