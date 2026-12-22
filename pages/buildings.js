@@ -1580,7 +1580,15 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
     x: (174.762184 - scene.lon) * 111320 * Math.cos(scene.lat * rad),
     y: (-36.848466 - scene.lat) * 111160,
   } : undefined;
-  let eye=[0,0,true];
+  let eye=[0,0,true], pendingRoofs=[],settleRoof=0;
+  function repack(entry){
+    const l=entry.lod;
+    if(l?.pick(...eye)){
+      device.queue.writeBuffer(entry.buffer,0,l.vertices,0,l.length);
+      entry.count=l.length/4;
+      entry.revision=(entry.revision||0)+1;
+    }
+  }
   function upload(tile, data) {
     tile.tower = tower;
     tile.hipped = tile.key.startsWith("b_");
@@ -1669,15 +1677,23 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   }
   return {
     loaded,
-    follow(east, north, height, enabled, detail, wind=[0,0], full=true) {
-      if(enabled && (full!==eye[2] || Math.hypot(east-eye[0],north-eye[1])>=32)){
-        eye=[east,north,full];
-        for(const entry of loaded.values()){
-          const l=entry.lod;
-          if(l?.pick(...eye)){
-            device.queue.writeBuffer(entry.buffer,0,l.vertices,0,l.length);
-            entry.count=l.length/4;
+    follow(east, north, height, enabled, detail, wind=[0,0], full=true, capture=false) {
+      if(enabled){
+        if(full!==eye[2] || Math.hypot(east-eye[0],north-eye[1])>=32){
+          eye=[east,north,full];
+          pendingRoofs=[...loaded.values()].filter(entry=>entry.lod);
+          clearTimeout(settleRoof);
+          settleRoof=full && !capture && pendingRoofs.length ?
+            setTimeout(()=>{settleRoof=0;redraw()},100):0;
+        }
+        if(capture){clearTimeout(settleRoof);settleRoof=0}
+        if(!settleRoof && pendingRoofs.length){
+          let limit=capture ? Infinity : 3;
+          while(pendingRoofs.length && limit-->0){
+            const item=pendingRoofs.pop();
+            if(loaded.get(item.tile.key)===item)repack(item);
           }
+          if(pendingRoofs.length)requestAnimationFrame(()=>redraw());
         }
       }
       if (districtGroup.length > 1) {

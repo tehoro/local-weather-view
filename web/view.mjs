@@ -341,6 +341,12 @@ export function particleField(raw) {
   return data;
 }
 
+// The hosted rolling cache already owns these encoded planes. Keep the
+// compact legacy representation for stand-alone and alternate layouts.
+export function particleView(raw) {
+  return raw.length===375*4096 ? {volume:raw} : particleField(raw);
+}
+
 export function sampleParticles(field, x, y, z) {
   if (
     !field ||
@@ -364,8 +370,11 @@ export function sampleParticles(field, x, y, z) {
           (i ? u - a : 1 - u + a) *
           (j ? v - b : 1 - v + b) *
           (k ? w - c : 1 - w + c);
-        result[0] += weight * densityTable[field[idx]];
-        result[1] += weight * densityTable[field[idx + 1]];
+        const raw = field.volume;
+        const offset = 32 - forecastRadius;
+        const cell = (c+k)*4096 + (offset+b+j)*64 + offset+a+i;
+        result[0] += weight * densityTable[raw ? raw[2*cell+1] : field[idx]];
+        result[1] += weight * densityTable[raw ? raw[254*4096+cell] : field[idx+1]];
       }
   return result;
 }

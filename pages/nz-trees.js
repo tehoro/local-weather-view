@@ -292,6 +292,7 @@ export function forestAtlas(dev,g){
  let last="";
  const sx=111320*Math.cos(g.lat*Math.PI/180);
  function put(item,data){
+  g.groundRevision=(g.groundRevision||0)+1;
   dev.queue.writeTexture({texture:image,origin:[item.x%5*300,item.y%5*300]},data,{bytesPerRow:600},[300,300]);
  }
  let active=0;

@@ -36,7 +36,7 @@ self.onmessage = async ({
   const ctrl=new AbortController();
   running.set(step,ctrl);
   try {
-    const result = await atmosphere(request, manifest, time,ctrl.signal);
+    const result = await atmosphere({...request,skipSwath:true}, manifest, time,ctrl.signal);
     if (request.indexSurface) result.fieldSizes = fieldSizes();
     const { heights, codes, surface } = result.thermal;
     self.postMessage({ step, result }, [

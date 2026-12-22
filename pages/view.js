@@ -13,6 +13,7 @@ function forecastLoader(p, manifest, run, model) {
   if (!p.center) sources[model] = source;
   const worker = new Worker("./forecast-worker.js", { type: "module" });
   if (study) worker.postMessage({files:study.files});
+  let heights;
   const pending = new Map();
   let failure;
   let buffer;
@@ -43,6 +44,13 @@ function forecastLoader(p, manifest, run, model) {
       buffer.loaded = new Set(packed);
       buffer.changed?.();
       return;
+    }
+    if(result?.thermal?.heights){
+      const h=result.thermal.heights;
+      // Moving levels can change with time. Only share exact duplicates.
+      if(heights && heights.length===h.length && h.every((z,i)=>z===heights[i]))
+        result.thermal.heights=heights;
+      else heights=h;
     }
     if (result?.fieldSizes) source.sizes=result.fieldSizes;
     const task = pending.get(step);
@@ -366,8 +374,31 @@ async function start() {
       : "Reading nearby " + label + " columns…",
   );
   const center = study?.meta.center;
-  forecastLoader(center ? {...p,center} : p, manifest, run,model).activate();
-  const air = await globalThis.loadForecast(p.step, true);
+  const loader=forecastLoader(center ? {...p,center} : p, manifest, run,model);
+  loader.activate();
+  let worker,stopped=false,air,land;
+  async function firstTerrain(){
+    if(typeof OffscreenCanvas!=="undefined")try{
+      return await new Promise((resolve,reject)=>{
+        worker=new Worker("./terrain.js",{type:"module"});
+        worker.onerror=()=>reject(Error("Terrain worker unavailable"));
+        worker.onmessage=({data})=>{
+          if(data.progress)status(data.progress);
+          else if(data.land)resolve(data.land);
+          else reject(Error("Terrain worker failed"));
+        };
+        worker.postMessage({initial:true,p:{lat:p.lat,lon:p.lon,bearing:p.bearing,fine:p.fine,global:p.global}});
+      });
+    }catch(error){
+      if(stopped)throw error;
+    }finally{worker?.terminate()}
+    return terrain(p,status);
+  }
+  try{
+    [air,land]=await Promise.all([loader(p.step,true),firstTerrain()]);
+  }catch(error){
+    stopped=true;worker?.terminate();loader.dispose();throw error;
+  }
   function locationAt(cell) {
     const angle = (p.bearing * Math.PI) / 180;
     const a = Math.sin(angle),
@@ -400,11 +431,7 @@ async function start() {
     const location = origin ? locationAt({x:origin.x/1000,y:origin.y/1000}) : p;
     return cloudWind(point, location, manifest).catch(() => null);
   }
-  status("Building the terrain…");
-  const [land, windProfile] = await Promise.all([
-    terrain(p, status),
-    forecastWind(air.point, center),
-  ]);
+  const windProfile=await forecastWind(air.point,center);
   const detail = land.detail;
   const models =
     pair &&
@@ -495,7 +522,7 @@ async function start() {
       far: land.far,
       peak: land.peak,
       alps: land.alps,
-      h0: air.raw.buffer, ice:air.ice,
+      h0: air.raw.buffer, ice:air.ice, rainPresent:air.rainPresent, snowPresent:air.snowPresent,
     },
   });
   status("Drawing the view…");

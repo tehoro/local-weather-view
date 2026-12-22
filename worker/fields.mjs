@@ -109,6 +109,21 @@ async function handle(request, env, ctx, key, fail){
    const hit=await cache.match(request.url);
    if(hit)return hit;
   }
+  // One internal cache entry per immutable run and pack. The public
+  // request validator rejects this namespace. Never store an entire pack.
+  async function directory(pack,length){
+    const url=new URL("/__field-index/v1/"+length+"/"+pack,request.url).href;
+    if(cache && ctx)try{
+      const hit=await cache.match(url);
+      if(hit)return await hit.json();
+    }catch{}
+    const head=await store.get(pack,{range:{offset:0,length}});
+    if(!head)return null;
+    const value={size:head.size,table:JSON.parse(await head.text())};
+    if(cache && ctx)ctx.waitUntil(Promise.resolve().then(()=>cache.put(url,
+      Response.json(value,{headers:{"Cache-Control":"public, max-age=86400"}}))).catch(()=>{}));
+    return value;
+  }
   let response;
   if(json){
    const item=await store.get(key);
@@ -119,9 +134,9 @@ async function handle(request, env, ctx, key, fail){
   }else if(hrrr || amps){
    const [,run,step,file]=key.split("/");
    const pack=(amps?"amps/":"hrrr/")+run+"/"+file.slice(0,-4)+".pack";
-   const head=await store.get(pack,{range:{offset:0,length:2048}});
+   const head=await directory(pack,2048);
    if(!head)return fail();
-   const {offsets}=JSON.parse(await head.text());
+   const {offsets}=head.table;
    const hours=amps?39:36;
    const i=step==="series"?hours:step==="wind"?hours+1:Number(step)-1;
    const offset=offsets[i],length=offsets[i+1]-offset;
@@ -134,11 +149,14 @@ async function handle(request, env, ctx, key, fail){
    const match=/^(?:rain-)?(-?\d+)_-?\d+\.bin$/.exec(tile);
    if(!nz && !match)return fail();
    const part=nz?tile.split(/[.-]/)[0]:Math.floor(Math.abs(Number(match[1]))/((key.startsWith("eu/")||key.startsWith("iconz/")||key.startsWith("iconau/"))?2:1))%8;
-   const pack=key.slice(0,-tile.length)+(nz && part==="s" ? "s"+(parseInt(tile.split("-")[1])%13) : part)+".pack";
-   let index=await store.get(pack,{range:{offset:0,length:8192}});
-   if(!index && nz && part==="s")index=await store.get(key.slice(0,-tile.length)+"s.pack",{range:{offset:0,length:8192}});
+   let pack=key.slice(0,-tile.length)+(nz && part==="s" ? "s"+(parseInt(tile.split("-")[1])%13) : part)+".pack";
+   let index=await directory(pack,8192);
+   if(!index && nz && part==="s"){
+     pack=key.slice(0,-tile.length)+"s.pack";
+     index=await directory(pack,8192);
+   }
    if(!index)return fail();
-   const entry=JSON.parse(await index.text())[tile];
+   const entry=index.table[tile];
    if(!entry)return fail();
    const body=await store.get(pack,{range:{offset:entry[0],length:entry[1]}});
    response=body?new Response(body.body,{headers}):null;

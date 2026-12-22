@@ -1,3 +1,4 @@
+import {stationaryTerrain} from "./stationary-terrain.mjs";
 import { encodePhoto, creditVideo } from "./export-credit.js";
 import { lunarSky, lunarPixels } from "./moon.mjs";
 import { localClock } from "./time.mjs";
@@ -7,7 +8,7 @@ import {
   surfaceOffset,
   half, encodeDetail,
   surfaceCell,
-  particleField,
+  particleField, particleView,
   sampleParticles,
   flakeAmount,
   particleWind,
@@ -739,11 +740,17 @@ function cacheFrame(cache, step, frame) {
     return;
   }
   const lead = wrfBuffer ? aheadSteps() : iconBuffer ? 10 : 1;
+  // Keep the same capacity. During a seek, protect the intervals on
+  // screen and at the destination instead of ten speculative hours.
+  const scrub = !wrfBuffer && cache === frames && rollingSeek() && !playing && !busy;
+  const target = scrub && seeking !== null ? first + Math.floor(seeking / intervalMinutes) : null;
+  const ahead = scrub ? 2 : Math.max(lead, 2);
   while (
     cache.size > (hosted && !scene.km && (scene.global || fullLoad?.checked) ? steps.length : Math.max(11, lead + 4))
   ) {
     const stale = [...cache.keys()].find(
-      (k) => k !== step && (k < live.step - 1 || k > live.step + Math.max(lead, 2)),
+      (k) => k !== step && (k < live.step - 1 || k > live.step + ahead) &&
+        (target === null || k < target - 1 || k > target + 2),
     );
     if (stale === undefined) break;
     cache.delete(stale);
@@ -894,6 +901,32 @@ let settle, plan = "",
   revision = 0,
   fullLoad,
   showIconBuffer;
+// Delay speculative work only for the rolling ICON forecasts over New Zealand and Australia.
+function rollingSeek() {
+  return iconBuffer && !models && !scene.study && !fullLoad?.checked &&
+    (scene.model === "icon-nz" || scene.model === "icon-au");
+}
+let seekPrefetchTimer;
+function deferSeekPrefetch(step) {
+  clearTimeout(seekPrefetchTimer);
+  seekPrefetchTimer = undefined;
+  if (step === lastHour || step === first) return; // Have the beginning ready for replay.
+  seekPrefetchTimer = setTimeout(() => {
+    seekPrefetchTimer = undefined;
+    scheduleForecast();
+  }, 360);
+}
+function touchInterval(cache, step, minute) {
+  // Promote the selected hour and its existing interpolation neighbours
+  // without holding any second references to weather arrays.
+  const keys = minute ? [...transitionSteps(step + 1), step + 1, step] : [step];
+  for (const k of keys) {
+    if (!cache.has(k)) continue;
+    const frame = cache.get(k);
+    cache.delete(k);
+    cache.set(k, frame);
+  }
+}
 const aheadSteps = () =>
   Math.ceil(60 / intervalMinutes) *
   Math.min(10, Math.max(6, Math.ceil(18 / playbackSpeed())));
@@ -906,7 +939,8 @@ if (wrfBuffer || (iconBuffer && !models && !scene.study)) {
   fullLoad.id = wrfBuffer ? "preloadWRF" : "preloadICON";
   // Keep the existing checkbox as the explicit override. Remember per model.
   fullLoad.defaultChecked = ["icon-nz","icon-au"].includes(scene.model)
-    && !navigator.connection?.saveData && (navigator.deviceMemory||8)>4;
+    && !navigator.connection?.saveData
+    && (navigator.deviceMemory ?? (navigator.maxTouchPoints > 0 ? 4 : 8)) > 4;
   globalThis.viewerUI.rememberSetting("preloadForecast."+scene.model+"."+(scene.km||0), fullLoad);
   label.append(fullLoad, " Preload entire forecast (uses more data)");
   $("speed").closest(".group").append(label);
@@ -987,10 +1021,14 @@ function prepareIcon(start, end, active) {
 function scheduleForecast() {
   if (!wrfBuffer && !iconBuffer) return;
   const start = current() === lastHour ? first : current();
-  const lead = iconBuffer && (!playing || models) ? 3 : aheadSteps();
+  // Reserve space for recent visits in the 14-hour window even at
+  // fast playback speeds. Six hours ahead still covers three complete
+  // smooth intervals plus the interpolation neighbours.
+  const lead = iconBuffer && (!playing || models) ? 3 : rollingSeek() ? 6 : aheadSteps();
   const end = iconBuffer && fullLoad?.checked ? lastHour : Math.min(start + lead, lastHour);
   const pause =
     (!!settle && !playing) ||
+    (seekPrefetchTimer !== undefined && !playing && rollingSeek()) ||
     !ready ||
     busy ||
     failed ||
@@ -1141,7 +1179,7 @@ function loadFrame(step, model) {
         model.locations = data.locations;
         model.modelHeights = data.modelHeights;
       }
-      const frame = remember(step, data, makeWeatherGroup(data.raw.buffer,data.ice), data.path, cache);
+      const frame = remember(step, data, makeWeatherGroup(data.raw.buffer,data.ice,data), data.path, cache);
       showIconBuffer?.();
       return frame;
     })().finally(() => pending.delete(step));
@@ -1315,6 +1353,10 @@ function seekTime(value, commit = false) {
       if (id !== generation) return;
       if (step !== current()) selectFrame(step, frame);
       following = next ?? null;
+      if (rollingSeek()) {
+        if (commit) touchInterval(frames, step, minute);
+        deferSeekPrefetch(step);
+      }
       elapsed = minute / intervalMinutes;
       seeking = null;
       hourMessage("");
@@ -2073,6 +2115,9 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     },
   });
   const fullPipe = await pipeline("fs",[fmt],[sceneLayout]);
+  let terrainRev=0;
+  const groundCache=hosted && !scene.global && !scene.erebus && code.includes("fn backdropPass(")
+    ? stationaryTerrain(dev,code+shadowCode,sceneLayout,terrainConstants,fmt) : null;
   // Keep the full pipeline available while the optional motion passes compile.
   let previewPipes;
   if (hosted && !scene.global && !scene.erebus && code.includes("fn backdropPass(")) {
@@ -2139,10 +2184,26 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     return half(Math.abs(v) / 1000) | (v < 0 ? 32768 : 0);
   });
   const heights = Uint16Array.from({ length: 9001 }, (_, i) => half(i / 1000));
+  // Positive half-floats are ordered by their bit patterns. A high-water
+  // mark also covers terrain still in use while streamed regions swap.
+  let terrainCeiling = scene.patch && Number.isFinite(scene.base) ? 0.13 : 9;
+  function includeTerrain(bits, offset = 0) {
+    if (terrainCeiling >= 9) return;
+    let top = 0;
+    for (let i = 0; i < bits.length; ++i) {
+      const v = bits[i];
+      if (v < 32768 && v > top) top = v;
+    }
+    const exp = top >> 10;
+    const z = exp ? (1 + (top & 1023) / 1024) * 2 ** (exp - 15) : top / 16777216;
+    // 111 m maximum canopy plus interpolation and rounding headroom.
+    terrainCeiling = Math.min(9, Math.max(terrainCeiling, offset + z + .13));
+  }
   async function land(name, w, height) {
     const source = await raw(name);
     if (name === "peak" && source instanceof Float32Array) {
       groundBits = encodeDetail(source, scene.base);
+      includeTerrain(groundBits, scene.base / 1000);
       if (drone) moveEye(flight.x, flight.y);
       return texture(groundBits, w, height);
     }
@@ -2165,6 +2226,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
             if (mag) bits[i] = (bits[i] & 32768) | (mag - 3072);
           }
     }
+    includeTerrain(bits, name === "peak" ? scene.base / 1000 : 0);
     if (drone && name === "alps") regionalBits = bits;
     if (drone && name === "peak") {
       groundBits = bits;
@@ -2193,6 +2255,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       : forecastRadius * 1000;
     function install(center, samples, fallback = launchBits) {
       regionalBits = samples ? Uint16Array.from(samples, z => heights[z]) : fallback;
+      if (samples) includeTerrain(regionalBits);
+      terrainRev++;
       q.writeTexture({ texture: regionalTexture }, regionalBits, { bytesPerRow:4096 }, [2048,2048]);
       Object.assign(region, center);
     }
@@ -2253,6 +2317,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     followTerrain = scene.streamTerrain(
       ({ patch, bits }) => {
         const encoded = encodeDetail(bits, scene.base);
+        includeTerrain(encoded, scene.base / 1000);
+        terrainRev++;
         q.writeTexture(
           { texture: moving },
           encoded,
@@ -2362,14 +2428,24 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       addressModeW: "repeat",
     });
   const pixels = lunarPixels();
-  const lunarBuffer = dev.createBuffer({
-    size: pixels.byteLength+(skyEngine?128+8910420+lightEngine.lightBytes:0),
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  q.writeBuffer(lunarBuffer, 0, pixels);
+  const moonBytes=pixels.byteLength+(skyEngine?128:0);
+  const fullBytes=moonBytes+(skyEngine?8910420+lightEngine.lightBytes:0);
+  function newAtlas(size){
+    const buffer=dev.createBuffer({size,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+    q.writeBuffer(buffer,0,pixels);
+    return buffer;
+  }
+  let lunarBuffer=newAtlas(moonBytes);
+  function ensureNight(){
+    if(lunarBuffer.size===fullBytes)return;
+    const old=lunarBuffer;
+    lunarBuffer=newAtlas(fullBytes);
+    left=right=bound=airBound=null;
+    old.destroy();
+  }
   // Pack lights after the lunar and stellar atlases to reuse the existing
   // read-only binding, including on devices at their binding limit.
-  const illumination=lightEngine?.lights(dev,lunarBuffer,pixels.byteLength+128+8910420,invalidate);
+  const illumination=lightEngine?.lights(dev,()=>lunarBuffer,pixels.byteLength+128+8910420,invalidate);
   scene.lightsOn=illumination?.on;
   let atlasStarted=false,atlasReady=false;
   function loadAtlas(){
@@ -2383,7 +2459,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     }).catch(()=>{atlasStarted=false;globalThis.viewerUI.feedback('Star map unavailable')});
   }
   const buf = dev.createBuffer({
-    size: (10 + 3 + 33 + 5 + 6 + 4) * 16,
+    size: (10 + 3 + 33 + 5 + 6 + 4 + 1) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -2398,7 +2474,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   };
   const polarGround=scene.ampsSurface ? texture(Uint16Array.from(scene.ampsSurface,half),129,129,7) : null;
   let emptyShelf;
-  function uploadWeather(r,ice) {
+  function uploadWeather(r,ice,flags) {
     const size = 2 * 64 * 64 * 121,
       vol = texture(
         decode(new Uint8Array(r, 0, size)),
@@ -2407,9 +2483,10 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         121,
         "rg16float",
       ),
-      snowtex = polarGround ?? texture(new Uint16Array(r, size, 4096 * 6), 64, 64, 6);
+      // The zero texture has only two slices so coverage can return early.
+      snowtex = polarGround ?? (flags?.bare ? noRain : texture(new Uint16Array(r, size, 4096 * 6), 64, 64, 6));
     const rain =
-      r.byteLength === 4096 * 375
+      r.byteLength === 4096 * 375 && !flags?.dry
         ? texture(
             decode(new Uint8Array(r, 4096 * 254)),
             64,
@@ -2428,12 +2505,13 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   };
   // CPU frames keep encoded bytes. Only upload when a frame is rendered.
   // Texture views never escape into future interpolation intervals.
-  makeWeatherGroup=(r,ice)=>{
+  makeWeatherGroup=(r,ice,flags)=>{
     if(!hosted||scene.global)return uploadWeather(r,ice);
-    const group={axis:ice?.axis,particles:particleField(new Uint8Array(r))};
+    const group={axis:ice?.axis,particles:particleView(new Uint8Array(r)),
+      dry:flags?.rainPresent===false, bare:!polarGround && flags?.snowPresent===false};
     function use(){
       let gpu=resident.get(group);
-      if(!gpu)gpu=uploadWeather(r,ice);
+      if(!gpu)gpu=uploadWeather(r,ice,group);
       resident.delete(group);resident.set(group,gpu);
       return gpu;
     }
@@ -2752,7 +2830,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     return (bound = dev.createBindGroup({layout:sceneLayout,entries}));
   }
   const groups = await Promise.all(
-    sun.map(async (_, i) => makeWeatherGroup(await raw("h" + i),globalThis.localData?.ice)),
+    sun.map(async (_, i) => makeWeatherGroup(await raw("h" + i),globalThis.localData?.ice,globalThis.localData)),
   );
   if (live) {
     remember(
@@ -2865,6 +2943,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
       : mixed(sun[h], following?.sun);
     const norm = f ? Math.hypot(...light) : 1;
     const mu = light[2] / norm;
+    // Allocate once, including on direct seeks and export.
+    if(mu<.08 || light[2]<.005)ensureNight();
     if(illumination){
       const a=Math.sin(home*deg), b=Math.cos(home*deg);
       illumination.follow(cameraCoordinates(scene,flight),mu,[(flight.x*a-flight.y*b)/1000,(flight.x*b+flight.y*a)/1000]);
@@ -2945,6 +3025,11 @@ fn cloudSlope(a:f32,b:f32)->f32{
       f,
       intervalMinutes / 60,
     );
+    const a = live ? frames.get(live.step).group : groups[h];
+    const b = f ? (live ? following.group : groups[h + 1]) : a;
+    // A dry hour does not remove the model's rain controls.
+    const unavailable = !a.dry && !b.dry && a.rain === noRain && b.rain === noRain;
+    const dry = unavailable || (a.dry && b.dry);
     q.writeBuffer(
       buf,
       0,
@@ -2966,7 +3051,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         f,
         ...(maps ?? []), ...Array(20 - (maps?.length ?? 0)).fill(0),
         // Rain mode 0 off, 1 diffuse, 2 diffuse plus angular scattering.
-        $("rain").checked && show ? ($("rainbows").checked ? 2 : 1) : 0,
+        $("rain").checked && show && !dry ? ($("rainbows").checked ? 2 : 1) : 0,
         +spectral,
         // The Paris mesh uses east/north km relative to the Eiffel Tower.
         cityOrigin[0] +
@@ -2994,6 +3079,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         // Local solar hours. Reduce occupancy after the evening peak.
         .62-.38*Math.cos(((Date.parse(scene.times[h])+f*stepMs)/3600000+scene.lon/15-2)*Math.PI/12),
         ...haloTemperatures(f),
+        terrainCeiling, 0, 0, 0,
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -3001,7 +3087,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
         altitude, $("buildings").checked, detail, wandWind,
-        !!capture || movieDelta!=null || !(drag || playing));
+        !!capture || movieDelta!=null || !(drag || playing),!!capture || movieDelta!=null);
       if(canopy)canopy.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,detail,cameraMSL(),clamp(Math.tan(fov*deg/2)/.65*1200/Math.max(720,cv.clientWidth* Math.min(1.5,devicePixelRatio)),.58,1.4));
     }
     // Below civil twilight the city shader has constant ambient light.
@@ -3017,14 +3103,13 @@ fn cloudSlope(a:f32,b:f32)->f32{
       !capture && movieDelta == null && w<=720 && w*height<=550000 &&
       $("buildings").checked ? 2 : 1;
     const surface =
-      city && ((canopy && trees.on) || ((!blocks || blocks.loaded.size) && $("buildings").checked)) ? city(cmd, w*cityScale, height*cityScale, light[2] > 0,nightKey && nightKey+"/"+cityScale) : noCity;
+      city && ((canopy && trees.on) || ((!blocks || blocks.loaded.size) && $("buildings").checked)) ? city(cmd, w*cityScale, height*cityScale, light[2] > 0,nightKey && nightKey+"/"+cityScale,
+        light[2] > 0 ? [...light.map(v => v / norm), home, ...cityOrigin, flight.x, flight.y].join("/") : null) : noCity;
     if (surface !== cityView) {
       left = null;
       cityView = surface;
     }
-    const a = live ? frames.get(live.step).group : groups[h];
-    const b = f ? (live ? following.group : groups[h + 1]) : a;
-    $("bowOption").hidden = $("rainOption").hidden = a.rain === noRain && b.rain === noRain;
+    $("bowOption").hidden = $("rainOption").hidden = unavailable;
     if (f || withIce) {
       const before = f && live ? following.before : groups[h - 1]?.vol;
       const after = f && live ? following.after : groups[h + 2]?.vol;
@@ -3037,6 +3122,13 @@ fn cloudSlope(a:f32,b:f32)->f32{
       usage:GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     })) : null;
     const sceneGroup=bind(a,b),image=(target||ctx.getCurrentTexture()).createView();
+    // Terrain only. The regional DEM and streamed canopy can change
+    // in place even when the camera is stationary.
+    const stable=(!!captureFrame && !still || playing) && !drag && !flying() && !latched;
+    const groundKey=stable ? [az,pitch,fov,home,altitude,groundOffset,flight.x,flight.y,
+      +low,region.x,region.y,detail?.patch.x,detail?.patch.y,terrainRev,terrainCeiling,
+      trees?.on,trees?.groundRevision].join("/") : null;
+    const cachedGround=groundCache?.select(cmd,sceneGroup,w,height,groundKey);
     const run = (stage, views, group) => {
       const pass = cmd.beginRenderPass({
         colorAttachments: views.map((view) => ({
@@ -3046,16 +3138,17 @@ fn cloudSlope(a:f32,b:f32)->f32{
       pass.setPipeline(stage);
       pass.setBindGroup(0,group?airBound:sceneGroup);
       if (group) pass.setBindGroup(1, group);
+      else if(cachedGround)pass.setBindGroup(1,cachedGround.binding);
       pass.draw(3);
       pass.end();
     };
     const encode = () => {
       if (!previewPipes || !low || !show || capture || busy || movieDelta != null ||
-          !(playing || drag) || w > 1080) return run(fullPipe, [image]);
+          !(playing || drag) || w > 1080) return run(cachedGround?.full ?? fullPipe, [image]);
       const [backdropPipe, airPipe, compositePipe] = previewPipes;
       airBound??=dev.createBindGroup({layout:airLayout,entries:entries.filter(e=>e.binding!==13)});
       const t = splitTargets(w, height);
-      run(backdropPipe, [t.backdrop]);
+      run(cachedGround?.backdrop ?? backdropPipe, [t.backdrop]);
       run(airPipe, [t.air], t.airGroup);
       run(compositePipe, [image], t.compositeGroup);
     };
@@ -3074,7 +3167,12 @@ fn cloudSlope(a:f32,b:f32)->f32{
     if (capture) {
       try {
         animate(true, target);
-        capture(await readFrame(target,pool));
+        if(!still && capture.slots){
+          // readFrame queues the copy before its first await. This lets the
+          // next draw use the same texture while the prior copy maps.
+          const slot=capture.slots[capture.number%2];
+          capture.reading=readFrame(target,slot).then(image=>({image}),error=>({error}));
+        }else capture(await readFrame(target,pool));
       } finally {
         if(still){target.destroy();pool.buffer?.destroy()}
       }
@@ -3812,6 +3910,16 @@ $("record").onclick = async () => {
   const originalLink = location.href;
 
   const originalFrame = frames.get(current());
+  let wake, requesting=false, recording=false;
+  async function stayAwake(){
+    if(!recording || document.hidden || requesting || !navigator.wakeLock || (wake&&!wake.released))return;
+    requesting=true;
+    try {
+      const lock=await navigator.wakeLock.request("screen");
+      if(recording)wake=lock;
+      else await lock.release();
+    } catch {} finally {requesting=false}
+  }
   const recordingId = generation;
   const old = [current(), elapsed, following];
   let cancelled = false,
@@ -3860,6 +3968,9 @@ $("record").onclick = async () => {
       supportsFixed,
     );
     if (!clip) return;
+    recording=true;
+    document.addEventListener("visibilitychange",stayAwake);
+    stayAwake();
     const requested = performance.now();
     const [from, to, speed = playbackSpeed(), high] = clip;
     if (!Number.isFinite(speed) || speed <= 0)
@@ -3886,7 +3997,8 @@ $("record").onclick = async () => {
       startIndex,
       Math.min(
         endIndex + 1,
-        scene.km ? startIndex + aheadSteps() + 1 : steps.length,
+        scene.km ? startIndex + aheadSteps() + 1 :
+          iconBuffer && !fullLoad?.checked ? startIndex + (models ? 3 : 5) : steps.length,
       ),
     );
     for (const [i, k] of preload.entries()) {
@@ -3918,6 +4030,16 @@ $("record").onclick = async () => {
       loaded = -1;
     captureFrame = image => compose(image, null, index, when, clock);
     const drawMovie = () => render(canvas.width, canvas.height, false);
+    // Keep the standard real-time recorder and still capture synchronous.
+    let pendingCopy;
+    if(high)captureFrame.slots=[{},{}];
+    async function writeCopy(copy){
+      const {image,error}=await copy.reading;
+      if(error)throw error;
+      check();
+      compose(image,null,copy.index,copy.when,copy.clock);
+      await fixed.add(copy.number,check);
+    }
     const duration = ((to - from) * seconds) / intervalMinutes;
     const count = Math.max(2, Math.round(duration * fps));
     let frameIndex = 0;
@@ -3953,6 +4075,11 @@ $("record").onclick = async () => {
         }
         if (scene.km && next != null)
           bufferAhead(next, recordingId, steps[endIndex]).catch(() => {});
+        else if (iconBuffer && next != null && !fullLoad?.checked) {
+          // Keep one frame beyond the interpolation pair and its neighbours.
+          const ahead = i + (models ? 2 : 3);
+          if (ahead <= endIndex) getFrame(steps[ahead]).catch(()=>{});
+        }
         loaded = i;
       }
       index = i;
@@ -3983,10 +4110,12 @@ $("record").onclick = async () => {
             " remaining. Keep this tab visible.";
         }
       }
+      if(high)captureFrame.number=frameIndex;
       await drawMovie();
       if (high) {
-        await fixed.add(frameIndex++, check);
-        if (frameIndex === count) break;
+        if(pendingCopy)await writeCopy(pendingCopy);
+        pendingCopy={reading:captureFrame.reading,index,when,clock,number:frameIndex++};
+        if (frameIndex === count) {await writeCopy(pendingCopy);break}
         if (frameIndex % 6 === 0) await new Promise((r) => setTimeout(r, 0));
         continue;
       }
@@ -4092,8 +4221,12 @@ $("record").onclick = async () => {
     status.textContent = e.message;
     $("movieNote").textContent = "Close to return to the viewer.";
   } finally {
+    recording=false;
+    document.removeEventListener("visibilitychange",stayAwake);
+    wake?.release().catch(()=>{});
     captureFrame?.texture?.destroy();
     captureFrame?.buffer?.destroy();
+    for(const slot of captureFrame?.slots||[])slot.buffer?.destroy();
     captureFrame = null;
     movieDelta = null;
     fixed?.close();

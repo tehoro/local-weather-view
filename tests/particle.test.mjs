@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  particleField,
+  particleField, particleView,
   sampleParticles,
   particleWind,
   surfaceCell,
@@ -52,4 +52,23 @@ test("the extended forecast grid retains precipitation at its far corners", () =
   const field=particleField(raw);
   assert(sampleParticles(field,28000,-28000,0)[0]>0);
   assert.deepEqual(sampleParticles(field,28001,-28000,0),[0,0]);
+});
+
+test("direct hosted particle samples match compact fields through flight and interpolation",()=>{
+  const frames=[13,79].map(seed=>{
+    const raw=Uint8Array.from({length:375*4096},(_,i)=>(i*seed+(i>>11))%256);
+    const view=particleView(raw);
+    assert.equal(view.volume,raw);
+    return [particleField(raw),view];
+  });
+  for(const z of [-1,0,42,7950,8000,8001,8100,15999,16000])
+    for(const x of [-28001,-28000,-22745,0,523,27999,28000,28001]){
+      const at=i=>frames.map(f=>sampleParticles(f[i],x,-x*.7,z));
+      const old=at(0),direct=at(1);
+      assert.deepEqual(direct,old);
+      const blend=pair=>pair[0].map((v,i)=>v*.33+pair[1][i]*.67);
+      assert.deepEqual(blend(direct),blend(old));
+    }
+  const legacy=new Uint8Array(254*4096);
+  assert.deepEqual(particleView(legacy),particleField(legacy));
 });

@@ -1,10 +1,18 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.10](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.10) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.11](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.11) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.10
+## What’s new in 0.6.11
+
+**Faster video exports and lighter playback.** Play the forecast from a fixed viewpoint or choose **Camera → Record video**. The viewer can reuse the distance and slope of the ground while clouds, sunlight, snow and shadows change. Moving the camera or changing resolution refreshes the terrain calculation automatically.
+
+- On devices with limited memory, ICON over New Zealand and Australia now favours loading a window around the selected time. Scrubbing back and forth keeps recent hours handy. Your saved **Preload entire forecast** preference still applies.
+- Terrain and weather start loading together. The viewer reuses forecast grid calculations, skips empty rain and snow textures and postpones allocating the full night sky until needed.
+- High-quality recording can process one frame while reading the next. Keep the tab visible. Where supported, the viewer asks the device to keep the screen awake until recording ends.
+
+### Rain rendering in 0.6.10
 
 Rain in ICON-EU and global ICON views now follows the forecast rain field without an added vertical texture. This removes artificial spokes that could appear when looking up through showers. The rainbow calculation and finder are unchanged.
 
@@ -113,6 +121,9 @@ The browser remembers your choice. These are targets, so a light scene can run f
 
 ### Rendering and data use
 
+- A fixed view can store terrain intersections and normals in one 16-byte-per-pixel texture up to 2.4 million pixels. The viewer invalidates it when the camera, resolution, terrain or canopy changes. It falls back to ordinary rendering when the cache is unavailable.
+- Building shadows can be reused while the light and geometry stay the same. During movement, roof detail updates are spread over several frames. Capture resolves pending changes before drawing.
+- The forecast service can reuse the directory of an immutable data pack across requests for different hours or tiles. New runs use separate keys. The latest forecast lists stay uncached.
 - The controller uses median render time and frame spacing over seven frames. It reduces width quickly under sustained load and restores it more gradually. The cloud shader skips texture calculations with no contribution to the result.
 - The hosted viewer uploads weather textures on demand and keeps up to eight recent weather groups after submission. Compressed data and decoded CPU frames have separate caches. This limit excludes terrain, imagery and other GPU resources.
 - Forecast loading shares grid and wind data and cancels obsolete requests when you jump along the timeline. **Settings → Playback → Preload entire forecast** saves a preference per model and grid. The default favours progressive loading for larger forecasts. An extended session may eventually fetch the same data.

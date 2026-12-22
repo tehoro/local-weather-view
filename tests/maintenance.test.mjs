@@ -6,6 +6,8 @@ import {template} from "../tools/template.mjs";
 import {sightEntries} from "../pages/landmarks.js";
 import {withPreview} from "../tools/cloud-preview.mjs";
 
+import {withStars} from "../web/night-sky.mjs";
+import {withLights} from "../web/night-lights.mjs";
 const read = name => readFileSync(new URL("../"+name,import.meta.url),"utf8");
 test("required page edits detect both missing and duplicate anchors",()=>{
   for (const anchor of ["test", /test/]) {
@@ -57,10 +59,31 @@ function sightUses(code, bindings) {
   visit("sight");
   return sorted(needed);
 }
-function check(source,woods){
+function finalSky(preview,fast){
+  function expected(source,anchor,count){
+    assert.equal(source.split(anchor).length-1,count,"Missing or duplicated "+anchor);
+  }
+  expected(preview,"+moonDisc(d);",2);
+  const stars=withStars(preview);
+  for(const [marker,count] of [
+    ["+starlight(d);",2],["+moonlight(hit,n));",2],
+    ["if(city.w<0. && s.geo.z>0.){",2],["let haze=sky(d,day,warm,true,.055,eye.z);",3],
+    ["let pos=eye.xy+d.xy*stop;",2],["var dist=entry+.03;",2],
+    ["col+=tr*op*(fog*haze+",2],["let limit=6.4-",1],["let diffuseLimit=6.4-",1]
+  ])expected(stars,marker,count);
+  const lit=withLights(stars,fast);
+  for(const [marker,count] of [
+    ["+starlight(d)+cityGlow(d);",2],["bg+=nightGround(hit.xy",2],
+    ["bg+=nightGround(eye.xy",2],["cityGlow(d)*.6",3],["water+=nightWater",2],
+    ["let lightStep=",2],["col+=tr*op*(bounce",2],
+    ["let pollution=cityPenalty(d)",1],["let diffuseLimit=6.4-1.4*pollution",1]
+  ])expected(lit,marker,count);
+  return lit;
+}
+function check(source,woods,fast=true){
   const trees=woods?{atlas:{view:{},params:{}}}:null;
   const [scene,air,split]=layouts({createBindGroupLayout:d=>d},trees,{FRAGMENT:2});
-  const code=(withPreview(source,read("tools/cloud-preview.wgsl"))+shadow+sight).replace(/\/\/[^\n]*/g,"");
+  const code=(finalSky(withPreview(source,read("tools/cloud-preview.wgsl")),fast)+shadow+sight).replace(/\/\/[^\n]*/g,"");
   const vars=[...code.matchAll(/@group\((\d+)\)\s*@binding\((\d+)\)\s*var(?:<[^>]+>)?\s+(\w+)/g)];
   const slots=g=>vars.filter(m=>+m[1]===g).map(m=>+m[2]);
   const entries=resources(trees);
@@ -75,6 +98,12 @@ for (const file of Object.keys(variants)){
   test("WebGPU layout, frame resources and label shader agree for "+file,()=>{
     const source = shader(file), woods=file.includes("woods");
     check(source,woods);
+    check(source,woods,false);
+    const preview=withPreview(source,read("tools/cloud-preview.wgsl"));
+    for(const marker of ["+moonDisc(d);","var dist=entry+.03;"]){
+      assert.throws(()=>finalSky(preview.replace(marker,"")),/Missing or duplicated/);
+      assert.throws(()=>finalSky(preview+marker),/Missing or duplicated/);
+    }
     assert.throws(()=>check(source+"\n@group(0) @binding(29) var extra:sampler;",woods),assert.AssertionError);
   });
 }
