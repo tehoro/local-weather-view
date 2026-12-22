@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.6.13">Version 0.6.13</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.6.14">Version 0.6.14</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -90,7 +90,7 @@
         conditions or route safety.
       </aside>
       <h2>Using the viewer</h2>
-      <p>Drag the timeline to see the local date, time and time zone at the viewpoint. Marks show changes of day. <strong>Now</strong> shows where the current time falls within the forecast.</p>
+      <p>Drag the timeline to see the local date, time and time zone at the viewpoint. Marks show changes of day. Tap <strong>Now</strong> or a sunrise or sunset marker to jump to that time when it falls within the forecast. The sunrise and sunset markers use the centre of the Sun at a level horizon. Hills and cloud can change when you see it.</p>
       <p>Swiss webcam viewpoints position the simulated camera. Choose “Open webcam in new window”
         to see the nearest available image within 15 minutes of the selected time.
         Future times and unavailable matches open the latest view. Your browser may use
@@ -147,6 +147,27 @@
         The viewer checks coverage of the 1 km NZ grid first. Browser storage
         is local, so clearing site data removes bookmarks. Unit defaults use
         the browser time zone, then language if the time zone is unavailable.</p>
+      <h2 id="drone-map">Flying with the drone map</h2>
+      <p>Tap the drone button. The inset above the controls shows your starting point, recent trail and heading.
+        North is up and the blue fan shows how much you can see. Tap the inset to hover and pause the clock.
+        Drag or pinch to explore. <strong>Centre</strong> brings you back to the drone.</p>
+      <p>Try following a shower along the <a href="./view.html?nz=1&amp;lat=-40.957&amp;lon=174.978&amp;axis=190&amp;bearing=190&amp;height=100&amp;pitch=-1&amp;fov=85&amp;spacing=20&amp;step=10&amp;drone=1">Kāpiti Coast</a>.
+        Choose <strong>Rain &amp; snow</strong> to see forecast surface rates. Blue indicates rain and purple indicates snow.
+        Darker shades mean heavier precipitation. <strong>Cloud</strong> estimates the cloud overhead from the model layers.
+        Reduce <strong>Opacity</strong> to see roads and towns underneath. Tap a point to sample the selected layers.
+        Hatching means data is missing. If the area is too large, zoom in.</p>
+      <p>Drag the map timeline, step through forecast times or press Play. The time on the map identifies the weather
+        currently displayed while the next frame loads. Both layers use the model and run you opened for the flight.
+        Clear-sky views and saved case studies omit these layers.</p>
+      <p>Choose <strong>Back to flight</strong> to use the selected time at your current position.
+        To jump to a different place at that time, tap it and choose <strong>Move here</strong>.
+        The jump preserves your height above ground. Choose <strong>Reset time</strong> before leaving the map to restore the original time.</p>
+      <p><strong>Limits</strong> shows the forecast boundary in orange and the flight limit in dashed blue.
+        Tap beyond either limit and choose <strong>Options</strong>, or use <strong>Model</strong> anywhere.
+        You can start a new flight with another available forecast for that place and time or explore the terrain under clear skies.
+        The new starting point becomes Home. The drone also hovers and offers these choices when it reaches a limit.</p>
+      <p>Restart Cruise when ready. <strong>Hold AGL</strong> smooths the ride over small bumps, so the displayed height above ground can vary.
+        Tap the scenery to hide or restore the controls and inset without stopping Cruise. Double-tap to level the view.</p>
       <h2>Moving saved views</h2>
       <p>Open Saved views on the map to export a JSON file. Import &amp; merge skips duplicates.
         The file contains names, precise coordinates and camera settings. Keep it somewhere private.
@@ -421,7 +442,7 @@
           using <a href="https://openmaptiles.org/">OpenMapTiles</a> and data ©
           <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</dd>
         <dt>New Zealand buildings and residential greenery</dt>
-        <dd>Heights estimated from LINZ <a href="https://data.linz.govt.nz/layer/122082/">1 m DSM</a> and <a href="https://data.linz.govt.nz/layer/121859/">1 m DEM</a>, CC BY 4.0. Footprints adapted from <a href="https://data.linz.govt.nz/layer/101290-nz-building-outlines/">LINZ NZ Building Outlines</a> (CC BY 4.0) and Overture Maps, supplemented in Ōtaki by roofs detected in LINZ LiDAR and checked against aerial imagery, and by outlines around the Ōtaki pond traced from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0). Storeys or size guide missing heights. The viewer estimates roof slopes for 1,980,790 buildings from LINZ LiDAR. Other roofs retain simplified shapes. Colours are illustrative. The optional residential greenery layer combines the same LINZ elevations and aerial colours near buildings. <a href="https://github.com/tehoro/local-weather-view/blob/v0.6.13/docs/nz-residential.md">National tile data and licensing</a>. Shrubs and tree crowns are estimates and may miss newer planting or include other raised objects.</dd>
+        <dd>Heights estimated from LINZ <a href="https://data.linz.govt.nz/layer/122082/">1 m DSM</a> and <a href="https://data.linz.govt.nz/layer/121859/">1 m DEM</a>, CC BY 4.0. Footprints adapted from <a href="https://data.linz.govt.nz/layer/101290-nz-building-outlines/">LINZ NZ Building Outlines</a> (CC BY 4.0) and Overture Maps, supplemented in Ōtaki by roofs detected in LINZ LiDAR and checked against aerial imagery, and by outlines around the Ōtaki pond traced from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0). Storeys or size guide missing heights. The viewer estimates roof slopes for 1,980,790 buildings from LINZ LiDAR. Other roofs retain simplified shapes. Colours are illustrative. The optional residential greenery layer combines the same LINZ elevations and aerial colours near buildings. <a href="https://github.com/tehoro/local-weather-view/blob/v0.6.14/docs/nz-residential.md">National tile data and licensing</a>. Shrubs and tree crowns are estimates and may miss newer planting or include other raised objects.</dd>
         <dt>Ōtaki Children’s Health Camp</dt>
         <dd>Building layout adapted from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0).
           See <a href="https://www.heritage.org.nz/list-details/4098/Listing">Heritage New Zealand</a>

@@ -1,13 +1,13 @@
-import {timelineLabels} from "./timeline.mjs?v=fde4315da588";
-import {makeFlakes} from "./precipitation.mjs?v=fde4315da588";
-import {recoverView} from "./recovery.mjs?v=fde4315da588";
-import {motionController,motionWidth,frameTimer} from "./adaptive.mjs?v=fde4315da588";
-import {stationaryTerrain} from "./stationary-terrain.mjs?v=fde4315da588";
-import { encodePhoto, creditVideo } from "./export-credit.js?v=fde4315da588";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=fde4315da588";
-import { localClock } from "./time.mjs?v=fde4315da588";
-import { movie, movieSize } from "./movie.js?v=fde4315da588";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=fde4315da588";
+import {timelineLabels} from "./timeline.mjs?v=e55042a7fbd7";
+import {makeFlakes} from "./precipitation.mjs?v=e55042a7fbd7";
+import {recoverView} from "./recovery.mjs?v=e55042a7fbd7";
+import {motionController,motionWidth,frameTimer} from "./adaptive.mjs?v=e55042a7fbd7";
+import {stationaryTerrain} from "./stationary-terrain.mjs?v=e55042a7fbd7";
+import { encodePhoto, creditVideo } from "./export-credit.js?v=e55042a7fbd7";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=e55042a7fbd7";
+import { localClock } from "./time.mjs?v=e55042a7fbd7";
+import { movie, movieSize } from "./movie.js?v=e55042a7fbd7";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=e55042a7fbd7";
 import {
   surfaceOffset,
   half, encodeDetail,
@@ -20,7 +20,7 @@ import {
   snowAppearance,
   flightPosition, forecastRadius, weatherDistance, weatherTarget,
   cameraCoordinates, coordinateLabel, photoPlace,
-  flightDelta,
+  flightDelta, followProfile,
   playbackClock,
   scene,
   readView,
@@ -28,7 +28,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=fde4315da588";
+} from "./view.mjs?v=e55042a7fbd7";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -75,7 +75,7 @@ function viewerError(error, file) {
 }
 addEventListener("unhandledrejection", (e) => viewerError(e.reason));
 addEventListener("error", (e) => viewerError(e.error || e.message, e.filename));
-const { formatTime, zoneAt, option: localOption } = localClock(scene.zone, scene.km || scene.model === "icon-nz" ? "en-NZ" : "en-GB");
+const { formatTime, zoneAt, option: localOption } = localClock(scene.zone, scene.km || scene.model === "icon-nz" || scene.zone === "Pacific/Auckland" ? "en-NZ" : "en-GB");
 const live = scene.request;
 const viewpointKey = scene.global ? "global" : scene.km || (scene.models ? "pair" :
   scene.model === "amps" ? "amps" : scene.model === "hrrr" ? "hrrr" : scene.model === "icon-au" ? "iconau" : scene.model === "icon-nz" ? "iconz" : scene.model === "icon-eu" ? "eu" : "");
@@ -115,9 +115,9 @@ function syncPlace() {
   if (placeTitle.textContent !== title) placeTitle.textContent = title;
 }
 const region = {x:0, y:0, limit:16000};
-let followRegion, resetRegion, studyHome;
+let followRegion, resetRegion, studyHome, prepareRegion;
 const launchCenter = {x:0,y:0};
-const cellKm = scene.km || scene.spacingKm || 1;
+const cellKm = () => scene.km || scene.spacingKm || 1;
 let weatherCenter = scene.center ?? launchCenter, weatherStop;
 
 let regionalBits,
@@ -129,8 +129,37 @@ let regionalBits,
   groundOffset = 0,
   latched = false,
   spaceHeld = false;
-let pilot,
+let aglTarget = null;
+const resetAGL = () => { aglTarget = null; };
+function flightTerrain(x,y) {
+  return surfaceOffset(flightPosition(scene.patch,x,y,region),scene.base,
+    regionalBits,groundBits,detail,region);
+}
+let pilot, lastTap;
+function cancelPilotTap() {
+  if (lastTap) clearTimeout(lastTap.timer);
   lastTap = null;
+}
+// Wait for the existing double-tap-to-level gesture before hiding the sticks.
+function pilotTap(e) {
+  if (gesture.secondTap) {
+    pitch = 0;
+    return;
+  }
+  lastTap = {
+    x: e.clientX, y: e.clientY,
+    timer: setTimeout(() => {
+      lastTap = null;
+      if (latched && !busy && !switchingFlight && !document.hidden &&
+          !document.querySelector("dialog[open], #pilot .held"))
+        document.body.classList.toggle("clearView");
+    }, 360),
+  };
+}
+addEventListener("pointerdown", e => {
+  if (lastTap && e.target !== cv) cancelPilotTap();
+}, true);
+addEventListener("blur", cancelPilotTap);
 const flying = () => spaceHeld && !latched;
 function flightMode() {
   if (!drone) return;
@@ -149,7 +178,7 @@ function flightMode() {
     };
   }
 }
-function moveEye(x, y, holdMSL = false) {
+function moveEye(x, y, holdMSL = false, profileEye = null) {
   // During sustained travel prioritise the current weather over downloading
   // every hour of a section we will leave in seconds.
   if (ready && scene.nextForecast && (x !== flight.x || y !== flight.y)) {
@@ -164,7 +193,7 @@ function moveEye(x, y, holdMSL = false) {
     const pos = flightPosition(scene.patch,x,y,region);
     if (weatherDistance(pos,weatherCenter) > forecastRadius*1000)
       weatherStop = scene.nextForecast ? "forecast" : "Edge of saved forecast";
-    else if (!surfaceCell(scene.locations,pos,cellKm))
+    else if (!surfaceCell(scene.locations,pos,cellKm()))
       weatherStop = scene.model === "amps" ? "Edge of AMPS coverage" : scene.model === "hrrr" ? "Edge of HRRR coverage" : scene.model === "icon-au" ? "Edge of Australian ICON coverage" : scene.model === "icon-nz" ? "Edge of NZ ICON coverage" : !scene.km ? "Edge of ICON-CH1 coverage" : "Edge of WRF " + scene.km + " km coverage";
     if (weatherStop) {
       followWeather();
@@ -176,9 +205,11 @@ function moveEye(x, y, holdMSL = false) {
   groundOffset = groundBits
     ? surfaceOffset(flight, scene.base, regionalBits, groundBits, detail, region)
     : 0;
-  if (holdMSL) altitude = Math.max(2, altitude + previous - groundOffset);
+  if (profileEye !== null) altitude = Math.max(2, profileEye - groundOffset);
+  else if (holdMSL) altitude = Math.max(2, altitude + previous - groundOffset);
   showAltitude();
   if (hosted) followSurface();
+  if (ready && hosted) timelineDay?.updateSun?.();
   followTerrain?.(flight);
   followRegion?.();
   if (ready && scene.nextForecast) followWeather();
@@ -285,6 +316,7 @@ if (camera) {
     update();
   };
   $("height").oninput = () => {
+    resetAGL();
     altitude = +$("height").value;
     showAltitude(false);
     update(true);
@@ -295,6 +327,7 @@ if (camera) {
     if (grindelwald) az = 278;
     pitch = -4;
     fov = 68;
+    resetAGL();
     altitude = 260;
     showAltitude();
     update();
@@ -304,6 +337,7 @@ if (camera) {
     if (grindelwald) az = 208;
     pitch = grindelwald ? 22 : scene.pitch;
     fov = grindelwald ? 49 : scene.fov;
+    resetAGL();
     altitude = 4;
     showAltitude();
     update();
@@ -827,7 +861,12 @@ bar.max = endMinute;
 $("seekStart").textContent = formatTime(origin);
 $("seekEnd").textContent = formatTime(origin + endMinute * 60000);
 const timelineDay=hosted && endMinute>0
-  ? timelineLabels({scene,endMinute,origin,$,bar,formatTime,zoneAt})
+  ? timelineLabels({scene,endMinute,origin,$,bar,formatTime,zoneAt,
+      position:()=>({...cameraCoordinates(scene,flight),x:flight.x,y:flight.y}),
+      jump(minute) {
+        if(minute%intervalMinutes) { $("smooth").checked=true; bar.step=1; }
+        seekTime(minute,true);
+      }})
   : null;
 function positionBar(value) {
   const t = origin + value * 60000;
@@ -1097,7 +1136,7 @@ async function followWeather(destination) {
       if (step !== current() || (elapsed && !next && step < lastHour)) continue;
       if (!destination && weatherDistance(flight,center) >= weatherDistance(flight,weatherCenter))
         return false;
-      if (!surfaceCell(area.locations,destination ?? flight,cellKm)) return false;
+      if (!surfaceCell(area.locations,destination ?? flight,cellKm())) return false;
       const resume = playing;
       generation++;
       playing = false;
@@ -1342,6 +1381,7 @@ function seekTime(value, commit = false) {
         history.replaceState(history.state, "", viewLink(step, minute));
       if(commit && hosted)requestDetail();
       update(!commit);
+      return true;
     } catch (e) {
       if (id !== generation) return;
       stopPlay();
@@ -1350,7 +1390,7 @@ function seekTime(value, commit = false) {
     }
   }
 
-  if (commit || cached) applyTime();
+  if (commit || cached) return applyTime();
   else if (hosted) seekTimer = setTimeout(applyTime, 130);
 }
 bar.oninput = () => seekTime(bar.valueAsNumber);
@@ -1485,10 +1525,12 @@ $("reset").onclick = async () => {
     pitch = scene.pitch;
     fov = scene.fov;
     if (camera) {
+      resetAGL();
       altitude = homeHeight;
       pilot?.brake();
       flightMode();
       resetRegion?.();
+      navigatorMap?.reset();
       const start = studyHome ?? launchCenter;
       moveEye(start.x, start.y);
     }
@@ -1557,14 +1599,113 @@ addEventListener("keydown", (e) => {
 });
 const ptr = new Map();
 let gesture;
+let navigatorMap, mapLoading, switchingFlight=false;
+async function switchFlight(point,reason,relaunch=false) {
+  if(switchingFlight || $("flightModels") || !latched)return;
+  if (busy || loadingHour || seeking!==null || !ready) {
+    globalThis.viewerUI.feedback("Wait for the forecast to finish loading.");
+    return;
+  }
+  switchingFlight=true;
+  cancelPilotTap();
+  pilot.brake();
+  if(playing){stopPlay();update();}
+  const minute=Math.floor(fraction()*intervalMinutes+1e-8);
+  const time=origin+((current()-first)*intervalMinutes+minute)*60000;
+  const settings=new URL(viewLink(current(),minute)).searchParams;
+  history.replaceState(history.state,"",viewLink(current(),minute));
+  const state={...point,az,pitch,fov,height:altitude,time,settings,
+    hold:$("hold").value,speed:pilot.speed(),clock:localOption(time)};
+  try {
+    const {offerModels}=await import("./flight-models.mjs?v=e55042a7fbd7");
+    if(latched)await offerModels(scene,state,reason,relaunch);
+  } catch(e) {
+    console.warn("Flight choices unavailable",e);
+    globalThis.viewerUI.feedback("Unable to open flight options. Try again from the drone map.");
+  } finally {switchingFlight=false;}
+}
+
+function showDroneMap(on) {
+  if (navigatorMap) return navigatorMap.active(on);
+  if (!on || mapLoading) return;
+  mapLoading = true;
+  import("./drone-map.mjs?v=e55042a7fbd7").then(({navigation}) => {
+    navigatorMap = navigation({
+      scene,
+      home: () => cameraCoordinates(scene, studyHome ?? launchCenter),
+      coordinates: pos => cameraCoordinates(scene,pos),
+      pose: () => ({...cameraCoordinates(scene,flight), az, fov, altitude, limit: region.limit,
+        fixed: scene.global || scene.nextForecast ? null : {...weatherCenter,radius:forecastRadius*1000}}),
+      pause() {
+        pilot.brake();
+        if (playing) { stopPlay(); update(); }
+      },
+      weather() {
+        const model = activeModel?.model || scene.model;
+        const m = scene.sources?.[model]?.manifest;
+        if (!m || scene.global || scene.study) return null;
+        const step = current(), f = fraction();
+        const describe=(k,portion=0)=>{
+          const time=origin+(k-first)*intervalMinutes*60000;
+          const minute=Math.floor(portion*intervalMinutes+1e-8);
+          return {step:k,f:portion,clock:localOption(time+minute*60000),
+            fieldTime:minute ? formatTime(time) : ""};
+        };
+        return {m,model,steps,describe,...describe(step,f),
+          local:m.km ? (mapStep,includeGrid) => globalThis.readWRFSurface({mapStep,includeGrid}) : null,
+          async apply(k,portion){
+            if(current()===k && fraction()===portion)return;
+            const value=(k-first)*intervalMinutes+Math.floor(portion*intervalMinutes+1e-8);
+            if(!await seekTime(value,true))throw Error("Couldn’t load that time in flight. Choose another time or reset.");
+          }};
+      },
+      change: switchFlight,
+      jump: jumpDrone,
+    });
+    navigatorMap.active(latched);
+  }).catch(() => {
+    mapLoading = false;
+    globalThis.viewerUI.feedback("Map unavailable · Reopen drone controls to retry");
+  });
+}
+
+// Load an outlying region before moving the eye. Never silently clamp a pin
+// to the edge of a loaded DEM or move the forecast clock during a jump.
+async function jumpDrone(pos) {
+  const blocked = () => !latched || busy || failed || !ready || loadingHour || seeking !== null;
+  if (blocked()) throw Error("Wait for the forecast to finish loading.");
+  if (Math.max(Math.abs(pos.x),Math.abs(pos.y)) > region.limit)
+    throw Error("Outside the flight area. Choose a nearer point.");
+  const install = await prepareRegion?.(pos);
+  if (blocked()) throw Error("The view changed. Please try again.");
+  const canReach = () => weatherDistance(pos,weatherCenter) <= forecastRadius*1000 &&
+    surfaceCell(scene.locations,pos,cellKm());
+  if (!scene.global) {
+    if (!canReach() && (!scene.nextForecast || !await followWeather(pos) || !canReach()))
+      throw Error("Forecast unavailable there. Choose another point.");
+  }
+  install?.();
+  const dest = flightPosition(scene.patch,pos.x,pos.y,region);
+  if (dest.edge) throw Error("Terrain is still loading. Please retry.");
+  altitude = Math.max(2,altitude);
+  // A jump can land on a much higher hillside. Retain the current
+  // ground clearance there, then resume the chosen hold mode in flight.
+  resetAGL();
+  moveEye(pos.x,pos.y);
+  if (weatherStop) throw Error("Outside the current forecast area.");
+  update();
+  if (live) history.replaceState(history.state,"",viewLink(current(),Math.floor(fraction()*intervalMinutes+1e-8)));
+}
 function setPilot(on) {
+  resetAGL();
   latched = on;
   spaceHeld = false;
   ptr.clear();
-  lastTap = null;
+  cancelPilotTap();
   document.body.classList.remove("clearView");
   globalThis.viewerUI.graphForFlight(on);
   pilot.set(on, pitch);
+  showDroneMap(on);
   flightMode();
   drone.title = on ? "Exit drone mode and keep view" : "Drone mode";
   // Leaving flight is a hard stop, with no change to the camera or clock.
@@ -1572,7 +1713,14 @@ function setPilot(on) {
 }
 if (drone) {
   pilot = globalThis.viewerUI.pilotControls({
-    blocked: () => busy || failed || !ready,
+    blocked: () => busy || failed || !ready || switchingFlight,
+    atEdge(edge) {
+      if(!hosted || edge==="loading")return false;
+      const relaunch = edge==="Edge of mapped area" || edge==="Edge of saved forecast" ||
+        edge==="Edge of forecast area" || edge==="forecast";
+      switchFlight(cameraCoordinates(scene,flight),edge==="forecast"?"Forecast unavailable":edge,relaunch);
+      return true;
+    },
     home: () => $("reset").click(),
     exit: () => setPilot(false),
     feedback: (msg) => globalThis.viewerUI.feedback(msg),
@@ -1588,35 +1736,26 @@ if (drone) {
         forward,
       );
       az += turn;
-      // Resolve the path at roughly metre intervals, including on slow frames.
-      // Maintain MSL unless the ground rises to within two metres of the eye.
+      // Hold MSL and terrain following both check ground at metre intervals.
       if (dx || dy) {
-        const steps = Math.ceil(Math.hypot(dx, dy)),
-          x = flight.x,
+        const x = flight.x,
           y = flight.y;
         altitude = Math.max(2, altitude);
-        if (!follow) {
+        let profileEye = null;
+        if (follow) {
+          aglTarget ??= altitude;
+          profileEye = followProfile(flightTerrain,x,y,dx,dy,groundOffset+altitude,aglTarget);
+        } else {
+          const steps = Math.ceil(Math.hypot(dx, dy));
           for (let i = 1; i < steps; i++) {
-            const pos = flightPosition(
-              scene.patch,
-              x + (dx * i) / steps,
-              y + (dy * i) / steps,
-              region,
-            );
-            const terrain = surfaceOffset(
-              pos,
-              scene.base,
-              regionalBits,
-              groundBits,
-              detail,
-              region,
-            );
+            const terrain = flightTerrain(x + dx*i/steps, y + dy*i/steps);
             altitude = Math.max(altitude, terrain - groundOffset + 2);
           }
         }
-        moveEye(x + dx, y + dy, !follow);
+        moveEye(x + dx, y + dy, !follow, profileEye);
       }
       if (up) {
+        if (follow && aglTarget !== null) aglTarget = Math.max(2, aglTarget + up);
         altitude = Math.max(2, altitude + up);
         showAltitude();
       }
@@ -1628,6 +1767,7 @@ if (drone) {
       return "loading";
     },
   });
+  $("hold").addEventListener("change", resetAGL);
   // Never keep moving behind settings, the chart or the movie dialog.
   for (const id of ["gear", "book", "graph", "help"]) {
     $(id).addEventListener(
@@ -1651,6 +1791,7 @@ function draggedHeight(start, dy) {
   );
 }
 function lift(start, dy) {
+  resetAGL();
   altitude = draggedHeight(start, dy);
   showAltitude();
   globalThis.viewerUI?.feedback(heightText(altitude) + " above ground");
@@ -1658,6 +1799,9 @@ function lift(start, dy) {
 }
 cv.onpointerdown = (e) => {
   if (busy || ptr.size >= 2) return;
+  const secondTap = !!lastTap &&
+    Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+  cancelPilotTap();
   cv.setPointerCapture(e.pointerId);
   ptr.set(e.pointerId, [e.clientX, e.clientY]);
   gesture =
@@ -1670,6 +1814,7 @@ cv.onpointerdown = (e) => {
           value: bar.valueAsNumber,
         }
       : {
+          secondTap,
           mode: flying()
             ? "fly"
             : !latched && camera && e.shiftKey
@@ -1753,17 +1898,9 @@ cv.onlostpointercapture =
         e.type === "pointerup" &&
         ready
       ) {
-        if (latched) {
-          const now = performance.now();
-          if (
-            lastTap &&
-            now - lastTap.time < 360 &&
-            Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30
-          ) {
-            pitch = 0;
-            lastTap = null;
-          } else lastTap = { time: now, x: e.clientX, y: e.clientY };
-        } else document.body.classList.toggle("clearView");
+        if (!latched) document.body.classList.toggle("clearView");
+        else if (e.isPrimary && e.button === 0 && !switchingFlight &&
+                 !document.querySelector("#pilot .held")) pilotTap(e);
       }
       gesture = { mode: "wait" };
       update();
@@ -1950,18 +2087,18 @@ async function start() {
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
     try {
-      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=fde4315da588" : "woods-ray.wgsl?v=fde4315da588")).text())().catch(()=>null);
-      treeModule = await import("./nz-trees.js?v=fde4315da588");
+      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=e55042a7fbd7" : "woods-ray.wgsl?v=e55042a7fbd7")).text())().catch(()=>null);
+      treeModule = await import("./nz-trees.js?v=e55042a7fbd7");
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();invalidate()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
   let code = trees
-    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=fde4315da588" : "woods-ray.wgsl?v=fde4315da588")).text())
+    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=e55042a7fbd7" : "woods-ray.wgsl?v=e55042a7fbd7")).text())
     : typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=fde4315da588" : "ray.wgsl?v=fde4315da588")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=e55042a7fbd7" : "ray.wgsl?v=e55042a7fbd7")).text()
       : bundle.shader;
-  const skyEngine=hosted ? await import("./night-sky.mjs?v=fde4315da588") : null;
-  const lightEngine=hosted ? await import("./night-lights.mjs?v=fde4315da588") : null;
+  const skyEngine=hosted ? await import("./night-sky.mjs?v=e55042a7fbd7") : null;
+  const lightEngine=hosted ? await import("./night-lights.mjs?v=e55042a7fbd7") : null;
   if(skyEngine)code=lightEngine.composeSky(code,skyEngine.withStars);
   if(hosted){
     const label=document.createElement('label');
@@ -2234,7 +2371,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=fde4315da588");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=e55042a7fbd7");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2263,13 +2400,20 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       }
     }
     if (scene.study?.meta.center) {
-      if (!surfaceCell(scene.locations,flight,cellKm))
+      if (!surfaceCell(scene.locations,flight,cellKm()))
         throw Error("Saved terrain unavailable for this forecast area.");
       studyHome = flight;
       const {x,y} = region, savedBits = regionalBits;
       resetRegion = () => install({x,y}, null, savedBits);
     }
     let loading = false, retryAt = 0;
+    prepareRegion = async pos => {
+      if (loading) throw Error("Regional terrain is loading. Please retry in a moment.");
+      const target = nextRegion(pos, region);
+      if (!target) return;
+      const samples = target.x || target.y ? await load(target) : null;
+      return () => install(target, samples);
+    };
     followRegion = async () => {
       if (loading || performance.now() < retryAt) return;
       const target = nextRegion(flight,region);
@@ -2280,7 +2424,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         const distance = c => Math.max(Math.abs(flight.x-c.x), Math.abs(flight.y-c.y));
         if (distance(target) < distance(region) && distance(target) <= 16000) {
           install(target,samples);
-          moveEye(flight.x,flight.y,latched && !pilot.follow());
+          moveEye(flight.x,flight.y,latched && (!pilot.follow() || aglTarget !== null));
           invalidate();
         }
       } catch (error) {
@@ -2313,7 +2457,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
           [1024, 1024],
         );
         detail = { patch, bits: encoded };
-        moveEye(flight.x, flight.y, latched && !pilot.follow());
+        moveEye(flight.x, flight.y, latched && (!pilot.follow() || aglTarget !== null));
         update();
       },
       () =>
@@ -2327,7 +2471,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=fde4315da588");
+      const module = await import("./aerial.js?v=e55042a7fbd7");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
@@ -2391,7 +2535,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=fde4315da588")
+    import("./lakes.js?v=e55042a7fbd7")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
       .then(loaded => {
         if (!loaded) return;
@@ -2535,7 +2679,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=fde4315da588");
+      const { paris } = await import("./paris.js?v=e55042a7fbd7");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -2555,7 +2699,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=fde4315da588"),
+        import("./buildings.js?v=e55042a7fbd7"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
@@ -2571,7 +2715,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const area = trees?.national ? district(areas.slice(0,-1),scene) || areas.at(-1) : district(areas,scene);
       if (!area && !trees) return;
       const attribution=area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = trees ? await import("./woods-city.js?v=fde4315da588") : await import("./paris.js?v=fde4315da588");
+      const { renderer } = trees ? await import("./woods-city.js?v=e55042a7fbd7") : await import("./paris.js?v=e55042a7fbd7");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         if (trees) {
@@ -2645,7 +2789,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       if(!guide&&!guideLoading){
         guideLoading=true;
         try{
-          const {createGuide}=await import("./sky-labels.mjs?v=fde4315da588");
+          const {createGuide}=await import("./sky-labels.mjs?v=e55042a7fbd7");
           guide=await createGuide(dev,code+shadowCode,terrainConstants,guideLayer);
         }catch(e){
           console.warn("Sky guide failed",e);
@@ -2666,7 +2810,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=fde4315da588");
+        const { landmarks } = await import("./landmarks.js?v=e55042a7fbd7");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants, error=>{
           console.warn("Label visibility unavailable",error);
           labels=null;
@@ -3193,7 +3337,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       show = true;
       update();
     }
-    import("./rainbow.js?v=fde4315da588").then(({mount}) => mount(() => {
+    import("./rainbow.js?v=e55042a7fbd7").then(({mount}) => mount(() => {
       const model = activeModel?.model || scene.model;
       const m = scene.sources[model].manifest;
       const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
@@ -3219,6 +3363,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
         $("cruiseSpeed").dispatchEvent(new Event("input"));
       }
       if (saved.drone === true) setPilot(true);
+    } else if (params.get("drone")==="1") {
+      if (params.get("hold")==="agl") $("hold").value="agl";
+      pilot.restoreSpeed(Number(params.get("travel")));
+      setPilot(true);
     } else if (scene.global) setPilot(true);
   }
   update();
@@ -3722,7 +3870,7 @@ $("record").onclick = async () => {
       videoConfig,
       fixedEncoder,
       fps,
-    } = await import("./movie.js?v=fde4315da588");
+    } = await import("./movie.js?v=e55042a7fbd7");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));

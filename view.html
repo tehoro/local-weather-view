@@ -1016,6 +1016,7 @@ body:not(.rendered) #bottom {
 }
 
 body.clearView #top,
+body.clearView #pilot,
 body.clearView #bottom {
   visibility: hidden;
 }
@@ -1906,6 +1907,208 @@ body.piloting #waterCredit { bottom:calc(206px + env(safe-area-inset-bottom)) }
 #transport nav button{min-height:44px}
 #stripCredits{pointer-events:auto}
 #bottom #stripCredits a{pointer-events:auto}
+
+/* Keep the event buttons above the scrub track and Now below it. */
+#transport #seek.hasSun {padding-top:25px}
+#sunTimes {position:absolute;top:0;height:25px;pointer-events:none}
+#transport #sunTimes button,#transport #jumpNow {
+  position:absolute;display:flex;align-items:center;justify-content:center;gap:4px;
+  padding:0;transform:translateX(-50%);color:#ffd695;font:650 13px/1.1 system-ui;
+  font-variant-numeric:tabular-nums;cursor:pointer;pointer-events:auto;touch-action:manipulation;
+  border-radius:10px;min-width:0;z-index:2;
+}
+#transport #sunTimes button {top:-7px;min-height:40px;height:40px}
+#transport #sunTimes .sunset {color:#ffb89a}
+#transport #sunTimes button:is(:focus-visible,:hover),#transport #jumpNow:is(:focus-visible,:hover) {
+  background:#143048;color:white;
+}
+#transport #sunTimes.small button {font-size:11px;gap:2px}
+#sunTimes.small svg {width:16px}
+#sunTimes i {position:absolute;top:36px;height:6px;width:2px;background:#ffcf90;opacity:.85}
+#transport #jumpNow {bottom:-11px;min-height:32px;height:32px;width:44px;font-size:12px}
+@media(min-width:961px) {
+ body:not(.clearView):has(#seek.hasSun) :is(#linzCredit,#aerialCredit,#buildingCredit,#waterCredit) {
+   margin-bottom:25px;
+ }
+ body.piloting:has(#seek.hasSun) .flightDeck {bottom:calc(217px + env(safe-area-inset-bottom))}
+}
+/* Navigation stays with the flight deck and out of exported frames. */
+#navDock, #navDialog {
+  color:#f1fbff; font:500 14px/1.35 system-ui; text-shadow:none;
+  background:#0b2034; border:1px solid #ffffff50; border-radius:18px;
+  box-shadow:0 5px 24px #00132552; overflow:hidden; box-sizing:border-box;
+}
+#navDock {
+  position:absolute; z-index:4; bottom:calc(100% + 10px); right:-1px;
+  width:min(var(--nav-room, 150px),clamp(144px,13vw,178px)); aspect-ratio:1; isolation:isolate;
+  pointer-events:auto;
+}
+#navDock.beside {right:calc(100% + 10px);bottom:auto;top:0}
+#navDock:is(.folded,.compact) {width:max-content;aspect-ratio:auto;border-radius:24px}
+#navDock.compact > :not(#navShow) {display:none}
+#navDock.compact #navShow[hidden] {display:flex !important}
+#navFrame,#navMap,#navExpand {position:absolute;inset:0}
+#navFrame {isolation:isolate;background:#e4ebed}
+#navMap {color-scheme:light; text-align:left}
+#navDock #navMap {pointer-events:none;filter:saturate(.7)}
+#navDock button,#navDialog button {
+  min-height:44px; padding:0 14px; margin:0; border:0; border-radius:22px;
+  color:white; font:600 14px system-ui; background:#28445a; cursor:pointer; touch-action:manipulation;
+}
+#navDock #navExpand {background:transparent;border-radius:17px;width:100%;height:100%;padding:0}
+#navDock #navFold {position:absolute;top:0;right:0;width:44px;padding:0 0 9px 9px;
+  background:radial-gradient(circle at 60% 40%,#102a40ee 14px,transparent 15px);font-size:21px}
+#navDock.folded > :not(#navShow),body.clearView #navDock,body:has(#met[open]) #navDock {display:none}
+#navDock #navShow {display:flex;align-items:center;gap:5px;padding-left:9px;background:#0e293e}
+#navShow svg {width:20px}
+#navNorth,#navCredit,#navError {position:absolute;z-index:1001;pointer-events:none}
+#navNorth {left:6px;top:6px;color:white;background:#102a40e6;border-radius:20px;
+  width:24px;line-height:24px;text-align:center;font-size:12px;font-weight:750}
+#navCredit {bottom:0;right:0;padding:2px 6px;font:11px system-ui;background:#fffE;border-top-left-radius:7px}
+#navCredit a {color:#103a54;pointer-events:auto}
+#navError {bottom:24px;left:50%;transform:translateX(-50%);font:12px system-ui;background:#162838ee;white-space:nowrap;padding:4px 7px;border-radius:6px}
+.navHome {display:block;text-align:center;background:#09344d;border:2px solid white;color:white;
+  border-radius:100%;line-height:18px;font-weight:700;box-shadow:0 1px 4px #0006}
+.navBearing {width:30px;height:30px}
+.navBearing svg {position:relative;filter:drop-shadow(0 1px 2px #002642a8)}
+.navBearing i {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:120px;height:120px;border-radius:50%;
+  background:conic-gradient(from calc(var(--angle) / -2), #0094d977 var(--angle),transparent 0)}
+#navDialog .navBearing i {width:210px;height:210px}
+#navDialog #navFrame.regional .navBearing i {width:72px;height:72px}
+#navDialog {width:min(92vw,1000px);height:min(86dvh,850px);padding:0;max-height:none;max-width:none;margin:auto}
+#navDialog[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#navDialog::backdrop {background:#03101f96}
+#navDialog :is(header,footer) {display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 14px;flex-wrap:nowrap;margin:0}
+#navDialog strong {font:650 18px system-ui}
+#navArea {position:relative;min-height:0}
+#navKey {position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1002;
+  pointer-events:none;border-radius:12px;background:#fffffff0;color:#10283b;padding:6px 10px;
+  display:flex;align-items:center;gap:12px;white-space:nowrap;font-size:13px;font-weight:650;box-shadow:0 1px 5px #16283930}
+#navKey span::before {content:"";display:inline-block;width:23px;border-top:3px dashed #005184;margin-right:6px;vertical-align:middle}
+#navKey #navModel::before {border-top:3px solid #bb420b}
+#navDialog #navModels {margin-left:auto}
+#flightModels {box-sizing:border-box;max-height:92dvh;width:min(420px,94vw);border:1px solid #53758b;
+  background:#0d2336;color:#f1f9ff;border-radius:20px;padding:20px;text-align:left;
+  font:500 15px/1.45 system-ui;box-shadow:0 15px 52px #00152275}
+#flightModels::backdrop {background:#001121a1}
+#flightModels h2 {font-size:20px;margin:0}
+#flightModels p {font-size:14px;color:#bcd7e7;margin:6px 0 15px}
+#flightModels a,#flightModels button {display:flex;box-sizing:border-box;width:100%;min-height:48px;
+  justify-content:space-between;align-items:center;gap:5px;background:#1a435c;color:#b8edff;border:none;
+  font:600 15px system-ui;border-radius:12px;text-decoration:none;margin-top:8px;padding:8px 12px;cursor:pointer}
+#flightModels a:hover,#flightModels a:focus-visible {background:#255879}
+#flightModels a span {color:#d4e9f2;font:500 13px system-ui;text-align:right}
+#flightModels a[data-model=global] {background:#334353;color:#ffdaa5}
+#flightModels small {display:block;margin:12px 0;color:#c3d7e2}
+#flightModels button {justify-content:center;color:white;background:transparent;border:1px solid #567081}
+@media(max-width:460px){#navDialog header strong {display:none} #navDialog #navModels {margin-left:0}}
+@media(max-width:480px) {
+  #navKey {font-size:11px;gap:6px;padding:5px 6px;flex-wrap:wrap;max-width:calc(100% - 124px)}
+  #navKey span::before {width:16px;margin-right:4px}
+  #navDialog strong {font-size:14px}
+}
+#navDialog #navNorth {left:auto;right:12px;top:12px}
+#navDialog #navInfo {flex:1}
+#navDialog #navMove {background:#98e2ff;color:#0a2337}
+#navDialog button:disabled {opacity:.55}
+#navDialog .leaflet-control-zoom a {width:42px;height:42px;line-height:42px}
+#navDialog .leaflet-control-attribution a {color:#16445b}
+@media(max-width:700px),(max-height:520px) {
+  #navDock {width:min(122px,var(--nav-room,122px))}
+  #navDialog {width:calc(100vw - 2 * var(--side));height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 18px)}
+  #navDialog :is(header,footer) {padding:6px 9px;gap:7px}
+  #navDialog button {padding:0 11px}
+}
+@media(max-width:540px) {
+  #navDialog footer {display:grid;grid-template-columns:1fr 1fr}
+  #navInfo {grid-column:1/-1;text-align:center;font-size:13px}
+}
+@media(max-height:365px){#navDock {width:100px}}
+body:has(#navDialog[open]) #navDock {visibility:hidden}
+#navDock.crowded {visibility:hidden}
+
+/* The expanded flight map alone carries weather. Keep its labels, controls
+   and navigation paths above the non-interactive forecast pane. */
+#navDialog :is(#navCloud,#navRain)[aria-pressed=true] {background:#9be4ff;color:#082438}
+#navDialog #navCloud {margin-left:12px}
+#navDialog #navReadings {flex:1;min-width:0}
+#navSample {color:#a4ebff;font-size:13px;line-height:1.4}
+#navTime {font-weight:500}
+#navKey:has(time:not([hidden])) {flex-wrap:wrap;row-gap:3px;justify-content:center;width:max-content;max-width:calc(100% - 130px)}
+#navWeather {position:absolute;bottom:26px;left:50%;transform:translateX(-50%);z-index:1002;
+  display:flex;flex-wrap:wrap;gap:4px 15px;justify-content:center;align-items:center;
+  color:#173249;background:#fffffff2;font:600 13px/1.3 system-ui;padding:4px 12px;
+  border-radius:14px;box-shadow:0 1px 6px #13293742;width:max-content;max-width:calc(100% - 36px)}
+#navWeather label,#navScale {display:flex;gap:10px;align-items:center;white-space:nowrap;color:inherit;margin:0}
+#navScale b {font:inherit}
+#navScale b::before {display:inline-block;content:"";margin-right:5px;border-radius:4px;vertical-align:middle;
+  width:30px;height:11px;box-shadow:inset 0 0 0 1px #163f691c;background:linear-gradient(90deg,#66d2ff,#004bbc)}
+#navScale #navSnowKey::before {background:linear-gradient(90deg,#df98ff,#7c04bc)}
+#navScale #navCloudKey::before {background:linear-gradient(90deg,#9daebb,#f3f6ff)}
+#navDialog #navOpacity {width:105px;min-width:0;height:36px;accent-color:#096298;margin:0;touch-action:pan-y}
+#navStatus:empty {display:none}
+#navStatus {font-size:12px}
+#navDialog [hidden] {display:none!important}
+#navArea:has(#navWeather:not([hidden])) .leaflet-tile-pane {filter:saturate(.72) brightness(.9)}
+@media(max-width:740px){
+  #navDialog header {flex-wrap:wrap;justify-content:center;gap:5px}
+  #navDialog header strong {display:none}
+  #navDialog header button {font-size:13px;padding:0 9px}
+  #navDialog #navCloud,#navDialog #navModels {margin-left:0}
+  #navReadings {grid-column:1/-1;text-align:center}
+  #navTime {white-space:normal;text-align:center;font-size:11px}
+  #navWeather {gap:1px 10px;font-size:12px;bottom:24px}
+}
+@media(max-width:480px) {
+  #navDialog header button {flex:auto;padding:0 6px;font-size:12px}
+  #navDialog header {display:grid;grid-template-columns:1fr 1fr 1.4fr}
+  #navDialog header:has(#navCloud:not([hidden])) {grid-template-columns:repeat(6,minmax(0,1fr))}
+  #navDialog header:has(#navCloud:not([hidden])) button {grid-column:span 2}
+  #navDialog header:has(#navCloud:not([hidden])) :is(#navCloud,#navRain) {order:2;grid-column:span 3}
+  #navKey:has(time:not([hidden])) {max-width:calc(100% - 120px)}
+  #navDialog footer:has(#navSample:not(:empty)) {gap:4px}
+  #navSample {font-size:12px}
+}
+
+/* Native forecast steps. Keep the thumb and step targets clear of Leaflet. */
+#navDialog[open]:has(#navTimeline:not([hidden])) {grid-template-rows:auto minmax(0,1fr) auto auto}
+#navTimeline {display:flex;align-items:center;gap:8px;padding:8px 14px;
+  background:#112e44;border-top:1px solid #466074;border-bottom:1px solid #345166;
+  font:600 14px/1.35 system-ui;font-variant-numeric:tabular-nums;color:#effaff}
+#navStamp {width:138px;color:#a4e8ff;white-space:nowrap}
+#navStamp span {display:block;font-size:12px;color:#ccdeeb}
+#navTrack {flex:1;min-width:0}
+#navDialog #navSeek {display:block;width:100%;min-width:0;box-sizing:border-box;
+  height:33px;margin:0;accent-color:#92e1ff;touch-action:pan-y;cursor:pointer}
+#navTrack>div {display:flex;justify-content:space-between;gap:6px;color:#b6cada;font-size:11px;font-weight:500}
+#navEnd {text-align:right}
+#navDialog #navTimeline :is(#navPlay,#navPrev,#navNext) {width:44px;height:44px;padding:0;font:500 26px/1 system-ui}
+#navDialog #navTimeline #navPlay {font-size:17px;background:#9be4ff;color:#082438}
+@media(max-width:830px){
+  #navTimeline {gap:5px;padding:6px 9px}
+  #navStamp {width:120px;font-size:13px}
+  #navTrack>div {font-size:10px}
+}
+@media(max-width:670px){
+  #navTimeline {display:grid;grid-template-columns:44px 44px 1fr 44px;gap:4px}
+  #navStamp {width:auto;grid-column:1/4;grid-row:1;white-space:normal}
+  #navStamp span {display:inline}
+  #navDialog #navRestore {grid-column:4;grid-row:1;justify-self:end;min-width:88px;font-size:12px;height:38px;min-height:38px;white-space:nowrap}
+  #navTrack>div {display:none}
+  #navDialog #navSeek {height:44px}
+}
+@media(max-width:480px){
+  #navStamp {padding-right:38px}
+  #navDialog #navWeather {bottom:21px;padding:2px 8px}
+}
+@media(max-height:480px){
+  #navTimeline {padding-block:3px}
+  #navTrack>div {display:none}
+  #navDialog #navWeather {bottom:5px;padding-block:0}
+  #navDialog #navOpacity {height:30px}
+}
 </style><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
 header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
 header #tourLink span{width:27px;height:27px;font-size:12px}
@@ -2216,7 +2419,7 @@ header #tourLink+a{margin-left:auto}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=fde4315da588").catch(() => {
+  import("./view.js?v=e55042a7fbd7").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });
