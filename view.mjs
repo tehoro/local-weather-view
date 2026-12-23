@@ -234,10 +234,10 @@ function gridPoint(patch, x, y) {
 export function surfaceOffset(pos, base, regional, original, detail, center = {x:0,y:0}) {
   if (!pos.x && !pos.y && pos.margin > 0) return 0;
   if (pos.margin >= 150) return flightGround(original, pos);
-  const blend = (grid, bits, below) => {
+  const blend = (grid, bits, below, offset = 0) => {
     if (grid.margin <= 0) return below;
     const t = Math.min(1, grid.margin / 150);
-    return below + (flightGround(bits, grid) - below) * t * t * (3 - 2 * t);
+    return below + (flightGround(bits, grid) + offset - below) * t * t * (3 - 2 * t);
   };
   let z =
     flightGround(regional, {
@@ -245,7 +245,7 @@ export function surfaceOffset(pos, base, regional, original, detail, center = {x
       col: 1024 + (pos.x-center.x) / 18,
       row: 1024 + (pos.y-center.y) / 18,
     }) - base;
-  if (detail) z = blend(gridPoint(detail.patch, pos.x, pos.y), detail.bits, z);
+  if (detail) z = blend(gridPoint(detail.patch, pos.x, pos.y), detail.bits, z, detail.base - base);
   return blend(pos, original, z);
 }
 
@@ -294,8 +294,14 @@ export function half(v) {
   return ((halfWord[0] + 4096) >>> 13) - 114688;
 }
 
-// The initial patch and streamed tiles must use the same origin and scale.
-// Subtract the launch elevation before encoding, so sub-metre slopes survive.
+// Signed half-float kilometres keep the most precision near zero. Centre
+// each streamed patch on its own terrain, even after a long climb or descent.
+export function encodeFlightDetail(patch, samples) {
+  const base = samples[(patch.height >> 1) * patch.width + (patch.width >> 1)];
+  return { patch, base, bits: encodeDetail(samples, base) };
+}
+
+// The original patch uses its launch elevation.
 export function encodeDetail(samples, base) {
   const bits = new Uint16Array(samples.length);
   for (let i = 0; i < samples.length; i++) {

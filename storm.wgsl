@@ -54,6 +54,10 @@ fn regionalSample(p:vec2f, accurate:bool)->f32 {
  return mix(elevation(alps,uv,accurate),h,smoothstep(16.,18.,margin));
 }
 fn terrainSample(p:vec2f, accurate:bool)->f32 {
+ // Filter in f32 when the eye is far above or below a patch's reference.
+ // Near the reference even half-float filtering preserves centimetres.
+ // These conditions are constant across the frame, including shadow rays.
+ let eyeZ=eyeHeight+s.screen.w;
  var v=regionalSample(p,accurate);
  let size=vec2f(textureDimensions(peak));
  let pos=p/spacing+vec2f(originX,originY);
@@ -63,13 +67,14 @@ fn terrainSample(p:vec2f, accurate:bool)->f32 {
    let cell=(p-s.flight.zw)/.002+512.;
    let margin=min(cell,1023.-cell);
    let m=min(margin.x,margin.y)*.002;
-   if(m>0. && s.region.z>0.){
-     let h=elevation(moving,(cell+.5)/1024.,accurate)+baseHeight;
+   // Streamed reference in km. A negative value means no patch.
+   if(m>0. && s.region.z>=0.){
+     let h=elevation(moving,(cell+.5)/1024.,accurate || abs(eyeZ-s.region.z)>=.25)+s.region.z;
      v=mix(v,h,smoothstep(0.,.15,m));
    }
  }
  if(a<0.){return v;}
- let h=elevation(peak,(pos+.5)/size,accurate)+baseHeight;
+ let h=elevation(peak,(pos+.5)/size,accurate || abs(eyeZ-baseHeight)>=.25)+baseHeight;
  return mix(v,h,smoothstep(0.,.15,a));
 }
 fn regional(p:vec2f)->f32 {return regionalSample(p,false);}
@@ -610,7 +615,7 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
    // Imagery may end offshore in opaque white pixels. Use the same water
    // as the horizon on flat sea-level DEM samples, including near the eye.
    // Limit the mask to sea level so inland depressions retain their imagery.
-   let shore=1.-smoothstep(.00015,.00065,abs(height(x)));
+   let shore=1.-smoothstep(.00015,.00065,abs(hit.z));
    let delta=mix(.005,.016,smoothstep(.25,2.,t))+.06*smoothstep(16.,18.,max(abs(x.x-s.region.x),abs(x.y-s.region.y)));
    let e=vec2f(delta,0.);
    let n=normalize(vec3f(relief(x-e)-relief(x+e),relief(x-e.yx)-relief(x+e.yx),2.*delta));
@@ -946,7 +951,7 @@ fn backdrop(pix:vec2f)->Backdrop{
    // Imagery may end offshore in opaque white pixels. Use the same water
    // as the horizon on flat sea-level DEM samples, including near the eye.
    // Limit the mask to sea level so inland depressions retain their imagery.
-   let shore=1.-smoothstep(.00015,.00065,abs(height(x)));
+   let shore=1.-smoothstep(.00015,.00065,abs(hit.z));
    let delta=mix(.005,.016,smoothstep(.25,2.,t))+.06*smoothstep(16.,18.,max(abs(x.x-s.region.x),abs(x.y-s.region.y)));
    let e=vec2f(delta,0.);
    let n=normalize(vec3f(relief(x-e)-relief(x+e),relief(x-e.yx)-relief(x+e.yx),2.*delta));
