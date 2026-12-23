@@ -11,6 +11,7 @@ import {
   mkdirSync,
   copyFileSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -100,7 +101,7 @@ for (const path of [
   "selector/towns.json",
   "selector/peaks-nz.json",
   "selector/peaks-eu.json",
-  "selector/selector.js",
+  "selector/selector.js", "selector/north-pole.mjs", "selector/sleigh-flight.mjs", "selector/sleigh.mp3",
   "selector/style.css",
   "node_modules/leaflet/dist/leaflet.css",
   "node_modules/leaflet/dist/leaflet.js",
@@ -272,7 +273,7 @@ const code = [
   "saved.js", "usage.js",
     "library.mjs", "sync.mjs", "cloudkit-config.mjs", "settings.mjs", "update.mjs", "design.css", "storm.wgsl", "cloud-diagnostics.js",
   "saved.css",
-  "selector.js", "explore.js", "nz-coast.js", "aerial-index.js", "aerial-coverage.js", "survey-details.js", "regions.js", "explore.css",
+  "selector.js", "north-pole.mjs", "sleigh-flight.mjs", "explore.js", "nz-coast.js", "aerial-index.js", "aerial-coverage.js", "survey-details.js", "regions.js", "explore.css",
   "style.css",
   "ross.js", "view.js",
   "app.js", "adaptive.mjs", "timeline.mjs", "precipitation.mjs", "recovery.mjs", "stationary-terrain.mjs",
@@ -303,7 +304,14 @@ for (const name of files)
     .update(text(root + name))
     .update("\0");
 hash.update(readFileSync(root + "controls.jpg"));
+hash.update(readFileSync(root + "sleigh.mp3"));
 
+// The card is fetched only after the secret search.
+mkdirSync(root+"pole", {recursive:true});
+for (const name of readdirSync("selector/pole").filter(n=>n.endsWith(".webp")).sort()) {
+  copyFileSync("selector/pole/"+name,root+"pole/"+name);
+  hash.update(name).update(readFileSync(root+"pole/"+name));
+}
 const release = hash.digest("hex").slice(0, 12);
 for (const name of files) {
   const source = text(root + name);
