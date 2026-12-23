@@ -144,6 +144,7 @@ let delay,
   active = -1;
 function closeSuggestions() {
   clearTimeout(delay);
+  cancelPolarSound();
   pending?.abort();
   pending = null;
   active = -1;
@@ -395,7 +396,7 @@ if (hosted) {
       );
       map.on("moveend resize", drawPeaks);
       drawPeaks();
-      if (!pending && queryBox.value.trim() && document.activeElement === queryBox)
+      if (!pending && queryBox.value.trim() && !/^santa$/i.test(queryBox.value.trim()) && document.activeElement === queryBox)
         searchPlaces();
     })
     .catch(() => {}); // Catalogue failure leaves the base map and online search available.
@@ -488,7 +489,7 @@ async function addressSearch(q, signal) {
     throw error;
   } finally {
     // Exactly one anonymous event for a dispatched lookup. Never send the URL.
-    import("./usage.js?v=e55042a7fbd7").then(m => m.countPhoton(outcome)).catch(() => {});
+    import("./usage.js?v=b923e5e91a42").then(m => m.countPhoton(outcome)).catch(() => {});
   }
   if (addressCache.size >= 40) addressCache.delete(addressCache.keys().next().value);
   addressCache.set(key, rows);
@@ -512,10 +513,49 @@ function parseCoordinates(input) {
 }
 
 let inFlightAddress = null;
-function searchPlaces(submit = false) {
+// A short pause lets people keep typing Santa Fe, Santa Cruz, etc.
+// Unlock sound in the keyboard event while Safari still permits it.
+let polarAudio, polarVisit = false;
+function cancelPolarSound() {
+  polarAudio?.close().catch(() => {});
+  polarAudio = null;
+}
+async function northPole() {
+  if (polarVisit) return;
+  polarVisit = true;
+  const sound = polarAudio;
+  polarAudio = null;
+  const previous = queryBox.value;
+  queryBox.value = "";
+  queryBox.blur();
+  try {
+    const {visit} = await import("./north-pole.mjs?v=b923e5e91a42");
+    if (!queryBox.value) await visit(sound);
+  } catch {
+    if (!queryBox.value) {
+      queryBox.value = previous;
+      searchError("The North Pole is out of reach. Try again shortly.");
+    }
+  } finally {
+    polarVisit = false;
+    sound?.close().catch(() => {});
+  }
+}
+function searchPlaces(submit = false, typed = false) {
   const q = queryBox.value.trim();
   if (submit && inFlightAddress?.q === q && !inFlightAddress.signal.aborted) return;
   closeSuggestions();
+  if (hosted && /^santa$/i.test(q) && (submit || !/\s$/.test(queryBox.value))) {
+    if (typed || submit) {
+      try {
+        polarAudio = new AudioContext();
+        polarAudio.resume().catch(() => {});
+      } catch {} // Animation also works silently.
+      if (submit) northPole();
+      else delay = setTimeout(northPole, 600);
+    }
+    return;
+  }
   const coords = parseCoordinates(q);
   if (coords?.length === 2 && coords.every(Number.isFinite)) {
     if (submit) choose("Coordinates", ...coords);
@@ -604,7 +644,7 @@ queryBox.onfocus = () => {
 };
 queryBox.oninput = (e) => {
   if (e.isComposing) closeSuggestions();
-  else searchPlaces();
+  else searchPlaces(false, true);
 };
 queryBox.onkeydown = (e) => {
   if (e.isComposing) return;
@@ -665,7 +705,7 @@ function hours() {
   }
 }
 if (hosted) {
-  import("./explore.js?v=e55042a7fbd7")
+  import("./explore.js?v=b923e5e91a42")
     .then(({ init }) => {
       explorer = init({
         map,
