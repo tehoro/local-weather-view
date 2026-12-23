@@ -10,7 +10,7 @@ import { movie, movieSize } from "./movie.js";
 import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js";
 import {
   surfaceOffset,
-  half, encodeDetail,
+  half, encodeDetail, encodeFlightDetail,
   surfaceCell,
   particleField, particleView,
   sampleParticles,
@@ -2447,16 +2447,16 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (drone) {
     followTerrain = scene.streamTerrain(
       ({ patch, bits }) => {
-        const encoded = encodeDetail(bits, scene.base);
-        includeTerrain(encoded, scene.base / 1000);
+        const next = encodeFlightDetail(patch, bits);
+        includeTerrain(next.bits, next.base / 1000);
         terrainRev++;
         q.writeTexture(
           { texture: moving },
-          encoded,
+          next.bits,
           { bytesPerRow: 2048 },
           [1024, 1024],
         );
-        detail = { patch, bits: encoded };
+        detail = next;
         moveEye(flight.x, flight.y, latched && (!pilot.follow() || aglTarget !== null));
         update();
       },
@@ -3204,7 +3204,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         +!showHaze,
         ...cachedMoon(Date.parse(scene.times[h]) + f * stepMs,
           cameraCoordinates(scene,flight), cameraMSL(), home, capture),
-        region.x/1000, region.y/1000, +!!detail,
+        region.x/1000, region.y/1000, detail ? detail.base/1000 : -1,
         illumination?.on() ? lightEngine.surfaceSpeed(series?.rows,steps.indexOf(current()),f) : 0,
         weatherCenter.x/1000, weatherCenter.y/1000, +!!illumination?.on(),
         // Local solar hours. Reduce occupancy after the evening peak.

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   flightDelta, weatherTarget, weatherDistance, forecastRadius, surfaceCell,
-  encodeDetail,
+  encodeDetail, encodeFlightDetail,
   flightGround,
   flightPosition,
   coordinateLabel, photoPlace,
@@ -52,6 +52,7 @@ test("terrain fallback, streamed ground, and the original patch follow the same 
   const region = new Uint16Array(2048 ** 2).fill(0x3c00); // 1000 m ASL
   const local = new Uint16Array(4096 * 2048).fill(0x3400); // +250 m
   const extra = {
+    base: 900,
     patch: { width: 1024, height: 1024, x: 1024, y: 512, dx: 0.002 },
     bits: new Uint16Array(1024 ** 2).fill(0x3800),
   }; // +500 m
@@ -103,4 +104,22 @@ test("regional handoffs preserve grid alignment, return travel and forecast boun
   bits[1024*2048+1024] = 0x3c00;
   const pos = flightPosition(null,18000,0,region);
   assert.equal(surfaceOffset(pos,100,bits,null,null,region),900);
+});
+
+test("streamed terrain preserves a fractional ridge after a climb and a descent to sea level", () => {
+  const launch = {width:4096, height:2048, x:500, y:1024, dx:.002};
+  const patch = {width:1024, height:1024, x:1536, y:512, dx:.002};
+  const region = new Uint16Array(2048 ** 2).fill(0x3c00); // 1000 m MSL
+  const centre = 512 * patch.width + 512;
+  for (const [base, local] of [[474,1559.125], [2600,0]]) {
+    const samples = new Float32Array(1024 ** 2).fill(local);
+    samples[centre + 1] += .125;
+    const tile = encodeFlightDetail(patch, samples);
+    assert.equal(tile.base, local);
+    assert.equal(tile.bits.byteLength, 2 * samples.length);
+    const ground = x => base + surfaceOffset(flightPosition(launch,x,0),base,region,null,tile);
+    assert.ok(Math.abs(ground(-2047) - (local + .0625)) < .0001);
+    assert.equal(ground(-3072), 1000);
+    assert.equal(ground(-2997), (local + 1000) / 2);
+  }
 });

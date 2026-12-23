@@ -1,10 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.14](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.14) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.16](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.16) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.14
+## What’s new in 0.6.16
+
+**Smoother mountain ridges.** A long drone flight from a valley to a mountain could make nearby slopes appear to climb in little steps. Each new terrain patch now stores heights relative to its own centre, preserving fine elevation changes without increasing texture memory.
+
+## Drone flights in 0.6.14
 
 - **A map for drone flights.** The inset above the controls shows your starting point, flight trail and field of view. Tap it to hover and open the larger map. Drag or pinch to explore, then tap a destination and choose **Move here** to jump there at the same height above ground.
 - **Weather on the map.** In a live forecast, choose **Cloud** for an estimate of cloud overhead, or **Rain & snow** for surface precipitation. Adjust the opacity to see the roads beneath. Tap a point for a reading, then scrub or play the forecast to see how conditions change. The overlays follow the map as you pan and zoom.
