@@ -1,9 +1,9 @@
-import { optics } from "./optics.mjs?v=02e4cccb603b";
-import { estimatedRain, rainInputs } from "./icon-rain.js?v=02e4cccb603b";
-import { raster } from "./terrain.js?v=02e4cccb603b";
-import { solar, halves } from "./weather.js?v=02e4cccb603b";
-import { surfaceBytes, restoreHeights } from "./wrf.js?v=02e4cccb603b";
-import { surfaceRoot, volumeRoot } from "./fields.js?v=02e4cccb603b";
+import { optics } from "./optics.mjs?v=bab1397c13da";
+import { estimatedRain, rainInputs } from "./icon-rain.js?v=bab1397c13da";
+import { raster } from "./terrain.js?v=bab1397c13da";
+import { solar, halves } from "./weather.js?v=bab1397c13da";
+import { surfaceBytes, restoreHeights } from "./wrf.js?v=bab1397c13da";
+import { surfaceRoot, volumeRoot } from "./fields.js?v=bab1397c13da";
 
 const rad = Math.PI / 180,
   wrap = (x) => ((x + 540) % 360) - 180;
@@ -337,7 +337,7 @@ export async function search({
   // Sample the nearest tiles first and spread the budget across the timeline.
   let lunarSky;
   if (halos) {
-    ({lunarSky}=await import("./moon.mjs?v=02e4cccb603b"));
+    ({lunarSky}=await import("./moon.mjs?v=bab1397c13da"));
     for (const tile of tiles.values()) {
       const chunks=new Map();
       const near=tile.cells.reduce((d,c)=>Math.min(c.dist,d),Infinity);

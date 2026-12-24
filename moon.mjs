@@ -1,4 +1,4 @@
-import { lunarAstro, lunarMap } from "./moon-data.mjs?v=02e4cccb603b";
+import { lunarAstro, lunarMap } from "./moon-data.mjs?v=bab1397c13da";
 
 // One byte per texel, packed four per storage word. The weather pass already
 // uses all 16 standard sampled texture slots.
