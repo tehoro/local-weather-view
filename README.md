@@ -1,10 +1,18 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.16](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.16) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.17](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.17) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.16
+## What’s new in 0.6.17
+
+**Clearer foreground on New Zealand flights.** [Fly over Petone](https://localweatherview.neilgordon.me/view.html?nz=1&name=Petone&lat=-41.227979&lon=174.888013&axis=294&bearing=294&pitch=-33&height=290&fov=64&photo=1&buildings=1) and look down towards the streets. The most detailed aerial imagery now covers more of the ground close to the drone. A wider patch fits into the same GPU texture.
+
+With **Settings → Terrain & imagery → Aerial imagery** on, the viewer uses nearby map data to bring out roads, footpaths and grass verges across New Zealand. It adjusts the photograph to preserve markings, trees and shadows. Coverage varies and most widths are estimates. If street data are unavailable, the photograph still works.
+
+Street data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Geofabrik](https://download.geofabrik.de/australia-oceania/new-zealand.html), December 2026. The [derived street database](https://github.com/tehoro/local-weather-view/releases/download/v0.6.17/nz-streets-v1.zip) is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Build the tiles](tools/nz-streets.py) from the NZ extract. The browser fetches nearby tiles on demand.
+
+## Mountain ridges in 0.6.16
 
 **Smoother mountain ridges.** A long drone flight from a valley to a mountain could make nearby slopes appear to climb in little steps. Each new terrain patch now stores heights relative to its own centre, preserving fine elevation changes without increasing texture memory.
 

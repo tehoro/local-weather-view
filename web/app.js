@@ -2472,7 +2472,10 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   if (camera && scene.model !== "amps") {
     try {
       const module = await import("./aerial.js");
-      if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179))) {
+      if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && (
+        (scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179) ||
+        (scene.lat>=-44.65 && scene.lat<=-43.5 && scene.lon>=-177.2 && scene.lon<=-175.6)
+      )))) {
         scene.imagery = "Basemaps";
         const credit = document.createElement("div");
         credit.id = "linzCredit";
@@ -2497,7 +2500,12 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         satellite.id = "satelliteCredit";
         satellite.hidden = true;
         satellite.prepend(" · ");
-        credit.querySelector("span").append(satellite);
+        const streetCredit = document.createElement("a");
+        streetCredit.href = "https://www.openstreetmap.org/copyright";
+        streetCredit.target = "_blank";
+        streetCredit.rel = "noopener";
+        streetCredit.textContent = "Streets © OpenStreetMap contributors";
+        credit.querySelector("span").append(satellite, " · ", streetCredit);
         cv.parentElement.append(credit);
         showLinzCredit();
       } else if (hosted && module.inDunedin(scene)) scene.imagery = "LINZ";
@@ -3386,7 +3394,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     const note = $("photoNote");
     const baseCredit =
       scene.imagery === "Basemaps"
-        ? "© LINZ CC BY 4.0 © Imagery Basemap contributors"
+        ? "© LINZ CC BY 4.0 © Imagery Basemap contributors · Streets © OpenStreetMap contributors, ODbL"
         : scene.imagery === "Europe" ? "" : imagery.credits.EOX[0];
     let credit = baseCredit;
     if (scene.imagery === "EOX" || scene.imagery === "LINZ")

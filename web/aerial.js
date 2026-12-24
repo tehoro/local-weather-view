@@ -1,3 +1,17 @@
+import { streets } from "./street-detail.mjs";
+// Bias only the finest mosaic towards the foreground. Preserve the original
+// aim for wider layers so the far side of the street stays in focus.
+export function fineSide(target){
+  // A narrower footprint near the ground preserves more photographic detail.
+  return target.height<170 ? 5 : 6;
+}
+export function detailAim(target){
+  const {east,north,focus}=target;
+  if(!focus)return target;
+  const dx=focus.east-east,dy=focus.north-north;
+  const retreat=Math.min(.20,.105/Math.max(.001,Math.hypot(dx,dy)));
+  return {east:focus.east-dx*retreat,north:focus.north-dy*retreat};
+}
 import canada from "./canada.js";
 // SWISSIMAGE ©swisstopo. See about.html for source details.
 import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js";
@@ -226,7 +240,8 @@ export function aerialFocus(eye, pitch, fov, ground) {
 
 // Keep wide layers through zoom 14 centred on the flight. The two detail
 // layers share a focus so their edges blend into overlapping imagery.
-function layerTarget(target, z) {
+function layerTarget(target, z, nz = false) {
+  if (nz && z === 18) return detailAim(target);
   return z >= 15 && target.focus ? target.focus : target;
 }
 function centred(maps, layer, target) {
@@ -372,10 +387,11 @@ function levels(scene, target, previous) {
   }
   return [13, z === 16 ? 15 : 16, z];
 }
-function reusable(previous, layer, z, target) {
+function reusable(previous, layer, z, target, nz = false) {
+  if (nz && z === 18 && previous?.fineSide && previous.fineSide !== fineSide(target)) return false;
   const info = previous?.info?.[layer];
   if (z >= 15 && (info?.revision ?? 0) !== (target.revision ?? 0)) return false;
-  return (!info || info.z === z) && centred(previous, layer, layerTarget(target, z));
+  return (!info || info.z === z) && centred(previous, layer, layerTarget(target, z, nz));
 }
 
 // IGN returns valid JPEGs with opaque white margins over Lac Léman.
@@ -559,7 +575,7 @@ async function europeanLayer(
 }
 export function needsAerial(scene, maps, target) {
   return levels(scene, target, maps).some(
-    (z, i) => !reusable(maps, i, z, target),
+    (z, i) => !reusable(maps, i, z, target, scene.imagery === "Basemaps"),
   );
 }
 
@@ -578,8 +594,7 @@ export async function loadAerial(
   const basemaps = scene.imagery === "Basemaps";
   let wideMissing = 0;
   const satellite = [...(previous?.satellite ?? [])];
-  const side = texture.width / 256,
-    width = side * 256;
+  const width = texture.width;
   const maps = previous ? [...previous] : Array(basemaps ? 20 : 12).fill(0);
   let next = 0,
     total = 0,
@@ -609,9 +624,11 @@ export async function loadAerial(
     const n = 2 ** z,
       x = (0.5 + scene.lon / 360) * n,
       y = mercator(scene.lat) * n;
-    if (reusable(previous, layer, z, target)) continue;
+    if (reusable(previous, layer, z, target, basemaps)) continue;
+    const wider = basemaps && z === 18;
+    const side = wider ? fineSide(target) : width / 256;
     const scale = n / (side * 360 * Math.cos(scene.lat * rad));
-    const aim = layerTarget(target, z);
+    const aim = layerTarget(target, z, basemaps);
     const cx = x + (aim.east * side * scale) / 111.32,
       cy =
         y -
@@ -624,8 +641,8 @@ export async function loadAerial(
       Math.max(Math.abs(cx - x), Math.abs(cy - y)) < 1
         ? await packed(z, paris).catch(() => null)
         : null;
-    const west = pack?.west ?? Math.round(cx) - side / 2,
-      north = pack?.north ?? Math.round(cy) - side / 2;
+    const west = pack?.west ?? Math.round(cx - side / 2),
+      north = pack?.north ?? Math.round(cy - side / 2);
     if (europe) {
       const result = await europeanLayer(
         z,
@@ -661,7 +678,7 @@ export async function loadAerial(
     }
     const wide = basemaps && z < 14;
     let usedSatellite = false;
-    const canvas = new OffscreenCanvas(width, width),
+    const canvas = new OffscreenCanvas(side * 256, side * 256),
       ctx = canvas.getContext("2d");
     const queue = Array.from({ length: side * side }, (_, i) => ({
       col: i % side,
@@ -694,7 +711,22 @@ export async function loadAerial(
     );
     signal.throwIfAborted();
     if (count) {
-      upload(dev, texture, layer, canvas);
+      let surface = canvas;
+      if (wider) {
+        // Stitch before scaling so tile edges agree. Keep the GPU allocation fixed.
+        surface = new OffscreenCanvas(width, width);
+        surface.getContext("2d", { willReadFrequently: true }).drawImage(canvas, 0, 0, width, width);
+      }
+      if (basemaps && z >= 16) {
+        try {
+          await streets(surface, scene, z, west, north, side, signal);
+        } catch (error) {
+          signal.throwIfAborted();
+          console.warn("Using unmodified aerial imagery.", error);
+        }
+        signal.throwIfAborted();
+      }
+      upload(dev, texture, layer, surface);
 
       maps.splice(
         4 * layer,
@@ -706,7 +738,7 @@ export async function loadAerial(
       );
       total += count;
       satellite[layer] = usedSatellite;
-      progress(Object.assign([...maps], { satellite: [...satellite] }), layer);
+      progress(Object.assign([...maps], { satellite: [...satellite], fineSide: wider ? side : previous?.fineSide }), layer);
     }
     // Keep loading the local survey after isolated gaps in the outer layer.
     if (wide && failures < 10) {

@@ -3,7 +3,7 @@ const sites = new Map([
   ["https://localweatherview.neilgordon.me", [10, 12, 14, 16, 18]],
   ["https://weatherexplorer.neilgordon.me", [10, 12, 14, 16]],
 ]);
-export function tilePath(url) {
+export function tilePath(url, includeChathams = true) {
   const { pathname, search } = new URL(url);
   const match = /^\/aerial\/(10|12|14|16|18)\/(\d{1,6})\/(\d{1,6})\.webp$/.exec(
     pathname,
@@ -16,7 +16,9 @@ export function tilePath(url) {
     (Math.atan(Math.sinh(Math.PI * (1 - (2 * (Number(y) + 0.5)) / scale))) *
       180) /
     Math.PI;
-  if (lon < 164.8 || lon > 180 || lat < -49.2 || lat > -32.8) return null;
+  const main = lon >= 164.8 && lon <= 180 && lat >= -49.2 && lat <= -32.8;
+  const chathams = includeChathams && lon >= -177.5 && lon <= -175.4 && lat >= -44.8 && lat <= -43.3;
+  if (!main && !chathams) return null;
   return "/v1/tiles/aerial/WebMercatorQuad/" + z + "/" + x + "/" + y + ".webp";
 }
 
@@ -31,7 +33,7 @@ export default {
       "Cache-Control": "no-store",
     };
     const fail = (status) => new Response(null, { status, headers });
-    const path = tilePath(request.url);
+    const path = tilePath(request.url, site === "https://localweatherview.neilgordon.me");
     if (!path || !sites.get(site).includes(Number(path.split("/")[5])))
       return fail(404);
     if (!env.LINZ_API_KEY) return fail(503);

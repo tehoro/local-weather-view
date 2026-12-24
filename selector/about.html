@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.6.16">Version 0.6.16</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.6.17">Version 0.6.17</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -209,7 +209,17 @@
         turn off <strong>Preload entire forecast</strong> under Weather &amp; playback
         → Playback settings. The viewer remembers your choice in this browser
         and still loads ahead during playback. Recording downloads your selected range first.</p>
-      <p>New Zealand views initially request up to 80 aerial tiles from
+      <p id="nz-streets"><strong>New Zealand roads and footpaths.</strong>
+        Try <a href="./view.html?nz=1&amp;name=Petone&amp;lat=-41.227979&amp;lon=174.888013&amp;axis=294&amp;bearing=294&amp;pitch=-33&amp;height=290&amp;fov=64&amp;photo=1&amp;buildings=1">flying over Petone</a>.
+        Look down to see more detail close to the drone. With <strong>Settings → Terrain &amp; imagery → Aerial imagery</strong> on,
+        the viewer automatically downloads nearby street data to bring out road surfaces, footpaths and grassy verges.
+        The original photograph supplies the markings and shadows. Coverage varies, widths are approximate
+        and changes since the photography can leave a mismatch. If street data are unavailable, the photograph still appears.</p>
+      <p>Street data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>
+        via <a href="https://download.geofabrik.de/australia-oceania/new-zealand.html">Geofabrik</a>, December 2026.
+        <a href="https://github.com/tehoro/local-weather-view/releases/download/v0.6.17/nz-streets-v1.zip">Download the derived street database</a>
+        under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database Licence 1.0</a>.</p>
+      <p>New Zealand views initially request up to 100 aerial tiles from
         <a href="https://basemaps.linz.govt.nz/">LINZ Basemaps</a> through a Cloudflare Worker.
         The service receives the requested tile locations. No personal API key is needed.
         The viewer applies simulated lighting and snow. Beyond the photographs
@@ -443,7 +453,7 @@
           using <a href="https://openmaptiles.org/">OpenMapTiles</a> and data ©
           <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</dd>
         <dt>New Zealand buildings and residential greenery</dt>
-        <dd>Heights estimated from LINZ <a href="https://data.linz.govt.nz/layer/122082/">1 m DSM</a> and <a href="https://data.linz.govt.nz/layer/121859/">1 m DEM</a>, CC BY 4.0. Footprints adapted from <a href="https://data.linz.govt.nz/layer/101290-nz-building-outlines/">LINZ NZ Building Outlines</a> (CC BY 4.0) and Overture Maps, supplemented in Ōtaki by roofs detected in LINZ LiDAR and checked against aerial imagery, and by outlines around the Ōtaki pond traced from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0). Storeys or size guide missing heights. The viewer estimates roof slopes for 1,980,790 buildings from LINZ LiDAR. Other roofs retain simplified shapes. Colours are illustrative. The optional residential greenery layer combines the same LINZ elevations and aerial colours near buildings. <a href="https://github.com/tehoro/local-weather-view/blob/v0.6.16/docs/nz-residential.md">National tile data and licensing</a>. Shrubs and tree crowns are estimates and may miss newer planting or include other raised objects.</dd>
+        <dd>Heights estimated from LINZ <a href="https://data.linz.govt.nz/layer/122082/">1 m DSM</a> and <a href="https://data.linz.govt.nz/layer/121859/">1 m DEM</a>, CC BY 4.0. Footprints adapted from <a href="https://data.linz.govt.nz/layer/101290-nz-building-outlines/">LINZ NZ Building Outlines</a> (CC BY 4.0) and Overture Maps, supplemented in Ōtaki by roofs detected in LINZ LiDAR and checked against aerial imagery, and by outlines around the Ōtaki pond traced from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0). Storeys or size guide missing heights. The viewer estimates roof slopes for 1,980,790 buildings from LINZ LiDAR. Other roofs retain simplified shapes. Colours are illustrative. The optional residential greenery layer combines the same LINZ elevations and aerial colours near buildings. <a href="https://github.com/tehoro/local-weather-view/blob/v0.6.17/docs/nz-residential.md">National tile data and licensing</a>. Shrubs and tree crowns are estimates and may miss newer planting or include other raised objects.</dd>
         <dt>Ōtaki Children’s Health Camp</dt>
         <dd>Building layout adapted from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0).
           See <a href="https://www.heritage.org.nz/list-details/4098/Listing">Heritage New Zealand</a>
