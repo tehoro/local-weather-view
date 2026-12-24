@@ -21,8 +21,8 @@ function create(){
   };
   return w;
 }
-export async function streets(canvas,scene,z,west,north,side,signal){
-  const args=[scene.lat,z,west,north,side];
+export async function streets(canvas,scene,z,west,north,side,signal,region="nz"){
+  const args=[scene.lat,z,west,north,side,region];
   if(!disabled && typeof Worker==='function'){
     let image;
     try{

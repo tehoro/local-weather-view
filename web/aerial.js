@@ -655,6 +655,14 @@ export async function loadAerial(
         signal,
       );
       failures += result.missing;
+      // Only process SWISSIMAGE mosaics intersecting the Marchissy survey.
+      if(z>=16 && result.sources.includes("Swiss") &&
+          west/n<.51742 && (west+side)/n>.51720 &&
+          north/n<mercator(46.475) && (north+side)/n>mercator(46.529)){
+        try{await streets(result.canvas,scene,z,west,north,side,signal,"marchissy")}
+        catch(error){signal.throwIfAborted();console.warn("Using unmodified aerial imagery.",error)}
+        signal.throwIfAborted();
+      }
       // Clear stale detail on crossing out of coverage. Empty layers still
       // have a centre so flight over satellite-only areas does not poll.
       if (

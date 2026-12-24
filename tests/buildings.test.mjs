@@ -88,9 +88,9 @@ test(name+" retains the skyline above the near building ceiling", async (t) => {
   const dev = { createBuffer: () => ({ destroy() {} }), queue: { writeBuffer() {} } };
   const layer = stream(dev, {...area, name, skyline: true}, area, () => 0, () => {}, () => {});
   layer.follow(0, 0, 400, true);
-  await t.waitFor(() => assert.equal(layer.loaded.size, ["auckland","london","reading","exeter","bonn","bologna","wellington"].includes(name) ? 4 : 3));
+  await t.waitFor(() => assert.equal(layer.loaded.size, ["geneva","auckland","london","reading","exeter","bonn","bologna","wellington"].includes(name) ? 4 : 3));
   layer.follow(0, 0, 2500, true);
-  assert.deepEqual([...layer.loaded.keys()].sort(), name==="auckland" ? ["bridge","skyline"] : ["london","reading","exeter","bonn","bologna","wellington"].includes(name) ? ["east","skyline"] : ["skyline"]);
+  assert.deepEqual([...layer.loaded.keys()].sort(), name==="geneva" ? ["skyline","wmo"] : name==="auckland" ? ["bridge","skyline"] : ["london","reading","exeter","bonn","bologna","wellington"].includes(name) ? ["east","skyline"] : ["skyline"]);
   layer.follow(0, 0, 2500, false);
   assert.equal(layer.loaded.size, 0);
 });

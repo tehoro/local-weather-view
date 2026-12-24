@@ -1257,3 +1257,97 @@ export function windWand(scene,ground,u,v) {
   }
   return new Float32Array(out);
 }
+// Geneva WMO, adapted from © swisstopo swissBUILDINGS3D and SWISSIMAGE.
+// The survey has three roof levels at 394.62, 418.9 and 421.5 m.
+// Model relative to the local DEM. Details and panel spacing are illustrative.
+export function wmo() {
+  const out = [];
+  const angle = 14.3 * Math.PI / 180, c=Math.cos(angle), s=Math.sin(angle);
+  const glass=42, alloy=41, white=44, dark=0x273846, blue=0x315c76, rib=0xbfd7dc;
+  function face(a,b,d,e,k) {
+    for (const [x,y,z] of [a,b,d,a,d,e])
+      out.push(Math.round((x*c-y*s)*100),Math.round((x*s+y*c)*100),Math.round(z*100),k);
+  }
+  function band(a,b,lo,hi,k) {
+    face([...a,lo],[...b,lo],[...b,hi],[...a,hi],k);
+  }
+  function slab(a,b,d,e,lo,hi,k,top=k) {
+    band(a,b,lo,hi,k);band(b,d,lo,hi,k);band(d,e,lo,hi,k);band(e,a,lo,hi,k);
+    face([...a,hi],[...b,hi],[...d,hi],[...e,hi],top);
+  }
+  function box(x,y,w,h,z,t,k) {
+    slab([x,y],[x+w,y],[x+w,y+h],[x,y+h],z,t,k);
+  }
+  // Two bowed glass fronts, tapering to round ends. The inset upper
+  // storey opens onto terraces under the outer frame.
+  const width=x=>12.65-8.15*(x/59)**2;
+  const edge=(x,side,r=0)=>[x,side*(width(x)+r)];
+  function facade(at) {
+    const strip=(lo,hi,r,k)=>band(at(0,r),at(1,r),lo,hi,k);
+    strip(-7,4,-.8,dark);
+    strip(4,31.7,0,glass);
+    strip(31.7,35.6,-1.15,glass);
+    for(let j=0;j<=7;j++) {
+      const z=4+j*3.94;
+      strip(z,z+.63,.04,0x316576);
+      strip(z+.62,z+.87,.09,rib);
+      strip(z+.88,z+1.04,.04,0x20414e);
+    }
+    strip(34.1,34.23,.05,white);
+    strip(35.3,35.65,.03,alloy);
+    for(const t of [0,.5]) band(at(t,.1),at(t+.063,.1),4,35.6,t===0?alloy:0x8ab9bf);
+    for(const [z,h] of [[4,.32],[31.7,.34],[35.6,.16]]) {
+      face([...at(0,.18),z],[...at(1,.18),z],[...at(1,-1.3),z],[...at(0,-1.3),z],alloy);
+      strip(z,z+h,.18,rib);
+    }
+  }
+  for(const side of [-1,1]) {
+    for(let i=0;i<40;i++){
+      const x=-59+i*2.95, y=x+2.95;
+      facade((t,r)=>edge(x+2.95*t,side,r));
+      face([x,0,35.6],[y,0,35.6],[...edge(y,side),35.6],[...edge(x,side),35.6],rib);
+      // Solar arrays on each side of the raised central plant deck.
+      if(i%2===0 && !(side===1 && Math.abs(x+3)<6)){
+        const panel=(u,o)=>[...edge(u,side,o),35.86];
+        face(panel(x+.25,-1.35),panel(x+5.65,-1.35),panel(x+5.65,-4.2),panel(x+.25,-4.2),dark);
+        for(const t of [1.6,3,4.4])face(panel(x+t,-1.35),panel(x+t+.06,-1.35),panel(x+t+.06,-4.2),panel(x+t,-4.2),blue);
+      }
+    }
+    for(let i=0;i<10;i++){
+      const at=(t,r)=>{
+        const a=((i+t)*.1-.5)*Math.PI;
+        return [side*(59+(4.5+r)*Math.cos(a)),(4.5+r)*Math.sin(a)];
+      };
+      facade(at);
+      face([59*side,0,35.6],[...at(0,0),35.6],[...at(1,0),35.6],[59*side,0,35.6],alloy);
+    }
+  }
+  const plant=(x,side)=>[x,side*(5.45-5.3*(x/43)**2)];
+  for(let i=-10;i<10;i++){
+    const x=i*4.3,y=x+4.3;
+    slab(plant(x,1),plant(x,-1),plant(y,-1),plant(y,1),35.6,38.2,blue,0xb5ae9e);
+  }
+  box(-5.5,3,11,9.5,35.6,38.2,alloy);
+  for(let i=-4;i<=4;i+=2)box(i,6,1.35,5,38.2,38.65,0x81888a);
+  for(const x of [-26,-14,12,19,29])box(x,-1,1.8,1.7,38.2,39.25,alloy);
+  // Low conference wing. Convert the LV95 podium offsets into the
+  // building axes. Its pale transverse roof bays follow the street.
+  const local=(x,y)=>[.968*x+.25*y,-.25*x+.968*y];
+  const front=x=>-25.76+.012*x;
+  for(let i=0;i<33;i++){
+    const x=-53.7+i*3,y=x+3;
+    const a=local(x,front(x)),b=local(y,front(y));
+    // The inner edge overlaps the office core, hidden inside the glass.
+    const d=local(y,Math.max(front(y)+2,Math.min(4,.25*y+1)));
+    const e=local(x,Math.max(front(x)+2,Math.min(4,.25*x+1)));
+    slab(a,b,d,e,-6,11.32,0xe0e1d9,0xb3d2d2);
+    band(local(x,front(x)-.04),local(y,front(y)-.04),4,9.6,glass);
+    band(local(x,front(x)-.08),local(x+.17,front(x)-.08),3.9,10,white);
+    const ribEnd=local(x+.16,Math.max(front(x)+2,Math.min(4,.25*x+1)));
+    face([...a,11.44],[...local(x+.16,front(x)),11.44],[...ribEnd,11.44],[...e,11.44],dark);
+  }
+  // Entrance canopy and widely spaced posts on Avenue de la Paix.
+  box(-8,11,16,5.6,5.6,5.95,alloy);
+  for(const x of [-7,7])box(x,15.9,.25,.25,-4,5.6,alloy);
+  return [[0,0,out]];
+}

@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.6.17">Version 0.6.17</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.6.18">Version 0.6.18</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -118,6 +118,9 @@
         Select <strong>Open weather view</strong>. The map icon takes you back to the same map area.
         After flying, choose <strong>Use current drone position</strong> to start there.
         Tap <strong>Home</strong> at top left on the map to restore the opening sidebar with saved views, featured locations, webcams and case studies and see the whole world. Use <strong>Choose another location</strong> to stay zoomed in. Select <strong>Watch the tour</strong> at the top of the map or <a href="./tour.mp4?v=061">play the two-minute tour</a>. It shows all eight forecast areas, snow at Grindelwald, the NCAR Mesa Lab in Boulder, the Layers palette over Wellington Harbour, a flight over Kāpiti Island and a ten-hour San Francisco forecast in fifteen seconds.</p>
+      <p>In Switzerland, use <strong>3D buildings</strong> on the map, then tap <strong>Geneva → WMO headquarters</strong>
+        or <strong>Marchissy → Village and temple</strong>. In Marchissy, turn on <strong>Layers → Labels</strong> for nearby road names.
+        Aerial imagery brings out roads, farm tracks and paths. Fly low to see the roof shapes.</p>
       <p>To visit a landmark, tap <strong>3D buildings</strong> at the top right of the map. Zoom in until the city pins separate. Tap Boulder, for example, then <strong>NCAR Mesa Lab</strong>. Choose a local time and select <strong>Open weather view</strong>.</p>
       <p>Tap the speed beside the timeline to set seconds per forecast hour. In Settings, Playback
         controls transitions, cloud motion and preloading. Display quality controls resolution
@@ -468,11 +471,18 @@
           We use reported heights, then floor counts, then approximate heights based on use and size.
           Unlabelled small houses in New Zealand default to one storey.
           Roofs and walls are illustrative. Nearby tiles load up to 1,800 m above ground.
-          All trial cities except Paris also show a distant skyline (see the New York <a href="./buildings-v1/nyc/skyline.bin">data</a>)
+          All trial cities except Paris and Marchissy also show a distant skyline (see the New York <a href="./buildings-v1/nyc/skyline.bin">data</a>)
           from buildings at least 22 m tall across the survey up to 10,000 m above ground.
           Building shadows follow the sun near the camera. Old shadows in aerial photographs remain visible.
           Geneva’s <a href="https://www.geneve.com/en/see-do/attractions/the-jet-deau">140 m Jet d’Eau</a>
           runs continuously in the simulation. Spray follows the local forecast surface wind where available.
+          The <a href="https://wmo.int/about-wmo/wmo-building">World Meteorological Organization headquarters</a>
+          uses surveyed dimensions with illustrative glazing, roof details and conference wing.
+          In Marchissy, 3D surveys cover the village and outlying farms. Some extensions and roof shapes are estimated.
+          Swiss buildings, roads and paths are adapted from © swisstopo
+          <a href="https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-2-0">swissBUILDINGS3D</a>,
+          <a href="https://www.swisstopo.admin.ch/en/landscape-model-swisstlm3d">swissTLM3D</a>,
+          swissBOUNDARIES3D, swissSURFACE3D Raster, swissALTI3D and SWISSIMAGE.
           The Hollywood sign, Transamerica Pyramid, Golden Gate Bridge and San Francisco–Oakland Bay Bridge are illustrative models. Bridge alignments use US Census TIGER/Line primary roads.
           The NCAR Mesa Laboratory in Boulder and the Colorado Convention Center in Denver use illustrative models with approximate heights and architectural details.
           Bonn shows <a href="https://www.ecmwf.int/en/about/location/ecmwf-bonn">ECMWF’s temporary ministry offices</a>

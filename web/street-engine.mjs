@@ -62,14 +62,37 @@ async function tile(id,stats){
   while(cache.size>10)cache.delete(cache.keys().next().value);
   return job;
 }
-export async function paint(canvas,lat,z,west,north,side){
+// Small regional extract of © swisstopo swissTLM3D. Keep it independent
+// of the national NZ index so neither region downloads the other's data.
+let marchissy;
+async function swissLines(stats){
+  const r=await fetch(new URL("./marchissy-streets.bin",import.meta.url),{signal:AbortSignal.timeout(8000)});
+  if(!r.ok)throw Error("Missing street extract");
+  const blob=await r.blob();
+  stats.tiles++;stats.size+=blob.size;
+  const rows=await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).json();
+  return rows.map(([kind,width,xy])=>{
+    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+    for(let j=0;j<xy.length;j+=2){
+      l=Math.min(l,xy[j]);r=Math.max(r,xy[j]);t=Math.min(t,xy[j+1]);b=Math.max(b,xy[j+1]);
+    }
+    return {kind,width,xy,l,r,t,b};
+  });
+}
+export async function paint(canvas,lat,z,west,north,side,region="nz"){
   const stats={size:0,tiles:0,changed:false};
+  const unit=2**(18-z), x=west*256*unit,y=north*256*unit, span=side*256*unit;
+  let batches;
+  if(region==="marchissy"){
+    marchissy??=swissLines(stats).catch(e=>{marchissy=null;throw e});
+    batches=[await marchissy];
+  }else{
   index??=fetchBytes('index',stats).then(bytes=>new Set(JSON.parse(new TextDecoder().decode(bytes))))
     .catch(e=>{index=null;throw e});
   const available=await index;
-  const unit=2**(18-z), x=west*256*unit,y=north*256*unit, span=side*256*unit;
   const ids=keys(x,y,span).filter(id=>available.has(id));
-  const batches=await Promise.all(ids.map(id=>tile(id,stats)));
+  batches=await Promise.all(ids.map(id=>tile(id,stats)));
+  }
   const visible=[];
   for(const lines of batches)for(const p of lines){
     if(p.r>=x-32&&p.l<x+span+32&&p.b>=y-32&&p.t<y+span+32)visible.push(p);

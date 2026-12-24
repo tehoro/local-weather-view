@@ -2722,7 +2722,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       }
       const area = trees?.national ? district(areas.slice(0,-1),scene) || areas.at(-1) : district(areas,scene);
       if (!area && !trees) return;
-      const attribution=area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
+      const attribution=area?.name==="marchissy" ? "Marchissy · Buildings and roads © swisstopo" :
+        area?.name==="geneva" ? "WMO · © swisstopo · "+defaultCredit : area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
       const { renderer } = trees ? await import("./woods-city.js") : await import("./paris.js");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {

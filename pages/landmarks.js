@@ -137,7 +137,15 @@ async function candidates(scene) {
     region ? nearby("peaks-" + region + ".json", true) : [],
     region ? nearby("towns-"+region+".json", false).catch(() => nearby("towns.json", false)) : nearby("towns.json", false),
   ]);
-  return [...peaks, ...towns];
+  const local=[];
+  if(Math.abs(scene.lat-46.49)<.11 && Math.abs(scene.lon-6.24)<.15){
+    try{
+      const r=await fetch("./marchissy-names.json");
+      if(r.ok)for(const [name,lat,lon] of await r.json())
+        local.push({...position(scene,lat,lon),name,rank:3,local:true});
+    }catch{ /* Normal place names still work offline. */ }
+  }
+  return [...peaks, ...towns, ...local];
 }
 
 export function project(point, view) {
@@ -175,6 +183,7 @@ export function layout(points, view, previous, exclusions) {
     )
       continue;
     const d = Math.hypot(p.x - view.x, p.y - view.y);
+    if(p.local && d>1.4)continue;
     const priority =
       (p.peak ? 1.3 : 0) +
       (p.rank < 7 ? 5 : 0) -

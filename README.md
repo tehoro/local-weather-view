@@ -1,10 +1,16 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.17](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.17) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.18](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.18) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.17
+## What’s new in 0.6.18
+
+**Geneva and Marchissy, Switzerland.** On the map, tap **3D buildings**, then **Geneva → WMO headquarters** or **Marchissy → Village and temple**. Geneva’s WMO headquarters has curved glazing, a lower conference wing and rooftop solar arrays. In Marchissy, fly over the village and out to the farms. Turn on **Layers → Labels** for nearby road names and keep aerial imagery on for mapped roads, tracks and paths.
+
+The Swiss scenery adapts [swisstopo](https://www.swisstopo.admin.ch/en/landscape-models) building, elevation, boundary, imagery and topographic data © swisstopo. The WMO detailing, façade finishes and some roof profiles are approximations. See the [survey notes](pages/swiss/README.md).
+
+## New Zealand scenery in 0.6.17
 
 **Clearer foreground on New Zealand flights.** [Fly over Petone](https://localweatherview.neilgordon.me/view.html?nz=1&name=Petone&lat=-41.227979&lon=174.888013&axis=294&bearing=294&pitch=-33&height=290&fov=64&photo=1&buildings=1) and look down towards the streets. The most detailed aerial imagery now covers more of the ground close to the drone. A wider patch fits into the same GPU texture.
 
