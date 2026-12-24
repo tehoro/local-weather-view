@@ -1,4 +1,4 @@
-import { skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand, modelAreas } from "./landmark-meshes.js?v=bab1397c13da";
+import { wmo, skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand, modelAreas } from "./landmark-meshes.js?v=040d2e1f6db8";
 export { skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand };
 // Overture Maps buildings, ODbL. See tools/buildings.py for the tile layout.
 export const attribution =
@@ -328,6 +328,29 @@ export function skylineMesh(data, tile, ground) {
   return { vertices, ranges };
 }
 
+// Only replace the original WMO footprint in Geneva's detailed tile.
+// Its 14 m block falls below the 22 m skyline threshold.
+export function withoutWmo(data) {
+  for(let i=0;i<data.length;){
+    const start=i+5+data[i],n=data[i+1],end=start+2*n+data[i+2];
+    if(!n || end>data.length || end<=i)throw Error("Invalid Geneva tile");
+    if(n===17 && data[i+3]===140){
+      let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
+      for(let j=start;j<start+2*n;j+=2){
+        l=Math.min(l,data[j]);r=Math.max(r,data[j]);
+        b=Math.min(b,data[j+1]);t=Math.max(t,data[j+1]);
+      }
+      if(Math.abs((l+r)*.05-95)<5 && Math.abs((b+t)*.05-250)<5 && r-l>1150){
+        const rest=new Int16Array(data.length-end+i);
+        rest.set(data.subarray(0,i));rest.set(data.subarray(end),i);
+        return rest;
+      }
+    }
+    i=end;
+  }
+  return data;
+}
+const headquarters={lat:46.2232583,lon:6.1462425};
 function stations(data,scene,ground,area){
  const scale=Math.cos(scene.lat*rad)/Math.cos(area.lat*rad);
  const x=(area.lon-scene.lon)*111320*Math.cos(scene.lat*rad),y=(area.lat-scene.lat)*111160;
@@ -374,7 +397,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
     tile.hipped = tile.key.startsWith("b_");
     const lod=tile.roofs?.size?roofLevels(data,tile,ground):null;
     lod?.pick(...eye);
-    const { vertices, ranges } = lod || (tile.key==="stations" ? {vertices:stations(data,scene,ground,area.nationalTiles ? areas.find(a=>a.name==="otakicamp") : area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
+    const { vertices, ranges } = lod || (tile.key==="wmo" ? {vertices:stations(data,scene,ground,headquarters)} : tile.key==="stations" ? {vertices:stations(data,scene,ground,area.nationalTiles ? areas.find(a=>a.name==="otakicamp") : area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) });
@@ -424,7 +447,8 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
         response.body.pipeThrough(new DecompressionStream("gzip")),
       ).arrayBuffer();
       if (ctl.signal.aborted) return;
-      upload(tile, key==="stations" ? JSON.parse(new TextDecoder().decode(bytes)) : new Int16Array(bytes));
+      const data=key==="stations" ? JSON.parse(new TextDecoder().decode(bytes)) : new Int16Array(bytes);
+      upload(tile,area.name==="geneva" && key==="0_2" ? withoutWmo(data) : data);
       retries.delete(key);
       redraw();
     } catch (error) {
@@ -508,7 +532,12 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
       )
         return;
       const tiles = !active ? [] : area.nationalTiles ? area.nationalTiles(area,scene,east,north) : nearby(area,scene,east,north,height);
-      if((area.name==="ross" || area.name==="otakicamp") && active && Math.hypot((scene.lon-area.lon)*111320*Math.cos(scene.lat*rad)+east,(scene.lat-area.lat)*111160+north)<5500) tiles.push({key:"stations"});
+      if(skyline && area.name==="geneva"){
+        const tile={key:"wmo"};
+        if(!loaded.has(tile.key))upload(tile,wmo());
+        tiles.push(tile);
+      }
+      if((area.name==="ross" || area.name==="otakicamp" || area.name==="marchissy") && active && Math.hypot((scene.lon-area.lon)*111320*Math.cos(scene.lat*rad)+east,(scene.lat-area.lat)*111160+north)<5500) tiles.push({key:"stations"});
       if(area.nationalTiles && area.name!=="otakicamp" && active){
         const camp=areas.find(a=>a.name==="otakicamp");
         if(camp && Math.hypot((scene.lon-camp.lon)*111320*Math.cos(scene.lat*rad)+east,(scene.lat-camp.lat)*111160+north)<2400)

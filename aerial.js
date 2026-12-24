@@ -1,4 +1,4 @@
-import { streets } from "./street-detail.mjs?v=bab1397c13da";
+import { streets } from "./street-detail.mjs?v=040d2e1f6db8";
 // Bias only the finest mosaic towards the foreground. Preserve the original
 // aim for wider layers so the far side of the street stays in focus.
 export function fineSide(target){
@@ -12,12 +12,12 @@ export function detailAim(target){
   const retreat=Math.min(.20,.105/Math.max(.001,Math.hypot(dx,dy)));
   return {east:focus.east-dx*retreat,north:focus.north-dy*retreat};
 }
-import canada from "./canada.js?v=bab1397c13da";
+import canada from "./canada.js?v=040d2e1f6db8";
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=bab1397c13da";
-import usa from "./us-border.js?v=bab1397c13da";
-import borders from "./orthoborders.js?v=bab1397c13da";
-import rings from "./border.js?v=bab1397c13da";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=040d2e1f6db8";
+import usa from "./us-border.js?v=040d2e1f6db8";
+import borders from "./orthoborders.js?v=040d2e1f6db8";
+import rings from "./border.js?v=040d2e1f6db8";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
 export function inSwitzerland({ lat, lon }) {
@@ -655,6 +655,14 @@ export async function loadAerial(
         signal,
       );
       failures += result.missing;
+      // Only process SWISSIMAGE mosaics intersecting the Marchissy survey.
+      if(z>=16 && result.sources.includes("Swiss") &&
+          west/n<.51742 && (west+side)/n>.51720 &&
+          north/n<mercator(46.475) && (north+side)/n>mercator(46.529)){
+        try{await streets(result.canvas,scene,z,west,north,side,signal,"marchissy")}
+        catch(error){signal.throwIfAborted();console.warn("Using unmodified aerial imagery.",error)}
+        signal.throwIfAborted();
+      }
       // Clear stale detail on crossing out of coverage. Empty layers still
       // have a centre so flight over satellite-only areas does not poll.
       if (

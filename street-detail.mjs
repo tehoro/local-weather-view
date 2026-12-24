@@ -8,7 +8,7 @@ function stop(){
   pending.clear();
 }
 function create(){
-  const w=new Worker(new URL('./street-worker.mjs?v=bab1397c13da',import.meta.url),{type:'module'});
+  const w=new Worker(new URL('./street-worker.mjs?v=040d2e1f6db8',import.meta.url),{type:'module'});
   w.onerror=stop;
   w.onmessageerror=stop;
   w.onmessage=({data})=>{
@@ -21,8 +21,8 @@ function create(){
   };
   return w;
 }
-export async function streets(canvas,scene,z,west,north,side,signal){
-  const args=[scene.lat,z,west,north,side];
+export async function streets(canvas,scene,z,west,north,side,signal,region="nz"){
+  const args=[scene.lat,z,west,north,side,region];
   if(!disabled && typeof Worker==='function'){
     let image;
     try{
@@ -58,6 +58,6 @@ export async function streets(canvas,scene,z,west,north,side,signal){
       stop();
     }
   }
-  const {paint}=await import('./street-engine.mjs?v=bab1397c13da');
+  const {paint}=await import('./street-engine.mjs?v=040d2e1f6db8');
   return paint(canvas,...args);
 }

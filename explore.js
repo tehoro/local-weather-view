@@ -1,4 +1,4 @@
-import { countVisit } from "./usage.js?v=bab1397c13da";
+import { countVisit } from "./usage.js?v=040d2e1f6db8";
 countVisit();
 import {
   available,
@@ -6,11 +6,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=bab1397c13da";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=bab1397c13da";
-import { dataset } from "./nz.js?v=bab1397c13da";
-import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=bab1397c13da";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=bab1397c13da";
+} from "./regions.js?v=040d2e1f6db8";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=040d2e1f6db8";
+import { dataset } from "./nz.js?v=040d2e1f6db8";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=040d2e1f6db8";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=040d2e1f6db8";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -30,7 +30,7 @@ if (tour?.showModal) {
   };
 }
 
-import {viewpoints} from "./ross.js?v=bab1397c13da";
+import {viewpoints} from "./ross.js?v=040d2e1f6db8";
 const models = {
   amps: ["AMPS", "890 m", "Ross Island", "#036f8b"],
   hrrr: ["HRRR", "3 km", "US & southern Canada", "#b12e61"],
@@ -233,7 +233,8 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       boulder:[["NCAR Mesa Lab",39.978,-105.275,32,291,260,75,-7]],
       denver:[["Colorado Convention Center",39.7424,-104.99665,26]],
       auckland:[["Sky Tower",-36.848466,174.762184,328],["Harbour Bridge",-36.8308,174.745,85]],
-      geneva:[["Jet d’Eau",46.20739,6.15590,140]],
+      geneva:[["Jet d’Eau",46.20739,6.15590,140],["WMO headquarters",46.2232583,6.1462425,38,311,156,87,-22]],
+      marchissy:[["Village and temple",46.48721,6.24721,23,315,235,114,-19]],
       cairo:[["Giza pyramids",29.97917,31.13421,146]],
       christchurch:[["Cathedral Square",-43.53093,172.63706,36]],
       dunedin:[["Railway station",-45.8746,170.50786,37]],
@@ -258,7 +259,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         const marker=L.marker([lat,lon],{icon,title:"3D buildings · "+title,alt:title,riseOnHover:true});
         const panel=L.DomUtil.create("div","cityPanel");
         L.DomUtil.create("strong","",panel).textContent=title;
-        L.DomUtil.create("small","",panel).textContent=name==="otakicamp" ? "Former children’s health camp · 3D buildings" : radius ? "3D buildings · roughly "+(2*radius)+" km across" : "3D buildings near the Eiffel Tower";
+        L.DomUtil.create("small","",panel).textContent=name==="marchissy" ? "Village, farms and roads across the commune" : name==="otakicamp" ? "Former children’s health camp · 3D buildings" : radius ? "3D buildings · roughly "+(2*radius)+" km across" : "3D buildings near the Eiffel Tower";
         if(name==="ross") for(const view of viewpoints.slice(0,2)) polarView(panel,view);
         const views=features[name] || (anchor?.length ? [[area.landmark,...anchor,tall[name]||105]] : []);
         for (const [label,y,x,h,bearing=0,distance,altitude,pitch=0] of views) {
@@ -308,7 +309,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=bab1397c13da");
+            const {overlay} = await import("./aerial-coverage.js?v=040d2e1f6db8");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
