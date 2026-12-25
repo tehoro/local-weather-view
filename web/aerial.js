@@ -388,6 +388,7 @@ function levels(scene, target, previous) {
   return [13, z === 16 ? 15 : 16, z];
 }
 function reusable(previous, layer, z, target, nz = false) {
+  if (nz && z >= 16 && (target.bridgeRevision || 0) !== (previous?.bridgeRevision || 0)) return false;
   if (nz && z === 18 && previous?.fineSide && previous.fineSide !== fineSide(target)) return false;
   const info = previous?.info?.[layer];
   if (z >= 15 && (info?.revision ?? 0) !== (target.revision ?? 0)) return false;
@@ -734,6 +735,10 @@ export async function loadAerial(
         }
         signal.throwIfAborted();
       }
+      if(basemaps && z>=16 && target.bridgeLayer){
+        const {repair,decks}=target.bridgeLayer;
+        repair(surface,decks,z,west,north,side);
+      }
       upload(dev, texture, layer, surface);
 
       maps.splice(
@@ -746,7 +751,7 @@ export async function loadAerial(
       );
       total += count;
       satellite[layer] = usedSatellite;
-      progress(Object.assign([...maps], { satellite: [...satellite], fineSide: wider ? side : previous?.fineSide }), layer);
+      progress(Object.assign([...maps], { satellite: [...satellite], bridgeRevision: z===18 ? target.bridgeRevision : previous?.bridgeRevision, fineSide: wider ? side : previous?.fineSide }), layer);
     }
     // Keep loading the local survey after isolated gaps in the outer layer.
     if (wide && failures < 10) {

@@ -128,7 +128,17 @@ export function roofLevels(data,tile,ground){
   }};
 }
 
+// Rāhui Road. These legacy outlines on the expressway corridor
+// have no corresponding roof in the 1 m DSM. Identify the first point
+// in tile decimetres and the vertex count, independent of record order.
+const rahuiLegacy = new Set([
+  "3115/5876/4","2860/5684/4","2869/5977/4","2815/5119/4","2831/5303/8",
+  "2581/5534/4","2556/5232/4","2682/4884/7","2872/4817/4","2796/5099/4",
+  "3169/5012/8","3032/5352/4","3135/5556/4","2530/5081/4","2293/5075/12"
+]);
+
 export function mesh(data, tile, ground) {
+  const legacy=tile.key==="b_1782_5485" ? new Set() : null;
   // Coordinates are in metres relative to the launch, heights in metres MSL.
   // Each wall meets the lowest sampled ground, including on steep streets.
   // Simple pitched roofs on near-rectangular low buildings only.
@@ -145,6 +155,14 @@ export function mesh(data, tile, ground) {
       i + 5 + rings + n * 2 + indices > data.length
     )
       throw Error("Invalid building tile");
+    if(legacy && !tile.roofs?.has(i)){
+      const p=i+5+rings;
+      if(rahuiLegacy.has(data[p]+"/"+data[p+1]+"/"+n)){
+        legacy.add(i);
+        i+=5+rings+2*n+indices;
+        continue;
+      }
+    }
     // Replace only the Auckland footprint whose first point falls on
     // the pod rim. Do so before allocating either level of detail.
     if (tile.tower && (data[i+3] === 3280 || tile.key==="b_1757_5920")) {
@@ -193,6 +211,7 @@ export function mesh(data, tile, ground) {
     const ends = i + 5,
       xy = ends + rings,
       roof = xy + 2 * n;
+    if(legacy?.has(i)){i=roof+indices;continue}
     if (i === landmark) {
       out.set(tower,offset);
       offset += tower.length;

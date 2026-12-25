@@ -2532,6 +2532,14 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         ? 2048
         : 1536;
   const nzLakes = scene.imagery === "Basemaps";
+  let bridgeLayer;
+  if (nzLakes && drone && trees) {
+    try {
+      const { bridges } = await import("./nz-bridges.mjs");
+      bridgeLayer = bridges(dev, scene, () => { invalidate(); followPhoto?.(); });
+    } catch (error) { console.warn("Bridge layer unavailable", error); }
+  }
+  const visibleBridges = () => bridgeLayer && blocks && $("buildings").checked && altitude <= 1800;
   const aerial = dev.createTexture({
     label: "Aerial imagery",
     size: imagery ? [size, size, nzLakes ? 6 : 3] : [1, 1, 1],
@@ -2746,7 +2754,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       const toggle = $("buildings");
       const text = document.createTextNode("");
       const streamData = !area ? {loaded:new Map(),follow(){}} : stream(dev, area, scene, ground, () => invalidate(), (count, pending, failed) => {
-        badge.hidden = !count || !toggle.checked;
+        badge.hidden = !(count || bridgeLayer?.loaded.size) || !toggle.checked;
         text.data = " 3D buildings · heights estimated where missing" +
           (!toggle.checked ? "" : failed ? " · Partial coverage" : pending ? " · Loading…" :
            !count ? (altitude > (area.skyline ? 10000 : 1800) ? " · Above trial height" : " · Outside coverage") : "");
@@ -2756,10 +2764,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         has: key => streamData.loaded.has(key),
         *values(){
           if(toggle.checked) yield* streamData.loaded.values();
+          if(toggle.checked && bridgeLayer) yield* bridgeLayer.loaded.values();
           if(trees?.on) yield* canopy.tiles.values();
         }
       };
-      city = await renderer(dev, buf, scene.eye / 1000, trees ? combined : streamData.loaded, true, shadowCode, compare);
+      city = await renderer(dev, buf, scene.eye / 1000, trees ? combined : streamData.loaded, true, shadowCode, compare, !!bridgeLayer);
       blocks = streamData;
       if (area?.name === "geneva" || area?.name === "newplymouth") {
         const wand = area.name === "newplymouth";
@@ -2772,7 +2781,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       label.replaceChildren(toggle, text);
       label.hidden = !area;
       toggle.checked = params.get("buildings") !== "0";
-      toggle.onchange = () => update();
+      toggle.onchange = () => {update();if(bridgeLayer)followPhoto?.()};
+      if(bridgeLayer)followPhoto?.();
       if(area) globalThis.viewerUI.bindLayer("buildingsSwitch",toggle);
       if(canopy) globalThis.viewerUI.bindLayer("treesSwitch",$("showTrees"));
       invalidate();
@@ -3228,6 +3238,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
         altitude, $("buildings").checked, detail, wandWind,
         !!capture || movieDelta!=null || !(drag || playing),!!capture || movieDelta!=null);
+      if(bridgeLayer)bridgeLayer.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,visibleBridges());
       if(canopy)canopy.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,detail,cameraMSL(),clamp(Math.tan(fov*deg/2)/.65*1200/Math.max(720,cv.clientWidth* Math.min(1.5,devicePixelRatio)),.58,1.4));
     }
     // Below civil twilight the city shader has constant ambient light.
@@ -3243,7 +3254,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       !capture && movieDelta == null && w<=720 && w*height<=550000 &&
       $("buildings").checked ? 2 : 1;
     const surface =
-      city && ((canopy && trees.on) || ((!blocks || blocks.loaded.size) && $("buildings").checked)) ? city(cmd, w*cityScale, height*cityScale, light[2] > 0,nightKey && nightKey+"/"+cityScale,
+      city && ((canopy && trees.on) || ((!blocks || blocks.loaded.size || bridgeLayer?.loaded.size) && $("buildings").checked)) ? city(cmd, w*cityScale, height*cityScale, light[2] > 0,nightKey && nightKey+"/"+cityScale,
         light[2] > 0 ? [...light.map(v => v / norm), home, ...cityOrigin, flight.x, flight.y].join("/") : null) : noCity;
     if (surface !== cityView) {
       left = null;
@@ -3407,6 +3418,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
     function centre() {
       const a = home * deg;
       const target = {
+        bridgeLayer:visibleBridges() ? {decks:bridgeLayer.decks,repair:bridgeLayer.repair} : null,
+        bridgeRevision:visibleBridges() ? bridgeLayer.revision : 0,
         height: altitude,
         east: (flight.x * Math.sin(a) - flight.y * Math.cos(a)) / 1000,
         north: (flight.x * Math.cos(a) + flight.y * Math.sin(a)) / 1000,
@@ -3756,7 +3769,7 @@ function viewCredits(clip=false) {
         : " · Terrain © Mapterhorn") +
       (lakeCredit ? " · " + lakeCredit : "") +
       (photo && movieCredit ? "  ·  " + movieCredit : "") +
-      (city && (!blocks || blocks.loaded.size) && $("buildings").checked ? " · " + cityCredit : "") +
+      (city && (!blocks || blocks.loaded.size || bridgeLayer?.loaded.size) && $("buildings").checked ? " · " + cityCredit : "") +
       ($("camsNote")?.textContent.startsWith("AOD") ? " · Modified Copernicus CAMS 2026 · CC BY 4.0" : "") +
       (scene.lightsOn?.() || (clip && $("artificialLights")?.checked)
         ? " · Lights adapted from NASA Earth Observatory Black Marble 2016 / VIIRS · Water © OpenStreetMap contributors / OpenMapTiles / OpenFreeMap" +

@@ -1,10 +1,18 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.18](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.18) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.19](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.19) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.18
+## What’s new in 0.6.19
+
+**New Zealand bridges.** Fly across the braided river at [Rakaia](https://localweatherview.neilgordon.me/view.html?nz=5&name=Rakaia&lat=-43.743903&lon=172.03472&axis=82&bearing=82&pitch=-12&height=51&fov=82&photo=1&buildings=1) to see the road and railway side by side. Follow the North Island Main Trunk over the forest at [Hāpuawhenua](https://localweatherview.neilgordon.me/view.html?nz=5&name=H%C4%81puawhenua&lat=-39.387039&lon=175.398649&axis=22&bearing=22&pitch=-21&height=93&fov=77&photo=1&buildings=1), or explore the motorway junction in central [Auckland](https://localweatherview.neilgordon.me/view.html?nz=5&name=Auckland&lat=-36.86036&lon=174.754328&axis=62&bearing=62&pitch=-15&height=89&fov=78&photo=1&buildings=1). The **Buildings** button in **Layers** includes nearby bridge decks and is on by default.
+
+The viewer streams 11,425 mapped sections across New Zealand, including 8,623 road, 1,023 railway and 1,779 pedestrian and cycle sections. The last group includes 148 boardwalk sections and 10 suspension spans. One bridge can have several sections. OpenStreetMap supplies the alignments. Comparing LINZ 1 m surface and terrain heights gives an estimated deck profile. Where the evidence is weak, the original terrain remains. Widths, markings, cables and supports are illustrative. Do not use these models for navigation or clearance measurements.
+
+Bridge data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Geofabrik](https://download.geofabrik.de/australia-oceania/new-zealand.html), 23 December 2026. Elevations adapted from Toitū Te Whenua Land Information New Zealand, [DSM](https://data.linz.govt.nz/layer/122082/) and [DEM](https://data.linz.govt.nz/layer/121859/), CC BY 4.0. [Download the derived bridge database](https://github.com/tehoro/local-weather-view/releases/download/v0.6.19/nz-bridges-v1.zip) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The archive includes the range index and format notes for the [viewer](web/nz-bridges.mjs) and [tile service](worker/residential.mjs).
+
+## Swiss scenery in 0.6.18
 
 **Geneva and Marchissy, Switzerland.** On the map, tap **3D buildings**, then **Geneva → WMO headquarters** or **Marchissy → Village and temple**. Geneva’s WMO headquarters has curved glazing, a lower conference wing and rooftop solar arrays. In Marchissy, fly over the village and out to the farms. Turn on **Layers → Labels** for nearby road names and keep aerial imagery on for mapped roads, tracks and paths.
 

@@ -19,6 +19,8 @@ const root = (process.env.LWV_SITE_DIR || "dist/site") + "/";
 mkdirSync(root, { recursive: true });
 const roofs=JSON.parse(readFileSync("worker/roof-index.json","utf8"));
 writeFileSync(root+"nz-roofs-v1.bin",gzipSync(JSON.stringify(Object.keys(roofs.tiles).sort())));
+const bridges=JSON.parse(readFileSync("worker/bridge-index.json","utf8"));
+writeFileSync(root+"nz-bridges-v1.bin",gzipSync(JSON.stringify(Object.keys(bridges.tiles).sort())));
 const streets=JSON.parse(readFileSync("worker/streets-index.json","utf8"));
 writeFileSync(root+"nz-streets-v1.bin",gzipSync(JSON.stringify(Object.keys(streets.tiles).sort())));
 const residential=JSON.parse(readFileSync("worker/residential-index.json","utf8"));
@@ -81,7 +83,7 @@ for (const path of [
   "web/meteogram.js",
   "web/movie.js",
   "web/export-credit.js",
-  "web/street-detail.mjs", "web/street-worker.mjs", "web/street-engine.mjs",
+  "web/nz-bridges.mjs", "web/street-detail.mjs", "web/street-worker.mjs", "web/street-engine.mjs",
   "web/aerial.js", "web/ea-index.js", "web/surveys.js",
   "web/border.js",
   "web/orthoborders.js", "web/us-border.js", "web/canada.js",
@@ -299,7 +301,7 @@ const code = [
   "movie.js",
   "export-credit.js",
   "mediabunny.mjs",
-  "street-detail.mjs", "street-worker.mjs", "street-engine.mjs",
+  "nz-bridges.mjs", "street-detail.mjs", "street-worker.mjs", "street-engine.mjs",
   "aerial.js", "ea-index.js", "surveys.js",
   "border.js",
   "orthoborders.js", "us-border.js", "canada.js",
