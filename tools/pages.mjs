@@ -97,6 +97,7 @@ for (const path of [
   "pages/weather.js", "pages/icon-rain.js",
   "pages/forecast-worker.js",
   "pages/terrain.js",
+  "pages/highway-grade.mjs", "pages/scenery-index.mjs", "pages/road-dips.mjs", "pages/road-footprints.mjs", "pages/scenery-fixes.mjs", "pages/crossing-data.mjs",
   "pages/paris.js",
   "pages/buildings.js", "pages/landmark-meshes.js",
   "selector/area.json",
@@ -294,6 +295,7 @@ const code = [
   "rainbow.js", "rainbow-worker.js", "optics.mjs",
   "weather.js", "icon-rain.js",
   "terrain.js",
+  "highway-grade.mjs", "scenery-index.mjs", "road-dips.mjs", "road-footprints.mjs", "scenery-fixes.mjs", "crossing-data.mjs",
   "paris.js",
   "buildings.js", "landmark-meshes.js", "global.js", "zones.js",
   "ray.wgsl",
@@ -329,7 +331,7 @@ for (const name of files) {
   const file = template(name, source);
   if (name === "index.html") file.replace('content="BUILD_HASH"', 'content="'+release+'"');
   if (name === "shell.js") file.replace('href="controls.jpg"', 'href="controls.jpg?v='+release+'"');
-  const updated = file.result()
+  const updated = file.result().replace('"../pages/scenery-fixes.mjs"', '"./scenery-fixes.mjs"')
     .replace(
       /(["'])(\.\/)?([\w-]+\.(?:js|mjs|wgsl|css))\1/g,
       (match, quote, prefix, file) =>

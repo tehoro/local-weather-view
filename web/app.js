@@ -2532,11 +2532,22 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         ? 2048
         : 1536;
   const nzLakes = scene.imagery === "Basemaps";
-  let bridgeLayer;
+  const photoCurve = imagery?.aerialCurve(scene) ?? [0.000083, 0, 0];
+  let bridgeLayer, deckPhoto;
   if (nzLakes && drone && trees) {
     try {
+      try { scene.crossings = await import("./crossing-data.mjs"); }
+      catch (error) { console.warn("Using standard NZ crossings", error); }
       const { bridges } = await import("./nz-bridges.mjs");
       bridgeLayer = bridges(dev, scene, () => { invalidate(); followPhoto?.(); });
+      deckPhoto = {
+        uploads: 0,
+        texture: dev.createTexture({
+          label: "Bridge deck photography", size:[size,size], format:"rgba8unorm",
+          mipLevelCount:5, usage:GPUTextureUsage.TEXTURE_BINDING |
+            GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+        }),
+      };
     } catch (error) { console.warn("Bridge layer unavailable", error); }
   }
   const visibleBridges = () => bridgeLayer && blocks && $("buildings").checked && altitude <= 1800;
@@ -2742,6 +2753,26 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
         const pos = flightPosition(scene.patch, e*a+n*b, -e*b+n*a);
         return scene.base + surfaceOffset(pos, scene.base, launchBits, groundBits, detail);
       }
+      if(nzLakes){
+        // Terrain workers build this one-bit mask once for each 2 m patch.
+        // Test trunk positions only when a new vegetation chunk is made.
+        if(bridgeLayer){
+          ground.deckReady=()=>bridgeLayer.ready;
+          ground.overpass=(x,y,z,h,r)=>bridgeLayer.crossing?.(x,y,z,h,r);
+        }
+        ground.corridor=(e,n)=>{
+          const x=(e*a+n*b)*.5,y=(-e*b+n*a)*.5;
+          function hit(p){
+            if(!p?.corridors)return;
+            const u=Math.round(x+p.x),v=Math.round(y+p.y);
+            if(u<0||u>=p.width||v<0||v>=p.height)return;
+            const i=v*p.width+u;
+            return !!(p.corridors[i>>3]&(1<<(i&7)));
+          }
+          return hit(detail?.patch)??hit(scene.patch)??false;
+        };
+      }
+      if(bridgeLayer)bridgeLayer.ground=ground;
       const badge = document.createElement("a");
       badge.href = "./about.html#building-data";
       badge.target = "_blank";
@@ -2768,7 +2799,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
           if(trees?.on) yield* canopy.tiles.values();
         }
       };
-      city = await renderer(dev, buf, scene.eye / 1000, trees ? combined : streamData.loaded, true, shadowCode, compare, !!bridgeLayer);
+      city = await renderer(dev, buf, scene.eye / 1000, trees ? combined : streamData.loaded, true, shadowCode, compare, !!bridgeLayer,
+        deckPhoto && {view:deckPhoto.texture.createView(), sampler:lin});
       blocks = streamData;
       if (area?.name === "geneva" || area?.name === "newplymouth") {
         const wand = area.name === "newplymouth";
@@ -3197,7 +3229,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
         (Math.max(0.1, altitude) - 4 + groundOffset) / 1000,
         Math.sin(home * deg),
         Math.cos(home * deg),
-        +(photo && !!maps),
+        // Only use a deck texture with its matching ground transform.
+        photo && maps ? (maps.deckImage && maps.deckImage===deckPhoto?.uploads ? 2 : 1) : 0,
         f,
         ...(maps ?? []), ...Array(20 - (maps?.length ?? 0)).fill(0),
         // Rain mode 0 off, 1 diffuse, 2 diffuse plus angular scattering.
@@ -3229,7 +3262,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         // Local solar hours. Reduce occupancy after the evening peak.
         .62-.38*Math.cos(((Date.parse(scene.times[h])+f*stepMs)/3600000+scene.lon/15-2)*Math.PI/12),
         ...haloTemperatures(f),
-        terrainCeiling, 0, 0, 0,
+        terrainCeiling, ...photoCurve,
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -3238,14 +3271,14 @@ fn cloudSlope(a:f32,b:f32)->f32{
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
         altitude, $("buildings").checked, detail, wandWind,
         !!capture || movieDelta!=null || !(drag || playing),!!capture || movieDelta!=null);
-      if(bridgeLayer)bridgeLayer.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,visibleBridges());
+      if(bridgeLayer)bridgeLayer.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,visibleBridges(),terrainRev);
       if(canopy)canopy.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,detail,cameraMSL(),clamp(Math.tan(fov*deg/2)/.65*1200/Math.max(720,cv.clientWidth* Math.min(1.5,devicePixelRatio)),.58,1.4));
     }
     // Below civil twilight the city shader has constant ambient light.
     // During playback hold window occupancy for one simulated minute.
     const nightKey=low && playing && !capture && mu < -.106
       ? [w,height,az,pitch,fov,home,altitude,groundOffset,flight.x,flight.y,...cityOrigin,
-         ...wandWind,$("buildings").checked,trees?.on,illumination?.on(),
+         ...wandWind,$("buildings").checked,trees?.on,illumination?.on(),photo && maps?.deckImage,
          Math.floor((Date.parse(scene.times[h])+f*stepMs)/60000)].join('/')
       : null;
     // Extra samples for NZ drone flights only. Keep the weather pass and
@@ -3419,6 +3452,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const a = home * deg;
       const target = {
         bridgeLayer:visibleBridges() ? {decks:bridgeLayer.decks,repair:bridgeLayer.repair} : null,
+        deckPhoto:visibleBridges() ? deckPhoto : null,
         bridgeRevision:visibleBridges() ? bridgeLayer.revision : 0,
         height: altitude,
         east: (flight.x * Math.sin(a) - flight.y * Math.cos(a)) / 1000,

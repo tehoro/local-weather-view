@@ -271,7 +271,8 @@ fn lakeCoverage(p:vec2f)->f32 {
 fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let east=dot(p,vec2f(s.geo.x,-s.geo.y));
  let north=dot(p,vec2f(s.geo.y,s.geo.x));
- let en=vec2f(east,-north*(1.+north*.000083));
+ let curve=s.ceiling.yzw;
+ let en=vec2f(east,-north*(1.+north*(curve.x+north*(curve.y+north*curve.z))));
  var rgb=vec3f(0.);
  var weight=0.;
  let nz=textureNumLayers(aerial)==6u;
@@ -708,7 +709,8 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
 //|     roofShare=roofs/hits;coverage=hits*.25;
 //|   }else{city=foliage;coverage=leaves*.25;}
 //| }else if(textureDimensions(buildings).x>1u){city=textureLoad(buildings,vec2i(pix.xy),0);}
-//| let tree=city.r<0.;
+//| let deck=city.r<0. && city.g<0.;
+//| let tree=city.r<0. && !deck;
 //| let opaqueCrown=coverage==1. && tree && city.w>0. && city.w<=.33;
 //|
 // #endif
@@ -858,6 +860,18 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
  // march then integrates the same haze, clouds and precipitation up to it.
  if(textureDimensions(buildings).x>1u){
 // #if WOODS
+//|  if(deck && city.w<stop){
+//|    let root=eye+d*city.w;
+//|    let packed=pack2x16float(vec2f(-city.b,0.))-1024u;
+//|    let asphalt=vec3f(-city.rg-.001,f32(packed&127u)/127.);
+//|    var direct=f32(packed>>7u)/127.;
+//|    if(direct>0. && light.x>0.){
+//|      if(abs(sampledAt-city.w)>.035){solarPath=forestSunPath(root,sun,extent,low);}
+//|      direct*=solarPath.x*exp(-solarPath.y*10.);
+//|    }
+//|    let diffuse=day*skylight(root,direct)*1.1;
+//|    city=vec4f(asphalt*(diffuse+light*direct*1.42+moonlight(root,vec3f(0.,0.,1.))),city.w);
+//|  }
 //|  if(tree && city.w<stop){
 //|    city.r=-city.r-.001;
 //|    let root=eye+d*city.w;

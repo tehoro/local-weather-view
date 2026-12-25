@@ -1,3 +1,5 @@
+import {removals} from "./scenery-fixes.mjs";
+import {roadFootprints} from "./road-footprints.mjs";
 import { wmo, skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand, modelAreas } from "./landmark-meshes.js";
 export { skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand };
 // Overture Maps buildings, ODbL. See tools/buildings.py for the tile layout.
@@ -79,6 +81,7 @@ export function roofLevels(data,tile,ground){
     const next=i+5+data[i]+2*data[i+1]+data[i+2];
     const far=base.subarray(starts.get(i),starts.get(next));
     const near=fine.subarray(ends.get(i),ends.get(next));
+    if(!near.length && !far.length)continue;
     const x=tile.x+xx*m.cx+xy*m.cy,y=tile.y+yx*m.cx+yy*m.cy;
     let mid=near;
     if(near.length>=far.length*1.2){
@@ -128,17 +131,37 @@ export function roofLevels(data,tile,ground){
   }};
 }
 
-// Rāhui Road. These legacy outlines on the expressway corridor
-// have no corresponding roof in the 1 m DSM. Identify the first point
-// in tile decimetres and the vertex count, independent of record order.
-const rahuiLegacy = new Set([
-  "3115/5876/4","2860/5684/4","2869/5977/4","2815/5119/4","2831/5303/8",
-  "2581/5534/4","2556/5232/4","2682/4884/7","2872/4817/4","2796/5099/4",
-  "3169/5012/8","3032/5352/4","3135/5556/4","2530/5081/4","2293/5075/12"
+// Old Ōtaki expressway footprints checked against 1 m LiDAR and aerial
+// imagery. Match by tile, first point in decimetres and vertex count so
+// record order can change. A fitted roof always takes precedence.
+const retiredFootprints = new Map([
+  // Rāhui Road
+  ["b_1782_5485", new Set([
+    "3115/5876/4","2860/5684/4","2869/5977/4","2815/5119/4",
+    "2831/5303/8","2581/5534/4","2556/5232/4","2682/4884/7",
+    "2872/4817/4","2796/5099/4","3169/5012/8","3032/5352/4",
+    "3135/5556/4","2530/5081/4","2293/5075/12",
+  ])],
+  // South of the Ōtaki River bridge
+  ["b_1780_5484", new Set([
+    "9883/1693/10","9622/1138/8","10099/901/4",
+  ])],
+  ["b_1781_5484", new Set([
+    "166/1095/16","242/1110/8","560/969/4","769/804/6",
+    "700/746/4","769/735/10","424/86/8",
+  ])],
+  ["b_1780_5483", new Set([
+    "9925/9627/4","9785/9364/4","9890/9211/6","9733/9098/4",
+    "9955/9133/4","9840/9008/4","9265/8869/8","8137/8670/6",
+    "8316/8088/8","8722/7989/4","8744/7910/4","8789/7707/4",
+  ])],
 ]);
 
 export function mesh(data, tile, ground) {
-  const legacy=tile.key==="b_1782_5485" ? new Set() : null;
+  const excluded=retiredFootprints.get(tile.key);
+  const conflicts=roadFootprints.get(tile.key);
+  const extra=tile.refine && removals.get(tile.key);
+  const legacy=excluded || extra || conflicts || tile.crossingRecords ? new Set() : null;
   // Coordinates are in metres relative to the launch, heights in metres MSL.
   // Each wall meets the lowest sampled ground, including on steep streets.
   // Simple pitched roofs on near-rectangular low buildings only.
@@ -155,9 +178,21 @@ export function mesh(data, tile, ground) {
       i + 5 + rings + n * 2 + indices > data.length
     )
       throw Error("Invalid building tile");
+    // Only suppress reviewed structures matching the complete source footprint
+    // and header, on both the measured roof and low-detail paths.
+    const approved=tile.crossingRecords?.[i];
+    if(approved && approved===data.slice(i,i+5+rings+2*n).join(",")){
+      legacy.add(i);
+      i+=5+rings+2*n+indices;
+      continue;
+    }
     if(legacy && !tile.roofs?.has(i)){
       const p=i+5+rings;
-      if(rahuiLegacy.has(data[p]+"/"+data[p+1]+"/"+n)){
+      if(excluded?.has(data[p]+"/"+data[p+1]+"/"+n) ||
+         ((conflicts || extra) && !data[i+4] && (()=>{
+           const sig=(data.subarray ? data.subarray(i,p+2*n) : data.slice(i,p+2*n)).join(",");
+           return conflicts?.has(sig) || (extra && extra.includes(sig));
+         })())){
         legacy.add(i);
         i+=5+rings+2*n+indices;
         continue;
@@ -230,9 +265,24 @@ export function mesh(data, tile, ground) {
       high = Math.max(high, z);
       sum += z;
     }
+    // On sloping sites sample long wall runs as well as corners so a
+    // retaining wall reaches the downhill surface. Preserve surveyed roofs.
+    let foot=low;
+    if(tile.refine && high-low>.65){
+      for(let r=0,first=0;r<rings;r++){
+        const last=data[ends+r];
+        for(let k=first;k<last;k++){
+          const j=k+1===last?first:k+1;
+          const dx=x(j)-x(k),dy=y(j)-y(k);
+          const count=Math.min(8,Math.ceil(Math.hypot(dx,dy)/5));
+          for(let a=1;a<count;a++)foot=Math.min(foot,ground(x(k)+dx*a/count,y(k)+dy*a/count));
+        }
+        first=last;
+      }
+    }
     const hip=hips?.get(i);
     const top = Math.max(sum / n + height - (hip ? hip.rise*.35 : 0), high + Math.min(1.5, height * 0.4));
-    const bottom = low - 3;
+    const bottom = foot - 3;
     // Identical seed for skyline and detailed meshes. Negative kinds encode
     // facade RGB, material, height class and seed exactly in a float32.
     const seed = (data[xy]*31 + data[xy+1]*17 + data[i+3]*13) & 127;
@@ -414,6 +464,8 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   function upload(tile, data) {
     tile.tower = tower;
     tile.hipped = tile.key.startsWith("b_");
+    tile.refine=!!tile.hipped;
+    tile.crossingRecords=tile.refine && scene.crossings?.records[tile.key];
     const lod=tile.roofs?.size?roofLevels(data,tile,ground):null;
     lod?.pick(...eye);
     const { vertices, ranges } = lod || (tile.key==="wmo" ? {vertices:stations(data,scene,ground,headquarters)} : tile.key==="stations" ? {vertices:stations(data,scene,ground,area.nationalTiles ? areas.find(a=>a.name==="otakicamp") : area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
@@ -421,10 +473,10 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
       : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) });
     const buffer = device.createBuffer({
-      size: vertices.byteLength,
+      size: Math.max(16,vertices.byteLength),
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(buffer, 0, vertices);
+    if(vertices.byteLength)device.queue.writeBuffer(buffer, 0, vertices);
     loaded.get(tile.key)?.buffer.destroy();
     loaded.set(tile.key, {
       buffer,

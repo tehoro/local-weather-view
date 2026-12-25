@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mesh} from '../pages/buildings.js';
-import {projectDecks,geometry,bridges,repair} from '../web/nz-bridges.mjs';
+import {projectDecks,geometry,bridges,repair,fitRoadEnds} from '../web/nz-bridges.mjs';
 import index from '../worker/bridge-index.json' with {type:'json'};
 
 const origin={lat:-41,lon:175};
@@ -114,4 +114,56 @@ test('long flat tidal spans get supports while inland roads and suspension spans
   row[8]=0;
   for(let i=2;i<row[7].length;i+=4)row[7][i]+=1000;
   assert.equal(projectDecks(origin,[row])[0].piers,0);
+});
+
+test('Ōtaki south approach excludes only the reviewed footprints in their own tiles',()=>{
+  const ground=()=>14;
+  const nearby=[1,6,12,46,1,6,414,636,467,592,566,714,493,774,427,694,448,678,5,0,1,5,1,2,5,2,3,5,3,4];
+  for(const [key,old] of [
+    ['b_1780_5484',[1,4,6,38,0,4,10099,901,10120,1053,9826,1093,9805,941,2,3,0,2,0,1]],
+    ['b_1781_5484',[1,4,6,26,0,4,560,969,527,935,545,918,578,951,2,3,0,2,0,1]],
+    ['b_1780_5483',[1,6,12,38,0,6,8137,8670,8126,8651,8188,8616,8229,8689,8190,8711,8160,8657,5,0,1,5,1,2,5,2,3,5,3,4]]
+  ]){
+    const tile={key,x:0,y:0,scale:1};
+    const expected=mesh(nearby,tile,ground);
+    assert.ok(expected.length>0);
+    assert.deepEqual(mesh([...old,...nearby],tile,ground),expected);
+    assert.deepEqual(mesh([...nearby,...old],tile,ground),expected);
+    assert.ok(mesh(old,{...tile,key:'b_1781_5483'},ground).length>0);
+  }
+});
+
+test('a terrain swap refits once without changing the photo repair source',async t=>{
+  const saved=globalThis.GPUBufferUsage;
+  globalThis.GPUBufferUsage={VERTEX:32,COPY_DST:8};
+  t.after(()=>{if(saved)globalThis.GPUBufferUsage=saved;else delete globalThis.GPUBufferUsage});
+  let writes=0,samples=0;
+  const dev={createBuffer:()=>({destroy(){}}),queue:{writeBuffer(){writes++}}};
+  const layer=bridges(dev,origin,()=>{},async key=>key==="index"?["3500_820"]:[deck]);
+  layer.ground=()=>{samples++;return 0};
+  layer.follow(0,0,true,1);
+  await new Promise(resolve=>setImmediate(resolve));
+  const initial=writes,checks=samples,photo=layer.decks;
+  assert.ok(initial && checks);
+  layer.follow(0,0,true,1);
+  assert.equal(samples,checks);
+  layer.follow(0,0,true,2);
+  assert.equal(writes,2*initial);
+  assert.equal(samples,2*checks);
+  assert.equal(layer.decks,photo);
+  layer.follow(0,0,false,2);
+});
+
+import {needsAerial} from '../web/aerial.js';
+
+test('deck photo switches refresh detail once and leave the normal aerial cache alone',()=>{
+  const scene={imagery:'Basemaps'},a={east:0,north:0,height:23,bridgeRevision:3};
+  const b={...a,deckPhoto:{uploads:1}},maps=Object.assign(Array(5).fill([.5,.5,1,1]).flat(),{bridgeRevision:3,fineSide:5});
+  assert.equal(needsAerial(scene,maps,a),false);
+  assert.equal(needsAerial(scene,maps,b),true);
+  maps.deckRequested=true;
+  assert.equal(needsAerial(scene,maps,b),false);
+  assert.equal(needsAerial(scene,maps,a),true);
+  assert.equal(needsAerial(scene,maps,{...b,east:.4}),true);
+  assert.equal(needsAerial(scene,maps,{...b,bridgeRevision:4}),true);
 });

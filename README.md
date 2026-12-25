@@ -1,14 +1,22 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.19](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.19) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.20](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.20) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.19
+## What’s new in 0.6.20
+
+Fly along [Transmission Gully](https://localweatherview.neilgordon.me/view.html?nz=1&name=Transmission+Gully&lat=-41.153&lon=174.878&axis=222&bearing=222&pitch=-23&height=78&fov=72&photo=1&buildings=1) to see the motorway meet the viaduct. With **Aerial imagery** on, nearby road decks use the same photography as the approaches. The imagery now stays aligned with the terrain and bridges on long flights across New Zealand.
+
+LiDAR profiles smooth bumps along roads and railways while retaining hills and bends. This release adds 66 crossing sections, improves 601 bridge ends and repairs 1,351 short dips. It also removes selected obsolete building outlines and keeps trees clear of more carriageways. Imagery and surveys can be years apart. Some junctions, steep banks and narrow crossings still look uneven.
+
+The [terrain loader](pages/highway-grade.mjs) fetches nearby profiles as it prepares the 2 m terrain and falls back to the original terrain if data is unavailable. The [derived road and rail database](https://github.com/tehoro/local-weather-view/releases/download/v0.6.20/nz-road-profiles-v1.zip) includes 7,179 compressed cells, a range index, format notes and the crossing corrections. Alignments © OpenStreetMap contributors via Geofabrik, ODbL 1.0. Heights adapted from LINZ LiDAR, CC BY 4.0. See the source links below.
+
+## New Zealand crossings
 
 **New Zealand bridges.** Fly across the braided river at [Rakaia](https://localweatherview.neilgordon.me/view.html?nz=5&name=Rakaia&lat=-43.743903&lon=172.03472&axis=82&bearing=82&pitch=-12&height=51&fov=82&photo=1&buildings=1) to see the road and railway side by side. Follow the North Island Main Trunk over the forest at [Hāpuawhenua](https://localweatherview.neilgordon.me/view.html?nz=5&name=H%C4%81puawhenua&lat=-39.387039&lon=175.398649&axis=22&bearing=22&pitch=-21&height=93&fov=77&photo=1&buildings=1), or explore the motorway junction in central [Auckland](https://localweatherview.neilgordon.me/view.html?nz=5&name=Auckland&lat=-36.86036&lon=174.754328&axis=62&bearing=62&pitch=-15&height=89&fov=78&photo=1&buildings=1). The **Buildings** button in **Layers** includes nearby bridge decks and is on by default.
 
-The viewer streams 11,425 mapped sections across New Zealand, including 8,623 road, 1,023 railway and 1,779 pedestrian and cycle sections. The last group includes 148 boardwalk sections and 10 suspension spans. One bridge can have several sections. OpenStreetMap supplies the alignments. Comparing LINZ 1 m surface and terrain heights gives an estimated deck profile. Where the evidence is weak, the original terrain remains. Widths, markings, cables and supports are illustrative. Do not use these models for navigation or clearance measurements.
+The original bridge database contains 11,425 mapped sections across New Zealand, including 8,623 road, 1,023 railway and 1,779 pedestrian and cycle sections. The last group includes 148 boardwalk sections and 10 suspension spans. One bridge can have several sections. OpenStreetMap supplies the alignments. Comparing LINZ 1 m surface and terrain heights gives an estimated deck profile. Where the evidence is weak, the original terrain remains. Widths, markings, cables and supports are illustrative. Do not use these models for navigation or clearance measurements.
 
 Bridge data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Geofabrik](https://download.geofabrik.de/australia-oceania/new-zealand.html), 23 December 2026. Elevations adapted from Toitū Te Whenua Land Information New Zealand, [DSM](https://data.linz.govt.nz/layer/122082/) and [DEM](https://data.linz.govt.nz/layer/121859/), CC BY 4.0. [Download the derived bridge database](https://github.com/tehoro/local-weather-view/releases/download/v0.6.19/nz-bridges-v1.zip) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The archive includes the range index and format notes for the [viewer](web/nz-bridges.mjs) and [tile service](worker/residential.mjs).
 

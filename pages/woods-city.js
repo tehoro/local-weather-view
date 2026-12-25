@@ -23,11 +23,13 @@ export async function paris(device, uniforms, eye, shadowCode, compare) {
 
 // The original Paris pack is in eighths of metres. Streamed meshes use
 // floating point metres relative to the launch with the same camera axes.
-export async function renderer(device, uniforms, eye, tiles, streamed, shadowCode, compare, bridgePaint=false) {
+export async function renderer(device, uniforms, eye, tiles, streamed, shadowCode, compare, bridgePaint=false, deckPhoto=null) {
   const module = device.createShaderModule({
     code: `
-struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,5>,options:vec4f,weather:array<vec4f,46>,forecast:vec4f}
+struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,5>,options:vec4f,weather:array<vec4f,46>,forecast:vec4f,thermal:array<vec4f,4>,ceiling:vec4f}
 @group(0) @binding(0) var<uniform> s:Camera;
+${deckPhoto ? `@group(0) @binding(20) var deckImage:texture_2d<f32>;
+@group(0) @binding(21) var deckSampler:sampler;` : ""}
 ${shadowCode}
 ${windowShader}
 @vertex fn shadowVS(@builtin(instance_index) cascade:u32,@location(0) point:${streamed ? "vec4f" : "vec4i"})->@builtin(position) vec4f {
@@ -67,10 +69,13 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
  }
  ${bridgePaint ? `// Interpolate transverse metres and longitudinal dash phase on
  // the existing triangles. Flat material carries the lane count.
- if(material>=128. && material<192.){
-   let bits=u32((material-128.)*65536.);
+ if(material>=128. && material<256.){
+   // Approach faces use a negative longitudinal coordinate. The last
+   // dash and edge paint taper into the lower-resolution aerial image.
+   let approach=material>=192.;
+   let bits=u32((material-select(128.,192.,approach))*65536.);
    let side=select(-1.,1.,(bits&1u)!=0u);
-   crown=vec3f(side*f32(bits>>13u)*.02,f32((bits>>1u)&1u),f32((bits>>4u)&511u)*.02);
+   crown=vec3f(side*f32(bits>>13u)*.02,select(1.,-1.,approach)*f32((bits>>1u)&1u),f32((bits>>4u)&511u)*.02);
    material=120.+f32((bits>>2u)&3u);
  }` : ""}
  return V(clip,p,material,crown);
@@ -103,6 +108,15 @@ fn paintCoverage(distance:f32,width:f32)->f32{
  let k=v.kind;
  let courseWidth=fwidth(pos.z*1389.);
  ${bridgePaint ? "let roadPixel=max(fwidth(v.crown.xy),vec2f(.0001));" : ""}
+ ${deckPhoto ? `// Same east/north projection as the ground photograph. Compute
+ // derivatives before branching so neighbouring materials cannot break LOD.
+ let enDeck=s.options.zw+vec2f(dot(v.delta.xy,vec2f(s.geo.x,-s.geo.y)),dot(v.delta.xy,s.geo.yx));
+ let deckMap=s.maps[4];
+ let curve=s.ceiling.yzw;
+ let north=enDeck.y;
+ let deckUV=deckMap.xy+vec2f(enDeck.x,-north*(1.+north*(curve.x+north*(curve.y+north*curve.z))))*deckMap.zw;
+ let deckDx=dpdx(deckUV);
+ let deckDy=dpdy(deckUV);` : ""}
  let shade=fract(k*.618);
  var color=mix(vec3f(.43,.39,.34),vec3f(.82,.78,.69),shade);
  var reflection=vec3f(0.);
@@ -141,10 +155,11 @@ fn paintCoverage(distance:f32,width:f32)->f32{
    let edge=v.crown.z-.0525;
    let lanes=k-120.;
    let centre=select(0.,v.crown.z/3.,lanes==3.);
-   let dash=clamp((.42-v.crown.y)/roadPixel.y+.5,0.,1.);
+   let fade=1.-smoothstep(.12,.82,-v.crown.y);
+   let dash=clamp((.42-max(v.crown.y,-2.*v.crown.y))/roadPixel.y+.5,0.,1.);
    let edgeInk=paintCoverage(x-edge,roadPixel.x);
    let centreInk=select(0.,paintCoverage(x-centre,roadPixel.x)*dash,lanes>1.);
-   let ink=max(edgeInk,centreInk)*(1.-smoothstep(.55,1.75,roadPixel.x));
+   let ink=fade*max(edgeInk,centreInk)*(1.-smoothstep(.55,1.75,roadPixel.x));
    color=mix(vec3f(.160,.170,.183),vec3f(.68,.67,.60),ink);
  ` : ""}
  }else if(k>=256.){
@@ -225,6 +240,21 @@ fn paintCoverage(distance:f32,width:f32)->f32{
   }
   reflection+=rooms(grid,seed,glass,length(v.delta));
  }
+   ${deckPhoto ? `// Include the unmarked asphalt end strips (road = 0x66696d).
+   if(s.geo.z>1.5 && deckMap.z>0. && ((k>=121. && k<=123.) || k==6711661.)){
+     let margin=.5-max(abs(deckUV.x-.5),abs(deckUV.y-.5));
+     if(margin>0.){
+       let tile=textureSampleGrad(deckImage,deckSampler,deckUV,deckDx,deckDy);
+       let asphalt=vec3f(.004)+.72*pow(tile.rgb,vec3f(1.65));
+       let weight=tile.a*smoothstep(.01,.14,margin);
+       color=mix(color,asphalt,weight);
+       // Negative red and green mark a deck for the same weather
+       // lighting as the road. Reuse the leaf packing for blue and sun.
+       let blue=round(clamp(color.b,0.,1.)*127.);
+       let direct=round(clamp(sun,0.,1.)*127.);
+       return vec4f(-color.r-.001,-color.g-.001,-unpack2x16float(1024u+u32(blue)+128u*u32(direct)).x,length(v.delta));
+     }
+   }` : ""}
  if((k>=40. && k<54.) || k==72. || k==73.){
    reflection+=landmarkLight(k,pos,n,color,length(v.delta));
  }
@@ -276,6 +306,7 @@ fn paintCoverage(distance:f32,width:f32)->f32{
       { binding: 0, resource: { buffer: uniforms } },
       { binding: 18, resource: shadow },
       { binding: 19, resource: compare },
+      ...(deckPhoto ? [{binding:20,resource:deckPhoto.view},{binding:21,resource:deckPhoto.sampler}] : []),
     ],
   });
   let depth, texture, view;
