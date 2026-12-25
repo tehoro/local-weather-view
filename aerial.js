@@ -1,4 +1,4 @@
-import { streets } from "./street-detail.mjs?v=e825e61a36d3";
+import { streets } from "./street-detail.mjs?v=5c74e432b83b";
 // Bias only the finest mosaic towards the foreground. Preserve the original
 // aim for wider layers so the far side of the street stays in focus.
 export function fineSide(target){
@@ -12,12 +12,12 @@ export function detailAim(target){
   const retreat=Math.min(.20,.105/Math.max(.001,Math.hypot(dx,dy)));
   return {east:focus.east-dx*retreat,north:focus.north-dy*retreat};
 }
-import canada from "./canada.js?v=e825e61a36d3";
+import canada from "./canada.js?v=5c74e432b83b";
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=e825e61a36d3";
-import usa from "./us-border.js?v=e825e61a36d3";
-import borders from "./orthoborders.js?v=e825e61a36d3";
-import rings from "./border.js?v=e825e61a36d3";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=5c74e432b83b";
+import usa from "./us-border.js?v=5c74e432b83b";
+import borders from "./orthoborders.js?v=5c74e432b83b";
+import rings from "./border.js?v=5c74e432b83b";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
 export function inSwitzerland({ lat, lon }) {
@@ -244,12 +244,24 @@ function layerTarget(target, z, nz = false) {
   if (nz && z === 18) return detailAim(target);
   return z >= 15 && target.focus ? target.focus : target;
 }
-function centred(maps, layer, target) {
+// North is in km from the launch latitude. Expand the Web Mercator
+// displacement there, normalised by the launch scale already in the maps.
+// Keep the same coefficients for tile selection, terrain and raised decks.
+const defaultCurve = [0.000083, 0, 0];
+export function aerialCurve(scene) {
+  if (scene.imagery !== "Basemaps" || !Number.isFinite(scene.lat)) return defaultCurve;
+  const t = Math.tan(scene.lat * rad), k = rad / 111.16;
+  return [t * k / 2, (1 + 2*t*t) * k**2 / 6, t * (5 + 6*t*t) * k**3 / 24];
+}
+export function aerialNorth(n, [a,b,c]) {
+  return n * (1 + n * (a + n * (b + n * c)));
+}
+function centred(maps, layer, target, curve) {
   const i = layer * 4;
   if (!maps?.[i + 2]) return false;
   const x = maps[i] + target.east * maps[i + 2],
     y =
-      maps[i + 1] - target.north * (1 + target.north * 0.000083) * maps[i + 3];
+      maps[i + 1] - aerialNorth(target.north, curve) * maps[i + 3];
   return Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < 0.22;
 }
 const regions = { ...borders, Swiss: rings, USA: usa };
@@ -387,12 +399,13 @@ function levels(scene, target, previous) {
   }
   return [13, z === 16 ? 15 : 16, z];
 }
-function reusable(previous, layer, z, target, nz = false) {
+function reusable(previous, layer, z, target, nz, curve) {
   if (nz && z >= 16 && (target.bridgeRevision || 0) !== (previous?.bridgeRevision || 0)) return false;
+  if (nz && z === 18 && !!target.deckPhoto !== !!previous?.deckRequested) return false;
   if (nz && z === 18 && previous?.fineSide && previous.fineSide !== fineSide(target)) return false;
   const info = previous?.info?.[layer];
   if (z >= 15 && (info?.revision ?? 0) !== (target.revision ?? 0)) return false;
-  return (!info || info.z === z) && centred(previous, layer, layerTarget(target, z, nz));
+  return (!info || info.z === z) && centred(previous, layer, layerTarget(target, z, nz), curve);
 }
 
 // IGN returns valid JPEGs with opaque white margins over Lac Léman.
@@ -575,8 +588,9 @@ async function europeanLayer(
   return { canvas, sources: [...used].sort(), missing: errors.size };
 }
 export function needsAerial(scene, maps, target) {
+  const curve = aerialCurve(scene);
   return levels(scene, target, maps).some(
-    (z, i) => !reusable(maps, i, z, target, scene.imagery === "Basemaps"),
+    (z, i) => !reusable(maps, i, z, target, scene.imagery === "Basemaps", curve),
   );
 }
 
@@ -593,6 +607,7 @@ export async function loadAerial(
   const europe = scene.imagery === "Europe";
   const info = [...(previous?.info || [])];
   const basemaps = scene.imagery === "Basemaps";
+  const curve = aerialCurve(scene);
   let wideMissing = 0;
   const satellite = [...(previous?.satellite ?? [])];
   const width = texture.width;
@@ -625,7 +640,7 @@ export async function loadAerial(
     const n = 2 ** z,
       x = (0.5 + scene.lon / 360) * n,
       y = mercator(scene.lat) * n;
-    if (reusable(previous, layer, z, target, basemaps)) continue;
+    if (reusable(previous, layer, z, target, basemaps, curve)) continue;
     const wider = basemaps && z === 18;
     const side = wider ? fineSide(target) : width / 256;
     const scale = n / (side * 360 * Math.cos(scene.lat * rad));
@@ -633,7 +648,7 @@ export async function loadAerial(
     const cx = x + (aim.east * side * scale) / 111.32,
       cy =
         y -
-        (aim.north * (1 + aim.north * 0.000083) * side * scale) / 111.16;
+        (aerialNorth(aim.north, curve) * side * scale) / 111.16;
     const paris = europe && scene.lat === 48.86255 && scene.lon === 2.288;
     const pack =
       (usePack || paris) &&
@@ -735,9 +750,19 @@ export async function loadAerial(
         }
         signal.throwIfAborted();
       }
+      let deckImage=z===18 ? null : previous?.deckImage;
       if(basemaps && z>=16 && target.bridgeLayer){
         const {repair,decks}=target.bridgeLayer;
-        repair(surface,decks,z,west,north,side);
+        // Reuse the street-adjusted snapshot that repair already takes.
+        // Upload synchronously with the matching z18 map transform.
+        const deck=wider && count===side*side && target.deckPhoto;
+        const capture=deck ? source=>{
+          try{
+            upload(dev,deck.texture,0,source);
+            deckImage=++deck.uploads;
+          }catch(e){console.warn("Using painted decks",e)}
+        } : null;
+        repair(surface,decks,z,west,north,side,capture);
       }
       upload(dev, texture, layer, surface);
 
@@ -751,7 +776,7 @@ export async function loadAerial(
       );
       total += count;
       satellite[layer] = usedSatellite;
-      progress(Object.assign([...maps], { satellite: [...satellite], bridgeRevision: z===18 ? target.bridgeRevision : previous?.bridgeRevision, fineSide: wider ? side : previous?.fineSide }), layer);
+      progress(Object.assign([...maps], { satellite: [...satellite], deckImage, deckRequested:z===18 ? !!target.deckPhoto : previous?.deckRequested, bridgeRevision: z===18 ? target.bridgeRevision : previous?.bridgeRevision, fineSide: wider ? side : previous?.fineSide }), layer);
     }
     // Keep loading the local survey after isolated gaps in the outer layer.
     if (wide && failures < 10) {

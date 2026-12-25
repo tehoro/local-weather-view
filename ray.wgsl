@@ -250,7 +250,8 @@ fn lakeCoverage(p:vec2f)->f32 {
 fn photograph(p:vec2f,dist:f32,normal:vec3f,cover:f32,original:vec3f)->vec3f {
  let east=dot(p,vec2f(s.geo.x,-s.geo.y));
  let north=dot(p,vec2f(s.geo.y,s.geo.x));
- let en=vec2f(east,-north*(1.+north*.000083));
+ let curve=s.ceiling.yzw;
+ let en=vec2f(east,-north*(1.+north*(curve.x+north*(curve.y+north*curve.z))));
  var rgb=vec3f(0.);
  var weight=0.;
  let nz=textureNumLayers(aerial)==6u;

@@ -121,6 +121,12 @@ export async function raster(p, z, patch, progress) {
               (Math.floor(py + t * 36 * dx * scale) >> 9),
           );
     }
+  // Start the optional profiles in parallel with the terrain requests.
+  // An unavailable tile must never prevent a flight or discard the base DEM.
+  const roads = dx===.002 && p.roadGrade!==false && p.lat>-49 && p.lat< -33 && p.lon>164 && p.lon<181
+    ? import("./highway-grade.mjs?v=5c74e432b83b").then(async m=>[m,await m.profiles(p,patch)])
+      .catch(error=>{console.warn("Using unmodified roads",error);return null})
+    : null;
   const tasks = Array.from(keys);
   let error;
   await Promise.all(
@@ -168,8 +174,76 @@ export async function raster(p, z, patch, progress) {
       out[i * width + j] = dx < .01 ? metres : Math.round(metres);
     }
   }
+  if(roads){
+    const grade=await roads;
+    if(grade)grade[0].applyGrades(out,p,patch,grade[1]);
+  }
+  fitOtakiExit(out,p,patch);
   return out;
 }
+
+// Ōtaki northbound exit to Ōtaki Gorge Road. East/north metres from
+// 175.145 E, 40.775 S and heights in metres. Median across the centre
+// 4 m of the LINZ 1 m surface, smoothed along the mapped OSM centreline.
+// Last two columns sample bare ground 12 m to the right and left.
+// Stops at the T intersection. No span across the railway or motorway.
+const exitGrade = [
+  [-272.07,-288.21,18.73,19.02,16.98],[-267.64,-279.25,18.62,18.96,17.03],
+  [-262.87,-270.46,18.53,18.87,17.04],[-258.1,-261.67,18.44,18.79,17.1],
+  [-253.33,-252.88,18.35,18.7,17.12],[-248.56,-244.09,18.26,18.61,17.04],
+  [-243.79,-235.3,18.17,18.52,16.9],[-239.03,-226.51,18.07,18.43,16.7],
+  [-234.16,-217.77,17.99,18.35,16.68],[-229.19,-209.1,17.9,18.26,16.65],
+  [-224.24,-200.41,17.83,18.18,16.53],[-219.47,-191.62,17.74,18.1,16.71],
+  [-214.78,-182.79,17.63,18.0,16.82],[-210.09,-173.96,17.53,17.91,16.81],
+  [-205.41,-165.12,17.45,17.8,16.86],[-200.72,-156.29,17.41,17.7,17.02],
+  [-196.03,-147.46,17.42,17.59,16.92],[-191.34,-138.62,17.48,17.37,16.77],
+  [-186.66,-129.79,17.6,17.02,16.69],[-181.89,-121.0,17.77,16.71,16.59],
+  [-177.09,-112.23,17.99,16.54,16.41],[-172.29,-103.45,18.27,16.22,16.29],
+  [-167.49,-94.68,18.59,15.99,16.52],[-162.7,-85.9,18.97,16.24,16.99],
+  [-157.77,-77.2,19.37,16.28,17.18],[-152.81,-68.52,19.81,16.49,17.25],
+  [-147.84,-59.84,20.32,16.94,17.54],[-142.88,-51.16,20.86,17.16,17.98],
+  [-137.91,-42.48,21.4,17.52,18.32],[-132.95,-33.8,21.96,17.83,19.01],
+  [-127.94,-25.15,22.51,18.2,20.15],[-122.84,-16.55,23.03,18.55,20.38],
+  [-117.73,-7.95,23.53,18.84,20.45],[-112.43,0.52,23.98,19.0,20.77],
+  [-107.08,8.97,24.4,19.26,21.23],[-101.74,17.43,24.79,19.41,21.65],
+  [-96.37,25.86,25.14,19.47,22.02],[-90.98,34.28,25.46,20.07,22.38],
+  [-85.59,42.7,25.75,20.5,22.68],[-80.16,51.1,25.99,20.55,22.94],
+  [-74.7,59.48,26.22,20.67,23.15],[-69.25,67.85,26.43,21.84,23.4],
+  [-63.76,76.21,26.66,24.45,24.3],[-54.99,88.37,26.82,24.74,25.43],
+];
+export function fitOtakiExit(out, p, patch) {
+  const {dx,width,height,x,y}=patch;
+  if(dx!==.002 || Math.abs(p.lat+40.775)>.6 || Math.abs(p.lon-175.145)>.8) return;
+  const angle=p.bearing*rad, a=Math.sin(angle), b=Math.cos(angle);
+  const scale=Math.cos(p.lat*rad), east=(175.145-p.lon)*111320*scale;
+  const north=(-40.775-p.lat)*111160, step=dx*1000;
+  const x0=x+(east*a+north*b)/step, y0=y+(north*a-east*b)/step;
+  if(x0 < -185 || x0 > width+185 || y0 < -185 || y0 > height+185)return;
+  const ratio=scale/Math.cos(-40.775*rad);
+  const pts=exitGrade.map(([e,n,z,right,left])=>[x0+(e*ratio*a+n*b)/step,y0+(n*a-e*ratio*b)/step,z,right,left]);
+  // Each sample gets a single grade even where segments overlap.
+  const nearest=new Map();
+  for(let k=1;k<pts.length;k++){
+    const [u,v,h,r0,l0]=pts[k-1], [r,s,g,r1,l1]=pts[k];
+    const du=r-u,dv=s-v,len2=du*du+dv*dv;
+    const i0=Math.max(0,Math.ceil(Math.min(u,r)-8)),i1=Math.min(width-1,Math.floor(Math.max(u,r)+8));
+    const j0=Math.max(0,Math.ceil(Math.min(v,s)-8)),j1=Math.min(height-1,Math.floor(Math.max(v,s)+8));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+      const t=Math.max(0,Math.min(1,((i-u)*du+(j-v)*dv)/len2));
+      const dist=step*Math.hypot(i-u-t*du,j-v-t*dv), index=j*width+i;
+      if(dist>=16 || nearest.get(index)?.dist<=dist)continue;
+      // Taper over the shoulders, and into the original road at the start.
+      const lateral=step*((j-v)*du-(i-u)*dv)/Math.sqrt(len2);
+      const bank=lateral>0 ? l0+t*(l1-l0) : r0+t*(r1-r0);
+      const centre=h+t*(g-h);
+      const z=centre+(bank-centre)*Math.min(1,Math.max(0,(Math.abs(lateral)-4.5)/7.5));
+      const w=Math.min(1,(16-dist)/10,(k-1+t)/4);
+      nearest.set(index,{dist,z,weight:w*w*(3-2*w)});
+    }
+  }
+  for(const [i,{weight,z}] of nearest)out[i]+=weight*(z-out[i]);
+}
+
 function deltas(data, width, base = 0) {
   for (let i = data.length - 1; i >= 0; i--)
     data[i] -= i % width ? data[i - 1] : base;
@@ -297,7 +371,7 @@ export function streamTerrain(p, publish, unavailable) {
       if (++attempts <= 2) retry = setTimeout(pump, 15000 * attempts);
     };
     try {
-      if (!worker) worker = new Worker("./terrain.js?v=e825e61a36d3", { type: "module" });
+      if (!worker) worker = new Worker("./terrain.js?v=5c74e432b83b", { type: "module" });
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         if (!data.bits) return failed();
@@ -344,7 +418,7 @@ export function regionalLoader({lat, lon, bearing, global}) {
   let worker, pending;
   return (center) => {
     if (pending) return pending;
-    worker ??= new Worker("./terrain.js?v=e825e61a36d3", { type: "module" });
+    worker ??= new Worker("./terrain.js?v=5c74e432b83b", { type: "module" });
     pending = new Promise((resolve, reject) => {
       worker.onerror = () => {
         worker.terminate();
@@ -364,7 +438,7 @@ if (typeof document === "undefined" && typeof self !== "undefined") {
       try{
         firstBuild=true;
         const land=await terrain(p,progress=>self.postMessage({progress}));
-        const transfers=[land.alps,land.peak,land.far].filter(Boolean).map(a=>a.buffer||a);
+        const transfers=[land.alps,land.peak,land.far,land.patch?.corridors].filter(Boolean).map(a=>a.buffer||a);
         self.postMessage({land},transfers);
       }catch{self.postMessage({error:true})}
       return;
@@ -380,7 +454,7 @@ if (typeof document === "undefined" && typeof self !== "undefined") {
     };
     try {
       const bits = await raster(p, regional ? 11 : 15, patch, () => {});
-      self.postMessage({ patch, bits }, [bits.buffer]);
+      self.postMessage({ patch, bits }, patch.corridors?[bits.buffer,patch.corridors.buffer]:[bits.buffer]);
     } catch {
       self.postMessage({ error: true });
     }

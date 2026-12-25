@@ -1,6 +1,6 @@
-import { openStudies } from "./study.js?v=e825e61a36d3";
-import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=e825e61a36d3";
-import { dataset } from "./nz.js?v=e825e61a36d3";
+import { openStudies } from "./study.js?v=5c74e432b83b";
+import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=5c74e432b83b";
+import { dataset } from "./nz.js?v=5c74e432b83b";
 const key = "lwv.views.1";
 function views() {
   try {
@@ -116,7 +116,7 @@ export function saved(root, snapshot) {
     sync.id="sync";
     sync.style.cssText="margin:12px 0;padding:12px;border:1px solid #365468;border-radius:12px;background:#102637";
     root.prepend(form,sync);
-    import("./sync.mjs?v=e825e61a36d3").then(m=>m.init(sync)).catch(()=>{
+    import("./sync.mjs?v=5c74e432b83b").then(m=>m.init(sync)).catch(()=>{
       sync.textContent="iCloud controls unavailable. Reopen this page to retry.";
     });
   }
@@ -164,7 +164,7 @@ if (document.querySelector("#lookup")) {
   d.innerHTML =
     '<summary style="cursor:pointer;color:#9fe2ff;padding:8px 0">Saved views</summary><div class="saved"></div>';
   document.querySelector("#library").append(d);
-  saved(d.lastChild);import("./library.mjs?v=e825e61a36d3").then(m=>m.library(d));
+  saved(d.lastChild);import("./library.mjs?v=5c74e432b83b").then(m=>m.library(d));
   const slot = document.createElement("div");
   d.after(slot);
   openStudies(slot);

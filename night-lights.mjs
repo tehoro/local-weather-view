@@ -158,7 +158,7 @@ function waterGrid(dev,buffer,offset,refresh,near){
     try{
       // Avoid flashing synthetic lights across lakes on the first frame.
       if(!center && !retry)dev.queue.writeBuffer(buffer(),offset+8,new Float32Array([-1]));
-      worker=new Worker('./water.mjs?v=e825e61a36d3',{type:'module'});
+      worker=new Worker('./water.mjs?v=5c74e432b83b',{type:'module'});
       worker.onerror=e=>fail(e.message);
       worker.onmessage=({data})=>{
         if(!(data instanceof Uint32Array))return fail(data);

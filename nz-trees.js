@@ -159,7 +159,9 @@ export function regionalForest(dev,g,ground,redraw){
      const base=points?p.h:data[col+400*row]*.5;
      if(!base)continue;
      const x=X+u*(U-X)+v*(W-X),y=Y+u*(V-Y)+v*(Z0-Y);
+     if(ground.corridor?.(x,y))continue;
      const z=ground(x,y),h=base*(.93+.14*rand()),r=points?p.r:Math.min(step===1?4.6:7.8,h*.52+(step===1?1.5:3.2))*(.90+.23*rand());
+     if(ground.overpass?.(x,y,z,h,r))continue;
      const pine=conifers && h>12 && rand()<.85;
      const tint=100+rand()*.8+(pine?1:0);
      // Encode a smooth crown normal and tree colour in the existing material float.
@@ -216,6 +218,7 @@ export function regionalForest(dev,g,ground,redraw){
 
  return {tiles,follow(e,n,detail,msl,zoom){
   const [a,b]=project(toGrid,g.lon+e/sx,g.lat+n/sy);
+  const decksReady=ground.deckReady?.();
   const wanted=new Set(),near=new Set(),jobs=[];
   const layer=g.atlas.follow(a,b,e,n,again);
   let pending=layer.pending,failed=layer.failed,count=0;
@@ -243,7 +246,7 @@ export function regionalForest(dev,g,ground,redraw){
         if(distance<(old?550:510)){
           const lod=distance<(old?.lod===1?265:235)?1:0;
           wanted.add(key);
-          if(old?.lod!==lod)jobs.push({i,j,key,lod,d,points});
+          if(old?.lod!==lod || (decksReady && !old.decksReady))jobs.push({i,j,key,lod,d,points});
         }
       }
     }
@@ -261,7 +264,7 @@ export function regionalForest(dev,g,ground,redraw){
     const key=i+'_'+j,old=tiles.get(key);
     wanted.add(key);
     const lod=apparent<(old?.lod===2?158:133)?2:apparent<(old?.lod===1?280:245)?1:0;
-    if(old?.lod===lod && old.detail===detail)continue;
+    if(old?.lod===lod && old.detail===detail && (!decksReady||old.decksReady))continue;
     jobs.push({i,j,key,lod,d,data:entry.data});
    }
   }
@@ -273,6 +276,7 @@ export function regionalForest(dev,g,ground,redraw){
   jobs.sort((a,b)=>a.d-b.d);
   for(const {i,j,key,lod,data,points} of jobs){
     const tile=chunk(i,j,lod,data,points);
+    tile.decksReady=decksReady;
     tile.detail=detail;
     tiles.get(key)?.buffer?.destroy();
     tiles.set(key,tile);

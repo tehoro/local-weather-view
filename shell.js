@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=e825e61a36d3";
-import { pilotControls } from "./pilot.js?v=e825e61a36d3";
-import "./display.js?v=e825e61a36d3";
-import { saved } from "./saved.js?v=e825e61a36d3";
+import {organize} from "./settings.mjs?v=5c74e432b83b";
+import { pilotControls } from "./pilot.js?v=5c74e432b83b";
+import "./display.js?v=5c74e432b83b";
+import { saved } from "./saved.js?v=5c74e432b83b";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -179,11 +179,11 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=e825e61a36d3" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=5c74e432b83b" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.19 · New Zealand bridges</b> · Fly low over the Rakaia River to see the road and railway cross side by side. <b>Layers → Buildings</b> shows or hides bridge decks too. Heights are estimated from LiDAR. Small crossings and paths under trees can be missing.</p>
+<p><b>Version 0.6.20 · New Zealand roads and bridges</b> · Fly low over Transmission Gully to see smoother approaches. Turn on <b>Aerial imagery</b> for photographic road decks. <b>Layers → Buildings</b> shows or hides the bridges. Allow a moment for nearby details to load.</p>
 <p><b>Drone map</b> · Tap the drone, then the inset above the controls to hover and pause the clock. North stays up. The arrow shows your heading and the blue fan shows your field of view. Drag or pinch to explore. Choose <b>Centre</b> to return to the drone.</p>
 <p><b>Weather along your route</b> · Choose <b>Cloud</b> for estimated cloud overhead or <b>Rain &amp; snow</b> for surface rates. Blue shows rain and purple shows snow. Darker shades mean heavier precipitation. Hatching means missing data. Adjust <b>Opacity</b> to see the map beneath. Tap a point for readings. Zoom in if the area is too large.</p>
 <p><b>Choose a time</b> · With a weather layer on, scrub, step or play through the current forecast run. The map shows the last loaded time while updating. Choose <b>Back to flight</b> to use the selected time or tap a destination and choose <b>Move here</b> to jump there at the same height above ground. <b>Reset time</b> restores the time when you opened the map.</p>

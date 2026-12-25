@@ -1,4 +1,5 @@
-// New Zealand bridges. © OpenStreetMap contributors (ODbL) and LINZ LiDAR (CC BY 4.0). Input positions are 1e-7 degrees from 175 E, 41 S,
+import {ends,joins} from "./scenery-fixes.mjs?v=5c74e432b83b";
+// New Zealand bridges. Input positions are 1e-7 degrees from 175 E, 41 S,
 // absolute centimetres NZVD2016 and decimetres above the bare-earth model.
 
 const rad=Math.PI/180;
@@ -7,6 +8,12 @@ const world=lat=>.5-Math.asinh(Math.tan(lat*rad))/(2*Math.PI);
 export function projectDecks(scene,data){
  const scale=111320*Math.cos(scene.lat*rad);
  return data.map(([id,half,offset,lanes,dual,pair,piers,coords,kind=0,colour])=>{
+   const adjustment=ends.get(id);
+   if(adjustment){
+     coords=coords.slice();
+     if(adjustment[0])coords.splice(0,4,...adjustment[0]);
+     if(adjustment[1])coords.splice(-4,4,...adjustment[1]);
+   }
    const points=[];
    for(let i=0;i<coords.length;i+=4){
      const lon=175+coords[i]*1e-7,lat=-41+coords[i+1]*1e-7;
@@ -33,19 +40,86 @@ export function projectDecks(scene,data){
  });
 }
 
+// Combine confirmed spans only after cell deduplication. Never mutate
+// resident decks, which can arrive or drop out in any order.
+export function connect(spans){
+ const result=new Map(spans);
+ for(const [id,next] of joins){
+   const left=result.get(id),right=result.get(next);
+   if(!left || !right || left.kind!==right.kind)continue;
+   const head=left.points.slice(0,-1),tail=right.points.slice(1);
+   const a=head.at(-1),b=tail[0],pieces=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/5);
+   for(let j=1;j<pieces;j++){
+     const q={};
+     for(const k of ['x','y','z','gap','u','v'])q[k]=a[k]+j*(b[k]-a[k])/pieces;
+     head.push(q);
+   }
+   const points=head.concat(tail).map(p=>({...p}));
+   for(let j=0;j<points.length;j++){
+     const p=points[Math.max(0,j-1)],q=points[Math.min(points.length-1,j+1)];
+     const dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy);
+     points[j].nx=dy/len;points[j].ny=-dx/len;
+   }
+   result.set(id,{...left,points,revision:next});result.delete(next);
+ }
+ // The Ōtaki shared path runs ON the same slab. Its outer edges were
+ // checked across the LINZ surface. One continuous photo avoids two
+ // conflicting sets of barriers and overlapping horizontal surfaces.
+ const road=result.get(462276036),walk=result.get(1123824421);
+ if(road?.revision===462276039){
+   result.set(road.id,{...road,half:7.65,offset:.65});
+   if(walk?.revision===957399307)result.delete(walk.id);
+ }
+ return result;
+}
+const groupKey=spans=>spans.map(d=>d.revision?d.id+'+'+d.revision:d.id).join(',');
 // Keep the existing four-float vertex format. Use reserved material
 // values for road UVs so paint is filtered on the deck itself.
 // Two 9-bit lengths in 2 cm units, lane count and corner (22 bits).
-function paintedRoad(half,edge,lanes,corner){
+function paintedRoad(half,edge,lanes,corner,approach){
  const bits=(Math.round(half*50)<<13)|(Math.round(edge*50)<<4)|(lanes<<2)|corner;
- return 128+bits/65536;
+ return (approach?192:128)+bits/65536;
 }
-export function geometry(decks){
+// The surveyed approach can end over a hollow in the bare-earth DEM.
+// Probe outwards only until a road-width bench meets the deck grade.
+// Leave the span and photo repair coordinates in their original positions.
+export function fitRoadEnds({points,half,offset,kind},ground){
+ if(!ground || kind || points.length<4)return points;
+ let fitted=points;
+ for(const [end,inner] of [[0,1],[points.length-1,points.length-2]]){
+   const q=points[end],a=points[inner];
+   const dx=q.x-a.x,dy=q.y-a.y,len=Math.hypot(dx,dy);
+   if(!(len>0))continue;
+   const at=(x,y,t)=>ground(x+(offset+t)*q.nx,y+(offset+t)*q.ny);
+   const start=at(q.x,q.y,0);
+   if(!(q.z-start>.25))continue;
+   // Require rising ground, avoiding ramps down to a water surface,
+   // another road below, or a long viaduct continuing across a junction.
+   for(let d=2;d<=24;d+=2){
+     const x=q.x+dx*d/len,y=q.y+dy*d/len;
+     const mid=at(x,y,0);
+     if(!Number.isFinite(mid)||mid<start-1 || mid>q.z+1)break;
+     if(mid<start+.2 || mid<q.z-.55)continue;
+     const low=Math.min(mid,at(x,y,-half),at(x,y,half),at(x,y,-half*.5),at(x,y,half*.5));
+     // Sink the last edge just inside the terrain. Limit both crossfall
+     // and longitudinal grade so a hillside can't pull the road down.
+     const z=Math.min(q.z,low-.18);
+     if(!(mid-low<.85 && Math.abs(z-a.z)<.075*(len+d)))continue;
+     if(fitted===points)fitted=points.slice();
+     fitted[end]={...q,x,y,z,joined:true};
+     break;
+   }
+ }
+ return fitted;
+}
+export function geometry(decks,ground){
  const out=[];
  function face(a,b,c,d,k){
    for(const p of [a,b,c,a,c,d])out.push(...p,k);
  }
- for(const {half,offset,lanes,dual,piers,kind,colour,points:p} of decks){
+ for(const deck of decks){
+   const {half,offset,lanes,dual,piers,kind,colour}=deck;
+   const p=fitRoadEnds(deck,ground);
    const thick=kind>=2?(kind===4?.14:.24):kind===1?.78:Math.min(1.3,.38+half*.13),walk=dual?0:Math.min(1.45,Math.max(.16,half-1.55*lanes-.32));
    const laneEdge=half-walk-.35;
    function point(i,t,h){
@@ -56,20 +130,28 @@ export function geometry(decks){
      const a=i-1,b=i;
      const strip=(t,h,u,z,k)=>face(point(a,t,h),point(a,u,z),point(b,u,z),point(b,t,h),k);
      const interior=i!==1 && i!==p.length-1;
+     const approach=p[a].joined || p[b].joined;
      if(kind===1){
        // Two muted rails set into the ballast. Adjacent faces share edges.
        const bounds=[-half,-.62,-.45,.45,.62,half];
        for(let j=0;j<5;j++)strip(bounds[j],0,bounds[j+1],0,j%2?0x484849:0x776e62);
      }else if(kind>=2){
        strip(-half,0,half,0,colour??(kind===3?0x988675:kind===4?0x807363:0x918c83));
-     }else if(interior && half>3){
+     }else if((interior || approach) && half>3){
        const corners=[point(a,-half,0),point(a,half,0),point(b,-half,0),point(b,half,0)];
-       for(const j of [0,1,3,0,3,2])out.push(...corners[j],paintedRoad(half,laneEdge,lanes,j));
+       // Run the paint fade from abutment to bank at either end.
+       for(const j of [0,1,3,0,3,2]){
+         out.push(...corners[j],paintedRoad(half,laneEdge,lanes,p[a].joined?j^2:j,approach));
+       }
      }else strip(-half,0,half,0,road);
-     strip(half,-thick,-half,-thick,concrete);
+     if(!approach)strip(half,-thick,-half,-thick,concrete);
      for(const sign of [-1,1]){
        const edge=half*sign, inner=(half-walk)*sign;
-       strip(edge,0,edge,-thick,concrete);
+       if(approach){
+         // Fill from the abutment to below the bank on each side.
+         const depth=j=>-Math.max(thick+1,p[j].gap+1);
+         face(point(a,edge,0),point(a,edge,depth(a)),point(b,edge,depth(b)),point(b,edge,0),concrete);
+       }else strip(edge,0,edge,-thick,concrete);
        if(!interior)continue;
        if(kind){
          if(kind===1)strip(edge,0,edge,.22,steel);
@@ -86,12 +168,13 @@ export function geometry(decks){
          }
          continue;
        }
-       // A continuous, low-contrast rail avoids subpixel posts and bright caps.
-       if(walk){
-         strip(edge,.14,inner,.14,0x858585);
-         strip(inner,0,inner,.14,0x787b7d);
-       }
-       strip(edge,0,edge,dual?.98:.91,0x85898b);
+         // Resolve the open rail and posts as a single muted fascia.
+         // Avoid isolated bright top caps and slots along the silhouette.
+         if(walk){
+           strip(edge,.14,inner,.14,0x858585);
+           strip(inner,0,inner,.14,0x787b7d);
+         }
+         strip(edge,0,edge,dual?.98:.91,0x85898b);
      }
      // Supports for boardwalks, river crossings and high viaducts.
      if(i>1 && i<p.length-2 && ((kind===3 && p[i].gap>.4) || (piers && (piers!==2 || Math.abs(p[i].z-p[i].gap)<=2.5) && (i-1)%4===0 && p[i].gap>thick+1))){
@@ -104,7 +187,9 @@ export function geometry(decks){
        });
      }
    }
-   for(const i of [1,p.length-2]){
+   // On joined spans the first/last survey points lie over the lower
+   // carriageway. Keep the abutments at the embankments instead.
+   for(const i of (deck.revision?[0,p.length-1]:[1,p.length-2])){
      const foot=-Math.max(thick+1,p[i].gap+1);
      face(point(i,-half,0),point(i,half,0),point(i,half,foot),point(i,-half,foot),concrete);
    }
@@ -115,7 +200,7 @@ export function geometry(decks){
 // Copy a narrow strip of adjacent ground into the photo only where an
 // elevated deck is present. For twins take the outside of each carriageway.
 // Do this at mosaic assembly, never in the per-pixel weather shader.
-export function repair(canvas,decks,z,west,north,side){
+export function repair(canvas,decks,z,west,north,side,capture){
  const px=canvas.width/side,scale=px*2**z;
  let saved,ctx;
  for(const {points,offset,half,pair} of decks){
@@ -154,6 +239,7 @@ export function repair(canvas,decks,z,west,north,side){
      }
    }
  }
+ if(saved && capture)capture(saved);
  return !!saved;
 }
 
@@ -165,15 +251,55 @@ async function readCell(key){
  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
 }
 
+// Build a local index only when the set of decks changes. The top of
+// a crown must reach the underside to conflict with an elevated deck.
+export function overpassIndex(decks,clearance=false){
+ const map=new Map();
+ for(const {points:p,offset,half} of decks){
+   for(let i=1;i<p.length;i++){
+     const a=p[i-1],b=p[i];
+     const x=a.x+offset*a.nx,y=a.y+offset*a.ny;
+     const dx=b.x+offset*b.nx-x,dy=b.y+offset*b.ny-y;
+     const span=dx*dx+dy*dy;
+     if(!(span>0))continue;
+     const edge=half+(clearance?8:2);
+     const segment={x,y,dx,dy,span,half,z:a.z,dz:b.z-a.z};
+     for(let u=Math.floor((x+Math.min(0,dx)-edge)/64);u<=Math.floor((x+Math.max(0,dx)+edge)/64);u++)
+       for(let v=Math.floor((y+Math.min(0,dy)-edge)/64);v<=Math.floor((y+Math.max(0,dy)+edge)/64);v++){
+         const key=u*65536+v;
+         if(!map.has(key))map.set(key,[]);
+         map.get(key).push(segment);
+       }
+   }
+ }
+ return (x,y,z,h,r)=>{
+   const list=map.get(Math.floor(x/64)*65536+Math.floor(y/64));
+   if(!list)return false;
+   for(const s of list){
+     const a=x-s.x,b=y-s.y,t=Math.max(0,Math.min(1,(a*s.dx+b*s.dy)/s.span));
+     // Horizontal crown clearance only where the tree reaches the deck.
+     const limit=s.half+(clearance?Math.min(8,.45+r*1.05):Math.min(1.8,r*.55));
+     const deck=s.z+t*s.dz;
+     if(clearance && z>deck+1.6)continue;
+     if((a-s.dx*t)**2+(b-s.dy*t)**2<limit*limit && z+h>=deck-(clearance?1.3:.85))return true;
+   }
+   return false;
+ };
+}
 export function bridges(dev,scene,changed=()=>{},read=readCell){
  const loaded=new Map(),cells=new Map(),pending=new Set(),retry=new Map();
  const east=111320*Math.cos(scene.lat*rad);
- let index,prev,wanted=[],signature='',timer;
- const state={loaded,repair,decks:[],revision:0,
-   follow(x,y,on){
+ let index,baseKeys,prev,wanted=[],signature='',timer,terrain;
+ const state={loaded,repair,decks:[],revision:0,ready:false,
+   follow(x,y,visible,revision=terrain){
+     if(terrain!==revision){
+       terrain=revision;
+       clear();prev=null;
+     }
+     const on=!!visible;
      if(prev && on===prev.on && Math.hypot(x-prev.x,y-prev.y)<130)return;
      prev={x,y,on};
-     if(!on){clear();wanted=[];clearTimeout(timer);return}
+     if(!on){clear();wanted=[];state.ready=false;clearTimeout(timer);return}
      if(!index){load('index');return}
      const lon=((scene.lon+x/east+360)%360)*20,lat=(-scene.lat-y/111160)*20;
      const next=[];
@@ -205,9 +331,14 @@ export function bridges(dev,scene,changed=()=>{},read=readCell){
    if(pending.has(key)||(retry.get(key)||0)>Date.now())return;
    pending.add(key);
    try{
-     const data=await read(key);
-     if(key==='index')index=new Set(data);
-     else cells.set(key,projectDecks(scene,data));
+     if(key==='index'){
+       baseKeys=new Set(await read(key));
+       index=scene.crossings?new Set([...baseKeys,...Object.keys(scene.crossings.ramps)]):baseKeys;
+     }else{
+       const data=baseKeys.has(key)?await read(key):[];
+       const added=scene.crossings?.ramps[key];
+       cells.set(key,projectDecks(scene,added?data.concat(added):data));
+     }
      retry.delete(key);
    }catch(error){
      console.warn('Bridge coverage unavailable',error);
@@ -226,12 +357,14 @@ export function bridges(dev,scene,changed=()=>{},read=readCell){
  function refresh(){
    const {x,y}=prev;
    const keys=wanted.filter(k=>cells.has(k));
+   state.ready=keys.length===wanted.length;
    const current=keys.join(',');
    if(signature!==current){
      signature=current;
      const unique=new Map();
      for(const key of keys)for(const d of cells.get(key))unique.set(d.id,d);
-     state.decks=[...unique.values()];
+     state.decks=[...connect(unique).values()];
+     state.crossing=overpassIndex(state.decks,true);
      state.revision++;
    }
    for(const key of cells.keys()){
@@ -248,16 +381,16 @@ export function bridges(dev,scene,changed=()=>{},read=readCell){
      groups.get(key).push(d);
    }
    for(const [key,tile] of loaded){
-     if(!groups.has(key)||tile.ids!==groups.get(key).map(d=>d.id).join(',')){
+     if(!groups.has(key)||tile.ids!==groupKey(groups.get(key))){
        tile.buffer.destroy();loaded.delete(key);
      }
    }
    for(const [key,spans] of groups){
      if(loaded.has(key))continue;
-     const vertices=geometry(spans);
+     const vertices=geometry(spans,state.ground);
      const buffer=dev.createBuffer({size:vertices.byteLength,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST});
      dev.queue.writeBuffer(buffer,0,vertices);
-     loaded.set(key,{buffer,count:vertices.length/4,spans:spans.length,ids:spans.map(d=>d.id).join(',')});
+     loaded.set(key,{buffer,count:vertices.length/4,spans:spans.length,ids:groupKey(spans)});
    }
  }
  return state;
