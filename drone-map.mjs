@@ -51,7 +51,7 @@ export function insideBox({left,right,bottom,top},{x,y}) {
   return x>=left && x<=right && y>=bottom && y<=top;
 }
 
-export function navigation({scene,home,pose,pause,jump,coordinates,change,weather}) {
+export function navigation({scene,home,pose,pause,jump,coordinates,change,weather,planner}) {
   const dock=document.createElement("div"), dialog=document.createElement("dialog");
   dock.id="navDock";
   dock.hidden=true;
@@ -88,7 +88,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
       <button id="navRestore" title="Return to the time when the map opened">Reset time</button>
     </div>
     <footer><div id="navReadings"><div id="navInfo" role="status"></div><div id="navSample"></div></div>
-      <button id="navCenter">Centre</button><button id="navMove" disabled>Move here</button></footer>`;
+      <button id="navCenter">Centre</button><button id="navAdd" hidden disabled>＋ Waypoint</button><button id="navMove" disabled>Move here</button></footer>`;
   const deck=document.querySelector("#pilot .flightDeck");
   deck.append(dock);
   document.querySelector("figure").append(dialog);
@@ -116,6 +116,16 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
   const key="lwv:drone-map-folded";
   try { folded=localStorage.getItem(key)==="1"; } catch {}
   const track=[];
+  let planned, pins, pendingPlan;
+  function plot(route,views,circle){
+    pendingPlan=[route,views,circle];
+    if(!planned)return;
+    planned.setLatLngs(route.map(p=>point(coordinates(p))));
+    pins.clearLayers();
+    views.forEach((v,i)=>L.marker(point(coordinates(v)),{interactive:false,keyboard:false,
+      icon:icon('<span style="display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#ffcf75;color:#072036;border:2px solid #092336;font:bold 13px system-ui">'+(circle?'◎':i+1)+'</span>',25)
+    }).addTo(pins));
+  }
   const point=p=>L.latLng(p.lat,wrap(p.lon,scene.lon));
   const icon=(html,size)=>L.divIcon({html,className:"navIcon",iconSize:[size,size]});
   function reset() {
@@ -140,6 +150,9 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     launch=L.marker(point(home()),{interactive:false,keyboard:false,
       icon:icon('<span class="navHome" title="Starting point">H</span>',22)}).addTo(map);
     trail=L.polyline([],{color:"#005174",opacity:.8,weight:3,interactive:false}).addTo(map);
+    planned=L.polyline([],{color:"#b34d09",weight:3,dashArray:"5 5",interactive:false}).addTo(map);
+    pins=L.layerGroup().addTo(map);
+    if(pendingPlan)plot(...pendingPlan);
     plane=L.marker(point(pos),{interactive:false,keyboard:false,zIndexOffset:900,
       icon:icon('<div class="navBearing"><i></i>'+arrow+'</div>',30)}).addTo(map);
     zoomControl=L.control.zoom();
@@ -210,7 +223,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     overview.disabled=pending=!!key;
     if (!key) return;
     legend.textContent=titles[key];
-    import("./regions.js?v=5c74e432b83b").then(({footprints,contains})=>{
+    import("./regions.js?v=ab29780c875c").then(({footprints,contains})=>{
       if (id!==openingId) return;
       const area=footprints[key].map(([lat,lon])=>[lat,wrap(lon,scene.lon)]);
       coverage=L.polygon(area,{interactive:false,weight:3,color:"#bb420b",fillOpacity:.055}).addTo(map);
@@ -288,7 +301,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     play(false);stamp();
     if(!enabled()){overlay?.close();return;}
     try {
-      const {weatherLayers}=await import("./map-weather.mjs?v=5c74e432b83b");
+      const {weatherLayers}=await import("./map-weather.mjs?v=ab29780c875c");
       if(original!==id || !enabled() || !dialog.open)return;
       overlay??=weatherLayers({L,map,$,presented,inside:ll=>!inModel||inModel(ll),area:()=>coverage?.getLatLngs()[0]});
       overlay.open(session,pin?.getLatLng());
@@ -337,13 +350,15 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     destination=outside=null;
     move.textContent="Move here";
     pin?.remove();pin=null;route?.remove();chosen=null;move.disabled=true;
-    info.textContent="Tap a destination. Pinch to zoom or drag to explore.";
+    $("navAdd").hidden=!planner?.plotting;
+    $("navAdd").disabled=true;
+    info.textContent=planner?.plotting?"Tap a point, then ＋ Waypoint. The route starts at the drone.":"Tap a destination. Pinch to zoom or drag to explore.";
   }
   function select(ll){
     if (!dialog.open || working) return;
     clearPin();
     ll=L.latLng(ll.lat,wrap(ll.lng,scene.lon));
-    const p=localPoint(scene,ll), here=point(pose());
+    const p=localPoint(scene,ll), here=point(planner?.plotting?coordinates(planner.previous):pose());
     const d=here.distanceTo(ll);
     pin=L.circleMarker(ll,{radius:8,color:"white",weight:3,fillColor:"#d65519",fillOpacity:1,interactive:false}).addTo(map);
     route=L.polyline([here,ll],{color:"#aa4118",weight:3,dashArray:"6 6",interactive:false}).addTo(map);
@@ -359,15 +374,17 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     }
     if(d<2){ info.textContent="Already here. Choose another point.";return; }
     chosen=p;
-    info.textContent=distance(d)+" away · Keep height above ground";
+    $("navAdd").disabled=false;
+    info.textContent=distance(d)+(planner?.plotting?" leg · "+planner.level+" m MSL · Same camera angle":" away · Keep height above ground");
     move.disabled=false;
   }
   function centre(){
     clearPin();
-    map.setView(point(pose()),Math.max(3,zoom-1),{animate:false});
+    map.setView(point(pose()),planner?.plotting?Math.min(18,zoom+2):Math.max(3,zoom-1),{animate:false});
   }
   $("navExpand").onclick=()=>{
     if(!map || Math.abs(pose().lat)>85.05)return;
+    $("navBack").textContent=planner?.plotting?"Back to flight plan":"Back to flight";
     pause();
     render(true);
     $("navArea").append(frame);
@@ -386,6 +403,21 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
   };
   $("navBack").onclick=async()=>{if(!working && await applyTime())dialog.close();};
   $("navCenter").onclick=centre;
+  $("navAdd").onclick=()=>{
+    if(!chosen||working||!planner?.plotting)return;
+    const message=planner.addPin(chosen);
+    clearPin();
+    info.textContent=message;
+  };
+  function openPlan(){
+    if(!map && !opening && !folded)return false;
+    if(Math.abs(pose().lat)>85.05)return false;
+    if(folded){folded=false;refresh()}
+    (opening??Promise.resolve()).then(()=>{
+      if(!dock.hidden && planner?.plotting && !dialog.open)$("navExpand").click();
+    });
+    return true;
+  }
   dialog.oncancel=e=>{if(working)e.preventDefault();};
   dialog.onclose=()=>{
     openingId++;
@@ -442,7 +474,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     if(map && !dock.hidden && !folded && !document.body.classList.contains("clearView"))
       map.invalidateSize({animate:false});
   }).observe(frame);
-  return {reset,active(on){
+  return {reset,plot,openPlan,active(on){
     if(!on){if(dialog.open)dialog.close();reset();}
     dock.hidden=!on;
     if(on)fitDock();

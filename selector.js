@@ -489,7 +489,7 @@ async function addressSearch(q, signal) {
     throw error;
   } finally {
     // Exactly one anonymous event for a dispatched lookup. Never send the URL.
-    import("./usage.js?v=5c74e432b83b").then(m => m.countPhoton(outcome)).catch(() => {});
+    import("./usage.js?v=ab29780c875c").then(m => m.countPhoton(outcome)).catch(() => {});
   }
   if (addressCache.size >= 40) addressCache.delete(addressCache.keys().next().value);
   addressCache.set(key, rows);
@@ -529,7 +529,7 @@ async function northPole() {
   queryBox.value = "";
   queryBox.blur();
   try {
-    const {visit} = await import("./north-pole.mjs?v=5c74e432b83b");
+    const {visit} = await import("./north-pole.mjs?v=ab29780c875c");
     if (!queryBox.value) await visit(sound);
   } catch {
     if (!queryBox.value) {
@@ -705,7 +705,7 @@ function hours() {
   }
 }
 if (hosted) {
-  import("./explore.js?v=5c74e432b83b")
+  import("./explore.js?v=ab29780c875c")
     .then(({ init }) => {
       explorer = init({
         map,

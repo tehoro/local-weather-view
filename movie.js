@@ -1,5 +1,6 @@
-import {todayRange} from "./timeline.mjs?v=5c74e432b83b";
-import { weatherText, hasSnowRate } from "./meteogram.js?v=5c74e432b83b";
+import {creditSeconds} from "./export-credit.js?v=ab29780c875c";
+import {todayRange} from "./timeline.mjs?v=ab29780c875c";
+import { weatherText, hasSnowRate } from "./meteogram.js?v=ab29780c875c";
 
 // Freeze the viewport ratio before opening the recording dialog. Codecs
 // generally need even dimensions. Keep the GPU budget similar on rotation.
@@ -53,14 +54,10 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
     ctx.textAlign = align;
     ctx.fillText(value, x, y, width);
   }
-  // Wrap credits on narrow screens instead of shrinking them to a single line.
+  // Prefer breaks between notices. Only split a notice that cannot fit
+  // on a line of its own (especially useful for portrait and survey URLs).
   font(9, 450);
-  const lines = [""];
-  for (const word of credits.split(/\s+/)) {
-    const s = (lines.at(-1) + " " + word).trim();
-    if (ctx.measureText(s).width > W - 2 * pad) lines.push(word);
-    else lines[lines.length - 1] = s;
-  }
+  const lines = wrap(ctx, credits, W - 2 * pad, " · ");
   function shade(y, h) {
     const g = ctx.createLinearGradient(0, y, 0, y + h);
     g.addColorStop(0, "#051422df");
@@ -77,7 +74,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
     top.addColorStop(t, `rgba(5,20,34,${opacity})`);
   }
   const bottom = shade(H, baseline - H - (portrait ? 116 : 76) * u);
-  return (view, flakes, index, when, clock) => {
+  return (view, flakes, index, when, clock, pose) => {
     if (view instanceof ImageData) ctx.putImageData(view, 0, 0);
     else ctx.drawImage(view, 0, 0, W, H);
     if (flakes && !flakes.hidden) ctx.drawImage(flakes, 0, 0, W, H);
@@ -125,13 +122,13 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
         "left",
         portrait ? W - 2 * pad : W * 0.57,
       );
-      if (coordinates) {
-        text(coordinates, portrait ? pad : right, inset + (portrait ? 79 : 41) * u,
+      if (pose || coordinates) {
+        text(pose?.coordinates ?? coordinates, portrait ? pad : right, inset + (portrait ? 79 : 41) * u,
           12, 600, "#fff", portrait ? "left" : "right",
           portrait ? W - 2 * pad : W * 0.31);
       }
       text(
-        camera,
+        pose?.camera ?? camera,
         portrait ? pad : right,
         inset + (portrait ? 60 : 21) * u,
         11,
@@ -181,6 +178,114 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
     ctx.shadowBlur = 0;
   };
 }
+function wrap(ctx, value, width, separator = " ") {
+  const lines = [];
+  let line = "";
+  for (const item of value.split(separator)) {
+    const joined = line ? line + separator + item : item;
+    if (ctx.measureText(joined).width <= width) {
+      line = joined;
+      continue;
+    }
+    if (line) lines.push(line);
+    if (separator !== " " && ctx.measureText(item).width > width) {
+      const pieces = wrap(ctx, item, width);
+      line = pieces.pop();
+      lines.push(...pieces);
+    } else line = item;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// Lay out and rasterise just once, over the last clean frame. No new
+// weather, terrain, GPU readbacks or changes to the camera during credits.
+export function creditCard(canvas, image, groups) {
+  const {width: w, height: h} = canvas;
+  const card = document.createElement("canvas");
+  card.width = w;
+  card.height = h;
+  const c = card.getContext("2d", {alpha:false});
+  c.putImageData(image,0,0);
+  const tint = c.createLinearGradient(0,0,w,h);
+  tint.addColorStop(0,"rgba(5,20,34,.93)");
+  tint.addColorStop(1,"rgba(7,32,49,.80)");
+  c.fillStyle = tint;
+  c.fillRect(0,0,w,h);
+  const tall = h > w * 1.1;
+  const left = .07*w, width = .86*w;
+  const font = (px, weight=460) => {c.font=weight+" "+px+"px system-ui, sans-serif"};
+  let size = Math.min(w/(tall?31:55),h/26);
+  let rows, total, column;
+  do {
+    font(size,640);
+    column = tall ? 0 : Math.max(...groups.map(([key])=>c.measureText(key).width)) + 1.7*size;
+    font(size);
+    rows = groups.map(([key,value])=>[key,wrap(c,value,width-column)]);
+    total = 6.8 + rows.reduce((sum,[,lines])=>sum+lines.length*1.3+(tall?1.93:.69),0);
+    if(total*size <= h*.86)break;
+    size *= .95;
+  } while(size > 1);
+  let y = (h-total*size)/2;
+  function label(value,x,scale,weight,color,limit=width){
+    font(size*scale,weight);
+    c.fillStyle = color;
+    c.fillText(value,x,y,limit);
+  }
+  y += size*1.55;
+  label("Local Weather View",left,1.47,710,"#fff");
+  y += size*1.48;
+  label("Neil Gordon  ·  Data and credits",left,1,530,"#9ee5f6");
+  y += size*1.94;
+  for(const [key,lines] of rows){
+    label(key,left,1,640,"#a7e7f6");
+    if(tall)y+=size*1.24;
+    for(const line of lines){
+      label(line,left+column,1,460,"#f5faff",width-column);
+      y += size*1.3;
+    }
+    y += size*.69;
+  }
+  label("localweatherview.neilgordon.me/about.html",left,1,590,"#fff");
+  const ctx = canvas.getContext("2d");
+  let last = 0;
+  return {
+    draw(seconds) {
+      const x = Math.min(1,seconds/.55);
+      const opacity = x*x*(3-2*x);
+      // Incremental crossfade needs no second copy of the composed image.
+      ctx.globalAlpha = opacity===1 ? 1 : (opacity-last)/(1-last);
+      ctx.drawImage(card,0,0);
+      ctx.globalAlpha = 1;
+      last = opacity;
+    },
+    close(){card.width=card.height=1}
+  };
+}
+
+export async function appendCredits(canvas,image,groups,fixed,count,check){
+  const card = creditCard(canvas,image,groups);
+  try {
+    if(fixed){
+      for(let i=1;i<=creditSeconds*fps;i++){
+        check();
+        if((i-1)/fps<.55)card.draw(i/fps);
+        await fixed.add(count+i-1,check);
+      }
+    }else{
+      const start = performance.now();
+      for(;;){
+        check();
+        const elapsed=(performance.now()-start)/1000;
+        // MediaRecorder needs fresh canvas events even during a still hold.
+        card.draw(elapsed);
+        if(elapsed>=creditSeconds)break;
+        await new Promise(resolve=>setTimeout(resolve,1000/24));
+      }
+    }
+  } finally {card.close()}
+}
+
 // Use a fixed forecast clock, independent of GPU speed and network stalls.
 export const fps = 30;
 export async function videoConfig(width, height) {
@@ -209,7 +314,7 @@ export async function fixedEncoder(canvas, count) {
   if (!config)
     throw Error("30 fps unavailable for this size. Try Quick recording.");
   const { Output, Mp4OutputFormat, StreamTarget, EncodedVideoPacketSource, EncodedPacket } =
-    await import("./mediabunny.mjs?v=5c74e432b83b");
+    await import("./mediabunny.mjs?v=ab29780c875c");
   // Keep encoded media in Blob chunks. The muxer updates the MP4 header
   // after the last sample, without a second full-size JS buffer.
   let file = new Blob([], { type: "video/mp4" });
@@ -400,7 +505,7 @@ export function chooseRange(
           (duration % 60 ? (duration % 60) + " sec" : "") +
           " · " +
           seconds +
-          " s per forecast hour";
+          " s per forecast hour · plus " + creditSeconds + " s credits";
     if (diff > 0)
       info.textContent +=
         quality.value === "high"

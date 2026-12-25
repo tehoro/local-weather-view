@@ -2109,6 +2109,86 @@ body:has(#navDialog[open]) #navDock {visibility:hidden}
   #navDialog #navWeather {bottom:5px;padding-block:0}
   #navDialog #navOpacity {height:30px}
 }
+
+/* Cinematic planner, mounted beside the existing drone controls. */
+#pilot:not(.folded) #deckHandle {width:calc(100% - 96px);height:43px}
+#cinemaToggle {position:absolute;right:9px;top:4px;height:36px;display:flex;align-items:center;gap:6px;
+  color:var(--ice);border:1px solid #9ceaff66;background:#21547788;border-radius:20px;padding:0 13px;font:650 14px system-ui}
+#cinemaToggle[aria-expanded=true] {color:#05263a;background:var(--ice)}
+#pilot.folded #cinemaToggle,#pilot.cinematic .flightDeck,body:has(#met[open]) #cinema {display:none}
+#cinema {position:absolute;left:var(--side);top:max(84px,calc(env(safe-area-inset-top) + 72px));
+  background:linear-gradient(150deg,#102d43f5,#08192bf5);border:1px solid #a0d5fa50;
+  box-shadow:0 6px 28px #00102750;box-sizing:border-box;width:min(318px,43vw);border-radius:20px;
+  padding:12px 14px 15px;pointer-events:auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  max-height:calc(100% - 264px);font:500 14px/1.35 system-ui;color:#f5fcff;text-align:left}
+#cinema .cineRow,#cinema .cineHead,#cinema #durationRow,#cinema label {display:flex;align-items:center;gap:7px}
+#cinema .cineHead,#cinema #durationRow {justify-content:space-between}
+#cinema .cineHead {font-size:17px;margin:0 0 8px}
+#cinema :is(button,select){font:600 14px system-ui;padding:0 9px;cursor:pointer;min-height:42px;min-width:0;
+  border:1px solid #c5f3ff26;border-radius:13px;background:#ffffff12;color:white;touch-action:manipulation}
+#cinema :is(button,select):active {background:#37688a}
+#cinema button:disabled {opacity:.53;cursor:default}
+#cinema .cineRow>* {flex:1 0 auto}
+#cinema .cineTabs {gap:0;border-radius:14px;background:#061828;padding:3px}
+#cinema .cineTabs button {width:50%;min-height:39px;border:none;background:transparent;color:#c1d7e6}
+#cinema #cineClose {font-size:24px;border:0;border-radius:50%;width:38px;min-height:38px}
+#cinema :is(#previewPath,#pausePath,#pickPoint,#addShot),#cinema .cineTabs [aria-pressed=true]{background:var(--ice);color:#082036}
+#cinema #pickPoint{width:100%}
+#cinema :is(#addShot,#plotShots){flex:1 1 0}
+#cinema #pickPoint:disabled {background:#173e55;border:1px dashed #89d8f5;color:#a3ecff;opacity:1}
+#cinema :is(#recordPath,#savePath){color:#ffcfac;background:#593c3f}
+#cinema p {color:#d1e2ee;margin:10px 0;font-size:13px}
+#cinema #cineMessage {color:#ffd5a5}
+#cinema #cineMessage:empty {display:none}
+#cinema small {display:block;margin:10px 0 0;color:#b4ccdc;font:500 12px/1.35 system-ui}
+#cinema input {min-width:0;width:auto;flex:1;accent-color:var(--ice);height:38px;margin:4px}
+#cinema #levelRow[hidden]{display:none}
+#cinema #shotLevel {background:#0b2030;border:1px solid #598094;border-radius:9px;color:var(--ice);padding:0 8px;font:600 16px system-ui;text-align:right}
+#cinema output,#cineDistance {color:var(--ice);font-size:13px}
+#cinema select {color-scheme:dark}
+#cinema #durationRow {margin:10px 0;padding-top:10px;border-top:1px solid #baddf333;font-size:13px}
+#cinema #shots {max-height:134px;overflow:auto;overscroll-behavior:contain}
+#shots button {width:100%;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+#cinema #shots small {margin:0 0 0 auto}
+#shots b {background:#afecff;color:#0a2440;border-radius:50%;min-width:23px;line-height:23px}
+#cinema #shots [aria-pressed=true] {border-color:var(--ice);background:#24516b}
+#cinema #shotActions {margin-top:6px;gap:4px}
+#cinema #shotActions button {font-size:13px;padding:0 6px}
+#cinema #removeShot {color:#ffbaae}
+#cineTarget {position:absolute;width:24px;height:24px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #ffda8a;box-shadow:0 0 0 2px #071b28aa;pointer-events:none}
+#cineTarget:before {content:"";display:block;background:#fff;margin:9px;width:6px;height:6px;border-radius:50%;box-shadow:0 0 3px #001}
+#cinema.transport {width:min(350px,90vw);padding:6px 12px 12px}
+#cinema.transport .cineHead {display:none}
+@media(max-width:750px),(max-height:590px){
+ #cinema {top:62px;left:10px;max-height:calc(100% - 172px);width:min(290px,44vw);padding:8px}
+ #cinema :is(button,select){font-size:12px;padding:0 5px}
+ #cinema .cineRow {gap:4px}
+}
+@media(max-width:650px) and (orientation:portrait){
+ #cinema {width:calc(100% - 20px);max-height:calc(100% - 390px);top:66px}
+ body:has(#cinema:not([hidden])) #navDock:not(:has(#navDialog[open])) {visibility:hidden}
+}
+#navDialog #navAdd {color:#102538;background:#ffd990}
+#cinema #plotShots {background:#21435b}
+#cinema #orbitOptions label {margin:0;min-width:0}
+#cinema #orbitOptions output {min-width:48px;text-align:right}
+@media(max-width:650px) and (orientation:portrait) {
+ body:has(#cinema:not([hidden])) #pilot:not(.folded) .flightDeck {bottom:var(--flight-bottom,165px)}
+ body:has(#cinema:not([hidden])) #cinema {max-height:max(150px,calc(100% - 518px))}
+ body:has(#cinema:not([hidden])) #cinema.transport {max-height:none}
+}
+@media(min-width:751px) and (max-height:790px) {
+ #cinema {top:72px;max-height:calc(100% - 284px);padding:8px 13px}
+ #cinema .cineHead {font-size:16px;margin-bottom:3px}
+ #cinema #circleEditor p,#cinema #wayEditor p,#cinema #durationRow {margin:5px 0}
+ #cinema #durationRow {padding-top:4px}
+ #cinema input {margin:0 4px}
+ #cinema #shots {max-height:92px}
+ #cinema small {margin-top:4px}
+}
+@media(min-height:700px) and (min-width:751px){
+  #cinema #flightActions {position:sticky;bottom:0;background:#0d2537;border-radius:14px;box-shadow:0 0 0 5px #0d2537}
+}
 </style><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
 header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
 header #tourLink span{width:27px;height:27px;font-size:12px}
@@ -2419,7 +2499,7 @@ header #tourLink+a{margin-left:auto}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=5c74e432b83b").catch(() => {
+  import("./view.js?v=ab29780c875c").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });
