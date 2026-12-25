@@ -210,7 +210,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     overview.disabled=pending=!!key;
     if (!key) return;
     legend.textContent=titles[key];
-    import("./regions.js?v=040d2e1f6db8").then(({footprints,contains})=>{
+    import("./regions.js?v=e825e61a36d3").then(({footprints,contains})=>{
       if (id!==openingId) return;
       const area=footprints[key].map(([lat,lon])=>[lat,wrap(lon,scene.lon)]);
       coverage=L.polygon(area,{interactive:false,weight:3,color:"#bb420b",fillOpacity:.055}).addTo(map);
@@ -288,7 +288,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     play(false);stamp();
     if(!enabled()){overlay?.close();return;}
     try {
-      const {weatherLayers}=await import("./map-weather.mjs?v=040d2e1f6db8");
+      const {weatherLayers}=await import("./map-weather.mjs?v=e825e61a36d3");
       if(original!==id || !enabled() || !dialog.open)return;
       overlay??=weatherLayers({L,map,$,presented,inside:ll=>!inModel||inModel(ll),area:()=>coverage?.getLatLngs()[0]});
       overlay.open(session,pin?.getLatLng());

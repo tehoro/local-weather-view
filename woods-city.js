@@ -1,4 +1,4 @@
-import {windowShader,nightSurfaceCache} from "./night-lights.mjs?v=040d2e1f6db8";
+import {windowShader,nightSurfaceCache} from "./night-lights.mjs?v=e825e61a36d3";
 // IGN BD TOPO, December 2026. Rasterize the nearest city surface into
 // linear colour and ray distance. The weather pass integrates up to it.
 export async function paris(device, uniforms, eye, shadowCode, compare) {
@@ -23,7 +23,7 @@ export async function paris(device, uniforms, eye, shadowCode, compare) {
 
 // The original Paris pack is in eighths of metres. Streamed meshes use
 // floating point metres relative to the launch with the same camera axes.
-export async function renderer(device, uniforms, eye, tiles, streamed, shadowCode, compare) {
+export async function renderer(device, uniforms, eye, tiles, streamed, shadowCode, compare, bridgePaint=false) {
   const module = device.createShaderModule({
     code: `
 struct Camera {sun:vec4f,cam:vec4f,screen:vec4f,geo:vec4f,maps:array<vec4f,5>,options:vec4f,weather:array<vec4f,46>,forecast:vec4f}
@@ -65,6 +65,14 @@ struct V { @builtin(position) pos:vec4f,@location(0) delta:vec3f,@location(1) @i
   crown=vec3f(dot(enu.xy,s.geo.xy),dot(enu.xy,vec2f(-s.geo.y,s.geo.x)),enu.z);
   material=100.+f32(bits>>15u)/63.;
  }
+ ${bridgePaint ? `// Interpolate transverse metres and longitudinal dash phase on
+ // the existing triangles. Flat material carries the lane count.
+ if(material>=128. && material<192.){
+   let bits=u32((material-128.)*65536.);
+   let side=select(-1.,1.,(bits&1u)!=0u);
+   crown=vec3f(side*f32(bits>>13u)*.02,f32((bits>>1u)&1u),f32((bits>>4u)&511u)*.02);
+   material=120.+f32((bits>>2u)&3u);
+ }` : ""}
  return V(clip,p,material,crown);
 }
 fn foliageHash(v:vec3f)->f32{
@@ -80,6 +88,11 @@ fn leaves(p:vec3f)->f32{
  let d=mix(foliageHash(i+vec3f(0,1,1)),foliageHash(i+vec3f(1,1,1)),t.x);
  return mix(mix(a,b,t.y),mix(c,d,t.y),t.z);
 }
+${bridgePaint ? `// Box-filter the paint over the pixel footprint in road space.
+fn paintCoverage(distance:f32,width:f32)->f32{
+ let r=.5*width;
+ return clamp((min(distance+r,.055)-max(distance-r,-.055))/width,0.,1.);
+}` : ""}
 @fragment fn fs(v:V)->@location(0) vec4f {
  var n=normalize(cross(dpdx(v.delta),dpdy(v.delta)));
  if(dot(n,v.delta)>0.){n=-n;}
@@ -89,6 +102,7 @@ fn leaves(p:vec3f)->f32{
 
  let k=v.kind;
  let courseWidth=fwidth(pos.z*1389.);
+ ${bridgePaint ? "let roadPixel=max(fwidth(v.crown.xy),vec2f(.0001));" : ""}
  let shade=fract(k*.618);
  var color=mix(vec3f(.43,.39,.34),vec3f(.82,.78,.69),shade);
  var reflection=vec3f(0.);
@@ -122,6 +136,17 @@ fn leaves(p:vec3f)->f32{
  let sun=max(0.,dot(n,s.sun.xyz))*smoothstep(0.,.16,s.sun.z)*citySun(pos,n);
  if(k==72. || k==73.){
    color=select(vec3f(.38,.44,.49),vec3f(.92),k==73.);
+ ${bridgePaint ? `}else if(k>=121. && k<=123.){
+   let x=abs(v.crown.x);
+   let edge=v.crown.z-.0525;
+   let lanes=k-120.;
+   let centre=select(0.,v.crown.z/3.,lanes==3.);
+   let dash=clamp((.42-v.crown.y)/roadPixel.y+.5,0.,1.);
+   let edgeInk=paintCoverage(x-edge,roadPixel.x);
+   let centreInk=select(0.,paintCoverage(x-centre,roadPixel.x)*dash,lanes>1.);
+   let ink=max(edgeInk,centreInk)*(1.-smoothstep(.55,1.75,roadPixel.x));
+   color=mix(vec3f(.160,.170,.183),vec3f(.68,.67,.60),ink);
+ ` : ""}
  }else if(k>=256.){
    let rgb=u32(k);
    let tint=vec3f(f32(rgb>>16u),f32((rgb>>8u)&255u),f32(rgb&255u))/255.;

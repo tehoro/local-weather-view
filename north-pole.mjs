@@ -1,8 +1,8 @@
 // Loaded only on a visit to Santa. The forecast viewer and this little story
 // share a snow renderer, including its close-up particles and camera model.
-import {makeFlakes} from "./precipitation.mjs?v=040d2e1f6db8";
-import {flakeAmount,snowAppearance} from "./view.mjs?v=040d2e1f6db8";
-import {departure} from "./sleigh-flight.mjs?v=040d2e1f6db8";
+import {makeFlakes} from "./precipitation.mjs?v=e825e61a36d3";
+import {flakeAmount,snowAppearance} from "./view.mjs?v=e825e61a36d3";
+import {departure} from "./sleigh-flight.mjs?v=e825e61a36d3";
 
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const mix=(x,y,f)=>x+(y-x)*f;

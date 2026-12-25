@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=040d2e1f6db8";
-import { pilotControls } from "./pilot.js?v=040d2e1f6db8";
-import "./display.js?v=040d2e1f6db8";
-import { saved } from "./saved.js?v=040d2e1f6db8";
+import {organize} from "./settings.mjs?v=e825e61a36d3";
+import { pilotControls } from "./pilot.js?v=e825e61a36d3";
+import "./display.js?v=e825e61a36d3";
+import { saved } from "./saved.js?v=e825e61a36d3";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -163,7 +163,7 @@ const guideItems = [
 ['layers','Layers','Open the display row. Leave it open during playback or tap Layers again to collapse it. Blue means on.'],
 ['stars','Stars','Show stars, planets and the Milky Way at night.'],
 ['bulb','Lights','Show city lights, reflections and skyglow at night. Nearby water outlines load automatically.'],
-['city','Buildings','Show 3D buildings where available.'],
+['city','Buildings','Show 3D buildings and nearby New Zealand bridges where available.'],
 ['tree','Trees','Show trees where available.'],
 ['cloud','Clouds','Show or hide clouds, rain and falling snow.'],
 ['haze','Haze','Toggle atmospheric haze.'],
@@ -179,11 +179,12 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=040d2e1f6db8" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=e825e61a36d3" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.6.14 · Drone map</b> · Tap the drone, then the inset above the controls to hover and pause the clock. North stays up. The arrow shows your heading and the blue fan shows your field of view. Drag or pinch to explore. Choose <b>Centre</b> to return to the drone.</p>
+<p><b>Version 0.6.19 · New Zealand bridges</b> · Fly low over the Rakaia River to see the road and railway cross side by side. <b>Layers → Buildings</b> shows or hides bridge decks too. Heights are estimated from LiDAR. Small crossings and paths under trees can be missing.</p>
+<p><b>Drone map</b> · Tap the drone, then the inset above the controls to hover and pause the clock. North stays up. The arrow shows your heading and the blue fan shows your field of view. Drag or pinch to explore. Choose <b>Centre</b> to return to the drone.</p>
 <p><b>Weather along your route</b> · Choose <b>Cloud</b> for estimated cloud overhead or <b>Rain &amp; snow</b> for surface rates. Blue shows rain and purple shows snow. Darker shades mean heavier precipitation. Hatching means missing data. Adjust <b>Opacity</b> to see the map beneath. Tap a point for readings. Zoom in if the area is too large.</p>
 <p><b>Choose a time</b> · With a weather layer on, scrub, step or play through the current forecast run. The map shows the last loaded time while updating. Choose <b>Back to flight</b> to use the selected time or tap a destination and choose <b>Move here</b> to jump there at the same height above ground. <b>Reset time</b> restores the time when you opened the map.</p>
 <p><b>Playback and recording</b> · Drag the timeline to see the local date and time. Tap <b>Now</b> or a sunrise or sunset symbol to jump to that minute. The times use the Sun’s centre at a level horizon. Hills and clouds can hide it. In <b>Camera → Record video</b>, choose <b>Next 6 h</b> from the selected time, <b>Today</b> at the viewpoint or <b>Full timeline</b>.</p>
