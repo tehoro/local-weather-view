@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { crc32 } from "node:zlib";
-import { encodePhoto, creditVideo } from "../web/export-credit.js";
+import { encodePhoto, creditVideo, exportSources } from "../web/export-credit.js";
 
 const credit = "Local Weather View by Neil Gordon | https://localweatherview.neilgordon.me/";
 const bytes = async blob => Buffer.from(await blob.arrayBuffer());
@@ -50,4 +50,50 @@ test("MP4 stores the software in XMP without moving media offsets", async () => 
   }
   const webm = new Blob(["untouched"], {type:"video/webm"});
   assert.equal(await creditVideo(webm), webm);
+});
+
+const wrf={km:1,run:"2026-12-24T18:00Z"};
+const nz={image:"© LINZ CC BY 4.0 © Imagery Basemap contributors · Streets © OpenStreetMap contributors, ODbL",
+  city:"LINZ Building Outlines & LiDAR CC BY 4.0 · © OpenStreetMap contributors, Overture Maps Foundation",
+  lakes:true,trees:true,cams:true,lights:false,stars:false,ifs:false};
+
+test("Petone photo has one OSM notice and links that survive metadata removal",()=>{
+  const credits=exportSources(wrf,true);
+  const footer=credits.observe(nz);
+  assert.equal(footer.match(/© OpenStreetMap/g).length,1);
+  assert.match(footer,/openstreetmap.org\/copyright/);
+  assert.match(footer,/© LINZ CC BY 4.0 © Imagery Basemap contributors/);
+  assert.match(footer,/localweatherview.neilgordon.me\/about.html/);
+  assert.match(credits.description(),/WorldCover/);
+  assert.doesNotMatch(credits.description(),/Black Marble|Night sky/);
+});
+
+test("movie credits capture sunset and regional changes and do not leak into the next clip",()=>{
+  const clip=exportSources(wrf);
+  const start=clip.observe(nz);
+  clip.observe({...nz,lights:true,stars:true,image:"Survey A & B"});
+  assert.equal(clip.observe(nz),start);
+  const details=clip.description();
+  for(const item of ["Imagery Basemap contributors","Survey A & B","Black Marble","Night sky","OpenStreetMap contributors","Overture Maps Foundation"]){
+    assert.equal(details.split(item).length,2);
+  }
+  const next=exportSources({model:"icon-ch1",run:wrf.run});
+  const line=next.observe({city:"Marchissy · Buildings and roads © swisstopo"});
+  assert.match(line,/Source: MeteoSwiss/);
+  assert.match(line,/swisstopo/);
+  assert.doesNotMatch(next.description(),/LINZ|CAMS|Black Marble|Night sky|WorldCover/);
+});
+
+test("full descriptions survive PNG, JPEG and MP4, including XML and UTF-8",async()=>{
+  const canvas={toBlob(done,type){done(new Blob([Buffer.alloc(55)],{type}))}};
+  const details='Ōtaki & <LINZ> ©';
+  const png=await bytes(await encodePhoto(canvas,"png",details));
+  const i=png.indexOf("iTXtDescription");
+  assert.ok(i>0);
+  const end=i+png.readUInt32BE(i-4)+4;
+  assert.equal(png.readUInt32BE(end),crc32(png.subarray(i,end)));
+  assert.equal(png.toString("utf8",i+20,end),details);
+  const jpeg=await encodePhoto(canvas,"jpeg",details);
+  const mp4=await creditVideo(new Blob([Buffer.from("0000000866747970","hex")],{type:"video/mp4"}),details);
+  for(const blob of [jpeg,mp4])assert.ok((await bytes(blob)).includes("Ōtaki &amp; &lt;LINZ&gt; ©"));
 });

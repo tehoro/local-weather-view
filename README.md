@@ -1,10 +1,22 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.6.20](https://github.com/tehoro/local-weather-view/releases/tag/v0.6.20) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.0](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.0) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.6.20
+## What’s new in 0.7.0
+
+[Try a flight over Petone](https://localweatherview.neilgordon.me/view.html?nz=1&name=Petone&lat=-41.227979&lon=174.888013&axis=294&bearing=294&pitch=-33&height=290&fov=64&photo=1&buildings=1&spacing=20&step=8&drone=1&flights=1) or open **Drone → Flights** in a view.
+
+- **Orbit** lets you tap a point on the ground and circle it. Set the radius, height, direction and angle.
+- **Waypoints** lets you join up to 16 camera views. Fly to each one and choose **Add view**, or use **Plot on map**. New map points inherit the previous altitude above sea level. Select a waypoint to adjust it.
+- **Preview** lets you pause, scrub and edit before recording. Longer routes load new terrain and weather within the flight limits. Check clearance around buildings and trees. Plans are saved locally in this browser for the starting view.
+
+Choose 5 seconds to 4 minutes for the flight. The camera moves at the selected forecast time. For changing weather at a fixed viewpoint, use **Camera → Record video**.
+
+Photos and videos carry compact source credits. Both video modes add four seconds of credits after the selected duration. PNG, JPEG and MP4 files also carry source details in their metadata. Keep the credits when sharing. See [Sources and reuse](https://localweatherview.neilgordon.me/about.html#sources).
+
+## New Zealand roads, bridges and terrain in 0.6.20
 
 Fly along [Transmission Gully](https://localweatherview.neilgordon.me/view.html?nz=1&name=Transmission+Gully&lat=-41.153&lon=174.878&axis=222&bearing=222&pitch=-23&height=78&fov=72&photo=1&buildings=1) to see the motorway meet the viaduct. With **Aerial imagery** on, nearby road decks use the same photography as the approaches. The imagery now stays aligned with the terrain and bridges on long flights across New Zealand.
 
