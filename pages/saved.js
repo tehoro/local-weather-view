@@ -25,6 +25,7 @@ async function resolve(view) {
   url.search = new URLSearchParams(view.params);
   const q = url.searchParams;
   if(q.get("global")==="1"){
+    if(q.has("day"))return url.href;
     const offset=Math.max(0,Math.min(2160,view.offset||0));
     q.set("step",Math.floor(offset/60));
     q.set("minute",offset%60);
@@ -85,9 +86,9 @@ async function resolve(view) {
   }
   throw Error("Forecast unavailable. Please try again.");
 }
-export function saved(root, snapshot) {
+export function saved(root, snapshot, allowStudies=true) {
   root.innerHTML =
-    '<p>Saved views use available forecasts. Global bookmarks reopen at the same offset from now.</p><div class="entries"></div><small role="status"></small>';
+    '<p>Saved views use available forecasts. Time Machine keeps the local date and time. Other global bookmarks reopen at the same offset from now.</p><div class="entries"></div><small role="status"></small>';
   const note = root.querySelector("small"),
     list = root.querySelector(".entries");
   function store(items) {
@@ -157,7 +158,7 @@ export function saved(root, snapshot) {
     }
   }
   window.addEventListener("librarydraw",draw);draw();
-  if(snapshot)openStudies(root);
+  if(snapshot && allowStudies)openStudies(root);
 }
 if (document.querySelector("#lookup")) {
   const d = document.createElement("details");

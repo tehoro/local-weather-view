@@ -1,3 +1,4 @@
+import {configure} from "./picker.mjs";
 import { countVisit } from "./usage.js";
 countVisit();
 import {
@@ -102,7 +103,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
   window.rememberMap=q=>{
     try {
       const key=crypto.randomUUID(),center=map.getCenter();
-      const setup={...position(),key,center:[center.lat,center.lng],zoom:map.getZoom(),
+      const setup={...position(),key,historyDate:q.get('day'),clearDay:q.has('day')&&!q.has('era'),center:[center.lat,center.lng],zoom:map.getZoom(),
         model:$("compare").checked?"pair":mode,run:active()?.run,step:parseInt($("step").value),
         spacing:active()?.minutes||60,minute:minute(),when:currentTime(),start:+q.get("start"),
         overlays:["showBuildings","showSurveys"].filter(id=>$(id).getAttribute("aria-pressed")==="true"),
@@ -176,6 +177,22 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       bearing: +$("bearing").value,
     };
   }
+  const historical=()=>document.body.classList.contains('past');
+  function changePeriod(past){
+    if(past)message("");
+    document.body.classList.toggle("past",past);
+    $("selection").classList.toggle("liveMode",!past);
+    $("eraMode").setAttribute("aria-pressed",String(past));
+    $("forecastMode").setAttribute("aria-pressed",String(!past));
+    for(const layer of boundaries){
+      if(past)layer.remove();
+      else if(!map.hasLayer(layer))layer.addTo(map).bringToBack();
+    }
+    if(past)cameraPins.remove();
+    sheet(true);
+    if(!point)$("handle").textContent=past?"Time Machine · Saved days":"Choose a location";
+    map.invalidateSize({pan:false});
+  }
   function clear() {
     surveys?.dismiss();
     generation++;
@@ -194,7 +211,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     $("bearing").value = 180;
     message("");
     aim(false);
-    sheet(true);
+    changePeriod(historical());
     $("hint").textContent = "Search or choose a point";
   }
   function buildingPins() {
@@ -378,7 +395,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
         const width =
           map.latLngToLayerPoint(bounds.getNorthEast()).x -
           map.latLngToLayerPoint(bounds.getNorthWest()).x;
-        if (width > 105 && map.getZoom() < 8)
+        if (!historical() && width > 105 && map.getZoom() < 8)
           shape.openTooltip([key === "iconz" ? bounds.getSouth() : bounds.getNorth(), bounds.getCenter().lng]);
         else shape.closeTooltip();
       };
@@ -401,7 +418,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     function updateLayers() {
       for (const layer of boundaries)
         layer.setStyle({ fillOpacity: map.getZoom() >= 8 ? 0 : 0.14 });
-      if (map.getZoom() >= 8 && !camera) {
+      if (!historical() && map.getZoom() >= 8 && !camera) {
         cameraPins.addTo(map);
         for (const marker of cameraPins.getLayers()) {
           const near =
@@ -438,6 +455,9 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       const c = cameras.find((c) => c.id === $("webcam").value);
       if (c) useCamera(c);
     };
+    $("eraMode").onclick=()=>changePeriod(true);
+    $("forecastMode").onclick=()=>{changePeriod(false);updateLayers()};
+    changePeriod(new URLSearchParams(location.search).get("mode")==="history");
     map.on("zoomend moveend", updateLayers);
     updateLayers();
     $("compare").onchange = () =>
@@ -497,6 +517,8 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
     pose = options.pose ?? options.saved?.pose;
     camera = options.camera;
     point = pin;
+    if(options.saved)changePeriod(!!options.saved.historyDate);
+    configure(pin,position,q=>{if(window.rememberMap(q))location.href="view.html?"+q;},options.saved);
     $("selection").hidden = false;
     $("discover").hidden = true;
     $("coverage").open = false;
@@ -515,7 +537,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       const link = cameraLink(camera, currentTime);
       link.id = "officialWebcam";
       $("cameraTools").prepend(link);
-    } else if (map.getZoom() >= 8) cameraPins.addTo(map);
+    } else if (!historical() && map.getZoom() >= 8) cameraPins.addTo(map);
     choices = available(areas, pin.lat, pin.lng);
     $("choices").hidden = !choices.length;
     $("compareRow").hidden = !(
@@ -689,7 +711,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
       .catch((e) => {
         if (ticket !== generation) return;
         $("run").replaceChildren(new Option("Unavailable"));
-        message(e.message + " Choose another model or clear sky.");
+        if(!historical())message(e.message + " Choose another model or clear sky.");
       });
   }
   async function matchLatest() {

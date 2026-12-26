@@ -40,10 +40,10 @@ test("clear sky retains the absolute minute without a forecast reference",()=>{
   assert.equal(q.has("cycle")||q.has("nz"),false);
   assert.equal(+q.get("start")+q.get("step")*3600000+q.get("minute")*60000,time);
 });
-test("timeline crossings match the rendered solar horizon and include endpoints",()=>{
+test("timeline crossings use the apparent upper solar limb and include endpoints",()=>{
   const normal=solarEvents(start,651,-40.917,175.008,solar);
-  assert.deepEqual(normal,[{minute:107,rise:false},{minute:651,rise:true}]);
-  assert.deepEqual(solarEvents(start+651*60000,10,-40.917,175.008,solar),[{minute:0,rise:true}]);
+  assert.deepEqual(normal,[{minute:113,rise:false},{minute:645,rise:true}]);
+  assert.deepEqual(solarEvents(start+645*60000,10,-40.917,175.008,solar),[{minute:0,rise:true}]);
   for(const lat of [-80,80])assert.deepEqual(solarEvents(start,2160,lat,45,solar),[]);
 });
 test("touch labels fit when the Sun barely sets",()=>{

@@ -1,3 +1,4 @@
+import {historicName} from './iana.mjs';
 // A short English zone name depends on the locale as well as the instant.
 // As in Weather Explorer, try several locales before falling back. Match the
 // named season, never infer a zone from its offset or the viewer's device.
@@ -102,9 +103,15 @@ export function localClock(timeZone, locale = "en-GB") {
   const british = /^Europe\/(London|Guernsey|Jersey|Isle_of_Man)$/.test(zone);
   const part = (fmt, instant) =>
     fmt.formatToParts(instant).find((p) => p.type === "timeZoneName").value;
+  const offsetFormat=new Intl.DateTimeFormat('en-GB',{timeZone,timeZoneName:'longOffset'});
   function zoneAt(t) {
     const instant = new Date(t);
     const full = part(long, instant);
+    // A historical zone can have several names at the same UTC offset.
+    if (!reference && /^GMT(?:[+−-]|$)/.test(full)) {
+      const historic=historicName(zone,instant,part(offsetFormat,instant));
+      if(historic)return historic;
+    }
     if (names.has(full)) return names.get(full);
     let name = localAbbreviations[full];
     // Some browsers return numeric designations even for named zones.

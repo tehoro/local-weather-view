@@ -142,10 +142,17 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
       zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false,
       minZoom:3,maxZoom:18,doubleClickZoom:false,boxZoom:false,inertia:false})
       .setView(point(pos),zoom);
-    tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    if(new URLSearchParams(location.search).has("eclipse") || (pos.lat>=10&&pos.lat<=40&&pos.lon>=-18&&pos.lon<=60)){
+      try{
+        const english=await import("./english-map.mjs");
+        tiles=await english.englishMap(L);
+        $("navCredit").innerHTML=english.credit;
+      }catch{tiles=null}
+    }
+    tiles=(tiles||L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
       referrerPolicy:"strict-origin",keepBuffer:1,updateWhenIdle:true,updateWhenZooming:false,
       attribution:credit,maxZoom:18,
-    }).on("tileerror",()=>{$("navError").hidden=false;})
+    })).on("tileerror",()=>{$("navError").hidden=false;})
       .on("tileload",()=>{$("navError").hidden=true;}).addTo(map);
     launch=L.marker(point(home()),{interactive:false,keyboard:false,
       icon:icon('<span class="navHome" title="Starting point">H</span>',22)}).addTo(map);

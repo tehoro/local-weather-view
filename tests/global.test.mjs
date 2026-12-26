@@ -5,6 +5,7 @@ import { solar } from "../pages/weather.js";
 
 // Load the same browser time zone data as tools/pages.mjs.
 const code = readFileSync("pages/global.js","utf8")
+.replace('"./civil.mjs"',JSON.stringify(new URL("../web/civil.mjs",import.meta.url).href))
 .replace('"./weather.js"',JSON.stringify(new URL("../pages/weather.js",import.meta.url).href))
 .replace('"./study.js"',JSON.stringify(new URL("../pages/study.js",import.meta.url).href))
 .replace('"./time.mjs"',JSON.stringify(new URL("../web/time.mjs",import.meta.url).href))

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"><title>Explore · Local Weather View</title>
-<link rel="stylesheet" href="/leaflet.css"><link rel="stylesheet" href="/style.css"></head>
+<link rel="stylesheet" href="/leaflet.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="./replay.css"></head>
 <body>
 <header><button type="button" id="extent" title="Home · Show all location options and the world map"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10 12 2l9 8v11h-6v-7H9v7H3Z"/></svg>Home</button><div><svg width="39" height="32" viewBox="0 0 39 32" fill="none" aria-hidden="true"><circle cx="27" cy="9" r="6" fill="#ffc078"/><path d="M2 28 15 5l9 16 4-7 9 14H2Z" stroke="#8be0ed" stroke-width="3" stroke-linejoin="round"/><path d="m10 15 5 3 5-3" stroke="#8be0ed" stroke-width="2"/></svg>Local Weather View</div><a id="tourLink" href="./tour.mp4?v=061" aria-haspopup="dialog">
   <span aria-hidden="true">▶</span> <b>Watch the tour</b><em>Tour</em> <small>2:00</small>
@@ -15,13 +15,20 @@
 <main>
 <section id="panel">
 <h1>Choose a location</h1>
-<form id="lookup"><label for="query">Place, address or coordinates</label><div class="flex"><input id="query" type="search" role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" spellcheck="false" placeholder="Place, address or lat, lon" autocomplete="off" required maxlength="180"><button>Search</button></div>
+<form id="lookup"><div id="tmMode" role="group" aria-label="Weather period"><button type="button" id="forecastMode" aria-pressed="true">Forecast</button><button type="button" id="eraMode" aria-pressed="false">Time Machine</button></div><label for="query">Place, address or coordinates</label><div class="flex"><input id="query" type="search" role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" spellcheck="false" placeholder="Place, address or lat, lon" autocomplete="off" required maxlength="180"><button>Search</button></div>
 <div id="results" role="listbox" aria-label="Matching places" hidden></div><div id="search-note" role="status" hidden></div></form>
 
 <div id="sheet">
 <button id="handle" aria-expanded="true">Choose a location</button>
 <div id="sheetBody">
-<div id="discover">
+<div id="discover"><section id="tmIntro"><h2>Explore past weather</h2>Choose a place on the map or search above, then pick a day from 1940 to August 2026.
+<div class="stories"><b>Saved days</b><a href="./era5.html">Details &amp; sources</a></div>
+<nav class="tmCards" aria-label="Saved weather examples"><a href="./view.html?era=wahine"><img alt="" loading="lazy" width="92" height="56" src="./replay-cards/wahine.jpg"><span><strong>Wahine storm</strong>Wellington<small>10 Apr 1968</small></span><i aria-hidden="true">›</i></a>
+<a href="./view.html?era=omaha"><img alt="" loading="lazy" width="92" height="56" src="./replay-cards/omaha.jpg"><span><strong>D-Day</strong>Omaha Beach<small>6 Jun 1944</small></span><i aria-hidden="true">›</i></a>
+<a href="./view.html?era=nyc"><img alt="" loading="lazy" width="92" height="56" src="./replay-cards/nyc.jpg"><span><strong>Blizzard</strong>Central Park, New York<small>23 Jan 2016</small></span><i aria-hidden="true">›</i></a>
+<a href="./view.html?era=smoke"><img alt="" loading="lazy" width="92" height="56" src="./replay-cards/smoke.jpg"><span><strong>Bushfire smoke</strong>Auckland<small>5 Jan 2020</small></span><i aria-hidden="true">›</i></a>
+<a href="./view.html?era=gabrielle"><img alt="" loading="lazy" width="92" height="56" src="./replay-cards/gabrielle.jpg"><span><strong>Cyclone Gabrielle</strong>Napier<small>14 Feb 2023</small></span><i aria-hidden="true">›</i></a>
+</nav><small>Saved days open without using your allowance. Scenery shows the modern landscape.</small></section>
 
 <div id="shortcuts"></div><details id="cameraList"><summary>Swiss webcams</summary>
 <select id="webcam" aria-label="Swiss webcam viewpoint"><option value="">Choose a camera…</option></select></details>
@@ -35,6 +42,19 @@
 <div class="flex"><label for="bearing">Direction</label><output id="angle"></output><button id="aim">Aim on map</button></div>
 <input type="range" id="bearing" min="0" max="359" step="1">
 
+<section id="tmPicker">
+<div class="tmHeading">Local date <span>ERA5 · 1940 to Aug 2026</span></div>
+<div class="tmDates">
+<button id="tmPrev" aria-label="Previous day">‹</button>
+<select id="tmYear" aria-label="Year"></select>
+<select aria-label="Month" id="tmMonth"></select>
+<select aria-label="Day" id="tmDay"></select>
+<button id="tmNext" aria-label="Next day">›</button>
+</div>
+<div id="eraNote" role="status"></div>
+<label class="check"><input type="checkbox" id="tmClear"> Clear sky only</label>
+
+</section>
 <div id="choices" hidden><h2>Weather model</h2><div id="models"></div>
 <label class="check" id="compareRow" hidden><input id="compare" type="checkbox"> Compare ICON models</label></div>
 <p id="description"></p>
@@ -49,7 +69,7 @@
 <details open id="coverage"><summary>Forecast coverage</summary>
 <div id="legend"></div>
 <p>Choose a region to zoom in. Global clear sky is available everywhere.</p></details>
-</div><div id="launchRow"><button id="go" disabled>Open weather view →</button></div></div>
+</div><div id="launchRow"><div id="tmNotice">Terrain and buildings show today’s landscape.</div><button type="button" id="eraOpen">Open Time Machine →</button><button id="go" disabled>Open weather view →</button></div></div>
 </section>
 <div id="map" aria-label="Interactive world map"><div id="hint">Choose a point on the map</div></div>
 </main>

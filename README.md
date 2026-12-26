@@ -4,7 +4,13 @@
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.7.5
+## Time Machine in 0.8.0
+
+Choose **Time Machine** on the map to explore past weather. Start with a saved day, or pick a place and a local date. Custom days open at local noon. Try the Wahine storm at 9 am NZST on 10 April 1968 and drag the timeline back towards dawn. **Save view** remembers the date, time and camera. Historical views do not support downloading a weather case study.
+
+The [ERA5 reanalysis](https://doi.org/10.24381/cds.adbb2d47) estimates weather on a roughly 31 km grid. Terrain, buildings and imagery show the modern landscape. The simulated waves use the local wind and the same sunlight and night reflections as forecasts. They do not reproduce measured sea conditions. Saved examples and cached views use no new extraction allowance. See [data and credits](pages/era5.html) and [how the service works](time-machine/README.md).
+
+## Night reflections in 0.7.5
 
 **Night reflections on moving water.** Look towards a waterfront after dark with **Layers → Lights** and **Buildings** enabled. Reflections of lit buildings and shorelines follow the same simulated waves as sunlight and moonlight. Try Wellington Harbour, Auckland or Queenstown. Press Play to see the reflections move, or pause to inspect a single frame.
 

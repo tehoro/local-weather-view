@@ -183,7 +183,8 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.7.5 · Night reflections</b> · After dark, turn on <b>Layers → Lights</b> and <b>Buildings</b>. Look across a harbour or lake and press Play to see waterfront reflections move with the waves.</p>
+<p><b>Version 0.8.0 · Time Machine</b> · Choose an example or pick a place and a local date. Historical weather opens at noon. ERA5 estimates weather on a roughly 31 km grid. Buildings and terrain are modern. Clear sky lets you explore the Sun and stars without fetching weather. <a href="./era5.html">Examples, limits and sources</a></p>
+<p><b>Night reflections</b> · After dark, turn on <b>Layers → Lights</b> and <b>Buildings</b>. Look across a harbour or lake and press Play to see waterfront reflections move with the waves.</p>
 <p><b>Pause for a sharper view</b> · Pausing the timeline freezes wave motion so Adaptive can sharpen the scene and save battery. Press Play to resume.</p>
 <p><b>Offshore waves and reflections</b> · Look out to sea from a headland or across a mapped New Zealand lake. The wind over the water can differ from the surface reading below the camera. Try facing the setting Sun and stepping through the last hour of daylight to see its reflection move out towards the horizon. A long stretch of open water upwind gives waves room to grow. Strong winds bring whitecaps, streaks of foam and blowing spray. These are visual estimates of local wind waves. Swell, tides and breaking surf at the shore are excluded.</p>
 <p>Turn off <b>Settings → Animate wind waves</b> to keep wave motion off during playback and in exported videos. Reduced motion starts with waves paused.</p>
@@ -501,7 +502,7 @@ globalThis.viewerUI = {
   init(scene, snapshot, rotate) {
     showQuality();
     $("book").disabled = false;
-    saved(panel.querySelector(".saved"), snapshot);
+    saved(panel.querySelector(".saved"), snapshot, !scene.day);
     organize(scene);
     motion(rotate);
     const fmt = new Intl.DateTimeFormat("en-GB", {

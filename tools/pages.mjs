@@ -119,6 +119,25 @@ for (const path of [
   "LICENSE",
 ])
   copyFileSync(path, root + path.split("/").at(-1));
+const historical = [
+  "civil.mjs", "english-map.mjs", "era.mjs", "history.mjs", "iana.mjs",
+  "local-surface.mjs", "picker.mjs", "replay.css", "sky-day.mjs", "verify-day.mjs",
+  "eclipse/protomaps.js",
+];
+for (const dir of ["eclipse","replay-cards","era-trial"]) mkdirSync(root+dir,{recursive:true});
+for (const name of [...historical,"era5.html","sky.html","eclipse/protomaps-license.txt"])
+  copyFileSync((["sky-day.mjs","civil.mjs","iana.mjs"].includes(name)?"web/":"pages/")+name,root+name);
+for (const id of ["wahine","nyc","omaha","smoke","gabrielle"]) {
+  for (const suffix of [".bin",".json"])
+    copyFileSync("time-machine/examples/"+id+suffix,root+"era-trial/"+id+suffix);
+  copyFileSync("pages/replay-cards/"+id+".jpg",root+"replay-cards/"+id+".jpg");
+}
+rmSync(root+"eclipse.html",{force:true});
+const widget=process.env.LWV_TURNSTILE_SITE_KEY;
+if(widget){
+  if(!/^[a-zA-Z0-9_-]{10,100}$/.test(widget))throw Error("Invalid public widget key");
+  put("verify-day.mjs",text(root+"verify-day.mjs").replace("REPLACE_WITH_SITE_KEY",widget));
+}
 const passes = text("tools/cloud-preview.wgsl");
 for (const file of Object.keys(variants))
   put(file, withPreview(shader(file), passes));
@@ -270,6 +289,7 @@ for (const file of entryPoints) {
   );
 }
 const code = [
+  ...historical,
   "water.mjs",
   "nz-trees.js", "woods-city.js", "woods-ray.wgsl", "woods-storm.wgsl",
   "fields.js", "study.js",
@@ -308,7 +328,7 @@ const code = [
   "border.js",
   "orthoborders.js", "us-border.js", "canada.js",
 ];
-const files = [...entryPoints, ...code];
+const files = [...entryPoints, "era5.html", "sky.html", ...code];
 const hash = createHash("sha256");
 for (const name of files)
   hash
@@ -333,7 +353,7 @@ for (const name of files) {
   if (name === "shell.js") file.replace('href="controls.jpg"', 'href="controls.jpg?v='+release+'"');
   const updated = file.result().replace('"../pages/scenery-fixes.mjs"', '"./scenery-fixes.mjs"')
     .replace(
-      /(["'])(\.\/)?([\w-]+\.(?:js|mjs|wgsl|css))\1/g,
+      /(["'])(\.\/)?((?:eclipse\/)?[\w-]+\.(?:js|mjs|wgsl|css))\1/g,
       (match, quote, prefix, file) =>
         code.includes(file)
           ? quote + (prefix || "") + file + "?v=" + release + quote

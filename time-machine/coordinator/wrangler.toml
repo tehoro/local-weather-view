@@ -1,0 +1,15 @@
+name = "my-history-relay"
+main = "storage.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+[[r2_buckets]]
+binding = "REPLAYS"
+bucket_name = "my-history-days"
+
+[[durable_objects.bindings]]
+name = "DAYS"
+class_name = "ReplayDays"
+[[migrations]]
+tag = "replay1"
+new_sqlite_classes = ["ReplayDays"]

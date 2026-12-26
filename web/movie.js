@@ -79,9 +79,9 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
     else ctx.drawImage(view, 0, 0, W, H);
     if (flakes && !flakes.hidden) ctx.drawImage(flakes, 0, 0, W, H);
     if (still) {
-      const data = readings[index];
-      const info = scene.global ? "Global · Sun and shadows" : model + " forecast · " + run + " run";
-      const weather = data && [data.temp, data.wind, "Rain " + data.rain, ...(showSnow ? ["Snow " + data.snow] : [])].join("   ·   ");
+      const data = pose?.surface ? weatherText(pose.surface) : readings[index];
+      const info = scene.day ? (scene.era ? "ERA5 reanalysis" : "Clear sky")+" · Modern terrain and buildings" : scene.global ? "Global · Sun and shadows" : model + " forecast · " + run + " run";
+      const weather = data && [data.temp, data.wind, "Rain " + data.rain, ...((showSnow || pose?.surface?.[4]>.001) ? ["Snow " + data.snow] : [])].join("   ·   ");
       const title = scene.place + "   ·   " + clock + "   ·   " + date.format(when);
       const labels = portrait ? [title, camera, info, weather].filter(Boolean) : [title, info];
       const start = baseline - (labels.length - 1) * 18 * u;
@@ -113,7 +113,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
         portrait ? W - 2 * pad : W * 0.57,
       );
       text(
-        scene.global ? "Global · Sun and shadows" : model + " forecast  ·  " + run + " run",
+        scene.day ? (scene.era ? "ERA5 reanalysis" : "Clear sky")+" · Modern terrain and buildings" : scene.global ? "Global · Sun and shadows" : model + " forecast  ·  " + run + " run",
         pad,
         inset + 41 * u,
         11,
@@ -138,7 +138,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
         portrait ? W - 2 * pad : W * 0.31,
       );
       ctx.shadowColor = "#000a";
-      const data = readings[index];
+      const data = pose?.surface ? weatherText(pose.surface) : readings[index];
       const y = baseline - (portrait ? 46 : 24) * u;
       const timeWidth = portrait ? W - 2 * pad : W * 0.26;
       text(clock, pad, y, 21, 720, "#fff", "left", timeWidth);
@@ -148,7 +148,7 @@ export function movie(canvas, scene, rows, camera, credits, still = false) {
           data.temp,
           data.wind,
           "Rain " + data.rain,
-          ...(showSnow ? ["Snow " + data.snow] : []),
+          ...((showSnow || pose?.surface?.[4]>.001) ? ["Snow " + data.snow] : []),
         ];
         const colors = ["#ffd29a", "#adf1ff", "#8df1da", "#d3eaff"];
         const widths = portrait

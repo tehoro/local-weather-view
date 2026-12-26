@@ -19,7 +19,7 @@ body {
 body > * {
   font-size: 16px;
 }
-body > :not(#guide, #bows, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
+body > :not(#archiveLoad, #guide, #bows, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
   display: none !important;
 }
 body [hidden] {
@@ -1741,3 +1741,10 @@ body:has(#navDialog[open]) #navDock {visibility:hidden}
 @media(min-height:700px) and (min-width:751px){
   #cinema #flightActions {position:sticky;bottom:0;background:#0d2537;border-radius:14px;box-shadow:0 0 0 5px #0d2537}
 }
+
+#archiveLoad{position:fixed;bottom:calc(158px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:1000;background:#0a2235ed;color:#d2efff;border:1px solid #72d3ff70;padding:10px 16px;border-radius:14px;font:500 15px/1.35 system-ui;text-align:center;max-width:85%;width:max-content}
+#archiveLoad button{margin-left:12px}
+#archiveLoad:empty,body:not(.rendered) #archiveLoad{display:none}
+body:has(#archiveLoad) :is(#playback,#play,#prev,#next,#sunTimes,#record,#graph,#snapshot,#met,#chartSwitch){opacity:.42;pointer-events:none}
+
+#msg{white-space:pre-line;line-height:1.8}body:has(#archiveLoad) #progress{pointer-events:none}

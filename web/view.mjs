@@ -51,8 +51,8 @@ export function readView(url, pack = scene) {
   return {
     h: i,
     az: num("bearing", pack.bearing, 0, 360) % 360,
-    pitch: num("pitch", pack.pitch, -89, 77),
-    fov: num("fov", pack.fov, 16, 95),
+    pitch: num("pitch", pack.pitch, -89, pack.global&&p.has("eclipse")?90:77),
+    fov: num("fov", pack.fov, pack.global&&p.has("eclipse")?1:16, 95),
   };
 }
 export function shareURL(url, { az, pitch, fov, h }, pack = scene) {

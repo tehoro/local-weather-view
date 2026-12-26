@@ -168,6 +168,7 @@ export function windSea(scene={},refresh=()=>{}){
  }
  // Keep the old near-water animation guard. Beyond that, only tick
  // when water is in the forward sector, with margin for the coarse grid.
+ let surfaceRevision;
  let previous,wetNodes=[],close=false;
  function visible(flight,heading,fov){
    if(!nearby||close)return nearby;
@@ -197,6 +198,8 @@ export function windSea(scene={},refresh=()=>{}){
    const dt=Math.max(0,clock-lastClock);
    if(clock<lastClock)driftX=driftY=0;
    lastClock=clock;
+   // ERA5 updates the camera readings in place, even when the timeline is paused.
+   if(surfaceRevision!==scene.era?.surfaceRevision){surfaceRevision=scene.era?.surfaceRevision;lastIndex=null}
    const wind=history(rows,index,minutes,home)||history(ready.find(Boolean)||[],index,minutes,home);
    out[0]=0;
    if(!wind)return out;

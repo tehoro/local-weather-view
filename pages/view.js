@@ -229,8 +229,37 @@ async function start() {
     Object.assign(scene,{sources,studyControls,countVisit,solar});
     return import("./app.js");
   }
+  let era,landJob,weatherProgress='',landProgress='',active=true;
+  const report=()=>{if(active)status([landProgress,weatherProgress].filter(Boolean).join('\n'))};
+  if(q.has('era')&&!study){
+    if(q.get('era')==='archive'){
+      const {openDay}=await import('./history.mjs');
+      try {
+        era=await openDay(q,text=>{weatherProgress=text;report()},point=>{
+          landProgress='Loading regional terrain…';report();
+          landJob=terrain(point,text=>{landProgress=text;report()})
+            .then(land=>{landProgress='Terrain ready';report();return {land}},error=>({error}));
+        });
+        weatherProgress='ERA5 · Selected hour ready';report();
+      }catch(e){
+        active=false;
+        const box=document.createElement('div');
+        box.textContent=e.message;
+        for(const [href,label] of [['./era5.html','Saved examples'],['./','Back to map']]){
+          const a=document.createElement('a');
+          a.href=href;a.textContent=label;
+          a.style.cssText='display:inline-block;background:#a4e7fc;color:#092438;border-radius:12px;margin:14px 6px;padding:10px 16px;text-decoration:none';
+          box.append(a);
+        }
+        box.firstElementChild.before(document.createElement('br'));
+        document.querySelector('#msg').replaceChildren(box);
+        return;
+      }
+    }else era=await (await import('./era.mjs')).replay(q);
+  }
   if(q.get("global")==="1"){
-    await launch(url,adapter,status,terrain,streamTerrain,solar,study);
+    const ground=landJob?async()=>{const result=await landJob;active=false;if(result.error)throw result.error;return result.land}:terrain;
+    await launch(url,adapter,t=>{if(!landJob||!active)status(t)},ground,streamTerrain,solar,study,era);
     await finish();
     return;
   }

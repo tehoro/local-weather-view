@@ -1,0 +1,16 @@
+import {ReplayDays,limits} from './control.mjs';
+import assert from 'node:assert/strict';
+const map=new Map();
+const ctx={storage:{kv:{get:k=>structuredClone(map.get(k)),put:(k,v)=>map.set(k,structuredClone(v))}}};
+const env={};let d=new ReplayDays(ctx,env);
+const m=d.meter('2027-01');
+const tryDay=(reader='a',net='n',day='2027-01-02')=>d.admit({reader,net},m,day,5);
+d.jobs.set('busy',{state:'loading',reader:'a'});assert.equal(tryDay(),'pending');d.jobs.clear();
+for(let i=0;i<4;i++)assert.equal(tryDay(),'ok');
+d=new ReplayDays(ctx,env);
+assert.equal(tryDay(),'personal');assert.equal(tryDay('a','z'),'personal');
+for(let i=0;i<6;i++)assert.equal(tryDay('other'+i),'ok');
+assert.equal(tryDay('another'),'network');assert.equal(m.calls,50);
+assert.equal(tryDay('a','n','2027-01-03'),'ok');
+env.PAUSE_NEW='1';assert.equal(tryDay(),'paused');assert.equal(m.calls,55);
+console.log('Per-browser, shared network, reset, persistence, overlapping loads and pause passed');

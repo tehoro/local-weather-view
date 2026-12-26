@@ -110,10 +110,13 @@ export function meteogram(times, zone, seek, preview, zoneAt) {
       unit("mm/h")
     );
   }
+  let local=false, refresh;
   function mark(value, follow = false) {
     const chartWidth=follow && hover===null ? surface.clientWidth:0;
     position = value;
-    const current = data.get(Math.floor(value));
+    let current = data.get(Math.floor(value));
+    const f=value%1,next=data.get(Math.ceil(value));
+    if(local&&current&&next&&f)current=current.map((v,k)=>v+(next[k]-v)*f);
     if (!current && globalThis.viewerUI) {
       document
         .querySelectorAll("#readings b")
@@ -298,7 +301,13 @@ export function meteogram(times, zone, seek, preview, zoneAt) {
     mark,
     readings: () => label.map((_, i) => data.get(i)),
     labels: label,
-    replace(rows) {
+    followLocal(){
+      // Rows are shared with the surface sampler. Throttle SVG work only.
+      mark(position);
+      if(!refresh)refresh=setTimeout(()=>{refresh=null;plot()},200);
+    },
+    replace(rows, interpolate=local) {
+      local=interpolate;
       data.clear();
       rows?.forEach((row, i) => data.set(i, row));
       plot();

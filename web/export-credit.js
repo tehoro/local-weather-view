@@ -115,7 +115,7 @@ export const creditSeconds = 4;
 
 export function exportSources(scene, still = false) {
   const year = scene.run.slice(0, 4);
-  const weather = scene.global ? "" : scene.km ? "WRF by Neil Gordon" :
+  const weather = scene.era ? "ERA5 · Modified Copernicus C3S 2026 CC BY 4.0" : scene.global ? "" : scene.km ? "WRF by Neil Gordon" :
     scene.model === "amps" ? "NSF NCAR AMPS · Polar WRF · adapted" :
     scene.model === "hrrr" ? "NOAA · HRRR 3 km" :
     ["icon-nz","icon-au"].includes(scene.model) ? "Modified DWD ICON · CC BY 4.0" :
@@ -168,7 +168,7 @@ export function exportSources(scene, still = false) {
       cams && "Contains modified Copernicus Atmosphere Monitoring Service information (" + year + "), CC BY 4.0"];
     return [
       ["Weather", join(weatherSources)],
-      ["Landscape", join([terrain, lakes && "Lake outlines adapted from LINZ Topo50 CC BY 4.0",
+      ["Landscape", join([scene.day && "Modern terrain and buildings", terrain, lakes && "Lake outlines adapted from LINZ Topo50 CC BY 4.0",
         basemap && linz, ...images])],
       ["Structures", join([...cities])],
       ["Vegetation", trees && "Canopy adapted from LINZ LiDAR CC BY 4.0 · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium"],
