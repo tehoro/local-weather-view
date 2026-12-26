@@ -1,4 +1,4 @@
-import { streets } from "./street-detail.mjs?v=1e3b83b6a825";
+import { streets } from "./street-detail.mjs?v=72f41a4133dc";
 // Bias only the finest mosaic towards the foreground. Preserve the original
 // aim for wider layers so the far side of the street stays in focus.
 export function fineSide(target){
@@ -12,12 +12,12 @@ export function detailAim(target){
   const retreat=Math.min(.20,.105/Math.max(.001,Math.hypot(dx,dy)));
   return {east:focus.east-dx*retreat,north:focus.north-dy*retreat};
 }
-import canada from "./canada.js?v=1e3b83b6a825";
+import canada from "./canada.js?v=72f41a4133dc";
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=1e3b83b6a825";
-import usa from "./us-border.js?v=1e3b83b6a825";
-import borders from "./orthoborders.js?v=1e3b83b6a825";
-import rings from "./border.js?v=1e3b83b6a825";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=72f41a4133dc";
+import usa from "./us-border.js?v=72f41a4133dc";
+import borders from "./orthoborders.js?v=72f41a4133dc";
+import rings from "./border.js?v=72f41a4133dc";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
 export function inSwitzerland({ lat, lon }) {
@@ -221,13 +221,17 @@ function remember(key, blob) {
 }
 // Distance along the view to the visible terrain, in metres. Look slightly
 // below the horizon for level views. Ignore open water in front of a shore.
-export function aerialFocus(eye, pitch, fov, ground) {
+export function aerialFocus(eye, pitch, fov, ground, nz = false) {
   const slope = Math.tan(Math.min(pitch, -0.12 * fov) * rad);
   const reach = 1800;
   let firstLand;
   for (let d = 10; d <= reach; d += 10) {
     const z = ground(d);
     if (z <= 1) {
+      // A wide coastal view can see the beach below even when the centre
+      // ray hits sea. Don't move both LINZ mosaics to a distant wharf.
+      if (nz && fov >= 45 && firstLand <= 150 && eye + slope * d <= 0)
+        return Math.min(d, firstLand + 180);
       if (eye + slope * d < 0 && pitch < -0.45 * fov) return d;
       continue;
     }

@@ -1,6 +1,6 @@
 // NZ road and rail elevations. All heights are metres. Only called at DEM preparation
 // time, before computing the camera base, terrain normals and shadow maps.
-import {sizes} from "./scenery-index.mjs?v=1e3b83b6a825";
+import {sizes} from "./scenery-index.mjs?v=72f41a4133dc";
 const rad=Math.PI/180;
 const recent=new Map();
 const stride=13;
@@ -53,7 +53,7 @@ export async function profiles(p,patch){
     }
   }));
   if(p.roadGrade!==false && patch.dx===.002){
-    try{result.dips=(await import("./road-dips.mjs?v=1e3b83b6a825")).dips}
+    try{result.dips=(await import("./road-dips.mjs?v=72f41a4133dc")).dips}
     catch(error){console.warn("Using standard crossing heights",error)}
   }
   return result;
