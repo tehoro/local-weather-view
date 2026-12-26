@@ -21,7 +21,9 @@ assert.notEqual(sample(0,1)[10],state[10]);
 assert.deepEqual(state,sample());
 assert.ok(s.nearby());
 dem.fill(15000);
-assert.ok(sample(1)[128+528]<50);
+// Far-off water seen from inland uses a short fallback fetch without tracing rays.
+assert.equal(sample(1)[128+528],1200);
+assert.equal(s.visible(pos,0,82),false);
 assert.ok(!s.nearby());
 s.lakes(new Uint8Array(128*128*4).fill(255),128);
 assert.ok(sample(1)[128+528]>29000);

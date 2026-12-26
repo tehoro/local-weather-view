@@ -472,6 +472,11 @@ async function start() {
       : null,
     driftOffset:offset,
     windProfile,
+    async seaRows(cell,model){
+      if(nz)return trimSeries(await globalThis.readWRFSurface(cell)).rows;
+      const m=pair?(model==="icon-ch1"?pair.ch:pair.eu):manifest;
+      return trimSeries({rows:await pointSeries(cell,m)}).rows;
+    },
     surfaceAt,
     locations: air.locations,
     thermal: air.thermal,

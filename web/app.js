@@ -2184,7 +2184,7 @@ async function start() {
       ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl" : "ray.wgsl")).text()
       : bundle.shader;
   const waveModule=hosted && live && !scene.global ? await import("./wind-water.mjs") : null;
-  const sea=waveModule?.windSea();
+  const sea=waveModule?.windSea(scene,()=>{if(ready&&!busy)invalidate()});
   if(sea){
     $("waterOption").hidden=false;
     $("waterMotion").checked=!paused;
@@ -3318,7 +3318,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       if(moving)waveClock+=movieDelta??(lastWave?Math.min(.16,(start-lastWave)/1000):0);
       lastWave=start;
       waves=sea.frame(series?.rows??[],steps.indexOf(current())+f,intervalMinutes,home,flight,region,regionalBits,terrainRev,waveClock);
-      movingWater=moving && waves[0]>0 && waves[1]>.5 && altitude<2800 && sea.nearby();
+      movingWater=moving && waves[0]>0 && waves[1]>.5 && altitude<2800 && sea.visible(flight,(home-az)*deg,fov);
     }
     q.writeBuffer(
       buf,
