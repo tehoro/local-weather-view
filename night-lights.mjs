@@ -158,7 +158,7 @@ function waterGrid(dev,buffer,offset,refresh,near){
     try{
       // Avoid flashing synthetic lights across lakes on the first frame.
       if(!center && !retry)dev.queue.writeBuffer(buffer(),offset+8,new Float32Array([-1]));
-      worker=new Worker('./water.mjs?v=517d1846d0ce',{type:'module'});
+      worker=new Worker('./water.mjs?v=1e3b83b6a825',{type:'module'});
       worker.onerror=e=>fail(e.message);
       worker.onmessage=({data})=>{
         if(!(data instanceof Uint32Array))return fail(data);
@@ -301,6 +301,9 @@ export function withLights(code,fast=true){
   col+=tr*op*(bounce+fog*haze+`)
     .replace('let limit=6.4-', 'let pollution=cityPenalty(d);let limit=6.4-pollution-')
     .replace('let diffuseLimit=6.4-', 'let diffuseLimit=6.4-1.4*pollution-')+`
+// Per fragment, in terrain coordinates. xy slope, z roughness, w unresolved slope.
+// Negative z means no wind surface was sampled for this water pixel.
+var<private> waveMirror:vec4f=vec4f(0.,0.,-1.,0.);
 fn lightData(i:u32)->f32{return bitcast<f32>(lunarMap[${base}u+i]);}
 fn darkness()->f32{return 1.-smoothstep(-.105,.025,s.sun.z);}
 fn lightPixel(x:i32,y:i32)->f32{
@@ -395,15 +398,17 @@ fn reflectedCity(dir:vec2f,d:vec3f,t:f32,chop:f32,wave:f32,fine:f32)->vec3f{
  let range=t*horizontal;
  let down=-d.z/horizontal;
  let spread=.0008+chop*.064;
- let sight=normalize(dir+vec2f(-dir.y,dir.x)*(wave+fine*.7)*spread);
+ let sharedSea=waveMirror.z>=0.;
+ let bend=select((wave+fine*.7)*spread,clamp(wave*(.18+.6*abs(d.z)),-.09,.09),sharedSea);
+ let sight=normalize(dir+vec2f(-dir.y,dir.x)*bend);
  // Estimate facade range at the waterline, then intersect its mirrored
  // elevation. Keep the tilt in world angles, independent of zoom.
  var wall=wallAt(sight,0.);
  if(wall.w<=range){wall=wallAt(sight,-down*.61);}
  if(wall.w<=range){wall=wallAt(sight,down*.45);}
  if(wall.w<=range){return vec3f(0.);}
- let src=down*(1.-2.*range/wall.w)+(wave*.6+fine)*spread*2.6;
- let dy=max(s.cam.z/s.screen.x,.0006)+.014*chop;
+ let src=down*(1.-2.*range/wall.w)+select((wave*.6+fine)*spread*2.6,clamp(fine*.72,-.08,.08)*max(0.,1.-range/wall.w),sharedSea);
+ let dy=max(s.cam.z/s.screen.x,.0006)+select(.014*chop,min(.024,.24*waveMirror.w),sharedSea);
  var colour=vec3f(0.);
  // A single projected sample during motion. Retain wind displacement.
  let radius=select(1,0,${fast} && s.cam.w>0.);
@@ -414,7 +419,7 @@ fn reflectedCity(dir:vec2f,d:vec3f,t:f32,chop:f32,wave:f32,fine:f32)->vec3f{
    }
  }
  // Wind scatters bright windows into short patches across the water.
- let scatter=chop*max(vec3f(0.),wall.rgb-.004)*.24*smoothstep(.04,.41,wave+fine);
+ let scatter=chop*max(vec3f(0.),wall.rgb-.004)*.24*smoothstep(.04,.41,select(wave+fine,abs(fine)*2.2+waveMirror.w,sharedSea));
  return (colour*(.89-.16*chop)+scatter)*exp(-wall.w*.16);
 }
 fn nightWater(p:vec2f,d:vec3f,t:f32)->vec3f{
@@ -425,6 +430,23 @@ fn nightWater(p:vec2f,d:vec3f,t:f32)->vec3f{
  let angle=eastNorth(dir);
  // Fixed angular frequencies keep wavelets coherent while scrubbing.
  // Broaden highlights and break long streaks into shorter, dimmer runs.
+ if(waveMirror.z>=0.){
+   let side=vec2f(-dir.y,dir.x);
+   let chop=waveMirror.z;
+   let along=dot(dir,waveMirror.xy);
+   let across=dot(side,waveMirror.xy);
+   let rough=clamp(waveMirror.w*6.,0.,1.);
+   let bend=clamp(across*(.18+.6*abs(d.z)),-.09,.09);
+   let displaced=angle+vec2f(angle.y,-angle.x)*bend;
+   let column=noise(vec3f(displaced*2.35,.72))+.38*noise(vec3f(displaced*.44,.19));
+   let glint=smoothstep(.12,.44,column+clamp(along*4.,-.45,.45));
+   let highlight=mix(glint,.16,max(smoothstep(3.,12.,t),rough*.55));
+   var light=vec3f(1.,.62,.34)*flux*flux*(.008+.007*chop+mix(.32,.105,chop)*highlight);
+   if(textureDimensions(buildings).x>1u && d.z<0. && t<8.){
+     light=reflectedCity(dir,d,t,chop,across,along)+vec3f(1.,.62,.34)*flux*flux*(.003+.018*highlight);
+   }
+   return light*darkness()*(1.-smoothstep(.18,.84,abs(d.z)));
+ }
  let chop=smoothstep(.35,10.,s.region.w);
  let chopFine=smoothstep(3.,15.,s.region.w);
  let elevation=abs(d.z);

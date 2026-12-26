@@ -1,4 +1,4 @@
-import { zone as localZone, localClock } from "./global.js?v=517d1846d0ce";
+import { zone as localZone, localClock } from "./global.js?v=1e3b83b6a825";
 const compass = (dy, dx) =>
   ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
     (Math.round((Math.atan2(dx, dy) * 4) / Math.PI) + 8) % 8
@@ -223,7 +223,7 @@ export function mount(context) {
       .then((r) => r.json())
       .catch(() => []);
     const w = (worker = new Worker(
-      new URL("./rainbow-worker.js?v=517d1846d0ce", import.meta.url),
+      new URL("./rainbow-worker.js?v=1e3b83b6a825", import.meta.url),
       { type: "module" },
     ));
     function failed() {

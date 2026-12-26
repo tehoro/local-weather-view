@@ -230,6 +230,8 @@ export function windSea(scene={},refresh=()=>{}){
 // Reflection and slope shading at the actual terrain intersection. No
 // displacement of shorelines, depth buffers, sea ice or silhouettes.
 const source=`
+
+
 fn upwindMetres(ij:vec2u)->f32 {
  let j=ij.y*32u+ij.x;
  return s.upwind[j>>2u][j&3u];
@@ -285,6 +287,12 @@ fn distantSea(dir:vec2f,wind:f32,reach:f32,shape:vec4f,base:vec3f,p:vec2f,d:vec3
  }
  let resolved=(1.-smoothstep(45.,160.,area))*(1.-smoothstep(2.,5.,t));
  let ridge=carrier*inverseSqrt(power)*resolved;
+ if(s.sun.z<.025){
+   let amount=chop*(.46+.54*sqrt(reach/(reach+2500.)));
+   let crossSea=vec2f(-dir.y,dir.x);
+   let slope=dir*(.025*ridge+.024*bands*visibility)+crossSea*.026*fleckVisibility*mottling;
+   waveMirror=vec4f(amount*slope,amount,.038*amount);
+ }
  let rough=sea*(1.+chop*(.23*groups+.29*foamGroup+.39*visibility*bands+.43*fleckVisibility*mottling+.21*ridge));
  let flecks=smoothstep(.19,.57,.41*ridge+.82*mottling+.36*bands+.32*foamGroup+.17*groups)*fleckVisibility+
             .29*smoothstep(.17,.42,bands+.44*foamGroup+.26*groups+.25*ridge)*visibility;
@@ -383,6 +391,10 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
  }
  let compression=clamp(.98-crest*1.3,.53,1.42);
  let n=normalize(vec3f(-grad*textureStrength/compression,1.));
+ if(s.sun.z<.025){
+   let detailMirror=vec4f(n.xy/max(.5,n.z),windChop*(.46+.54*growth),sqrt(variance));
+   waveMirror=mix(detailMirror,waveMirror,coarse);
+ }
  let eyeDot=clamp(dot(n,-d),.0,1.);
  let reflected=reflect(d,n);
  let viewZ=max(.0,reflected.z);
@@ -455,11 +467,15 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
 export function compose(code){
  const settings='localSnow:vec4f }',sea='let pos=eye.xy+d.xy*stop;',land='+moonlight(hit,n));';
  if(![settings,sea,land].every(part=>code.includes(part)))throw Error('Water shader changed');
+ // Standalone shader checks may omit night lighting.
+ if(!code.includes("var<private> waveMirror:")) code+="\nvar<private> waveMirror:vec4f;";
  return code.replace(settings,'localSnow:vec4f,windSea:vec4f,seaGrid:vec4f,trains:array<vec4f,30>,upwind:array<vec4f,256>,transport:vec4f,ocean:array<vec4f,81>,durationGrid:array<vec4f,81> }')
   .replaceAll(land,land+`
+   waveMirror=vec4f(0.,0.,-1.,0.);
    if(s.windSea.x>0. && lake>.001 && surface<1.){
      bg=mix(bg,localWaves(bg,x,d,stop,day,directSun,true),lake);
    }`)
   .replaceAll(sea,sea+`
+  waveMirror=vec4f(0.,0.,-1.,0.);
   if(s.windSea.x>0.){water=localWaves(water,pos,d,stop,day,seaLight,false);}`)+source;
 }

@@ -1,4 +1,4 @@
-import {lunarAstro as A} from './moon-data.mjs?v=517d1846d0ce';
+import {lunarAstro as A} from './moon-data.mjs?v=1e3b83b6a825';
 const rad=Math.PI/180, sin=Math.sin,cos=Math.cos;
 function frame(ms,p,z=0){
   const o=new A.Observer(p.lat,p.lon,z),t=new Date(ms);
