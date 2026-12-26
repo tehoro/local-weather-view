@@ -1,7 +1,7 @@
 // Local wind sea. All distances on the CPU are metres, all winds m/s.
 // Evaluate recent winds from the timeline, never from time spent viewing.
-const tau=2*Math.PI, side=32, dx=100;
-export const vectors=2+30+side*side/4;
+const tau=2*Math.PI, side=32, dx=500;
+export const vectors=3+30+side*side/4+162;
 const limit=(a,l,h)=>Math.max(l,Math.min(h,a));
 function at(rows,x){
  const a=rows[Math.floor(x)],b=rows[Math.ceil(x)]||a;
@@ -34,7 +34,7 @@ export function history(rows,x,minutes,home){
  const angle=home*tau/360, sn=Math.sin(angle),cs=Math.cos(angle);
  const dir=Math.atan2(-a*cs+b*sn,a*sn+b*cs);
  // Approximate group velocity bounds how much upwind water can matter.
- return {dir,speed,developed,reach:Math.max(50,age*60*.31*developed)};
+ return {dir,speed,currentX:u*sn+v*cs,currentY:-u*cs+v*sn,developed,reach:Math.max(50,age*60*.31*developed)};
 }
 // Deterministic, fixed world directions. Wind changes adjust energy rather
 // than rotating every crest about the camera. omega^2 = g k, deep water.
@@ -56,8 +56,9 @@ export function trace(wet,x,y,angle){
  }
  return last;
 }
-export function windSea(){
- let nearby=false,mask=null,grid=new Map(),priorDEM,originX,originY,rev;
+export function windSea(scene={},refresh=()=>{}){
+ let lastClock=0,driftX=0,driftY=0;
+ let nearby=false,mask=null,priorDEM,originX,originY,rev;
  const out=new Float32Array(4*vectors);
  function lakes(mask4,n){
    // One bit for each lake sample in each of the two wider rings.
@@ -66,7 +67,7 @@ export function windSea(){
      const pair=+(mask4[4*i+1]>127)+2*(mask4[4*i+2]>127);
      mask.bits[i>>2]|=pair<<((i&3)*2);
    }
-   grid.clear();priorDEM=null;
+   priorDEM=null;
  }
  function wetAt(bits,cx,cy,x,y){
    if(mask){
@@ -81,53 +82,150 @@ export function windSea(){
    // Regional half-float heights in km, 0.65 m sea-level tolerance.
    return (bits[iy*2048+ix]&32767)<4436;
  }
- function field(dir,x0,y0,bits,region){
-   const key=((dir%36)+36)%36;
-   if(grid.has(key))return grid.get(key);
-   const values=new Float32Array(side*side);
-   const wet=(x,y)=>wetAt(bits,region.x,region.y,x,y);
-   const angle=key*tau/36;
-   for(let i=0;i<values.length;i++){
-     const x=x0+i%side*dx,y=y0+Math.floor(i/side)*dx;
-     // Integrate three rays across the upwind sector. Short fetch near
-     // a headland is local to the water point, not the drone's location.
-     values[i]=.5*trace(wet,x,y,angle)+.25*(trace(wet,x,y,angle-.22)+trace(wet,x,y,angle+.22));
+ // An 8 km radius of surface samples. Keep the lattice fixed while flying.
+ let samples=new Map(),batch,sequence=0,locations,ready=[],lastIndex,peak=0,loaded=0;
+ const rays=new Float32Array(1024*36);
+ const water=(x,y)=>wetAt(priorDEM,rx,ry,x,y);
+ let rx,ry;
+ function request(x0,y0){
+   const seq=++sequence;
+   if(locations!==scene.locations)samples=new Map();
+   locations=scene.locations;
+   ready=[];loaded=0;lastIndex=null;
+   if(!nearby||!locations?.length){batch=null;return}
+   const spacing=scene.km||scene.spacingKm||1, cells=new Map(), links=[];
+   const available=locations.filter(c=>Math.abs(c.x-x0/1000-8)<9+spacing*1.5&&Math.abs(c.y-y0/1000-8)<9+spacing*1.5);
+   const marine=available.filter(c=>water(c.x*1000,c.y*1000));
+   for(let i=0;i<81;i++){
+     const x=x0/1000+i%9*2,y=y0/1000+Math.floor(i/9)*2;
+     let best,dist=(spacing*1.45)**2;
+     for(const list of [marine,available]){
+       for(const c of list){
+         const d=(x-c.x)**2+(y-c.y)**2;
+         if(d<dist){best=c;dist=d}
+       }
+       if(best)break;
+     }
+     links.push(best);
+     if(best)cells.set(best,null);
    }
-   if(grid.size>=4)grid.delete(grid.keys().next().value);
-   grid.set(key,values);
-   return values;
+   // Reuse overlap on 2 km recentres. Bound retained rows to two footprints.
+   const next=new Map();
+   for(const c of cells.keys())if(samples.has(c))next.set(c,samples.get(c));
+   samples=next;
+   ready=links.map(c=>next.get(c));
+   const queue=[...cells.keys()].filter(c=>!next.has(c));
+   async function load(){
+     while(queue.length&&seq===sequence){
+       const c=queue.pop();
+       try{next.set(c,await scene.seaRows(c,scene.model))}catch{}
+     }
+   }
+   batch=Promise.all(Array.from({length:4},load)).then(()=>{
+     if(seq!==sequence)return;
+     ready=links.map(c=>next.get(c));loaded=ready.filter(Boolean).length;
+     lastIndex=null;refresh();
+   });
+ }
+ function sampleField(index,minutes,home,fallback,rowsRef,dt){
+   const used=new Map();
+   const changed=lastIndex!==index||rowsRef!==previous;
+   if(changed){
+     previous=rowsRef;lastIndex=index;peak=0;
+     for(let i=0;i<81;i++){
+       const rows=ready[i];
+       if(rows&&!used.has(rows))used.set(rows,history(rows,index,minutes,home));
+       const v=used.get(rows)||fallback;
+       peak=Math.max(peak,v.speed);
+       const j=1156+i*4;
+       out[j]=v.currentX;out[j+1]=v.currentY;
+       out[j+2]=Math.cos(v.dir)*v.developed;out[j+3]=Math.sin(v.dir)*v.developed;
+       out[1480+i*4]=v.reach;
+     }
+     const ray=(k,a)=>{
+       const bin=(a+36)%36,id=k*36+bin;
+       if(rays[id])return rays[id];
+       const x=originX+k%32*dx,y=originY+(k>>5)*dx,r=bin*tau/36;
+       return rays[id]=.5*trace(water,x,y,r)+.25*trace(water,x,y,r-.22)+.25*trace(water,x,y,r+.22);
+     };
+     for(let k=0;k<1024;k++){
+       const x=(k%32)/4,y=(k>>5)/4,j=Math.floor(x)+Math.floor(y)*9;
+       const u=x%1,v=y%1;
+       const mix=n=>{const b=1156+j*4+n;return (out[b]*(1-u)+out[b+4]*u)*(1-v)+(out[b+36]*(1-u)+out[b+40]*u)*v};
+       const z=Math.atan2(mix(3),mix(2))*36/tau,a=Math.floor(z);
+       out[128+k]=ray(k,a)*(1-z+a)+ray(k,a+1)*(z-a);
+     }
+   }
+   // One common displacement avoids stretching noise across wind gradients.
+   // Average over wet nodes instead of taking the wind at the inland camera.
+   let sx=0,sy=0,n=0;
+   for(let i=0;i<81;i++)if(wetNodes[i]){
+     sx+=out[1156+4*i];sy+=out[1157+4*i];n++;
+   }
+   driftX+=dt*(n?sx/n:fallback.currentX);
+   driftY+=dt*(n?sy/n:fallback.currentY);
+   out.set([driftX,driftY,0,0],1152);
+ }
+ // Keep the old near-water animation guard. Beyond that, only tick
+ // when water is in the forward sector, with margin for the coarse grid.
+ let previous,wetNodes=[],close=false;
+ function visible(flight,heading,fov){
+   if(!nearby||close)return nearby;
+   const u=Math.cos(heading),v=Math.sin(heading);
+   const edge=Math.cos(Math.min(110,fov*.5+20)*Math.PI/180);
+   return wetNodes.some((wet,i)=>{
+     if(!wet)return false;
+     const x=originX+(i%9)*2000-flight.x,y=originY+Math.floor(i/9)*2000-flight.y;
+     return u*x+v*y>edge*Math.hypot(x,y);
+   });
  }
  function frame(rows,index,minutes,home,flight,region,bits,revision,clock){
-   const wind=history(rows,index,minutes,home);
+   const cx=Math.round(flight.x/2000)*2000-8000,cy=Math.round(flight.y/2000)*2000-8000;
+   if(priorDEM!==bits||originX!==cx||originY!==cy||rev!==revision||locations!==scene.locations||rx!==region.x||ry!==region.y){
+     priorDEM=bits;originX=cx;originY=cy;rev=revision;rx=region.x;ry=region.y;
+     rays.fill(0);nearby=false;
+     wetNodes=Array.from({length:81},(_,i)=>water(cx+i%9*2000,cy+Math.floor(i/9)*2000));
+     close=false;
+     for(let y=5000;y<=11000&&!close;y+=100)
+       for(let x=5000;x<=11000;x+=100)if(water(cx+x,cy+y)){close=true;break}
+     nearby=close||wetNodes.some(Boolean);
+     for(let y=0;y<=16000&&!nearby;y+=200)
+       for(let x=0;x<=16000;x+=200)if(water(cx+x,cy+y)){nearby=true;break}
+     if(nearby&&!wetNodes.some(Boolean))close=true;
+     request(cx,cy);
+   }
+   const dt=Math.max(0,clock-lastClock);
+   if(clock<lastClock)driftX=driftY=0;
+   lastClock=clock;
+   const wind=history(rows,index,minutes,home)||history(ready.find(Boolean)||[],index,minutes,home);
    out[0]=0;
    if(!wind)return out;
-   const {speed,developed,dir,reach}=wind;
-   const cx=Math.round(flight.x/(4*dx))*4*dx-16*dx;
-   const cy=Math.round(flight.y/(4*dx))*4*dx-16*dx;
-   if(priorDEM!==bits||originX!==cx||originY!==cy||rev!==revision){
-     // Only animate near potential water. Cache the check with the fetch grid.
-     nearby=false;
-     for(let y=-3000;y<=3000&&!nearby;y+=100)
-       for(let x=-3000;x<=3000;x+=100)
-         if(wetAt(bits,region.x,region.y,cx+1600+x,cy+1600+y)){nearby=true;break}
-     priorDEM=bits;originX=cx;originY=cy;rev=revision;grid.clear();
+   if(nearby)sampleField(index,minutes,home,wind,rows,dt);
+   else if(lastIndex!==index||previous!==rows){
+     // Distant views inland require no ray grid or extra model reads.
+     lastIndex=index;previous=rows;peak=wind.speed;
+     out.fill(1200,128,1152);
+     for(let k=0;k<81;k++){
+       out.set([wind.currentX,wind.currentY,Math.cos(wind.dir)*wind.developed,Math.sin(wind.dir)*wind.developed],1156+4*k);
+       out[1480+k*4]=wind.reach;
+     }
    }
-   const z=dir*36/tau,i=Math.floor(z);
-   const left=field(i,cx,cy,bits,region),right=field(i+1,cx,cy,bits,region);
-   out.set([1+clock,speed,developed,reach,cx/1000,cy/1000,Math.cos(dir),Math.sin(dir)]);
+   out.set([1+clock,peak,wind.developed,wind.reach,cx/1000,cy/1000,0,0]);
+   // Fixed compass directions expressed in the terrain coordinate basis.
+   // The view matrix supplies current camera bearing and position exactly once.
+   const angle=home*tau/360,sn=Math.sin(angle),cs=Math.cos(angle);
    let j=8;
    for(const c of components){
-     const alignment=c.x*out[6]+c.y*out[7];
-     const sign=alignment<0?-1:1;
-     out[j++]=c.k*c.x*sign;
-     out[j++]=c.k*c.y*sign;
+     const x=c.x*sn+c.y*cs,y=-c.x*cs+c.y*sn;
+
+     out[j++]=c.k*x;
+     out[j++]=c.k*y;
      out[j++]=c.offset-(clock*c.omega)%tau;
-     out[j++]=Math.pow(Math.abs(alignment),c.length>3?3.4:2.5);
+     out[j++]=1/c.k;
    }
-   for(let k=0;k<left.length;k++)out[j++]=left[k]+(z-i)*(right[k]-left[k]);
    return out;
  }
- return {frame,lakes,nearby:()=>nearby};
+ return {frame,lakes,visible,wait:()=>batch,loaded:()=>loaded,nearby:()=>nearby};
 }
 // Reflection and slope shading at the actual terrain intersection. No
 // displacement of shorelines, depth buffers, sea ice or silhouettes.
@@ -136,15 +234,104 @@ fn upwindMetres(ij:vec2u)->f32 {
  let j=ij.y*32u+ij.x;
  return s.upwind[j>>2u][j&3u];
 }
+// At low viewing angles even a nearby pixel spans several crests.
+// Keep their average light and foam, and resolve larger groups only.
+fn waveShape(p:vec2f)->vec4f {
+ let wide=vec2f(noise(vec3f(p*2.41,.33)),noise(vec3f(p*2.41,.74)));
+ let fine=vec2f(noise(vec3f(p*9.2,.04)),noise(vec3f(p*9.2,.53)));
+ return vec4f(wide,fine);
+}
+fn waveTrain(i:u32,dir:vec2f)->vec4f {
+ let v=s.trains[i];
+ let alignment=dot(v.xy,dir)*v.w;
+ let a=abs(alignment);
+ return vec4f(v.xy*select(-1.,1.,alignment>=0.),v.z,a*a*sqrt(a)*select(1.,a,i<18u));
+}
+fn distantSea(dir:vec2f,wind:f32,reach:f32,shape:vec4f,base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool,area:f32)->vec3f {
+
+ let time=s.windSea.x-1.;
+ let q=p-.00021*s.transport.xy;
+ let groups=noise(vec3f(q*vec2f(.21,.29),.006*time))*(1.-smoothstep(90.,380.,area));
+ let foamGroup=noise(vec3f(q*1.07,.03*time+.54))*(1.-smoothstep(22.,95.,area));
+ let bands=noise(vec3f(q*1.85,.038*time));
+ let visibility=inverseSqrt(1.+area*.018)*(1.-smoothstep(110.,480.,area));
+ // Foam persists in narrow clusters. The radial footprint grows much
+ // faster than the transverse one, so attenuate the two axes separately.
+ let pixel=t*1000.*s.cam.z/s.screen.x;
+ let fleckVisibility=(1.-smoothstep(4.,16.,pixel))*inverseSqrt(1.+area*.046);
+ let eddies=noise(vec3f(q*5.7,.073*time+.37));
+ let ripple=noise(vec3f(q*7.5,.14*time));
+ let mottling=eddies+.62*ripple;
+ let chop=smoothstep(.4,8.,wind);
+ let whitecaps=smoothstep(3.8,12.,wind)*(.12+.88*sqrt(reach/(reach+2500.)));
+ let illum=clamp(beam/max(.035,s.sun.z),0.,1.);
+ let white=day*vec3f(.715,.782,.82)*(.52+.48*illum);
+ let grazing=pow(1.-clamp(abs(d.z),0.,1.),5.);
+ let sky=mix(vec3f(.205,.245,.295),vec3f(.31,.45,.57),illum)*day*(.63+.37*illum);
+ let sea=mix(base,sky,(.025+.33*grazing)*(.7+.3*chop));
+ // Carry the same six longest waves through the resolution transition.
+ // Filter along each wave vector, retaining side-on crests for longer.
+ var carrier=0.;
+ var power=.0001;
+ if(area<160. && t<5. && wind>1.){
+   let warped=p*1000.+shape.xy*15.+shape.zw*3.2+smoothstep(5.,32.,area)*vec2f(groups,foamGroup)*18.;
+   for(var i=0u;i<6u;i++){
+     let c=waveTrain(i,dir);
+     let span=length(vec2f(area*dot(c.xy,d.xy),pixel*dot(c.xy,vec2f(-d.y,d.x))))+pixel*length(c.xy)*abs(d.z);
+     let w=c.w*(1.-smoothstep(.8,3.4,span));
+     carrier+=w*sin(dot(warped,c.xy)+c.z);
+     power+=c.w*c.w;
+   }
+ }
+ let resolved=(1.-smoothstep(45.,160.,area))*(1.-smoothstep(2.,5.,t));
+ let ridge=carrier*inverseSqrt(power)*resolved;
+ let rough=sea*(1.+chop*(.23*groups+.29*foamGroup+.39*visibility*bands+.43*fleckVisibility*mottling+.21*ridge));
+ let flecks=smoothstep(.19,.57,.41*ridge+.82*mottling+.36*bands+.32*foamGroup+.17*groups)*fleckVisibility+
+            .29*smoothstep(.17,.42,bands+.44*foamGroup+.26*groups+.25*ridge)*visibility;
+ let foam=whitecaps*(.015+.062*smoothstep(11.,25.,wind)+.06*groups+.09*foamGroup+.69*flecks);
+ // Integrate unresolved slopes around the mirror direction. At low
+ // sun angles the reflected path is narrower across than along the view.
+ var glitter=vec3f(0.);
+ let sun=s.sun.xyz;
+ let alignment=dot(vec3f(d.xy,-d.z),sun);
+ if(sun.z>0. && illum>0. && alignment>.68){
+   let tint=mix(vec3f(1.,.96,.83),vec3f(1.,.46,.19),exp(-7.*sun.z));
+   let lateral=d.x*sun.y-d.y*sun.x;
+   let spread=.003+chop*(.008+.014*sqrt(reach/(reach+2500.)));
+   let response=exp((min(1.,alignment)-1.-1.5*grazing*lateral*lateral)/spread);
+   let sparkle=clamp(1.+.38*groups+.38*foamGroup+.24*ridge+visibility*1.1*bands+fleckVisibility*2.1*mottling,.06,2.7);
+   glitter=tint*illum*smoothstep(0.,.06,sun.z)*response*(.14+.86*(.025+.71*grazing))*.021/spread*sparkle;
+ }
+ return mix(base,mix(rough+glitter,white,clamp(foam,0.,.8)),smoothstep(.1,2.,wind)*select(.96,.76,lakeWater));
+}
 fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)->vec3f{
- let coord=clamp((p-s.seaGrid.xy)*10.,vec2f(0.),vec2f(30.999));
+ // Extend along the offshore bearing beyond the outer grid.
+ let rel=(p-s.seaGrid.xy)*2.-16.;
+ let coord=vec2f(16.)+rel*min(1.,14.999/max(.01,max(abs(rel.x),abs(rel.y))));
  let a=vec2u(coord);
  let f=fract(coord);
  let fetchLength=mix(mix(upwindMetres(a),upwindMetres(a+vec2u(1,0)),f.x),
                 mix(upwindMetres(a+vec2u(0,1)),upwindMetres(a+vec2u(1,1)),f.x),f.y);
- let wind=min(s.windSea.y,28.);
- let developed=min(s.windSea.z,26.);
- let reach=min(fetchLength,s.windSea.w);
+ let uv=coord*.25;
+ let ij=vec2u(uv);
+ let offset=ij.x+9u*ij.y;
+ let b=fract(uv);
+ let flow4=mix(mix(s.ocean[offset],s.ocean[offset+1u],b.x),mix(s.ocean[offset+9u],s.ocean[offset+10u],b.x),b.y);
+ let duration=mix(mix(s.durationGrid[offset].x,s.durationGrid[offset+1u].x,b.x),mix(s.durationGrid[offset+9u].x,s.durationGrid[offset+10u].x,b.x),b.y);
+ let vel=length(flow4.xy);
+ let meanSpeed=length(flow4.zw);
+ let wind=min(vel,28.);
+ let developed=min(meanSpeed,26.);
+ let dir=flow4.zw/max(.001,meanSpeed);
+ let localDown=flow4.xy/max(.001,vel);
+ let reach=min(fetchLength,duration);
+ let projected=t*1000.*s.cam.z/s.screen.x/max(.012,abs(d.z));
+ let coarse=max(smoothstep(1.15,2.8,t),smoothstep(3.,15.,projected));
+ var shape=vec4f(0.);
+ if(projected<160. && t<5.){shape=waveShape(p);}
+ var distant=base;
+ if(coarse>0.){distant=distantSea(dir,min(wind,developed*1.35),reach,shape,base,p,d,t,day,beam,lakeWater,projected);}
+ if(coarse>=1.){return distant;}
  let growth=sqrt(max(0.,reach)/(reach+2500.));
  let cap=min(75.,.6+developed*developed*(.032+.57*growth));
  let breaking=smoothstep(3.8,12.,min(wind,developed*1.35))*(.22+.78*growth);
@@ -163,12 +350,10 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
  let metres=p*1000.;
  // Modulate phase and amplitude over different distances to break up
  // long parallel crests. The existing 64³ weather texture is world fixed.
- let wide=vec2f(noise(vec3f(p*2.41,.33)),noise(vec3f(p*2.41,.74)));
- let fine=vec2f(noise(vec3f(p*9.2,.04)),noise(vec3f(p*9.2,.53)));
- let warp=wide*15.+fine*3.2;
+ let wide=shape.xy;let fine=shape.zw;let warp=wide*15.+fine*3.2;
  let textureStrength=clamp(.95+.49*wide.x+.32*fine.y,.55,1.4);
  for(var i=0u;i<30u;i++){
-    let c=s.trains[i];
+    let c=waveTrain(i,dir);
     let k=length(c.xy);
     let ka=k*cap;
     let energy=smoothstep(1.9,7.2,ka);
@@ -191,7 +376,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
         let omega=sqrt(9.81*k);
         oldCrest+=w*sin(phase+.44*omega);
         if(spindrift>.005){
-          plume+=w*sin(phase+.31*(omega-dot(c.xy,s.seaGrid.zw)*wind*.63));
+          plume+=w*sin(phase+.31*(omega-dot(c.xy,localDown)*wind*.63));
         }
       }
     }
@@ -234,20 +419,24 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      // Short, evolving foam ribbons and faster spindrift. The broad gust
      // bends each patch and finer eddies shear its edges. Sample in world
      // metres so the streaks stay on the water when the camera moves.
-     let along=dot(metres,s.seaGrid.zw);
-     let across=dot(metres,vec2f(-s.seaGrid.w,s.seaGrid.z));
+     let down=localDown;
+     let crossWind=vec2f(-down.y,down.x);
      let tearing=smoothstep(8.7,14.,wind)*growth*fade;
      var spray=0.;
      var stream=0.;
      if(spindrift>.005 && footprint<1.9){
-       // Fixed transport speeds for the gale textures avoid artificial
-       // acceleration from multiplying a changing forecast wind by time.
-       let flow=along-6.2*time;
-       let gust=noise(vec3f(flow*.0038,across*.0049,.021*time));
-       let eddy=noise(vec3f((flow-2.8*time)*.009,across*.012,.038*time+.51));
-       let bend=across+6.6*gust+1.75*eddy;
-       let mist=noise(vec3f((along-12.4*time)*.008,(bend+eddy)*.024,.043*time));
-       let froth=noise(vec3f((flow+1.8*gust)*.0056,bend*.021,.029*time+.23));
+       // World-space noise travels downwind. Elongate a local patch
+       // by filtering either side of it, never rotate world coordinates.
+       let flow=metres-.30*s.transport.xy;
+       let gust=noise(vec3f(flow*.0042,.021*time));
+       let eddy=noise(vec3f((metres-.43*s.transport.xy)*.010,.038*time+.51));
+       let bend=crossWind*(3.8*gust+1.35*eddy);
+       let mistUV=(metres-.60*s.transport.xy+bend)*.017;
+       let frothUV=(flow+bend)*.013;
+       let mist=.5*noise(vec3f(mistUV,.043*time))+
+         .32*(noise(vec3f(mistUV-down*.015,.043*time))+noise(vec3f(mistUV+down*.015,.043*time)));
+       let froth=.5*noise(vec3f(frothUV,.029*time+.23))+
+         .32*(noise(vec3f(frothUV-down*.016,.029*time+.23))+noise(vec3f(frothUV+down*.016,.029*time+.23)));
        let plumeSource=smoothstep(.34,1.5,plume*gain+mist*1.7);
        let breakup=clamp(.61+1.05*eddy+.87*gust,.10,1.);
        spray=plumeSource*spindrift*breakup*(1.-smoothstep(.8,1.9,footprint));
@@ -260,18 +449,17 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
                  stream*.53*(1.-smoothstep(.45,1.9,footprint))+.62*veil,0.,.91));
    }
  }
- return mix(base,waterColour,
-            (1.-smoothstep(1.15,2.8,t))*.94);
+ return mix(mix(base,waterColour,.94),distant,coarse);
 }
 `;
 export function compose(code){
  const settings='localSnow:vec4f }',sea='let pos=eye.xy+d.xy*stop;',land='+moonlight(hit,n));';
  if(![settings,sea,land].every(part=>code.includes(part)))throw Error('Water shader changed');
- return code.replace(settings,'localSnow:vec4f,windSea:vec4f,seaGrid:vec4f,trains:array<vec4f,30>,upwind:array<vec4f,256> }')
+ return code.replace(settings,'localSnow:vec4f,windSea:vec4f,seaGrid:vec4f,trains:array<vec4f,30>,upwind:array<vec4f,256>,transport:vec4f,ocean:array<vec4f,81>,durationGrid:array<vec4f,81> }')
   .replaceAll(land,land+`
-   if(s.windSea.x>0. && lake>.001 && surface<1. && stop<2.8){
+   if(s.windSea.x>0. && lake>.001 && surface<1.){
      bg=mix(bg,localWaves(bg,x,d,stop,day,directSun,true),lake);
    }`)
   .replaceAll(sea,sea+`
-  if(s.windSea.x>0. && stop<2.8){water=localWaves(water,pos,d,stop,day,seaLight,false);}`)+source;
+  if(s.windSea.x>0.){water=localWaves(water,pos,d,stop,day,seaLight,false);}`)+source;
 }

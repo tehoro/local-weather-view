@@ -8,7 +8,7 @@ function stop(){
   pending.clear();
 }
 function create(){
-  const w=new Worker(new URL('./street-worker.mjs?v=704265eee056',import.meta.url),{type:'module'});
+  const w=new Worker(new URL('./street-worker.mjs?v=603e8fa99b81',import.meta.url),{type:'module'});
   w.onerror=stop;
   w.onmessageerror=stop;
   w.onmessage=({data})=>{
@@ -58,6 +58,6 @@ export async function streets(canvas,scene,z,west,north,side,signal,region="nz")
       stop();
     }
   }
-  const {paint}=await import('./street-engine.mjs?v=704265eee056');
+  const {paint}=await import('./street-engine.mjs?v=603e8fa99b81');
   return paint(canvas,...args);
 }

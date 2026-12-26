@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=704265eee056";
-import { pilotControls } from "./pilot.js?v=704265eee056";
-import "./display.js?v=704265eee056";
-import { saved } from "./saved.js?v=704265eee056";
+import {organize} from "./settings.mjs?v=603e8fa99b81";
+import { pilotControls } from "./pilot.js?v=603e8fa99b81";
+import "./display.js?v=603e8fa99b81";
+import { saved } from "./saved.js?v=603e8fa99b81";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -179,11 +179,11 @@ const guide = document.createElement("dialog");
 guide.id = "guide";
 guide.setAttribute("aria-label", "Main screen and drone controls");
 guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg?v=704265eee056" download="Local Weather View controls.jpg">Save</a>
+<a href="controls.jpg?v=603e8fa99b81" download="Local Weather View controls.jpg">Save</a>
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.7.2 · Wind waves</b> · Look across the sea or a mapped New Zealand lake. A long stretch of open water upwind gives waves room to grow. Strong winds bring whitecaps, streaks of foam and blowing spray. These are visual estimates of local wind waves. Swell, tides and breaking surf at the shore are excluded.</p>
+<p><b>Version 0.7.3 · Offshore waves and reflections</b> · Look out to sea from a headland or across a mapped New Zealand lake. The wind over the water can differ from the surface reading below the camera. Try facing the setting Sun and stepping through the last hour of daylight to see its reflection move out towards the horizon. A long stretch of open water upwind gives waves room to grow. Strong winds bring whitecaps, streaks of foam and blowing spray. These are visual estimates of local wind waves. Swell, tides and breaking surf at the shore are excluded.</p>
 <p>Turn off <b>Settings → Animate wind waves</b> to freeze the water, save battery and let Adaptive quality sharpen a stationary view. Reduced motion starts with waves paused.</p>
 <p><b>Falling snow</b> · Near the ground, the forecast snowfall rate helps set how many flakes you see. Fine snow softens distant hills. As you climb, the view follows the snow and temperature at the camera.</p>
 <p><b>Cinematic flights</b> · Tap <b>Drone → Flights</b>. For an <b>Orbit</b>, tap the ground to choose a centre, then set the radius, height and direction. For <b>Waypoints</b>, use <b>Add view</b> as you fly or <b>Plot on map</b>. Map points inherit the last altitude above sea level.</p>

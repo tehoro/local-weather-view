@@ -124,7 +124,7 @@ export async function raster(p, z, patch, progress) {
   // Start the optional profiles in parallel with the terrain requests.
   // An unavailable tile must never prevent a flight or discard the base DEM.
   const roads = dx===.002 && p.roadGrade!==false && p.lat>-49 && p.lat< -33 && p.lon>164 && p.lon<181
-    ? import("./highway-grade.mjs?v=704265eee056").then(async m=>[m,await m.profiles(p,patch)])
+    ? import("./highway-grade.mjs?v=603e8fa99b81").then(async m=>[m,await m.profiles(p,patch)])
       .catch(error=>{console.warn("Using unmodified roads",error);return null})
     : null;
   const tasks = Array.from(keys);
@@ -371,7 +371,7 @@ export function streamTerrain(p, publish, unavailable) {
       if (++attempts <= 2) retry = setTimeout(pump, 15000 * attempts);
     };
     try {
-      if (!worker) worker = new Worker("./terrain.js?v=704265eee056", { type: "module" });
+      if (!worker) worker = new Worker("./terrain.js?v=603e8fa99b81", { type: "module" });
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         if (!data.bits) return failed();
@@ -418,7 +418,7 @@ export function regionalLoader({lat, lon, bearing, global}) {
   let worker, pending;
   return (center) => {
     if (pending) return pending;
-    worker ??= new Worker("./terrain.js?v=704265eee056", { type: "module" });
+    worker ??= new Worker("./terrain.js?v=603e8fa99b81", { type: "module" });
     pending = new Promise((resolve, reject) => {
       worker.onerror = () => {
         worker.terminate();
