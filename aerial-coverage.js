@@ -1,11 +1,11 @@
-import canada from "./canada.js?v=603e8fa99b81";
-import {surveyDetails} from "./survey-details.js?v=603e8fa99b81";
-import boundaries from "./orthoborders.js?v=603e8fa99b81";
-import usa from "./us-border.js?v=603e8fa99b81";
-import swiss from "./border.js?v=603e8fa99b81";
-import nz from "./nz-coast.js?v=603e8fa99b81";
-import england from "./ea-index.js?v=603e8fa99b81";
-import index from "./aerial-index.js?v=603e8fa99b81";
+import canada from "./canada.js?v=517d1846d0ce";
+import {surveyDetails} from "./survey-details.js?v=517d1846d0ce";
+import boundaries from "./orthoborders.js?v=517d1846d0ce";
+import usa from "./us-border.js?v=517d1846d0ce";
+import swiss from "./border.js?v=517d1846d0ce";
+import nz from "./nz-coast.js?v=517d1846d0ce";
+import england from "./ea-index.js?v=517d1846d0ce";
+import index from "./aerial-index.js?v=517d1846d0ce";
 
 const national = "#008472",
   local = "#bc276f";
