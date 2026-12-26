@@ -15,6 +15,11 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+// Only CI / local fixture builds may use a nonfunctional widget.
+const fixture=process.argv.includes('--fixture');
+const widget=process.env.LWV_TURNSTILE_SITE_KEY;
+if(!fixture && (!widget || !/^0x[a-zA-Z0-9_-]{18,98}$/.test(widget)))
+  throw Error("Set LWV_TURNSTILE_SITE_KEY before building Pages");
 const root = (process.env.LWV_SITE_DIR || "dist/site") + "/";
 mkdirSync(root, { recursive: true });
 const roofs=JSON.parse(readFileSync("worker/roof-index.json","utf8"));
@@ -133,7 +138,7 @@ for (const id of ["wahine","nyc","omaha","smoke","gabrielle"]) {
   copyFileSync("pages/replay-cards/"+id+".jpg",root+"replay-cards/"+id+".jpg");
 }
 rmSync(root+"eclipse.html",{force:true});
-const widget=process.env.LWV_TURNSTILE_SITE_KEY;
+
 if(widget){
   if(!/^[a-zA-Z0-9_-]{10,100}$/.test(widget))throw Error("Invalid public widget key");
   put("verify-day.mjs",text(root+"verify-day.mjs").replace("REPLACE_WITH_SITE_KEY",widget));

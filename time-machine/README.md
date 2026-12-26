@@ -13,7 +13,7 @@ node --test time-machine/coordinator/check.mjs time-machine/coordinator/*.test.m
 node time-machine/check-motion.mjs
 node time-machine/check-surface.mjs
 npm run build
-node tools/pages.mjs
+node tools/pages.mjs --fixture
 node tests/history-build.mjs
 npm run test:boot
 node tests/history-browser.mjs
@@ -23,7 +23,7 @@ The last two checks require Chrome. The history test uses ordinary terrain downl
 
 ## Routing and operations
 
-The API Worker only handles the two path prefixes in `wrangler.toml`. Keep all other paths on Pages. Deployments require same-origin routing on a Cloudflare-proxied hostname. Check the zone and any existing routes before cutover. The invitation and static-site wrapper used during private testing are separate from this Worker.
+Keep the public site on GitHub Pages. At public cutover only, check that history-api.neilgordon.me is free and attach the API Worker there via its custom domain. Allow the exact Pages origin via VIEWER_ORIGIN. Register the viewer host with Turnstile. Check credentialed day requests and ticketed downloads from Pages before enabling the public viewer. The fixture build is for tests only. The invitation and static-site wrapper used during private testing are separate from this Worker.
 
 - POST `/time-machine/api3/day` submits the requested grid, time and place. A signed, HttpOnly reader cookie is set on the first valid day response and expires at midnight UTC. The Worker creates daily browser and network identifiers with a separate random `READER_SECRET`. Configure that secret and `TM_TURNSTILE` in the API Worker. Register the exact viewer hostname for the widget.
 - GET `/time-machine/api3/{key}/{offset}` returns progress. GET `/replay/{key}/{run}/{part}` or `/replay/{key}/legacy` requires a short-lived read ticket. The relay binding handles these reads internally. The placeholder hostname in the binding request is not a DNS target. Usage, operations, login and static files have no public API route.

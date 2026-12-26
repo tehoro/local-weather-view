@@ -34,3 +34,19 @@ for(const name of Object.keys(variants)){
  assert.ok(code.includes('localWaves(water,pos'));
  assert.ok(code.includes('localWaves(bg,x'));
 }
+
+const inland=windSea(),land=new Uint16Array(2048*2048).fill(15000);
+inland.frame(rows,12,20,90,pos,pos,land,1,0);
+assert.equal(inland.distantWater(),false);
+land[(1024+800)*2048+1024]=0;
+inland.frame(rows,12,20,90,pos,pos,land,2,0);
+assert.equal(inland.nearby(),false);
+assert.equal(inland.distantWater(),true);
+const waterShader=compose(shader(Object.keys(variants)[0]));
+assert.doesNotMatch(waterShader.match(/let flecks=[^;]+;/)[0],/ridge/);
+assert.match(waterShader,/foamCrest\*gain/);
+const {groundOnly}=await import('../web/wind-water.mjs');
+assert.equal(groundOnly(350,-52,64,.75),true);
+assert.equal(groundOnly(350,-12,64,.75),false);
+assert.equal(groundOnly(350,-52,64,2),false);
+assert.equal(groundOnly(5000,-52,64,.75),false);

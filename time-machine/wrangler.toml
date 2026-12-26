@@ -3,10 +3,9 @@ main = "api.mjs"
 compatibility_date = "2026-06-01"
 workers_dev = false
 preview_urls = false
-routes = [
-  {pattern = "localweatherview.neilgordon.me/time-machine/*", zone_name = "neilgordon.me"},
-  {pattern = "localweatherview.neilgordon.me/replay/*", zone_name = "neilgordon.me"}
-]
+routes = [{pattern = "history-api.neilgordon.me", custom_domain = true}]
+[vars]
+VIEWER_ORIGIN = "https://localweatherview.neilgordon.me"
 [[durable_objects.bindings]]
 name = "METER"
 class_name = "ReplayDays"

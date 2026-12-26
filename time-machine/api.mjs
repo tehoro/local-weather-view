@@ -35,7 +35,7 @@ export async function validChallenge(value,secret,hostname,diag={}){
  }catch(err){diag.reason=err.name;return false}
 }
 
-// Same-origin API only. Pages continues to serve the viewer independently.
+// The gated preview uses same-origin requests. Production accepts only the Pages origin.
 async function serve(r,e){
  const u=new URL(r.url),p=u.pathname;
  if(u.search || u.protocol!=='https:')return denied();
@@ -53,7 +53,7 @@ async function serve(r,e){
  let cookie,body;
  if(day){
    const size=Number(r.headers.get('content-length'));
-   if(!e.READER_SECRET || r.headers.get('origin')!==u.origin || r.headers.get('x-replay')!=='3' ||
+   if(!e.READER_SECRET || r.headers.get('origin')!==(e.VIEWER_ORIGIN||u.origin) || r.headers.get('x-replay')!=='3' ||
      !(size>0 && size<=1000) || !/^application\/json(?:;|$)/i.test(r.headers.get('content-type')||''))return denied();
    const now=Math.floor(Date.now()/1000);
    const date=new Date(now*1000).toISOString().slice(0,10);
@@ -62,7 +62,7 @@ async function serve(r,e){
    if(!(await e.STARTS.limit({key:net})).success)return Response.json({state:'slow'});
    const proof=r.headers.get('x-turnstile-response');
    if(proof!==null){
-     if(!await validChallenge(proof,e.TM_TURNSTILE,u.hostname))return Response.json({state:'invalidProof'});
+     if(!await validChallenge(proof,e.TM_TURNSTILE,new URL(e.VIEWER_ORIGIN||u.origin).hostname))return Response.json({state:'invalidProof'});
      headers.set('x-day-verified','1');
    }
    let id=await visitor(r,e);
@@ -83,7 +83,28 @@ async function serve(r,e){
  return out;
 }
 export default {async fetch(r,e){
- const res=await serve(r,e),out=new Response(res.body,res);
+ const origin=e.VIEWER_ORIGIN;
+ if(origin && r.headers.get('origin')!==origin)return denied();
+ const preflight=origin && r.method==='OPTIONS';
+ if(preflight){
+   const {pathname,search,protocol}=new URL(r.url);
+   const method=r.headers.get('access-control-request-method');
+   if(search || protocol!=='https:' || !(
+     (method==='POST' && pathname==='/time-machine/api3/day') ||
+     (method==='GET' && /^\/replay\/[a-f0-9]{64}\/(?:legacy|[a-f0-9]{16}\/\d{1,2})$/.test(pathname))
+   ))return denied();
+ }
+ const res=preflight?new Response(null,{status:204}):await serve(r,e),out=new Response(res.body,res);
+ if(origin){
+   out.headers.set('Vary','Origin');
+   out.headers.set('Access-Control-Allow-Origin',origin);
+   out.headers.set('Access-Control-Allow-Credentials','true');
+   if(preflight){
+     out.headers.set('Access-Control-Allow-Methods','GET, POST');
+     out.headers.set('Access-Control-Allow-Headers','Authorization, Content-Type, X-Replay, X-Turnstile-Response');
+     out.headers.set('Access-Control-Max-Age','600');
+   }
+ }
  out.headers.set('Cache-Control','private, no-store');
  return out;
 }};

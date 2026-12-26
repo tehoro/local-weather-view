@@ -64,3 +64,38 @@ test("changing camera weather at a paused hour updates the shared water field",(
  const a=sample();rows[0][1]=-8;era.surfaceRevision++;
  assert.notDeepEqual(sample(),a);
 });
+test('API host only allows the configured viewer and required preflights',async()=>{
+ const e={VIEWER_ORIGIN:origin};
+ const pre=(path,method='POST',site=origin)=>api.fetch(new Request('https://history-api.example'+path,{method:'OPTIONS',headers:{Origin:site,'Access-Control-Request-Method':method}}),e);
+ const r=await pre(prefix+'day');
+ assert.equal(r.status,204);
+ assert.equal(r.headers.get('Access-Control-Allow-Origin'),origin);
+ assert.equal(r.headers.get('Access-Control-Allow-Credentials'),'true');
+ assert.equal((await pre('/replay/'+'a'.repeat(64)+'/legacy','GET')).status,204);
+ assert.equal((await pre(prefix+'day','POST','https://example.org')).status,403);
+ assert.equal((await pre(prefix+'usage')).status,403);
+});
+test('pause switch prevents a new verified extraction without spending a reservation',async()=>{
+ const {d,calls,entries}=fixture();
+ d.env.PAUSE_NEW='1';
+ const result=await d.fetch(new Request('https://internal/control/day',{method:'POST',body:JSON.stringify(q),headers:{'x-day-verified':'1','x-reader':'1'.repeat(32),'x-network':'2'.repeat(32)}}));
+ assert.equal((await result.json()).state,'paused');
+ assert.equal(calls.length,0);
+ assert.equal(entries.has('visitors'),false);
+});
+test('cross-origin Pages day requests keep the browser identity and replay access limited to the viewer',async()=>{
+ const host='https://history-api.neilgordon.me',site='https://localweatherview.neilgordon.me';
+ const ids=[];
+ const env={VIEWER_ORIGIN:site,READER_SECRET:'fixture',STARTS:{limit:async()=>({success:true})},METER:{idFromName:x=>x,get:()=>({fetch:async(path,opt)=>{ids.push(opt.headers.get('x-reader'));return Response.json({state:'verify'})}})}};
+ const body=JSON.stringify(q);
+ const post=(cookie='')=>api.fetch(new Request(host+prefix+'day',{method:'POST',headers:{origin:site,'content-length':String(body.length),'content-type':'application/json','x-replay':'3',cookie},body}),env);
+ const first=await post();
+ assert.equal(first.status,200);
+ assert.equal(first.headers.get('Access-Control-Allow-Origin'),site);
+ assert.equal(first.headers.get('Access-Control-Allow-Credentials'),'true');
+ const cookie=first.headers.get('set-cookie').split(';')[0];
+ assert.equal((await post(cookie)).headers.get('set-cookie'),null);
+ assert.ok(ids[0]&&ids[0]===ids[1]);
+ assert.equal((await api.fetch(new Request(host+prefix+'a'.repeat(64)+'/0',{headers:{origin:site}}),env)).status,200);
+ assert.equal((await api.fetch(new Request(host+prefix+'a'.repeat(64)+'/0',{headers:{origin:'https://wrong.example'}}),env)).status,403);
+});

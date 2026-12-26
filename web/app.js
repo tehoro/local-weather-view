@@ -639,18 +639,45 @@ function requestDetail(){
     }
   },160);
 }
+// After a drag keep the last interactive frame while the camera and
+// imagery settle. Bound the wait even if tiles arrive continuously.
+let settleTimer,settleUntil=0;
+function cancelSettle(){
+  clearTimeout(settleTimer);
+  settleUntil=0;
+}
+function settleView(){
+  clearTimeout(settleTimer);
+  settleTimer=setTimeout(()=>{
+    settleUntil=0;
+    if(!drag && !playing && !busy && !failed)invalidate();
+  },Math.max(0,Math.min(105,settleUntil-performance.now())));
+}
 function update(moving = false) {
   if (busy) return;
   sync();
+  const justStopped=drag && !moving && hosted && !playing && !captureFrame &&
+    movieDelta==null && !flying() && !latched && $("quality").value==="auto";
+  cancelSettle();
   drag = moving;
   clearTimeout(timer);
   if (moving) timer = setTimeout(() => update(false), 170);
   else aimPhoto?.();
+  if(justStopped){
+    settleUntil=performance.now()+260;
+    dirty=false;
+    settleView();
+    return;
+  }
   dirty = true;
   if (!running && ready) draw().catch(fail);
 }
 function invalidate(){
  if(busy)return;
+ if(settleUntil && !playing && !drag && movieDelta==null && !captureFrame){
+   settleView();
+   return;
+ }
  sync();
  dirty=true;
  if(!running && ready)draw().catch(fail);
@@ -660,7 +687,7 @@ async function draw(inFrame=false) {
   while (dirty && !busy && !failed) {
     if(!inFrame) await raf();
     inFrame=false;
-    if (busy) break;
+    if (busy || !dirty) break;
     dirty = false;
     const sustained = hosted && playing && $("smooth").checked &&
       $("quality").value === "auto" && !captureFrame && movieDelta == null;
@@ -1895,6 +1922,8 @@ cv.onpointerdown = (e) => {
   if (busy || ptr.size >= 2) return;
   const secondTap = !!lastTap &&
     Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+  cancelSettle();
+  clearTimeout(sharpenTimer);
   cancelPilotTap();
   cv.setPointerCapture(e.pointerId);
   ptr.set(e.pointerId, [e.clientX, e.clientY]);
@@ -2213,6 +2242,7 @@ async function start() {
    let variation=clamp(rough*2.4,-1.,1.)*(1.-smoothstep(1.,6.,t));
    let cover=fractionOnGround+min(fractionOnGround,1.-fractionOnGround)*variation;`);
   if(skyEngine)code=lightEngine.composeSky(code,skyEngine.withStars);
+  const landSource=code;
   if(sea)code=waveModule.compose(code);
   if(hosted){
     const label=document.createElement('label');
@@ -2343,11 +2373,11 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       texture: { sampleType: "uint" },
     })),
   });
-  const pipeline = (entryPoint, formats, groups) => dev.createRenderPipelineAsync({
+  const pipeline = (entryPoint, formats, groups, sourceModule=module) => dev.createRenderPipelineAsync({
     layout: dev.createPipelineLayout({ bindGroupLayouts: groups }),
-    vertex: { module, entryPoint: "vs" },
+    vertex: { module:sourceModule, entryPoint: "vs" },
     fragment: {
-      module,
+      module:sourceModule,
       entryPoint,
       constants: {...terrainConstants},
       targets: formats.map((format) => ({ format })),
@@ -2366,6 +2396,21 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       pipeline("compositePass", [fmt], [airLayout, splitLayout]),
     ]).then(pipes => { previewPipes = pipes; })
       .catch(error => console.warn("Using full cloud detail", error));
+  }
+  // Compile only on demand. Keep the working water renderer until the
+  // optional land pipeline is complete. Air and composite are identical.
+  let landPipes,landPending;
+  function prepareLand(){
+    if(landPending)return;
+    const source=landSource+shadowCode;
+    const dry=dev.createShaderModule({code:source});
+    landPending=Promise.all([
+      pipeline("fs",[fmt],[sceneLayout],dry),
+      groundCache && pipeline("backdropPass",["rgba32uint"],[sceneLayout],dry)
+    ]).then(([full,backdrop])=>{
+      const cache=groundCache && stationaryTerrain(dev,source,sceneLayout,terrainConstants,fmt);
+      landPipes={full,backdrop,cache};
+    }).catch(e=>console.warn("Keeping water renderer",e));
   }
   let airBound;
   let split;
@@ -3481,7 +3526,14 @@ fn cloudSlope(a:f32,b:f32)->f32{
     const groundKey=stable ? [az,pitch,fov,home,altitude,groundOffset,flight.x,flight.y,
       +low,region.x,region.y,detail?.patch.x,detail?.patch.y,terrainRev,terrainCeiling,
       trees?.on,trees?.groundRevision].join("/") : null;
-    const cachedGround=groundCache?.select(cmd,sceneGroup,w,height,groundKey);
+    // Keep water enabled in ambiguous coastal views and for the eclipse shader.
+    const inland=sea && !eclipse && !sea.nearby() &&
+      (!sea.distantWater() || waveModule.groundOnly(cameraMSL(),pitch,fov,height/w));
+    if(inland)prepareLand();
+    const landPass=inland && landPipes;
+    const activeCache=landPass ? landPass.cache : groundCache;
+    (landPass ? groundCache : landPipes?.cache)?.clear();
+    const cachedGround=activeCache?.select(cmd,sceneGroup,w,height,groundKey);
     const timing=low && !capture && (drag || playing) ? gpuTimer?.begin(cmd,w,height) : null;
     const run = (stage, views, group) => {
       const pass = cmd.beginRenderPass({
@@ -3499,11 +3551,11 @@ fn cloudSlope(a:f32,b:f32)->f32{
     };
     const encode = () => {
       if (!previewPipes || !low || !show || capture || busy || movieDelta != null ||
-          !(playing || drag) || w > 1280) return run(cachedGround?.full ?? fullPipe, [image]);
+          !(playing || drag) || w > 1280) return run(cachedGround?.full ?? landPass?.full ?? fullPipe, [image]);
       const [backdropPipe, airPipe, compositePipe] = previewPipes;
       airBound??=dev.createBindGroup({layout:airLayout,entries:entries.filter(e=>e.binding!==13)});
       const t = splitTargets(w, height);
-      run(cachedGround?.backdrop ?? backdropPipe, [t.backdrop]);
+      run(cachedGround?.backdrop ?? landPass?.backdrop ?? backdropPipe, [t.backdrop]);
       run(airPipe, [t.air], t.airGroup);
       run(compositePipe, [image], t.compositeGroup);
     };

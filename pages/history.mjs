@@ -13,8 +13,11 @@ export function bounds(tz){
   }
   return [edge(startUTC-86400000,1),edge(stopUTC,-1)];
 }
+// Hosted trials and local tests use their own authenticated origin.
+const service=()=>location.origin==='https://localweatherview.neilgordon.me'
+ ? 'https://history-api.neilgordon.me' : '';
 async function request(path,params){
- const res=await fetch('/time-machine/api3/'+path,{cache:'no-store',signal:AbortSignal.timeout(30000),...params});
+ const res=await fetch(service()+'/time-machine/api3/'+path,{credentials:'include',cache:'no-store',signal:AbortSignal.timeout(30000),...params});
  if(!res.ok)throw Error(res.status===400?'That date or location is outside the available archive.':'Could not reach the weather archive. Reopen Time Machine and retry.');
  const doc=await res.json();
  const reasons={
@@ -78,7 +81,7 @@ export async function openDay(q,status,prepare){
      }
      const received=await Promise.all(doc.parts.map(async ([id,hours])=>{
        const part=id==='legacy'?'legacy':doc.run+'/'+id;
-       const url='/replay/'+key+'/'+part;
+       const url=service()+'/replay/'+key+'/'+part;
        for(let attempt=0;attempt<3;attempt++){
          try {
            const res=await fetch(url,{headers:{Authorization:'Bearer '+ticket},signal:AbortSignal.timeout(35000)});

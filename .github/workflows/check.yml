@@ -20,7 +20,7 @@ jobs:
       - run: npm test && npm run build
       - run: node --test time-machine/coordinator/check.mjs time-machine/coordinator/*.test.mjs
       - run: node time-machine/check-motion.mjs && node time-machine/check-surface.mjs
-      - run: node tools/pages.mjs && node tests/history-build.mjs
+      - run: node tools/pages.mjs --fixture && node tests/history-build.mjs
       - run: npm run test:boot
   python:
     runs-on: ubuntu-24.04
