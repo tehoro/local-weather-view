@@ -1,10 +1,12 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.3](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.3) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.4](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.4) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.7.3
+## What’s new in 0.7.4
+
+**Pause for a sharper view.** Wind waves now pause with the timeline. Adaptive quality can finish a detailed frame without continuously redrawing the sea. Move the camera or scrub to another time and the water still responds to the new wind and viewpoint. Press Play to resume wave motion. Exported videos retain wave animation when enabled.
 
 **Offshore waves and reflections in live forecasts** follow winds over the water, even when you look out from land. Waves, whitecaps and blowing spray remain visible farther offshore. Face the setting Sun from a headland to watch its reflection stretch across distant waves. Try the same view from lower down.
 
@@ -12,7 +14,7 @@ The [water renderer](web/wind-water.mjs) samples forecast 10 m winds on a 9 × 9
 
 This illustrates local wind waves on the sea and mapped New Zealand lakes. It may miss narrow islands and small sheltered inlets. It provides no wave-height forecast and excludes remote swell, tides and breaking surf at the shore.
 
-Disable **Settings → Animate wind waves** to save battery or sharpen a stationary view in Adaptive mode. Motion starts paused when the device requests reduced motion.
+Disable **Settings → Animate wind waves** to keep the water still during playback too. Motion starts paused when the device requests reduced motion.
 
 ## Falling snow in 0.7.1
 

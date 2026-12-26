@@ -86,9 +86,8 @@ const grindelwald =
   !!live &&
   Math.hypot((scene.lat - 46.624) * 111.16, (scene.lon - 8.041) * 76.5) < 2;
 const params = new URL(location.href).searchParams;
-let waveClock=0, lastWave=0, waveTimer, movingWater=false;
-const waterMotion=()=>movingWater && !busy && !captureFrame && movieDelta==null && !document.hidden;
-const waveQuality=motionController(20,1280,416);
+let waveClock=0, lastWave=0, movingWater=false;
+const waterMotion=()=>playing && movingWater && !busy && !captureFrame && movieDelta==null && !document.hidden;
 const requestedHeight = Number(params.get("height"));
 
 const homeHeight = scene.webcam ? Math.max(2,scene.webcam.camera.msl-scene.base) : hosted ? 30 : 4;
@@ -667,7 +666,7 @@ async function draw(inFrame=false) {
     // retain a single full-quality ray trace even while flakes move.
     const sharpen=pausedDetail && !playing && !motion && q==="auto" && !captureFrame && movieDelta==null && seeking===null;
     const steady=sustained && !drag && !flying() && !latched;
-    const desired=waterMotion() && !playing && !drag ? waveQuality.cruise.width : steady ? cruise.width : preview ? interactive.cruise.width : 1440*Math.sqrt(fullScale);
+    const desired=steady ? cruise.width : preview ? interactive.cruise.width : 1440*Math.sqrt(fullScale);
     const width = sharpen ? 1920 : q === "auto" ? motionWidth(desired,cv.clientWidth,cv.clientHeight,devicePixelRatio) : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
     const ms = await render(width, height, preview);
@@ -682,16 +681,9 @@ async function draw(inFrame=false) {
         cruise.samples = [];
       }
       if (playing && !drag) steer(ms,done,gpu);
-    } else if(preview && waterMotion() && !playing && !drag)waveQuality.steer(ms,done,gpu);
-    else if(preview)interactive.steer(ms,done,gpu);
+    } else if(preview)interactive.steer(ms,done,gpu);
     else if(q==="auto" && !sharpen)adaptFull(ms);
     animate();
-    clearTimeout(waveTimer);
-    if(waterMotion() && !playing && !drag && !failed){
-      waveTimer=setTimeout(()=>{
-        if(waterMotion() && !playing && !drag && !failed && !running)invalidate();
-      },Math.max(0,1000/28-ms-8));
-    }
     const now = performance.now();
     times = times.filter((t) => now - t < 650);
     times.push(now);
@@ -1440,6 +1432,7 @@ async function play() {
   const id = ++generation;
   const clock = playbackClock(intervalMinutes, elapsed);
   let started = false;
+  lastWave=0;
   playing = true;
   playbackUI();
   hourMessage("");
@@ -1482,7 +1475,7 @@ async function play() {
                 $("label").textContent = "Interpolated weather";
             }
           }
-          if (fraction()) {
+          if (fraction() || waterMotion()) {
             dirty = true;
             if (!running) draw(true).catch(fail);
           }
@@ -3314,11 +3307,16 @@ fn cloudSlope(a:f32,b:f32)->f32{
     const dry = unavailable || (a.dry && b.dry);
     let waves=[];
     if(sea){
-      const moving=$("waterMotion").checked && !document.hidden;
+      // Paused redraws still sample wind and fetch at the current camera.
+      // Only playback and the movie encoder advance the surface phase.
+      const enabled=$("waterMotion").checked;
+      // Real-time recording uses wall time. High quality supplies movieDelta.
+      const moving=enabled && !still &&
+        (movieDelta!=null || (!document.hidden && (captureFrame || (playing && !busy))));
       if(moving)waveClock+=movieDelta??(lastWave?Math.min(.16,(start-lastWave)/1000):0);
-      lastWave=start;
+      lastWave=moving && movieDelta==null ? start : 0;
       waves=sea.frame(series?.rows??[],steps.indexOf(current())+f,intervalMinutes,home,flight,region,regionalBits,terrainRev,waveClock);
-      movingWater=moving && waves[0]>0 && waves[1]>.5 && altitude<2800 && sea.visible(flight,(home-az)*deg,fov);
+      movingWater=enabled && waves[0]>0 && waves[1]>.5 && altitude<2800 && sea.visible(flight,(home-az)*deg,fov);
     }
     q.writeBuffer(
       buf,
@@ -3420,7 +3418,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     const sceneGroup=bind(a,b),image=(target||ctx.getCurrentTexture()).createView();
     // Terrain only. The regional DEM and streamed canopy can change
     // in place even when the camera is stationary.
-    const stable=(!!captureFrame && !still || playing || waterMotion()) && !drag && !flying() && !latched;
+    const stable=(!!captureFrame && !still || playing) && !drag && !flying() && !latched;
     const groundKey=stable ? [az,pitch,fov,home,altitude,groundOffset,flight.x,flight.y,
       +low,region.x,region.y,detail?.patch.x,detail?.patch.y,terrainRev,terrainCeiling,
       trees?.on,trees?.groundRevision].join("/") : null;
@@ -3442,7 +3440,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     };
     const encode = () => {
       if (!previewPipes || !low || !show || capture || busy || movieDelta != null ||
-          !(playing || drag || waterMotion()) || w > 1280) return run(cachedGround?.full ?? fullPipe, [image]);
+          !(playing || drag) || w > 1280) return run(cachedGround?.full ?? fullPipe, [image]);
       const [backdropPipe, airPipe, compositePipe] = previewPipes;
       airBound??=dev.createBindGroup({layout:airLayout,entries:entries.filter(e=>e.binding!==13)});
       const t = splitTargets(w, height);
@@ -4144,6 +4142,7 @@ async function recordMovie(flightClip = null) {
       clock = "",
       loaded = -1;
     const stamp=()=>flightClip?{camera:cameraCaption(),coordinates:coordinateLabel(scene,flight)}:null;
+    lastWave=0;
     captureFrame = image => composeFrame(image, index, when, clock, stamp(), captureFrame.footer, true);
     captureFrame.sources = sources;
     const drawMovie = () => render(canvas.width, canvas.height, false);

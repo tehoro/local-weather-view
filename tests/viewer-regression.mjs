@@ -29,6 +29,12 @@ try {
     const file=resolve(root,new URL(route.request().url()).pathname.slice(1));
     if(file.endsWith(".wgsl"))shaders.push(file);
     if(!file.startsWith(root+sep)||!existsSync(file))return route.fulfill({status:404});
+    if(name==="Wellington" && file===resolve(root,"app.js")){
+      // Observe the phase passed to the water shader without exposing a test API.
+      const body=readFileSync(file,"utf8").replace("waves=sea.frame(",
+        "(window.waveSamples??=[]).push({playing,waveClock,w}); waves=sea.frame(");
+      return route.fulfill({body,contentType:"text/javascript"});
+    }
     return route.fulfill({path:file});
   });
   try{
@@ -68,11 +74,30 @@ try {
     if(name==="Queenstown"){
       await page.waitForFunction(()=>document.querySelector("#landmarks")?.childElementCount>0);
     }
+    if(name==="Wellington"){
+      if(!await page.isChecked("#waterMotion"))await toggle("#waterMotion");
+      assert.equal(await page.inputValue("#quality"),"auto");
+    }
     const before=await page.inputValue("#progress");
     await page.tap("#play");
     await page.waitForFunction(v=>document.querySelector("#progress").value!==v,before);
     await page.waitForTimeout(800);
     await page.tap("#play");
+    if(name==="Wellington"){
+      await page.waitForFunction(()=>window.waveSamples?.some(s=>s.playing && s.waveClock>0));
+      await page.waitForFunction(()=>window.waveSamples.at(-1).w===1920 && !window.waveSamples.at(-1).playing);
+      const frozen=await page.evaluate(()=>window.waveSamples.at(-1).waveClock);
+      await page.waitForTimeout(500);
+      // Force another redraw with animation enabled while the forecast is paused.
+      const count=await page.evaluate(()=>{
+        const before=window.waveSamples.length;
+        document.querySelector("#quality").dispatchEvent(new Event("change"));
+        return before;
+      });
+      await page.waitForFunction(n=>window.waveSamples.length>n,count);
+      assert.equal(await page.evaluate(()=>window.waveSamples.at(-1).waveClock),frozen);
+      assert.equal(await page.evaluate(()=>document.querySelector("#view").width),1920);
+    }
     assert.ok(await page.isVisible("#layerRow"));
     await page.tap("#layersSwitch");
     assert.ok(await page.isHidden("#layerRow"));
