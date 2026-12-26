@@ -1,10 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.4](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.4) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.5](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.5) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.7.4
+## What’s new in 0.7.5
+
+**Night reflections on moving water.** Look towards a waterfront after dark with **Layers → Lights** and **Buildings** enabled. Reflections of lit buildings and shorelines follow the same simulated waves as sunlight and moonlight. Try Wellington Harbour, Auckland or Queenstown. Press Play to see the reflections move, or pause to inspect a single frame.
+
+The renderer reuses local wave slopes and estimates the effect of smaller ripples at a distance. Where wave data is unavailable, reflections still use local wind speed. The lights and reflections are illustrative.
 
 **Pause for a sharper view.** Wind waves now pause with the timeline. Adaptive quality can finish a detailed frame without continuously redrawing the sea. Move the camera or scrub to another time and the water still responds to the new wind and viewpoint. Press Play to resume wave motion. Exported videos retain wave animation when enabled.
 

@@ -183,7 +183,8 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.7.4 · Pause for a sharper view</b> · Pausing the timeline freezes wave motion so Adaptive can sharpen the scene and save battery. Press Play to resume.</p>
+<p><b>Version 0.7.5 · Night reflections</b> · After dark, turn on <b>Layers → Lights</b> and <b>Buildings</b>. Look across a harbour or lake and press Play to see waterfront reflections move with the waves.</p>
+<p><b>Pause for a sharper view</b> · Pausing the timeline freezes wave motion so Adaptive can sharpen the scene and save battery. Press Play to resume.</p>
 <p><b>Offshore waves and reflections</b> · Look out to sea from a headland or across a mapped New Zealand lake. The wind over the water can differ from the surface reading below the camera. Try facing the setting Sun and stepping through the last hour of daylight to see its reflection move out towards the horizon. A long stretch of open water upwind gives waves room to grow. Strong winds bring whitecaps, streaks of foam and blowing spray. These are visual estimates of local wind waves. Swell, tides and breaking surf at the shore are excluded.</p>
 <p>Turn off <b>Settings → Animate wind waves</b> to keep wave motion off during playback and in exported videos. Reduced motion starts with waves paused.</p>
 <p><b>Falling snow</b> · Near the ground, the forecast snowfall rate helps set how many flakes you see. Fine snow softens distant hills. As you climb, the view follows the snow and temperature at the camera.</p>

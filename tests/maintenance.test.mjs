@@ -121,3 +121,18 @@ test("hosted shader assembly detects partial or duplicate replacements",()=>{
   const master=readFileSync("web/ray.wgsl","utf8");
   assert.throws(()=>verifyOptics(master.replace("41.22","40.22")),/Optics mismatch/);
 });
+
+import {compose as withWaves} from "../web/wind-water.mjs";
+test("sea and lake reflections use the current wave sample in both render passes",()=>{
+  for(const variant of Object.keys(variants)){
+    const src=withPreview(shader(variant),readFileSync("tools/cloud-preview.wgsl","utf8"));
+    const code=withWaves(composeSky(src,withStars));
+    assert.equal(code.split("var<private> waveMirror:").length-1,1);
+    assert.equal(code.split("waveMirror=vec4f(0.,0.,-1.,0.);").length-1,4);
+    for(const [sample,lighting] of [["water=localWaves","water+=nightWater"],["localWaves(bg","bg+=wet*nightWater"]]){
+      const passes=code.split(sample).slice(1);
+      assert.equal(passes.length,2);
+      for(const pass of passes)assert.ok(pass.slice(0,560).includes(lighting));
+    }
+  }
+});
