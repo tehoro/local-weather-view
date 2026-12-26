@@ -1,10 +1,18 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.1](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.1) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.2](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.2) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.7.1
+## What’s new in 0.7.2
+
+**Wind waves in live forecasts** animate nearby sea surfaces and mapped New Zealand lakes. Compare the sheltered and exposed sides of a harbour. With stronger winds, whitecaps form and break up, foam trails bend in gusts and spray blows off crests.
+
+The [water renderer](web/wind-water.mjs) uses the forecast 10 m wind, up to four hours of available wind history and an estimate of fetch (open water upwind) from terrain and lake masks. It needs no extra weather downloads. The effect fades out by 2.8 km. Narrow islands and sheltered inlets may be missed. The shading is illustrative and provides no wave-height forecast. It excludes swell, tides and shoreline surf.
+
+Disable **Settings → Animate wind waves** to save battery or sharpen a stationary view in Adaptive mode. Motion starts paused when the device requests reduced motion.
+
+## Falling snow in 0.7.1
 
 **Falling snow in live forecasts** now responds to both the snow in the air at the camera and the snowfall rate near the ground. Look towards a distant ridge as a shower moves in. More flakes cross the foreground and fine snow softens the ridge. Fly higher and the influence of the surface rate fades away between 75 and 400 m above ground.
 

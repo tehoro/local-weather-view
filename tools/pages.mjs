@@ -78,7 +78,7 @@ for (const path of [
     "library.mjs", "sync.mjs", "cloudkit-config.mjs", "settings.mjs", "update.mjs", "design.css", "cloud-diagnostics.js",
     "saved.css",
   ].map((f) => "pages/" + f),
-  "web/cinema.mjs", "web/flight-path.mjs", "web/app.js", "web/adaptive.mjs", "web/timeline.mjs", "web/precipitation.mjs", "web/recovery.mjs", "web/stationary-terrain.mjs",
+  "web/cinema.mjs", "web/flight-path.mjs", "web/app.js", "web/adaptive.mjs", "web/timeline.mjs", "web/precipitation.mjs", "web/wind-water.mjs", "web/recovery.mjs", "web/stationary-terrain.mjs",
   "web/time.mjs", "web/night-sky.mjs", "web/sky-labels.mjs", "web/sky-figures.json", "web/night-lights.mjs", "web/stars-LICENSE.txt",
   "web/meteogram.js",
   "web/movie.js",
@@ -222,7 +222,7 @@ put(
     )
     .replace("13 Dec 2026 00 UTC control", "adapted control forecast")
     .replace(/<div id="village">[\s\S]*?<\/div>\s*<div class="group">/, '<div id="village"><div class="group">')
-    .replace(/<button id="fall"[\s\S]*?<\/button>/, "<label><input type=\"checkbox\" id=\"fall\"> Show flakes and drops" + '</label><label><input type="checkbox" id="pause"> Animate flakes and drops</label>')
+    .replace(/<button id="fall"[\s\S]*?<\/button>/, "<label><input type=\"checkbox\" id=\"fall\"> Show flakes and drops" + '</label><label><input type="checkbox" id="pause"> Animate flakes and drops</label><label hidden id="waterOption"><input type="checkbox" id="waterMotion"> Animate wind waves</label>')
     .replace('<button id="clouds">Hide clouds</button>', '<label><input type="checkbox" id="clouds"> Show clouds</label>')
     .replace(/    <details id="line"[\s\S]*?<\/details>/, "")
     .replace(/<summary id="device"[\s\S]*?(?=<footer>)/, "<summary>How the view is rendered</summary>\n      <p id=\"device\"></p>\n      <p>Your device draws the scene using WebGPU. Adaptive quality uses a lower resolution while you move, then sharpens the view when you stop. Twilight is brightened to keep terrain visible.</p>\n      <p>Snow cover, elevation and slope affect snow shading. Flakes follow the snow and temperature at the camera. Near the ground the surface snowfall rate also influences their number and size. Fine snow reduces contrast in the distance. The surface reading averages the preceding interval, so a shower may have already passed.</p>\n      <p>Terrain, buildings, cloud texture and precipitation are approximations. This simulation is unsuitable for judging visibility or route safety.</p>\n    </details>\n    <details id=\"testInfo\"><summary>How the performance test works</summary>\n      <p>The test pauses flake animation and pans twice across the same view at 16:9. It measures completed frames, including browser scheduling. A fixed quality setting tests only that resolution.</p>\n      <p>The live readout shows recent rendering time during movement or the last draw time when stationary.</p>\n    </details>\n    ")
@@ -287,7 +287,7 @@ const code = [
   "selector.js", "north-pole.mjs", "sleigh-flight.mjs", "explore.js", "nz-coast.js", "aerial-index.js", "aerial-coverage.js", "survey-details.js", "regions.js", "explore.css",
   "style.css",
   "ross.js", "view.js",
-  "cinema.mjs", "flight-path.mjs", "app.js", "adaptive.mjs", "timeline.mjs", "precipitation.mjs", "recovery.mjs", "stationary-terrain.mjs",
+  "cinema.mjs", "flight-path.mjs", "app.js", "adaptive.mjs", "timeline.mjs", "precipitation.mjs", "wind-water.mjs", "recovery.mjs", "stationary-terrain.mjs",
   "time.mjs", "night-sky.mjs", "sky-labels.mjs", "night-lights.mjs",
   "view.mjs", "moon.mjs", "moon-data.mjs",
   "forecast-worker.js",

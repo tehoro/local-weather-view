@@ -183,7 +183,9 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.7.1 · Falling snow</b> · Near the ground, the forecast snowfall rate helps set how many flakes you see. Fine snow softens distant hills. As you climb, the view follows the snow and temperature at the camera.</p>
+<p><b>Version 0.7.2 · Wind waves</b> · Look across the sea or a mapped New Zealand lake. A long stretch of open water upwind gives waves room to grow. Strong winds bring whitecaps, streaks of foam and blowing spray. These are visual estimates of local wind waves. Swell, tides and breaking surf at the shore are excluded.</p>
+<p>Turn off <b>Settings → Animate wind waves</b> to freeze the water, save battery and let Adaptive quality sharpen a stationary view. Reduced motion starts with waves paused.</p>
+<p><b>Falling snow</b> · Near the ground, the forecast snowfall rate helps set how many flakes you see. Fine snow softens distant hills. As you climb, the view follows the snow and temperature at the camera.</p>
 <p><b>Cinematic flights</b> · Tap <b>Drone → Flights</b>. For an <b>Orbit</b>, tap the ground to choose a centre, then set the radius, height and direction. For <b>Waypoints</b>, use <b>Add view</b> as you fly or <b>Plot on map</b>. Map points inherit the last altitude above sea level.</p>
 <p>Choose a duration and <b>Preview</b> the route. Pause or scrub to check clearance, especially near buildings. <b>Record video</b> follows the route at the selected forecast time. Your plan stays in this browser for this view.</p>
 <p><b>Export credits</b> · Photos and videos show a short credit. Both flight and forecast videos add four seconds of credits at the end. Keep these when sharing. <a href="./about.html#sources">Full sources</a></p>

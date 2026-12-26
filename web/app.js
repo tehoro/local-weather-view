@@ -86,6 +86,9 @@ const grindelwald =
   !!live &&
   Math.hypot((scene.lat - 46.624) * 111.16, (scene.lon - 8.041) * 76.5) < 2;
 const params = new URL(location.href).searchParams;
+let waveClock=0, lastWave=0, waveTimer, movingWater=false;
+const waterMotion=()=>movingWater && !busy && !captureFrame && movieDelta==null && !document.hidden;
+const waveQuality=motionController(20,1280,416);
 const requestedHeight = Number(params.get("height"));
 
 const homeHeight = scene.webcam ? Math.max(2,scene.webcam.camera.msl-scene.base) : hosted ? 30 : 4;
@@ -657,14 +660,14 @@ async function draw(inFrame=false) {
     dirty = false;
     const sustained = hosted && playing && $("smooth").checked &&
       $("quality").value === "auto" && !captureFrame && movieDelta == null;
-    const motion = sustained || drag || (playing && (!!fraction() || (trees?.on && $("smooth").checked))),
+    const motion = waterMotion() || sustained || drag || (playing && (!!fraction() || (trees?.on && $("smooth").checked))),
       q = $("quality").value,
       preview = q === "auto" && motion;
     // Particle animation uses its own overlay. A stationary scene can
     // retain a single full-quality ray trace even while flakes move.
     const sharpen=pausedDetail && !playing && !motion && q==="auto" && !captureFrame && movieDelta==null && seeking===null;
     const steady=sustained && !drag && !flying() && !latched;
-    const desired=steady ? cruise.width : preview ? interactive.cruise.width : 1440*Math.sqrt(fullScale);
+    const desired=waterMotion() && !playing && !drag ? waveQuality.cruise.width : steady ? cruise.width : preview ? interactive.cruise.width : 1440*Math.sqrt(fullScale);
     const width = sharpen ? 1920 : q === "auto" ? motionWidth(desired,cv.clientWidth,cv.clientHeight,devicePixelRatio) : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
     const ms = await render(width, height, preview);
@@ -679,9 +682,16 @@ async function draw(inFrame=false) {
         cruise.samples = [];
       }
       if (playing && !drag) steer(ms,done,gpu);
-    } else if(preview)interactive.steer(ms,done,gpu);
+    } else if(preview && waterMotion() && !playing && !drag)waveQuality.steer(ms,done,gpu);
+    else if(preview)interactive.steer(ms,done,gpu);
     else if(q==="auto" && !sharpen)adaptFull(ms);
     animate();
+    clearTimeout(waveTimer);
+    if(waterMotion() && !playing && !drag && !failed){
+      waveTimer=setTimeout(()=>{
+        if(waterMotion() && !playing && !drag && !failed && !running)invalidate();
+      },Math.max(0,1000/28-ms-8));
+    }
     const now = performance.now();
     times = times.filter((t) => now - t < 650);
     times.push(now);
@@ -2173,9 +2183,18 @@ async function start() {
     : typeof bundle === "undefined"
       ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl" : "ray.wgsl")).text()
       : bundle.shader;
+  const waveModule=hosted && live && !scene.global ? await import("./wind-water.mjs") : null;
+  const sea=waveModule?.windSea();
+  if(sea){
+    $("waterOption").hidden=false;
+    $("waterMotion").checked=!paused;
+    $("waterMotion").onchange=()=>{lastWave=0;invalidate()};
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastWave=0;invalidate()}});
+  }
   const skyEngine=hosted ? await import("./night-sky.mjs") : null;
   const lightEngine=hosted ? await import("./night-lights.mjs") : null;
   if(skyEngine)code=lightEngine.composeSky(code,skyEngine.withStars);
+  if(sea)code=waveModule.compose(code);
   if(hosted){
     const label=document.createElement('label');
     label.innerHTML='<input type="checkbox" id="nightSky" checked> Show stars, planets and Milky Way';
@@ -2644,7 +2663,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   });
   if (nzLakes) {
     import("./lakes.js")
-      .then(({ loadLakes }) => loadLakes(dev, aerial, scene))
+      .then(({ loadLakes }) => loadLakes(dev, aerial, scene,sea?.lakes))
       .then(loaded => {
         if (!loaded) return;
         lakeCredit = "Lake outlines adapted from LINZ Topo50 CC BY 4.0";
@@ -2698,7 +2717,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     }).catch(()=>{atlasStarted=false;globalThis.viewerUI.feedback('Star map unavailable')});
   }
   const buf = dev.createBuffer({
-    size: (10 + 3 + 33 + 5 + 6 + 4 + 2) * 16,
+    size: (10 + 3 + 33 + 5 + 6 + 4 + 2 + (waveModule?.vectors||0)) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -3293,6 +3312,14 @@ fn cloudSlope(a:f32,b:f32)->f32{
     // A dry hour does not remove the model's rain controls.
     const unavailable = !a.dry && !b.dry && a.rain === noRain && b.rain === noRain;
     const dry = unavailable || (a.dry && b.dry);
+    let waves=[];
+    if(sea){
+      const moving=$("waterMotion").checked && !document.hidden;
+      if(moving)waveClock+=movieDelta??(lastWave?Math.min(.16,(start-lastWave)/1000):0);
+      lastWave=start;
+      waves=sea.frame(series?.rows??[],steps.indexOf(current())+f,intervalMinutes,home,flight,region,regionalBits,terrainRev,waveClock);
+      movingWater=moving && waves[0]>0 && waves[1]>.5 && altitude<2800 && sea.nearby();
+    }
     q.writeBuffer(
       buf,
       0,
@@ -3347,6 +3374,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         // Extra scattering from unresolved flakes in the local air volume.
         hosted && !scene.global && show && air && cell
           ? (cameraWeather().spectrum?.extra ?? 0) : 0, 0, 0, 0,
+        ...waves,
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -3392,7 +3420,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     const sceneGroup=bind(a,b),image=(target||ctx.getCurrentTexture()).createView();
     // Terrain only. The regional DEM and streamed canopy can change
     // in place even when the camera is stationary.
-    const stable=(!!captureFrame && !still || playing) && !drag && !flying() && !latched;
+    const stable=(!!captureFrame && !still || playing || waterMotion()) && !drag && !flying() && !latched;
     const groundKey=stable ? [az,pitch,fov,home,altitude,groundOffset,flight.x,flight.y,
       +low,region.x,region.y,detail?.patch.x,detail?.patch.y,terrainRev,terrainCeiling,
       trees?.on,trees?.groundRevision].join("/") : null;
@@ -3414,7 +3442,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     };
     const encode = () => {
       if (!previewPipes || !low || !show || capture || busy || movieDelta != null ||
-          !(playing || drag) || w > 1280) return run(cachedGround?.full ?? fullPipe, [image]);
+          !(playing || drag || waterMotion()) || w > 1280) return run(cachedGround?.full ?? fullPipe, [image]);
       const [backdropPipe, airPipe, compositePipe] = previewPipes;
       airBound??=dev.createBindGroup({layout:airLayout,entries:entries.filter(e=>e.binding!==13)});
       const t = splitTargets(w, height);
