@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.7.0">Version 0.7.0</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.7.1">Version 0.7.1</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -318,10 +318,13 @@
         Older offline and cached views may lack this field.
       </p>
       <p>
-        The viewer estimates flake sizes using the snow mass concentration and
-        air temperature at the camera. Colder flakes tend to be finer and settle
-        more slowly. Near −15°C some branching crystals can form larger clusters.
-        The model can still show snow above freezing. These sizes are illustrative.
+        Where the model shows snow in the air, a higher surface snowfall rate
+        can increase the number and size of nearby flakes. This influence fades
+        between 75 and 400 metres above ground. Fine flakes soften distant views.
+        The viewer estimates flake sizes using the exponential distribution in
+        <a href="https://doi.org/10.5194/acp-13-10005-2013">Zhang et al. (2013), Table 2</a>.
+        Temperature affects settling and melting. Near −15°C some branching
+        crystals can form larger clusters. The resulting visibility is illustrative.
         Where available we interpolate temperatures between model levels at the
         nearest cell and blend them through time. For older archives we start at
         the model’s 2 m temperature and subtract 6.5°C per kilometre up to 11 km

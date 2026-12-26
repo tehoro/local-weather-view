@@ -2462,7 +2462,7 @@ header #tourLink+a{margin-left:auto}
       <summary>How the view is rendered</summary>
       <p id="device"></p>
       <p>Your device draws the scene using WebGPU. Adaptive quality uses a lower resolution while you move, then sharpens the view when you stop. Twilight is brightened to keep terrain visible.</p>
-      <p>Snow cover, elevation and slope affect snow shading. Nearby flakes illustrate precipitation over the forecast interval. More distant clouds and snow come from the three-dimensional forecast at the selected time, so the two can differ as showers pass.</p>
+      <p>Snow cover, elevation and slope affect snow shading. Flakes follow the snow and temperature at the camera. Near the ground the surface snowfall rate also influences their number and size. Fine snow reduces contrast in the distance. The surface reading averages the preceding interval, so a shower may have already passed.</p>
       <p>Terrain, buildings, cloud texture and precipitation are approximations. This simulation is unsuitable for judging visibility or route safety.</p>
     </details>
     <details id="testInfo"><summary>How the performance test works</summary>
@@ -2499,7 +2499,7 @@ header #tourLink+a{margin-left:auto}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=ab29780c875c").catch(() => {
+  import("./view.js?v=638ce7848409").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

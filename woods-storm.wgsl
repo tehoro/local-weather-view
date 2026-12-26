@@ -1,4 +1,4 @@
-struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,5>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f, forecast:vec4f, thermal:array<vec4f,4>, ceiling:vec4f }
+struct Settings { sun:vec4f, cam:vec4f, screen:vec4f, geo:vec4f, maps:array<vec4f,5>, options:vec4f, drift:array<vec4f,3>, beam:array<vec4f,33>, flight:vec4f, jet:vec4f, spray:vec4f, aerosol:vec4f, solarBeam:vec3f, hideHaze:f32, moon:vec4f, lunarSun:vec4f, pole:vec4f, prime:vec4f, region:vec4f, forecast:vec4f, thermal:array<vec4f,4>, ceiling:vec4f, localSnow:vec4f }
 @group(0) @binding(15) var moving:texture_2d<f32>;
 @group(0) @binding(14) var distant:texture_2d<f32>;
 @group(0) @binding(13) var buildings:texture_2d<f32>;
@@ -936,7 +936,11 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
   }
   let fog=select(hazeExt(p.z+dot(d.xy,d.xy)*dist*dist/12742.,warm),0.,s.hideHaze>0.);
   // Approximate scattering by falling snow in g/m3, integrated over distance in km.
-  let snowExt=sampleAir.y*s.screen.z*3.0;
+  var snowExt=sampleAir.y*s.screen.z*3.0;
+  if(s.localSnow.x>0. && dist<2.4){
+    let falloff=max(0.,1.-dist*.41666667);
+    snowExt+=s.localSnow.x*falloff*falloff;
+  }
   let snowLight=day*vec3f(.37,.43,.52)+light*.18;
   let rainExt=rainExtinction(p);
   let rainLight=day*vec3f(.035,.047,.069)+light*.012;
@@ -1439,7 +1443,11 @@ fn march(pix:vec2f,stop:f32,disc:f32)->Air{
   }
   let fog=select(hazeExt(p.z+dot(d.xy,d.xy)*dist*dist/12742.,warm),0.,s.hideHaze>0.);
   // Approximate scattering by falling snow in g/m3, integrated over distance in km.
-  let snowExt=sampleAir.y*s.screen.z*3.0;
+  var snowExt=sampleAir.y*s.screen.z*3.0;
+  if(s.localSnow.x>0. && dist<2.4){
+    let falloff=max(0.,1.-dist*.41666667);
+    snowExt+=s.localSnow.x*falloff*falloff;
+  }
   let snowLight=day*vec3f(.37,.43,.52)+light*.18;
   let rainExt=rainExtinction(p);
   let rainLight=day*vec3f(.035,.047,.069)+light*.012;
