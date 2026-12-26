@@ -1,8 +1,56 @@
+// Scott's distribution of actual snowflake diameters, Zhang et al. (2013),
+// Table 2 and Appendix A, https://doi.org/10.5194/acp-13-10005-2013.
+// Mass in g/m³, rate in mm/h water equivalent, diameter in mm.
+// Camera weighting, optical spread and local extinction are display estimates.
+export function estimateSnow(solid, temperature, altitude, rows, index, fraction) {
+  const mass = Number.isFinite(solid) ? Math.max(0, solid) : 0;
+  const airborne = (mass / 0.37) ** (1 / 0.94);
+  const a = rows?.[index]?.[4], b = rows?.[index + 1]?.[4];
+  const surface = Number.isFinite(a)
+    ? Math.max(0, a + snowUnit(fraction) * ((Number.isFinite(b) ? b : a) - a))
+    : 0;
+  // A surface interval may include a shower that has already passed.
+  // Require airborne snow and taper the adjustment with height and warmth.
+  const known = Number.isFinite(temperature);
+  const phase = known ? 1 - snowFade((temperature - 1) / 3) : 1;
+  const nearGround = known ? 1 - snowFade((altitude - 75) / 325) : 0;
+  const support = snowFade(mass / 0.008);
+  const rate = phase * (airborne + 0.85 * nearGround * support * Math.max(0, surface - airborne));
+  if (rate < 0.001)
+    return {rate: 0, far: 0, near: 0, extra: 0, beta: 1, gain: 1, cut: 1, nearTail: 1};
+
+  const beta = 2.072 * (0.37 * rate ** 0.94) ** -0.33;
+  const n = 50000 / beta;
+  // Integrate projected diameters >= 1 px from 0.5 to 5 m in an 82°,
+  // 1920 × 936 reference view. Keep this independent of adaptive resolution.
+  // Each metre of depth adds 0.906 mm per pixel and area scales with depth².
+  const c = 0.905507 * beta;
+  const integral = z => Math.exp(-c*z) * (2 + 2*c*z + (c*z)**2) / c**3;
+  const count = 1.47354 * n * (integral(0.5) - integral(5));
+  // About 4% of each cube falls within the visible part of its sphere.
+  // Split the size distribution between the 16 m and 3 m particle volumes.
+  const far = Math.round(120000 * Math.tanh(count / 0.04 / 120000));
+  const cut = Math.max(0.96, Math.log(4096 * n / Math.max(1, far)) / beta);
+  const nearTail = Math.exp(-beta * (cut - 0.95));
+  const small = n * Math.exp(-0.95 * beta) * (1 - nearTail);
+  const near = Math.round(3200 * Math.tanh(27 * small / 3200));
+  const gain = Math.min(1.5, 1 + 0.15 * Math.log1p(count / 4800));
+  // Extra local extinction in km⁻¹ after subtracting the existing snow term.
+  const extra = Math.min(3, Math.max(0, 1.65 * rate ** 0.85 - 3 * mass));
+  return {rate, far, near, extra, beta, cut, nearTail, gain};
+}
+
+function snowUnit(x) { return Math.max(0, Math.min(1, x)); }
+function snowFade(x) {
+  const t = snowUnit(x);
+  return t*t*(3 - 2*t);
+}
+
 export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, state) {
   const context = layer.getContext("webgpu");
   context.configure({ device: dev, format: fmt, alphaMode: "premultiplied" });
   const code = `
- struct Inputs{cam:vec4f,wind:vec4f,size:vec4f,shift:vec4f}
+ struct Inputs{cam:vec4f,wind:vec4f,size:vec4f,shift:vec4f,snow:vec4f}
  @group(0) @binding(0) var<uniform> u:Inputs;
  struct Vertex{@builtin(position) clip:vec4f,@location(0) xy:vec2f,@location(1) alpha:f32}
  fn rand(a:u32)->f32{
@@ -41,10 +89,23 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
    let size=rand(r+6u);
    // Only the largest flakes get the dendritic aggregation boost.
    let factor=u.shift.z*(1.+u.shift.w*smoothstep(.90,1.,size));
-   let physical=(.0012+.0053*size*size)*factor;
+   var physical=(.0012+.0053*size*size)*factor;
+   let balanced=u.snow.x>0. && !drop;
+   if(balanced){
+     // Conditional exponential diameter, bounded in the foreground to
+     // avoid sampling the same size class twice. Keep flake identities.
+     let lower=select(u.snow.y,.95,nearLens);
+     let tail=select(0.,u.snow.w,nearLens);
+     let diameter=lower-log(max(.0001,1.-size*(1.-tail)))/u.snow.x;
+     physical=.001*min(10.,diameter*(1.+u.shift.w*smoothstep(.9,1.,size)));
+   }
    let projected=physical*scale*.5;
    let blur=.0048*focus/max(.32,depth);
-   let radius=select(min(.022,sqrt(projected*projected+blur*blur+.00000175*factor)),min(.0015,.00035+.00033*scale),drop);
+   var radius=select(min(.022,sqrt(projected*projected+blur*blur+.00000175*factor)),min(.0015,.00035+.00033*scale),drop);
+   if(balanced){
+     // Slight optical spread for the fine core, without inflating its mass.
+     radius=min(.022,sqrt(projected*projected+blur*blur+.00000064)*u.snow.z);
+   }
    let angle=spin+t*freq;
    let axis=vec2f(cos(angle),sin(angle));
    let shape=vec2f(1.,mix(.63+.32*rand(r+8u),1.,focus));
@@ -74,7 +135,11 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
    let aspect=u.size.x/u.size.y;
    let clip=(pos*scale+offset*radius*2.)*vec2f(1.,aspect);
    let fade=1.-smoothstep(.25*span,.49*span,length(p));
-   let alpha=select(min(1.,factor/(1.+.06*max(0.,depth)*(1.-min(1.,factor)))),.19,drop)*fade*smoothstep(.16,.45,depth)*(.56+.41*rand(r+9u))*(1.-.56*focus);
+   var alpha=select(min(1.,factor/(1.+.06*max(0.,depth)*(1.-min(1.,factor)))),.19,drop)*fade*smoothstep(.16,.45,depth)*(.56+.41*rand(r+9u))*(1.-.56*focus);
+   if(balanced){
+      let resolved=smoothstep(.00012,.00060,projected);
+      alpha=fade*smoothstep(.16,.45,depth)*(.58+.39*rand(r+9u))*(1.-.60*focus)*mix(.33,1.,resolved);
+   }
    return Vertex(vec4f(clip,0.,1.),corner,alpha);
  }
  @fragment fn fs(in:Vertex)->@location(0) vec4f {
@@ -97,7 +162,7 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
     },
   });
   const buffer = dev.createBuffer({
-    size: 64,
+    size: 80,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const group = dev.createBindGroup({
@@ -114,7 +179,7 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
     const {ready,show,air,scene,groundOffset,altitude,busy,captureFrame,failed,paused,movieDelta,home,az,deg,pitch,fov} = state();
     token = 0;
     const {
-      amount,
+      spectrum,amount,
       rain,
       x: east,
       y: north,
@@ -165,11 +230,11 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
     }
     last = now;
 
-    const distant = Math.min(
+    const distant = spectrum?.far ?? Math.min(
       120000,
       Math.round(390000 * amount * appearance.count),
     );
-    const nearby = Math.round(3200 * Math.sqrt(distant / 120000));
+    const nearby = spectrum?.near ?? Math.round(3200 * Math.sqrt(distant / 120000));
     const drops = Math.min(30000, Math.round(rain * 95000));
     dev.queue.writeBuffer(
       buffer,
@@ -191,6 +256,7 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
         shiftY,
         appearance.scale,
         appearance.clusters,
+        spectrum?.beta ?? 0, spectrum?.cut ?? 0, spectrum?.gain ?? 1, spectrum?.nearTail ?? 0,
       ]),
     );
     const cmd = dev.createCommandEncoder();

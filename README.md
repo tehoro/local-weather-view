@@ -1,10 +1,18 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.0](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.0) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.1](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.1) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## What’s new in 0.7.0
+## What’s new in 0.7.1
+
+**Falling snow in live forecasts** now responds to both the snow in the air at the camera and the snowfall rate near the ground. Look towards a distant ridge as a shower moves in. More flakes cross the foreground and fine snow softens the ridge. Fly higher and the influence of the surface rate fades away between 75 and 400 m above ground.
+
+The snow reading is the average rate of water equivalent over the preceding interval. A reading of 1 mm/h means the falling snow would yield 1 mm of water in an hour at that rate. A shower may already have moved on, or snow may be falling above rain at the surface.
+
+In Settings, use **Show flakes and drops** to toggle the effect or **Animate flakes and drops** to pause the motion. The [renderer](web/precipitation.mjs) estimates the mix of flake sizes using the Scott distribution in [Zhang et al. (2013), Table 2](https://doi.org/10.5194/acp-13-10005-2013). Individual flakes and visibility are illustrative. The underlying forecast and snow cover are unchanged.
+
+## Cinematic flights in 0.7.0
 
 [Try a flight over Petone](https://localweatherview.neilgordon.me/view.html?nz=1&name=Petone&lat=-41.227979&lon=174.888013&axis=294&bearing=294&pitch=-33&height=290&fov=64&photo=1&buildings=1&spacing=20&step=8&drone=1&flights=1) or open **Drone → Flights** in a view.
 

@@ -1,6 +1,6 @@
 import { cinema } from "./cinema.mjs";
 import {timelineLabels} from "./timeline.mjs";
-import {makeFlakes} from "./precipitation.mjs";
+import {estimateSnow, makeFlakes} from "./precipitation.mjs";
 import {recoverView} from "./recovery.mjs";
 import {motionController,motionWidth,frameTimer} from "./adaptive.mjs";
 import {stationaryTerrain} from "./stationary-terrain.mjs";
@@ -2698,7 +2698,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     }).catch(()=>{atlasStarted=false;globalThis.viewerUI.feedback('Star map unavailable')});
   }
   const buf = dev.createBuffer({
-    size: (10 + 3 + 33 + 5 + 6 + 4 + 1) * 16,
+    size: (10 + 3 + 33 + 5 + 6 + 4 + 2) * 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const lut = Uint16Array.from({ length: 256 }, (_, i) =>
@@ -3344,6 +3344,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
         .62-.38*Math.cos(((Date.parse(scene.times[h])+f*stepMs)/3600000+scene.lon/15-2)*Math.PI/12),
         ...haloTemperatures(f),
         terrainCeiling, ...photoCurve,
+        // Extra scattering from unresolved flakes in the local air volume.
+        hosted && !scene.global && show && air && cell
+          ? (cameraWeather().spectrum?.extra ?? 0) : 0, 0, 0, 0,
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -3813,7 +3816,7 @@ function cameraWeather() {
   const [u, v] = mixed(wind(index), f ? wind(index + 1) : null);
   const a = Math.sin(home * deg),
     b = Math.cos(home * deg);
-  // Illustrative particle density. The HUD keeps the model interval rates.
+  // Keep raw airborne mass and the displayed interval rates independent.
   const temperature = flightTemperature(
     frames.get(current())?.thermal,
     following?.thermal,
@@ -3821,9 +3824,13 @@ function cameraWeather() {
     cell,
     z,
   );
+  const spectrum = solid > 0 && show && air
+    ? estimateSnow(solid, temperature?.value, altitude, series?.rows, index, f)
+    : null;
   return {
     temperature,
-    amount: flakeAmount(solid, temperature?.value),
+    spectrum,
+    amount: spectrum?.rate ?? flakeAmount(solid, temperature?.value),
     rain: $("rain").checked ? water : 0,
     x: u * a + v * b,
     y: -u * b + v * a,

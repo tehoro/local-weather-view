@@ -183,7 +183,8 @@ guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge<
 <button id="closeGuide" autofocus>Close</button></div>
 <section><img alt="Local Weather View main screen and drone controls cheat sheet">
 <article id="guideText">
-<p><b>Version 0.7.0 · Cinematic flights</b> · Tap <b>Drone → Flights</b>. For an <b>Orbit</b>, tap the ground to choose a centre, then set the radius, height and direction. For <b>Waypoints</b>, use <b>Add view</b> as you fly or <b>Plot on map</b>. Map points inherit the last altitude above sea level.</p>
+<p><b>Version 0.7.1 · Falling snow</b> · Near the ground, the forecast snowfall rate helps set how many flakes you see. Fine snow softens distant hills. As you climb, the view follows the snow and temperature at the camera.</p>
+<p><b>Cinematic flights</b> · Tap <b>Drone → Flights</b>. For an <b>Orbit</b>, tap the ground to choose a centre, then set the radius, height and direction. For <b>Waypoints</b>, use <b>Add view</b> as you fly or <b>Plot on map</b>. Map points inherit the last altitude above sea level.</p>
 <p>Choose a duration and <b>Preview</b> the route. Pause or scrub to check clearance, especially near buildings. <b>Record video</b> follows the route at the selected forecast time. Your plan stays in this browser for this view.</p>
 <p><b>Export credits</b> · Photos and videos show a short credit. Both flight and forecast videos add four seconds of credits at the end. Keep these when sharing. <a href="./about.html#sources">Full sources</a></p>
 <p><b>New Zealand roads and bridges</b> · Fly low over Transmission Gully to see smoother approaches. Turn on <b>Aerial imagery</b> for photographic road decks. <b>Layers → Buildings</b> shows or hides the bridges. Allow a moment for nearby details to load.</p>
@@ -231,7 +232,7 @@ ${guideItems.map(([key,title,desc]) =>
 <article><h2>Explore the forecast</h2>
 <p>For Ross Island, open Featured locations on the map and choose one of the eight Antarctic views. AMPS shows hours 1–39 in New Zealand time. The hourly rain and snow split is estimated from air temperature. Sea ice and surface reflectivity stay fixed at hour six. Choose Erebus crater to watch an illustrative steam plume follow the summit wind. The cloud button also hides the plume.</p>
 <p><b>Clock</b> Local date and time at the viewpoint. The model run at top left uses UTC.</p>
-<p><b>Surface</b> Temperature, wind, rain and snow below you. Snow rate is in water equivalent.</p>
+<p><b>Surface</b> Temperature, wind, rain and snow below you. Snow rate shows how much water the snow would yield if melted, averaged over the preceding interval. Snow at the camera can differ from this surface reading.</p>
 <p><b>▶ / Ⅱ</b> Play or pause the forecast. Tap the speed beside the timeline to set seconds per forecast hour. Use the − and + buttons to step back or forward by the interval shown.</p>
 <p><b>Timeline</b> Drag the white handle to a time. The thin blue line underneath shows downloaded weather data.</p></article>
 <p>Slide two fingers sideways on the scenery to change time.</p>

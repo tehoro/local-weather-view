@@ -10,6 +10,8 @@ for (const file of Object.keys(variants)) {
   test(file+" keeps the original full shader and adds three motion passes",()=>{
     const source = shader(file), result = withPreview(source,passes);
     assert.ok(result.startsWith(source));
+    // Full and motion marches must each apply the nearby snow term just once.
+    assert.equal(result.split("snowExt+=s.localSnow.x*falloff*falloff").length,3);
     // Both stills and motion need the twilight adjustment, including
     // variants that omit the Erebus plume in the motion pass.
     assert.equal(result.split("if(lowOpacity>.08)").length,3);
