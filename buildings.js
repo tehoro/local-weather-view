@@ -1,6 +1,6 @@
-import {removals} from "./scenery-fixes.mjs?v=638ce7848409";
-import {roadFootprints} from "./road-footprints.mjs?v=638ce7848409";
-import { wmo, skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand, modelAreas } from "./landmark-meshes.js?v=638ce7848409";
+import {removals} from "./scenery-fixes.mjs?v=704265eee056";
+import {roadFootprints} from "./road-footprints.mjs?v=704265eee056";
+import { wmo, skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand, modelAreas } from "./landmark-meshes.js?v=704265eee056";
 export { skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand };
 // Overture Maps buildings, ODbL. See tools/buildings.py for the tile layout.
 export const attribution =

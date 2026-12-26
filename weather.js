@@ -1,6 +1,6 @@
-import { estimatedRain, rainInputs } from "./icon-rain.js?v=638ce7848409";
-import { field } from "./fields.js?v=638ce7848409";
-import { wrf, readings } from "./wrf.js?v=638ce7848409";
+import { estimatedRain, rainInputs } from "./icon-rain.js?v=704265eee056";
+import { field } from "./fields.js?v=704265eee056";
+import { wrf, readings } from "./wrf.js?v=704265eee056";
 // Native ICON columns are grouped in geographic tiles. Download only those
 // touching a rotated 64 km square around this observer.
 const rad = Math.PI / 180;
@@ -244,7 +244,7 @@ export async function atmosphere(p, manifest, time, signal) {
     }
     return (c.profile = q);
   }
-  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=638ce7848409").then(m=>m.diagnostics({
+  const diagnostics=manifest.enhancedClouds ? await import("./cloud-diagnostics.js?v=704265eee056").then(m=>m.diagnostics({
     base,estimatedRain:!!manifest.rainColumns,eu:manifest.model==="icon-eu",step:Number(step),gridTile,field,unpack,halves,tileLat,tileLon,scale,a,b,
     tiles:manifest.tiles.filter(name=>{
       const [x,y]=name.split("_").map(Number);

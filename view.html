@@ -2422,7 +2422,7 @@ header #tourLink+a{margin-left:auto}
       <a id="eox" href="https://maps.eox.at/" hidden>EOX Maps</a><span id="photoNote" role="status"></span>
     </div>
     <div id="village"><div class="group">
-        <label><input type="checkbox" id="fall"> Show flakes and drops</label><label><input type="checkbox" id="pause"> Animate flakes and drops</label>
+        <label><input type="checkbox" id="fall"> Show flakes and drops</label><label><input type="checkbox" id="pause"> Animate flakes and drops</label><label hidden id="waterOption"><input type="checkbox" id="waterMotion"> Animate wind waves</label>
       </div>
     </div>
     <div class="row">
@@ -2499,7 +2499,7 @@ header #tourLink+a{margin-left:auto}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=638ce7848409").catch(() => {
+  import("./view.js?v=704265eee056").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

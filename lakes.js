@@ -1,6 +1,6 @@
 // LINZ Topo50 lake outlines, CC BY 4.0. See tools/lakes.py.
 // Work in the same launch-relative coordinates as the DEM and labels.
-import { position } from "./landmarks.js?v=638ce7848409";
+import { position } from "./landmarks.js?v=704265eee056";
 
 export function nearbyLakes(scene, lakes) {
   const result = [];
@@ -51,13 +51,14 @@ export function lakeMask(scene, lakes, size) {
   return mask;
 }
 
-export async function loadLakes(dev,texture,scene) {
+export async function loadLakes(dev,texture,scene,retain) {
   const response = await fetch("./nz-lakes.bin",{signal:AbortSignal.timeout(10000)});
   if (!response.ok) throw Error("Lake outlines unavailable");
   const lakes = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
   const size = texture.width;
   const mask = lakeMask(scene,lakes,size);
   if (!mask) return false;
+  retain?.(mask,size);
   dev.queue.writeTexture({texture,origin:[0,0,texture.depthOrArrayLayers-1]},mask,{bytesPerRow:size*4},[size,size]);
   return true;
 }
