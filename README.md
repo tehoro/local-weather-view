@@ -1,6 +1,6 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.5](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.5) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.6](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.6) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
@@ -10,7 +10,11 @@ Choose **Time Machine** on the map to explore past weather. Start with a saved d
 
 The [ERA5 reanalysis](https://doi.org/10.24381/cds.adbb2d47) estimates weather on a roughly 31 km grid. Terrain, buildings and imagery show the modern landscape. The simulated waves use the local wind and the same sunlight and night reflections as forecasts. They do not reproduce measured sea conditions. Saved examples and cached views use no new extraction allowance. See [data and credits](pages/era5.html) and [how the service works](time-machine/README.md).
 
-## Night reflections in 0.7.5
+## New Zealand coastlines in 0.7.6
+
+**New Zealand shorelines.** When a wide view looks out over water from the coast, the viewer keeps detailed LINZ aerial imagery on the nearby beach and streets. Zoom in to focus on the far shore. The viewer also filters out trees and shrubs rooted within 40 cm of sea level to reduce stray vegetation in the water. This can hide some real vegetation on very low ground.
+
+## Earlier improvements
 
 **Night reflections on moving water.** Look towards a waterfront after dark with **Layers → Lights** and **Buildings** enabled. Reflections of lit buildings and shorelines follow the same simulated waves as sunlight and moonlight. Try Wellington Harbour, Auckland or Queenstown. Press Play to see the reflections move, or pause to inspect a single frame.
 

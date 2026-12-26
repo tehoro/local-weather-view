@@ -88,6 +88,11 @@ function bushSeed(x,y,id){
  v=Math.imul(v^(v>>>15),0x846ca68b);
  return (v^(v>>>16))>>>0;
 }
+// The terrain shader blends flat water into land from 0.15 to 0.65 m.
+// Check the root at chunk creation, including individual garden trees.
+export function seaRoot(z){
+ return Math.abs(z)<=.4;
+}
 export function regionalForest(dev,g,ground,redraw){
  const scatter=scatterBush();
  const tiles=new Map(),cache=new Map(),available=new Set(g.coverage.fine);
@@ -161,7 +166,7 @@ export function regionalForest(dev,g,ground,redraw){
      const x=X+u*(U-X)+v*(W-X),y=Y+u*(V-Y)+v*(Z0-Y);
      if(ground.corridor?.(x,y))continue;
      const z=ground(x,y),h=base*(.93+.14*rand()),r=points?p.r:Math.min(step===1?4.6:7.8,h*.52+(step===1?1.5:3.2))*(.90+.23*rand());
-     if(ground.overpass?.(x,y,z,h,r))continue;
+     if(seaRoot(z)||ground.overpass?.(x,y,z,h,r))continue;
      const pine=conifers && h>12 && rand()<.85;
      const tint=100+rand()*.8+(pine?1:0);
      // Encode a smooth crown normal and tree colour in the existing material float.

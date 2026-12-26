@@ -221,13 +221,17 @@ function remember(key, blob) {
 }
 // Distance along the view to the visible terrain, in metres. Look slightly
 // below the horizon for level views. Ignore open water in front of a shore.
-export function aerialFocus(eye, pitch, fov, ground) {
+export function aerialFocus(eye, pitch, fov, ground, nz = false) {
   const slope = Math.tan(Math.min(pitch, -0.12 * fov) * rad);
   const reach = 1800;
   let firstLand;
   for (let d = 10; d <= reach; d += 10) {
     const z = ground(d);
     if (z <= 1) {
+      // A wide coastal view can see the beach below even when the centre
+      // ray hits sea. Don't move both LINZ mosaics to a distant wharf.
+      if (nz && fov >= 45 && firstLand <= 150 && eye + slope * d <= 0)
+        return Math.min(d, firstLand + 180);
       if (eye + slope * d < 0 && pitch < -0.45 * fov) return d;
       continue;
     }

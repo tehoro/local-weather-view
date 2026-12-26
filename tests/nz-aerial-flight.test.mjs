@@ -30,3 +30,12 @@ test("NZ mosaic selection follows the same projection on long flights", () => {
   }
   assert.deepEqual(aerialCurve({imagery:"Europe",lat:46}), [.000083, 0, 0]);
 });
+
+test("Oriental Bay keeps the foreground beach instead of targeting the port", async () => {
+  const {aerialFocus} = await import("../web/aerial.js");
+  const coast = d => d < 90 ? 8 : d >= 1550 ? 4 : 0;
+  assert.equal(aerialFocus(81,-13,82,coast,true),190);
+  assert.equal(aerialFocus(81,-13,82,coast,false),1550);
+  assert.equal(aerialFocus(81,-13,29,coast,true),1550);
+  assert.equal(aerialFocus(81,-13,82,d=>d>=1550?4:0,true),1550);
+});
