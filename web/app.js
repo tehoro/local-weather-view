@@ -3589,7 +3589,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
           const pos = flightPosition(scene.patch, flight.x + d * Math.cos(angle),
             flight.y + d * Math.sin(angle), region);
           return scene.base + surfaceOffset(pos, scene.base, regionalBits, groundBits, detail, region);
-        });
+        }, nzLakes);
         target.focus = {
           east: target.east + distance * Math.sin(az * deg) / 1000,
           north: target.north + distance * Math.cos(az * deg) / 1000,

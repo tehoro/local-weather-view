@@ -20,3 +20,9 @@ test("NZ tree atlas covers every fine tile and has unique fixed-width service ke
     assert.ok(Number.isInteger(start)&&start>=0&&Number.isInteger(len)&&len>0&&len<170000);
   }
 });
+
+test("Reject sea-level canopy returns but keep elevated shore and inland depressions",async()=>{
+  const {seaRoot}=await import("../pages/nz-trees.js");
+  for(const z of [0,-.004,.15,.39])assert.ok(seaRoot(z));
+  for(const z of [-2,.66,10])assert.ok(!seaRoot(z));
+});
