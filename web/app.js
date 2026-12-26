@@ -641,8 +641,9 @@ function requestDetail(){
 }
 // After a drag keep the last interactive frame while the camera and
 // imagery settle. Bound the wait even if tiles arrive continuously.
-let settleTimer,settleUntil=0;
+let settleTimer,settleUntil=0,viewSettled=false;
 function cancelSettle(){
+  viewSettled=false;
   clearTimeout(settleTimer);
   settleUntil=0;
 }
@@ -650,7 +651,7 @@ function settleView(){
   clearTimeout(settleTimer);
   settleTimer=setTimeout(()=>{
     settleUntil=0;
-    if(!drag && !playing && !busy && !failed)invalidate();
+    if(!drag && !playing && !busy && !failed){viewSettled=true;invalidate()}
   },Math.max(0,Math.min(105,settleUntil-performance.now())));
 }
 function update(moving = false) {
@@ -3484,7 +3485,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
         altitude, $("buildings").checked, detail, wandWind,
-        !!capture || movieDelta!=null || !(drag || playing),!!capture || movieDelta!=null);
+        !!capture || movieDelta!=null || !(drag || playing),!!capture || movieDelta!=null,viewSettled && !playing && !drag);
       if(bridgeLayer)bridgeLayer.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,visibleBridges(),terrainRev);
       if(canopy)canopy.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,detail,cameraMSL(),clamp(Math.tan(fov*deg/2)/.65*1200/Math.max(720,cv.clientWidth* Math.min(1.5,devicePixelRatio)),.58,1.4));
     }

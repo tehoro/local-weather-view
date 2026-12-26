@@ -552,13 +552,14 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   }
   return {
     loaded,
-    follow(east, north, height, enabled, detail, wind=[0,0], full=true, capture=false) {
+    follow(east, north, height, enabled, detail, wind=[0,0], full=true, capture=false, settled=false) {
       if(enabled){
         if(full!==eye[2] || Math.hypot(east-eye[0],north-eye[1])>=32){
           eye=[east,north,full];
           pendingRoofs=[...loaded.values()].filter(entry=>entry.lod);
           clearTimeout(settleRoof);
-          settleRoof=full && !capture && pendingRoofs.length ?
+          // The adaptive camera can already have waited for release. Keep the tile budget.
+          settleRoof=full && !settled && !capture && pendingRoofs.length ?
             setTimeout(()=>{settleRoof=0;redraw()},100):0;
         }
         if(capture){clearTimeout(settleRoof);settleRoof=0}
