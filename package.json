@@ -13,15 +13,15 @@
     "test:viewer": "node tools/pages.mjs && node tests/viewer-regression.mjs"
   },
   "dependencies": {
-    "@mapbox/vector-tile": "2.0.4",
+    "@mapbox/vector-tile": "3.0.0",
     "leaflet": "1.9.4",
     "mediabunny": "1.66.8",
-    "pbf": "4.0.1",
+    "pbf": "5.2.1",
     "tz-lookup": "^6.1.25"
   },
   "devDependencies": {
     "astronomy-engine": "^2.1.19",
     "esbuild": "^0.28.2",
-    "playwright-core": "1.66.0"
+    "playwright-core": "1.66.1"
   }
 }
