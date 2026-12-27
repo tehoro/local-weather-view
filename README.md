@@ -312,7 +312,11 @@ Browsers report anonymous Photon request outcomes. HTTP 429 counts as throttled.
 
 Each successfully opened view or model switch counts against that model and the selected destination. The browser rounds latitude and longitude to 0.05° before sending them. We exclude case study replays, drone movements, search terms, precise coordinates and forecast times. Global Privacy Control and Do Not Track disable collection. Offline builds and other hosts do not report.
 
-The statistics Worker accepts only fixed model codes, integer grid coordinates and a visit flag. It updates private daily aggregates in Cloudflare R2 with no public read endpoint. We retain these totals until deleted. We store no IP addresses, cookies, device identifiers, referrers or individual events in these statistics. GitHub, Cloudflare and external data providers process network requests under their own policies.
+Time Machine counts completed opens separately, including saved examples and repeat opens served from cache. The browser sends only the selected local YYYY-MM and the same rounded grid cell. An incomplete archive load contributes no historical open. These counts measure interest, not billable AWS work. The private preview keeps its own totals.
+
+Deploy the updated statistics Worker before the public viewer. Run `node tools/usage.mjs YYYY-MM-DD --history` for the public Time Machine report or use `--preview` for private trials. The argument is the UTC day of use. Each row gives a historical month, approximate place and number of opens.
+
+The statistics Worker validates each report against a fixed format. It updates private daily aggregates in Cloudflare R2 with no public read endpoint. We retain these totals until deleted. We store no IP addresses, cookies, device identifiers, referrers or individual events in these statistics. GitHub, Cloudflare and external data providers process network requests under their own policies.
 
 The owner can run `node tools/usage.mjs YYYY-MM-DD` with authenticated Cloudflare access for a private daily report. Nearby town names are estimates from the local GeoNames catalogue. For example, around Reading in England each grid cell spans about 3.5 km east–west and 5.6 km north–south. No destination is sent to a geocoding service for this report.
 
