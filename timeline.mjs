@@ -1,4 +1,4 @@
-import {solarCrossings} from './sky-day.mjs?v=3f4824adf9c6';
+import {solarCrossings} from './sky-day.mjs?v=068892f206ec';
 // Look for a date change in hourly brackets, then bisect to the minute.
 // UTC arithmetic keeps repeated hours and fractional offsets unambiguous.
 function dayBoundaries(origin, end, calendar) {

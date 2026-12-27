@@ -1,6 +1,6 @@
-import {bounds} from './history.mjs?v=3f4824adf9c6';
-import {localClock,zone} from './global.js?v=3f4824adf9c6';
-import {civilDay} from './civil.mjs?v=3f4824adf9c6';
+import {bounds} from './history.mjs?v=068892f206ec';
+import {localClock,zone} from './global.js?v=068892f206ec';
+import {civilDay} from './civil.mjs?v=068892f206ec';
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
 const dateText=key=>new Date(key+'T12:00Z').toLocaleDateString('en-NZ',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'});
@@ -13,7 +13,7 @@ export function configure(point,position,go,saved){
  const previous=saved?.historyDate||open.dataset.day||stored||'1968-04-10';
  function years(sky,selected){
    const lo=sky?1800:+min.slice(0,4),hi=sky?2200:+max.slice(0,4);
-   if(year.length!==hi-lo+1)year.replaceChildren(...Array.from({length:hi-lo+1},(_,i)=>new Option(hi-i,hi-i)));
+   if(year.length!==hi-lo+1)year.replaceChildren(...Array.from({length:hi-lo+1},(_,i)=>new Option(lo+i,lo+i)));
    year.value=Math.min(hi,Math.max(lo,Number(selected)||1968));
  }
  if(!month.length)for(let i=1;i<=12;i++)month.add(new Option(new Date(2000,i-1,1).toLocaleDateString('en-GB',{month:'short'}),pad(i)));

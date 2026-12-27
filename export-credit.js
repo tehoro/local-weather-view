@@ -122,16 +122,18 @@ export function exportSources(scene, still = false) {
     scene.model === "icon-eu" ? "Modified DWD ICON-EU" : "Source: MeteoSwiss · adapted ICON-CH1-EPS · CC BY 4.0";
   const terrain = scene.preparedTerrain ? "©swisstopo / COP-DEM" : "© Mapterhorn";
   const images = new Set(), cities = new Set();
-  let trees, lakes, lights, stars, cams, ifs, basemap, mapped;
+  let swell, coastalDepth, trees, lakes, lights, stars, cams, ifs, basemap, mapped;
   let footer, previous;
   function observe(frame) {
     // Avoid measuring text on every frame. Keep each immutable footer with
     // its own GPU readback, even if the next frame changes the active sources.
-    if (previous && frame.image === previous.image && frame.city === previous.city &&
+    if (previous && frame.swell === previous.swell && frame.coastalDepth === previous.coastalDepth && frame.image === previous.image && frame.city === previous.city &&
         frame.trees === previous.trees && frame.lakes === previous.lakes &&
         frame.stars === previous.stars && frame.lights === previous.lights &&
         frame.cams === previous.cams && frame.ifs === previous.ifs) return footer;
     previous = frame;
+    swell ||= frame.swell;
+    coastalDepth ||= frame.coastalDepth;
     trees ||= frame.trees;
     lakes ||= frame.lakes;
     stars ||= frame.stars;
@@ -150,7 +152,8 @@ export function exportSources(scene, still = false) {
     if (building) cities.add(building);
     const labels = [
       "Local Weather View by Neil Gordon",
-      image.includes(linz) ? linz : (frame.trees || frame.lakes || city.includes("LINZ")) && "© LINZ CC BY 4.0",
+      image.includes(linz) ? linz : (frame.coastalDepth || frame.trees || frame.lakes || city.includes("LINZ")) && "© LINZ CC BY 4.0",
+      frame.swell && "Swell via Open-Meteo CC BY 4.0",
       usesOSM && osm + " (ODbL)",
       still && usesOSM && osmURL,
       extra,
@@ -164,11 +167,11 @@ export function exportSources(scene, still = false) {
     return footer;
   }
   function groups() {
-    const weatherSources = [weather, (scene.km || ifs) && "Modified ECMWF data © ECMWF " + year + " CC BY 4.0",
+    const weatherSources = [weather, swell && "Swell adapted via Open-Meteo CC BY 4.0 · Marine sources at "+about+"#marine", (scene.km || ifs) && "Modified ECMWF data © ECMWF " + year + " CC BY 4.0",
       cams && "Contains modified Copernicus Atmosphere Monitoring Service information (" + year + "), CC BY 4.0"];
     return [
       ["Weather", join(weatherSources)],
-      ["Landscape", join([scene.day && "Modern terrain and buildings", terrain, lakes && "Lake outlines adapted from LINZ Topo50 CC BY 4.0",
+      ["Landscape", join([scene.day && "Modern terrain and buildings", terrain, coastalDepth && "Depths adapted from LINZ NZ Coastal Elevation CC BY 4.0", lakes && "Lake outlines adapted from LINZ Topo50 CC BY 4.0",
         basemap && linz, ...images])],
       ["Structures", join([...cities])],
       ["Vegetation", trees && "Canopy adapted from LINZ LiDAR CC BY 4.0 · © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium"],

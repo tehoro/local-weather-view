@@ -2411,7 +2411,7 @@ body>header #mapGuide{margin-left:0;flex:none}
       <a id="eox" href="https://maps.eox.at/" hidden>EOX Maps</a><span id="photoNote" role="status"></span>
     </div>
     <div id="village"><div class="group">
-        <label><input type="checkbox" id="fall"> Show flakes and drops</label><label><input type="checkbox" id="pause"> Animate flakes and drops</label><label hidden id="waterOption"><input type="checkbox" id="waterMotion"> Animate wind waves</label>
+        <label><input type="checkbox" id="fall"> Show flakes and drops</label><label><input type="checkbox" id="pause"> Animate flakes and drops</label><label hidden id="waterOption"><input type="checkbox" id="waterMotion"> Animate waves</label>
       </div>
     </div>
     <div class="row">
@@ -2488,7 +2488,7 @@ body>header #mapGuide{margin-left:0;flex:none}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=3f4824adf9c6").catch(() => {
+  import("./view.js?v=068892f206ec").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

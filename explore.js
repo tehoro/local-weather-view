@@ -1,5 +1,5 @@
-import {configure} from "./picker.mjs?v=3f4824adf9c6";
-import { countVisit } from "./usage.js?v=3f4824adf9c6";
+import {configure} from "./picker.mjs?v=068892f206ec";
+import { countVisit } from "./usage.js?v=068892f206ec";
 countVisit();
 import {
   available,
@@ -7,11 +7,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=3f4824adf9c6";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=3f4824adf9c6";
-import { dataset } from "./nz.js?v=3f4824adf9c6";
-import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=3f4824adf9c6";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=3f4824adf9c6";
+} from "./regions.js?v=068892f206ec";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=068892f206ec";
+import { dataset } from "./nz.js?v=068892f206ec";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=068892f206ec";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=068892f206ec";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -32,7 +32,7 @@ if (tour?.showModal) {
   };
 }
 
-import {viewpoints} from "./ross.js?v=3f4824adf9c6";
+import {viewpoints} from "./ross.js?v=068892f206ec";
 const models = {
   amps: ["AMPS", "890 m", "Ross Island", "#036f8b"],
   hrrr: ["HRRR", "3 km", "US & southern Canada", "#b12e61"],
@@ -327,7 +327,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=3f4824adf9c6");
+            const {overlay} = await import("./aerial-coverage.js?v=068892f206ec");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";
