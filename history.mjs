@@ -1,7 +1,7 @@
-import {localSurface} from './local-surface.mjs?v=068892f206ec';
-import {civilDay} from './civil.mjs?v=068892f206ec';
-import {zone,localClock} from './global.js?v=068892f206ec';
-import {profileTemperature} from './era.mjs?v=068892f206ec';
+import {localSurface} from './local-surface.mjs?v=6d96540ce255';
+import {civilDay} from './civil.mjs?v=6d96540ce255';
+import {zone,localClock} from './global.js?v=6d96540ce255';
+import {profileTemperature} from './era.mjs?v=6d96540ce255';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const startUTC=Date.parse('1940-01-01T07:00Z'), stopUTC=Date.parse('2026-09-01T06:00Z');
 export function bounds(tz){
@@ -72,7 +72,7 @@ export async function openDay(q,status,prepare){
      if(doc.state==='verify'){
        if(challenged)throw Error('Verification expired. Reopen the day to try again.');
        challenged=true;
-       const {verifyDay}=await import('./verify-day.mjs?v=068892f206ec');
+       const {verifyDay}=await import('./verify-day.mjs?v=6d96540ce255');
        options.headers['X-Turnstile-Response']=await verifyDay();
        const retry=await request('day',options);
        if(retry.key!==key)throw Error('Weather request changed. Please retry.');

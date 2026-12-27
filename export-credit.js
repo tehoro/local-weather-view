@@ -153,7 +153,7 @@ export function exportSources(scene, still = false) {
     const labels = [
       "Local Weather View by Neil Gordon",
       image.includes(linz) ? linz : (frame.coastalDepth || frame.trees || frame.lakes || city.includes("LINZ")) && "© LINZ CC BY 4.0",
-      frame.swell && "Swell via Open-Meteo CC BY 4.0",
+      frame.swell && (scene.era ? "ERA5-Ocean" : "Swell") + " via Open-Meteo CC BY 4.0",
       usesOSM && osm + " (ODbL)",
       still && usesOSM && osmURL,
       extra,
@@ -167,7 +167,7 @@ export function exportSources(scene, still = false) {
     return footer;
   }
   function groups() {
-    const weatherSources = [weather, swell && "Swell adapted via Open-Meteo CC BY 4.0 · Marine sources at "+about+"#marine", (scene.km || ifs) && "Modified ECMWF data © ECMWF " + year + " CC BY 4.0",
+    const weatherSources = [weather, swell && (scene.era ? "ERA5-Ocean" : "Swell") + " adapted via Open-Meteo CC BY 4.0 · Marine sources at "+about+"#marine", (scene.km || ifs) && "Modified ECMWF data © ECMWF " + year + " CC BY 4.0",
       cams && "Contains modified Copernicus Atmosphere Monitoring Service information (" + year + "), CC BY 4.0"];
     return [
       ["Weather", join(weatherSources)],
