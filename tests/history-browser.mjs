@@ -23,6 +23,33 @@ try{
    const file=resolve(root,path.slice(1));
    return file.startsWith(root+sep)&&existsSync(file)?r.fulfill({path:file}):r.fulfill({status:404});
  });
+ // Reproduce a cache miss without contacting the real challenge service.
+ let verified=false;
+ await page.route(origin+'time-machine/api3/day',r=>{
+   verified=r.request().headers()['x-turnstile-response']==='fixture';
+   return r.fulfill({json:{key:'test',ticket:'fixture'}});
+ });
+ await page.route(origin+'time-machine/api3/test/0',r=>verified?r.fallback():r.fulfill({json:{state:'verify'}}));
+ await page.route('https://challenges.cloudflare.com/**',r=>r.fulfill({contentType:'text/javascript',
+   body:`window.turnstile={render(e,o){
+     const b=document.createElement('button');
+     b.textContent=e.offsetWidth?'Complete test check':'Invisible';
+     b.onclick=()=>o.callback('fixture');e.append(b);return 1;
+   },remove(){}}`}));
+ const ny=origin+'view.html?global=1&era=archive&day=2001-09-11&lat=40.705&lon=-74.013&axis=25';
+ await page.goto(ny);
+ const check=page.getByRole('button',{name:'Complete test check'});
+ await check.waitFor({state:'visible',timeout:12000});
+ await page.locator('#archiveVerify > button').click();
+ const retry=page.locator('#msg a').first();
+ await retry.waitFor();assert.equal(await retry.getAttribute('href'),ny);
+ await retry.click();
+ await check.click();
+ await page.waitForFunction(()=>!document.querySelector('#archiveVerify')&&document.body.classList.contains('rendered'),null,{timeout:60000});
+ assert(verified);
+ await page.unroute(origin+"time-machine/api3/day");
+ await page.unroute(origin+"time-machine/api3/test/0");
+ console.log('PASS visible New York verification, cancel, retry and successful handoff');
  for(const [era,stamp] of [['wahine','9:00'],['wahine','10:54'],['archive','10:54']]){
   const q=era==='wahine'?'era=wahine'+(stamp==='9:00'?'':'&step=10&minute=54'):'global=1&era=archive&day=1968-04-10&lat=-41.296&lon=174.836&axis=199&step=10&minute=54';
   await page.goto(origin+'view.html?'+q);

@@ -19,7 +19,7 @@ body {
 body > * {
   font-size: 16px;
 }
-body > :not(#archiveLoad, #guide, #bows, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
+body > :not(#archiveVerify, #archiveLoad, #guide, #bows, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
   display: none !important;
 }
 body [hidden] {

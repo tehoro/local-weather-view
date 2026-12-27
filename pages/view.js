@@ -245,7 +245,7 @@ async function start() {
         active=false;
         const box=document.createElement('div');
         box.textContent=e.message;
-        for(const [href,label] of [['./era5.html','Saved examples'],['./','Back to map']]){
+        for(const [href,label] of [[location.href,'Retry'],['./era5.html','Saved examples'],['./','Back to map']]){
           const a=document.createElement('a');
           a.href=href;a.textContent=label;
           a.style.cssText='display:inline-block;background:#a4e7fc;color:#092438;border-radius:12px;margin:14px 6px;padding:10px 16px;text-decoration:none';
