@@ -22,8 +22,8 @@ async function request(path,params){
  const doc=await res.json();
  const reasons={
    invalidProof:'Verification failed. Reload to retry, or open a saved example.',
-   personal:'This browser has used its four new days. Try a saved example or a cached view, or return after midnight UTC.',
-   network:'This network has used its ten new days. Cached views and saved examples are still available. New days reset at midnight UTC.',
+   personal:'This browser has used its 10 new days. Try a saved example or a cached view, or return after midnight UTC.',
+   network:'This network has used its 20 new days. Cached views and saved examples are still available. New days reset at midnight UTC.',
    pending:'Another day is loading in this browser. Wait for it to finish, then try again.',
    paused:'New requests are temporarily paused. Cached views and saved examples are available.',
    slow:'Too many requests at once. Please wait a minute before trying again.'
@@ -31,7 +31,7 @@ async function request(path,params){
  if(Object.hasOwn(reasons,doc.state))throw Error(reasons[doc.state]);
  if(doc.state==='busy')throw Error('Two days are already loading. Please try again shortly.');
  if(doc.state==='monthly')throw Error('The monthly processing limit has been reached. Try a cached day or a saved example.');
- if(doc.state==='limit')throw Error('The weather archive has reached its daily limit of 30 new days. Try a cached day or a saved example.');
+ if(doc.state==='limit')throw Error('The weather archive has reached its daily limit of 50 new days. Try a cached day or a saved example.');
  if(doc.state==='error')throw Error('Some weather fields were unavailable. Retry or choose a different date.');
  return doc;
 }

@@ -13,7 +13,7 @@ const ctx={storage:{getAlarm:async()=>null,setAlarm:async()=>{},kv:{get:k=>struc
 let cache=null;
 const env={KEY:'fake',INVOKE:JSON.stringify({name:'example',id:'sample',secret:'test'}),REPLAYS:{get:async()=>cache,head:async()=>null,put:async(key,json)=>{cache={uploaded:new Date(),json:async()=>JSON.parse(json)}}}};
 const days=new ReplayDays(ctx,env);
-const meter=days.meter('test');for(let i=0;i<30;i++)assert.equal(reserve(meter,'today',5),'ok');
+const meter=days.meter('test');for(let i=0;i<limits.perDay;i++)assert.equal(reserve(meter,'today',5),'ok');
 assert.equal(reserve(meter,'today',5),'limit');meter.GBs=limits.monthGBs-500;assert.equal(reserve(meter,'tomorrow',5),'monthly');
 globalThis.fetch=async (url,request)=>{
   invocations++;

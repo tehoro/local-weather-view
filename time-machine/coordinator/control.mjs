@@ -62,7 +62,7 @@ async function invoke(aws,event){
 
 // One serial admission point. Reserve worst-case time before any invocations.
 // If an invocation or the coordinator dies the unused reservation stays charged.
-export const limits={browser:4,network:10,perDay:30,monthGBs:180000,perCallGBs:370,active:2};
+export const limits={browser:10,network:20,perDay:50,monthGBs:180000,perCallGBs:370,active:2};
 export function reserve(meter,day,calls){
   const volume=calls*limits.perCallGBs;
   if((meter.days[day]||0)>=limits.perDay)return 'limit';

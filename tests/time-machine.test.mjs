@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import api from "../time-machine/api.mjs";
-import {ReplayDays, normal} from "../time-machine/coordinator/control.mjs";
+import {ReplayDays, normal, limits} from "../time-machine/coordinator/control.mjs";
 import {validate} from "../pages/library.mjs";
 import {civilDay} from "../web/civil.mjs";
 import {windSea} from "../web/wind-water.mjs";
@@ -29,11 +29,11 @@ test("a shared cache lookup can be claimed by a verified reader without sharing 
  assert.equal(d.jobs.get(key).reader,b);
  assert.equal(calls.length,1);
  d.jobs.clear();d.cache.lookup=async()=>null;
- entries.set('visitors',{day:new Date().toISOString().slice(0,10),readers:{[a]:4},nets:{[net]:4}});
+ entries.set('visitors',{day:new Date().toISOString().slice(0,10),readers:{[a]:limits.browser},nets:{[net]:limits.browser}});
  assert.equal((await submit(a,true)).state,'personal');
  assert.equal((await submit(b,false)).state,'verify');
  assert.equal((await submit(b,true)).state,'loading');
- assert.equal(entries.get('visitors').nets[net],5);
+ assert.equal(entries.get('visitors').nets[net],limits.browser+1);
 });
 test("Pages API issues separate browser cookies, only passes allowed routes and never serves operational data",async()=>{
  const seen=[];
