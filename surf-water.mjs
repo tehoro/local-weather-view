@@ -1,5 +1,5 @@
-import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=3b0a981d28a1';
-export {groundOnly} from './wind-water.mjs?v=3b0a981d28a1';
+import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=a51aa7ecf9e8';
+export {groundOnly} from './wind-water.mjs?v=a51aa7ecf9e8';
 export const vectors=windSlots+6;
 export const windSea=(scene,refresh)=>createSea(scene,refresh,vectors);
 // Reflection and slope shading at the actual terrain intersection. No
@@ -10,7 +10,7 @@ const source=`
 
 // Shared across the water and sand. Anchor the pulse to the closest point
 // on the beach so its leading edge advances and recedes as a single sheet.
-fn shoreWash(xy:vec2f,metres:f32,normalOut:vec2f,hs:f32)->vec2f {
+fn shoreWash(xy:vec2f,metres:f32,normalOut:vec2f,hs:f32,phaseOffset:f32)->vec2f {
  let coastPoint=xy-normalOut*metres;
  let tWash=s.windSea.x-1.;
  let carrier=s.swell[0];
@@ -18,7 +18,7 @@ fn shoreWash(xy:vec2f,metres:f32,normalOut:vec2f,hs:f32)->vec2f {
  let shortSet=surfNoise(coastPoint*.039+vec2f(-.059,.04)*tWash);
  let packet=smoothstep(-.36,.38,groups+.54*shortSet);
  let roughEdge=surfNoise(xy*.19+vec2f(.22,.16)*tWash);
- let arrival=dot(carrier.xy,coastPoint)+carrier.z+3.2*groups+2.12*shortSet+.41*roughEdge;
+ let arrival=dot(carrier.xy,coastPoint)+carrier.z+phaseOffset*length(carrier.xy)+.18*(3.2*groups+2.12*shortSet+.41*roughEdge);
  let pulse=.5+.5*sin(arrival);
  let retreat=smoothstep(-.68,.68,-cos(arrival));
  let size=clamp(sqrt(hs)*(.79+.56*packet),.06,1.47);
@@ -196,10 +196,9 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
    let hLocal=hs*shoal;
    let energy=exposed*shoal*min(1.,.68*depthM/max(hLocal,.01));
    let seconds=s.windSea.x-1.;
-   let nearBreak=1.-smoothstep(3.,12.,depthM);
    let travel=p-swellDir*(seconds*.002);
    let group=surfNoise(travel*30.);
-   let bend=rayBed.x+nearBreak*(group*15.+shape.x*4.);
+   let bend=rayBed.x;
    var signal=0.;
    var facing=0.;
    for(var i=0u;i<5u;i++){
@@ -232,7 +231,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      let tear=patchFoam+.55*froth+.25*fineWash;
      let activeBreak=smoothstep(.12,.42,envelope+.36*group+.66*patchFoam+.25*froth);
      let limited=smoothstep(.48,1.04,hLocal/depthM*(.84+.55*envelope+.55*group));
-     let elapsedWash=age+1.05*tear;
+     let elapsedWash=age+.12*tear;
      let startWash=smoothstep(-.52,.04,elapsedWash);
      let lip=exp(-4.6*elapsedWash*elapsedWash);
      let remain=exp(-max(0.,elapsedWash)*(.54-.28*group));
@@ -256,9 +255,12 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      whitewater=mix(whitewater+residual*(1.-whitewater),coverage,max(blur,.16*outer))*smoothstep(.0,.16,hs)*(1.-smoothstep(42.,160.,projected));
    }
    if(bed.y<34. && edge<104. && depthM<3. && projected<45.){
-     let w=shoreWash(atSea,bed.y,offshore,hs);
+     let w=shoreWash(atSea,bed.y,offshore,hs,rayBed.x);
      let zone=smoothstep(.16,.65,hs)*(1.-outer)*(1.-smoothstep(15.,34.,bed.y))*(1.-smoothstep(1.,3.,depthM))*(1.-smoothstep(15.,45.,projected));
-     whitewater=mix(whitewater,max(w.x*smoothstep(.12,.52,hs),whitewater*(.06+.73*w.y)),zone);
+     // Keep the advancing crest intact. A small receding film remains at the waterline.
+     let film=w.x*(1.-smoothstep(1.,10.,abs(bed.y)))*smoothstep(.12,.52,hs);
+     let retained=whitewater*mix(.55,1.,smoothstep(-2.,9.,bed.y));
+     whitewater=mix(whitewater,max(retained,film*.57),zone);
    }
    if(coarse>0.){
      distant*=clamp(1.+5.2*dot(roll,d.xy)+1.5*dot(roll,s.sun.xy)+2.4*bank,.55,1.5);
@@ -427,7 +429,9 @@ export function compose(code){
          // Fit the wash to the local sea-level contour on nearly flat sand.
          let runDistance=clamp((.0005-hit.z)*12500.,-18.,6.);
          let shoreN=mix(outward,n.xy/max(.01,length(n.xy)),.65);
-         let front=shoreWash(x*1000.,runDistance,shoreN,s.shore.w*s.shore.z);
+         let sj=idSand+50176u;
+         let delay=mix(mix(beach[sj].x,beach[sj+1u].x,fSand.x),mix(beach[sj+224u].x,beach[sj+225u].x,fSand.x),fSand.y);
+         let front=shoreWash(x*1000.,runDistance,shoreN,s.shore.w*s.shore.z,delay);
          let runup=(1.-smoothstep(78.,104.,sep))*(1.-smoothstep(.0004,.0018,hit.z))*smoothstep(.18,.7,s.shore.w*s.shore.z)*(1.-smoothstep(.52,.99,dot(shoreN,normalize(s.swell[0].xy))));
          let sunWash=vec3f(.78,.85,.88)*day*(.57+.43*clamp(directSun/max(.035,s.sun.z),0.,1.));
          // Attenuate bright breakers frozen into the aerial photograph.

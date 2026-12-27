@@ -38,7 +38,7 @@ export function mount(start,end,refresh,historyId=null){
    }catch(e){if(id===request){data=null;centre=null;next=performance.now()+60000}}
  }
  const phases=band.map(b=>b[3]),prev=[];
- let before=0;
+ let before=0,lastTime;
  return (out,pos,time,home,flight,clock,shore,sea,bits,rev)=>{
    out.fill(0,-24);
    out[6]=0;
@@ -55,9 +55,18 @@ export function mount(start,end,refresh,historyId=null){
    // Combined offshore heights already include wind waves. Crossfade only the overlapping band.
    if(historical&&exposure>.002)out[6]=Math.min(1,H*exposure/.55);
    out.set([x0,y0,exposure,H],out.length-4);
+   const dt=clock-before,advance=dt>=0&&dt<.5&&(dt>0||time===lastTime)&&Math.abs(time-lastTime)<900000;
+   lastTime=time;
    band.forEach(([ratio,angle,weight],n)=>{
      const omega=tau/(T*ratio),k=omega*omega/9.81,r=(B+angle-home)*tau/360;
-     const x=-k*Math.cos(r),y=k*Math.sin(r);
+     let x=-k*Math.cos(r),y=k*Math.sin(r);
+     // Limit acceleration of the wave vector during compressed forecast playback.
+     // Within 1 km, vector drift can consume at most half a period per period.
+     if(advance&&prev[n]){
+       const [px,py]=prev[n],dx=x-px,dy=y-py;
+       const f=Math.min(1,.5*omega*dt/(1050*Math.max(1e-12,Math.hypot(dx,dy))));
+       x=px+f*dx;y=py+f*dy;
+     }
      // Preserve phase at the eye when the forecast changes.
      if(prev[n])phases[n]=(phases[n]+(prev[n][0]-x)*flight.x+(prev[n][1]-y)*flight.y-omega*(clock-before))%tau;
      prev[n]=[x,y];

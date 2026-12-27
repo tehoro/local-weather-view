@@ -1,4 +1,4 @@
-import {paint} from './street-engine.mjs?v=3b0a981d28a1';
+import {paint} from './street-engine.mjs?v=a51aa7ecf9e8';
 self.onmessage=async ({data:{id,image,args}})=>{
   let painting=false;
   try{
