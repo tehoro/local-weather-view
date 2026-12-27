@@ -437,7 +437,7 @@ h2 {
   padding: 13px;
   margin-bottom: 14px;
   background: linear-gradient(90deg, #081e31 0%, #092338bb 48%, transparent 83%),
-    url("./tour.jpg") center 35% / cover;
+    url("./tour.jpg?v=080") center 35% / cover;
   border: 1px solid #71cee4;
   border-radius: 12px;
   color: white;
@@ -464,7 +464,7 @@ h2 {
 }
 #tourLink:hover, #tourLink:focus-visible { outline: 2px solid #94ebf4; }
 #tour {
-  width: min(96vw, 1440px, calc((96dvh - 56px) * 16 / 9));
+  width: min(96vw, 1440px, calc((96dvh - 60px) * 20 / 13));
   max-width: 96vw;
   max-height: 96dvh;
   padding: 0;
@@ -481,7 +481,7 @@ h2 {
   padding: 5px 6px 5px 14px;
 }
 #tour button { font-size: 24px; width: 44px; height: 44px; padding: 0; }
-#tour video { display: block; width: 100%; aspect-ratio: 16/9; background: black; }
+#tour video { display: block; width: 100%; aspect-ratio: 20/13; background: black; }
 #showBuildings {display:block;width:100%;font-size:13px;padding:8px 10px;margin-top:3px}
 #showBuildings[aria-pressed=true]{background:#ffcf79;color:#172533}
 #map .cityPin {background:#182f42;color:#ffcf79;border-radius:50%;padding:4px;border:1px solid #ffdb9c;box-sizing:border-box;box-shadow:0 1px 4px #0006}

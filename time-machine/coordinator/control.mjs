@@ -113,6 +113,8 @@ export class ReplayDays {
       await this.cache.touch(key,job.run,job.uploaded);
     }
     if(job.state==='checking')await job.lookup;
+    // Refuse a cache miss before challenging the visitor during maintenance.
+    if(job.state==='verify' && this.env.PAUSE_NEW==='1')return reply({state:'paused'});
     if(job.state==='verify' && req.headers.get('x-day-verified')==='1'){
       const identity=h=>{const v=req.headers.get(h);return /^[a-f0-9]{32}$/.test(v)?v:'legacy'};
       const owner={reader:identity('x-reader'),net:identity('x-network')};

@@ -24,6 +24,7 @@ if (tour?.showModal) {
     video.src = $("tourLink").href;
     video.play().catch(() => {}); // Native controls remain available if playback needs another tap.
   };
+  if (new URLSearchParams(location.search).get("tour") === "1") $("tourLink").click();
   tour.onclose = () => {
     video.pause();
     video.removeAttribute("src");

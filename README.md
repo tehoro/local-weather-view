@@ -1,6 +1,6 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the two-minute tour](https://localweatherview.neilgordon.me/tour.mp4?v=061) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.6](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.6) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.6](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.6) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
@@ -181,11 +181,11 @@ Stars start on in **Naked eye** mode. The viewer remembers if you turn them off 
 
 - The Transamerica Pyramid now has illuminated office windows and a lit crown. Other landmarks with modelled glass façades, including Auckland’s Sky Tower, also show window lights.
 - Low cloud picks up a mix of amber and white light that varies across neighbourhoods. Dense cloud and mist look less mauve at dawn and dusk. These colours are illustrative.
-- Try **Layers → Lights** over San Francisco before sunrise, or watch the updated tour from 1:41.
+- Try **Layers → Lights** over San Francisco before sunrise or explore Wellington Harbour in the tour.
 
 ## Introduced in 0.6.0
 
-- The new captioned tour covers all eight forecast areas. Watch snow fall at Grindelwald, visit the NCAR Mesa Lab in Boulder, compare layers over Wellington Harbour and fly over the trees on Kāpiti Island. The tour also shows how to record a San Francisco forecast.
+- The original captioned tour covered all eight forecast areas. Watch snow fall at Grindelwald, visit the NCAR Mesa Lab in Boulder, compare layers over Wellington Harbour and fly over the trees on Kāpiti Island. It also showed how to record a San Francisco forecast.
 - **Home** at the top left of the map brings back search, saved views, featured locations, webcams and case studies and resets the world view. To pick a nearby point at the current zoom, use **Choose another location**. The map icon in the 3D viewer returns to your last setup.
 - **Layers** opens a compact row that stays open during playback. Toggle Clouds, Haze, Stars, Lights and Labels individually, plus Buildings and Trees where available. Blue means on. Tap Layers again to collapse it.
 - **Layers → Sky labels** adds constellation names, dotted lines and planet markers on screen. Settings → Weather & sky also controls this guide. **Lights** stays independent, with its settings under Terrain & imagery.
@@ -303,6 +303,16 @@ The views are simulations. A model grid cannot resolve every cloud, ridge or pat
 Enter a street number, street and locality, then add the country if needed. Numbered suggestions appear after six characters and a 750 ms pause. Search or Return looks up the address immediately. Check the result and map pin. Worldwide coverage and house numbers depend on OpenStreetMap. A street result gives an approximate position. Shared view links can include the selected address and coordinates.
 
 The browser sends partial and submitted numbered addresses and unmatched searches directly to [Photon](https://github.com/komoot/photon) (© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL). The public endpoint is for occasional lookups only. For higher usage, configure your own Photon endpoint in selector/selector.js. Ordinary place suggestions use the existing providers.
+
+## Video tour
+
+[Watch the captioned tour](https://localweatherview.neilgordon.me/?tour=1) in the map or use the video controls to skip ahead.
+
+- 0:00 · Set up a Wellington forecast and explore the harbour lights.
+- 0:24 · Try Time Machine, starting with the Wahine storm, D-Day and the New York blizzard.
+- 0:51 · Choose Cambridge, Massachusetts, on 5 August 1951.
+- 1:12 · Preview an orbit over Petone, then record a flight between two waypoints.
+- 1:50 · Export three hours of weather at Omaha Beach.
 
 ## Usage statistics
 

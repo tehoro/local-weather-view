@@ -75,10 +75,10 @@ test('API host only allows the configured viewer and required preflights',async(
  assert.equal((await pre(prefix+'day','POST','https://example.org')).status,403);
  assert.equal((await pre(prefix+'usage')).status,403);
 });
-test('pause switch prevents a new verified extraction without spending a reservation',async()=>{
+for(const verified of [false,true])test('pause precedes verification and quota use, verified='+verified,async()=>{
  const {d,calls,entries}=fixture();
  d.env.PAUSE_NEW='1';
- const result=await d.fetch(new Request('https://internal/control/day',{method:'POST',body:JSON.stringify(q),headers:{'x-day-verified':'1','x-reader':'1'.repeat(32),'x-network':'2'.repeat(32)}}));
+ const result=await d.fetch(new Request('https://internal/control/day',{method:'POST',body:JSON.stringify(q),headers:{...(verified?{'x-day-verified':'1'}:{}),'x-reader':'1'.repeat(32),'x-network':'2'.repeat(32)}}));
  assert.equal((await result.json()).state,'paused');
  assert.equal(calls.length,0);
  assert.equal(entries.has('visitors'),false);
