@@ -1,14 +1,20 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.7.6](https://github.com/tehoro/local-weather-view/releases/tag/v0.7.6) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.2](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.2) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## Ocean swell and surf in 0.8.1
+## Coastal waves in v0.8.2
+
+**Time Machine** uses hourly ERA5-Ocean significant wave height, mean period and direction from [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api). These combine swell and wind waves, so the renderer reduces overlapping wind waves while keeping fine wind ripples. The 0.5° offshore grid cannot resolve a beach or harbour. Shelter, refraction and breaking are estimated locally. Try [Cyclone Gabrielle off Napier](https://localweatherview.neilgordon.me/view.html?era=gabrielle&step=8&bearing=142&height=58&pitch=-18).
+
+The Wahine storm, Cyclone Gabrielle and Auckland smoke examples include wave data for the starting area. Other historical coastal requests can send the approximate camera position and time range directly to Open-Meteo. Missing wave data leaves local wind waves active. ERA5-Ocean is generated using Copernicus Climate Change Service information via [ERA5 single levels](https://doi.org/10.24381/cds.adbb2d47).
+
+**Live forecasts** now have shorter beach wash in light seas. The viewer checks for land between nearby water and incoming swell, so sheltered bays receive less surf.
 
 Select a live coastal forecast, look towards a beach and press **Play**. The main ocean swell can cross wind waves. Near shore, crests turn and compress, break into patches of foam and wash back down low beaches. Use **Settings → Animate waves** to control movement. The position of breakers is illustrative. Tides and currents are omitted. Aerial imagery may contain static foam.
 
-The browser requests hourly swell height, direction and period for the vicinity of the camera from the [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api) (CC BY 4.0). These data can come from a different run than the weather. See [marine providers, adaptations and privacy](https://localweatherview.neilgordon.me/about.html#marine). Wind waves continue without swell if the service is unavailable. This live feature excludes inland lakes and Time Machine. The free API is for non-commercial use subject to [usage limits](https://open-meteo.com/en/terms).
+The browser requests hourly swell height, direction and period for the vicinity of the camera from the [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api) (CC BY 4.0). These data can come from a different run than the weather. See [marine providers, adaptations and privacy](https://localweatherview.neilgordon.me/about.html#marine). Wind waves continue without swell if the service is unavailable. Inland lakes use wind waves alone. The free API is for non-commercial use subject to [usage limits](https://open-meteo.com/en/terms).
 
 New Zealand Coastal Elevation was accessed on 27 December 2026 from https://registry.opendata.aws/nz-coastal. Licensed by Toitū Te Whenua Land Information New Zealand for re-use under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The viewer fetches nearby compressed depth tiles only. It uses resampled survey depths where available and approximate coastal slopes elsewhere. This is a visualisation and is unsuitable for navigation or water safety decisions.
 

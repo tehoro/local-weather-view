@@ -52,3 +52,33 @@ test('swell skips inland views, interpolates across north and clears stale hours
   assert(out.slice(-24).every(n=>n===0));
   assert.equal(calls,1);
 });
+
+test('ERA5 uses combined waves, clears the wind adjustment on gaps and covers UTC boundaries',async t=>{
+  const original=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original});
+  let url,resolve;
+  const ready=new Promise(r=>resolve=r);
+  globalThis.fetch=async u=>{
+    url=new URL(u);
+    return {ok:true,json:async()=>({latitude:1,longitude:2,hourly:{
+      time:[0,3600,7200],wave_height:[5,6,null],wave_period:[7,8,null],wave_direction:[359,1,null]}})};
+  };
+  const frame=mount(1800000,5400000,resolve,'archive'),out=new Float32Array(4*sea);
+  const tick=t=>frame(out,{lat:1,lon:2},t,0,{x:0,y:0},0,{prepare:()=>[0,0,1,'Estimated']},{ocean:()=>true});
+  tick(1800000);await ready;
+  assert.equal(url.searchParams.get('models'),'era5_ocean');
+  assert.equal(url.searchParams.get('start_hour'),'1970-01-01T00:00');
+  assert.equal(url.searchParams.get('end_hour'),'1970-01-01T02:00');
+  tick(1800000);assert.equal(out[6],1);assert.equal(out.at(-1),5.5);
+  tick(5400000);assert.equal(out[6],0);assert.equal(out.at(-1),0);
+});
+
+test('an inland camera cannot see offshore swell through a land barrier',t=>{
+  t.after(()=>delete globalThis.GPUBufferUsage);
+  globalThis.GPUBufferUsage={STORAGE:1,COPY_DST:2};
+  const grid=coast({createBuffer:()=>({}),queue:{writeBuffer(){}}},()=>{});
+  const sea={wet:x=>x< -120||x>4000};
+  const exposure=b=>grid.prepare(sea,{lat:0,lon:0},0,{x:0,y:0},sea,1,b,8)[2];
+  assert.equal(exposure(0),0);
+  assert(exposure(180)>.95);
+});

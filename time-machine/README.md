@@ -2,6 +2,8 @@
 
 The Pages build serves the map, viewer and five example pairs under `era-trial/`. The source files in `examples/` contain weather data. See [provenance and attribution](../pages/era5.html) for ERA5, CAMS and the distinction between saved examples and custom archive requests. Dataset terms apply separately from the viewer code licence.
 
+The Pages build includes three small <code>*.sea.json</code> files with ERA5-Ocean via Open-Meteo. Each has 25 UTC timestamps including the following local midnight. The browser uses the Marine API directly for other coastal days. The Lambda and historical weather cache are unchanged. See [marine credits](../selector/about.html#marine).
+
 ## Build and review
 
 Run these from the repository root with Node 24 and a clean output directory.

@@ -11,7 +11,7 @@ for(const file of readdirSync(root).filter(n=>/\.(m?js|html)$/.test(n))){
    if(path!=='leaflet.js')assert.equal(version,hash,file+' -> '+path);
  }
 }
-for(const f of ['eclipse.html','wave-compare.mjs','reflection-compare.mjs','live-sea.mjs'])assert.ok(!existsSync(root+'/'+f),f);
+for(const f of ['eclipse.html','wave-compare.mjs','surf-compare.mjs','public-surf.mjs','coast-compare.mjs','reflection-compare.mjs','live-sea.mjs'])assert.ok(!existsSync(root+'/'+f),f);
 for(const f of ['eclipse/protomaps.js','eclipse/protomaps-license.txt','era5.html','sky.html'])assert.ok(existsSync(root+'/'+f),f);
 // The guide is shared by the map and viewer and uses the same release hash.
 assert.ok(read('index.html').includes('id="mapGuide"'));
@@ -25,5 +25,13 @@ assert.ok(illustrations.length>=12);
 for(const [,file,revision] of illustrations){
  assert.equal(revision,hash);
  assert.ok(existsSync(root+'/'+file),file);
+}
+for(const id of ['wahine','gabrielle','smoke']){
+ const {start}=JSON.parse(read('era-trial/'+id+'.json'));
+ const {hourly}=JSON.parse(read('era-trial/'+id+'.sea.json'));
+ for(let i=0;i<=24;i++){
+  assert.equal(hourly.time[i]*1000,start+i*3600000);
+  for(const field of ['wave_height','wave_period','wave_direction'])assert(Number.isFinite(hourly[field][i]));
+ }
 }
 console.log('Time Machine release files checked',hash);

@@ -152,13 +152,23 @@ export function coast(dev,refresh){
    if(angle===null||Math.abs(from-angle)>2||Math.abs(period-cachedPeriod)>.25){
      angle=from;open=0;cachedPeriod=period;traceWave((from-home)*rad,period);
      if(offset)return;
+     // Start in nearby water. Never count a second coast beyond a land barrier.
+     let sx=X,sy=Y,waterFound=sea.wet(X,Y)===true;
+     if(!waterFound){
+       outer:for(let radius=60;radius<=4500;radius+=60)for(let n=0;n<32;n++){
+         const a=n*Math.PI/16,x=X+radius*Math.cos(a),y=Y+radius*Math.sin(a);
+         if(sea.wet(x,y)&&sea.wet(x+40,y)&&sea.wet(x-40,y)&&sea.wet(x,y+40)&&sea.wet(x,y-40)){
+           sx=x;sy=y;waterFound=true;break outer;
+         }
+       }
+     }
      // Offshore exposure, with the marine cell screened by upwind land.
-     for(let a=-4;a<=4;a++){
+     for(let a=-4;waterFound&&a<=4;a++){
        const th=(from-home+a*5)*rad;
        let free=0;
        for(let m=100;m<17000;m+=m<2000?60:170){
-         const wet=sea.wet(X+m*Math.cos(th),Y-m*Math.sin(th));
-         if(wet===false&&free>0)break;
+         const wet=sea.wet(sx+m*Math.cos(th),sy-m*Math.sin(th));
+         if(wet!==true)break;
          if(wet)free+=m<2000?60:170;
        }
        open+=Math.min(1,Math.max(0,(free-2500)/9500))/9;

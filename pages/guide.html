@@ -53,7 +53,7 @@ main{display:flex;flex-direction:column}nav{display:none}#choose{display:block;m
 header small{display:none}#tools>*{font-size:13px;padding:4px 6px}#tools{gap:4px}#bar button{padding:6px;font-size:14px}}
 @media(max-height:500px){header{display:none}#bar{display:flex;padding:8px 94px 8px 10px}#bar button{font-size:13px;padding:4px}#choose{min-height:36px;margin:3px 12px}}
 </style>
-<header><strong>Local Weather View</strong> User guide <small>v0.8.1</small></header>
+<header><strong>Local Weather View</strong> User guide <small>v0.8.2</small></header>
 <div id="bar">
 <input type="search" id="query" maxlength="96" aria-label="Search the guide" placeholder="Search the guide, e.g. halos or waypoints" autocomplete="off">
 <button id="quick">Quick reference</button>
@@ -163,14 +163,17 @@ header small{display:none}#tools>*{font-size:13px;padding:4px 6px}#tools{gap:4px
 <h3>After dark</h3><p>Turn on <b>Layers → Stars</b>, then <b>Sky labels</b> for constellation lines and planet markers. Gold rings identify planets. In <b>Settings → Weather &amp; sky</b> compare Naked eye with Astrophotography. Turn Lights off to reduce artificial skyglow.</p>
 <aside><b>Try this</b> Choose a valley at sunrise. Compare the two rise times, then climb with the drone and check how the hills change your horizon.</aside>
 </article>
-<article data-tags="sea lakes swell surf breakers swash backwash refraction whitecaps waves spray reflections lights trees buildings roads bridges terrain imagery layers haze">
+<article data-tags="Time Machine ERA5-Ocean historical sea lakes swell surf breakers swash backwash refraction whitecaps waves spray reflections lights trees buildings roads bridges terrain imagery layers haze">
 <h2>Landscape, water and lights</h2>
 <p>Tap <b>Layers</b> to show the switches. Blue means on. Leave them open while the forecast plays. Use Labels for places and peaks, and Haze to compare distant visibility.</p>
 <figure><button><img loading="lazy" src="guide/lights.jpg" data-shot alt="Wellington lights reflecting on the harbour with the Layers row open"></button><figcaption>Turn on Lights and Buildings after dark, then look across a harbour.</figcaption></figure>
 <h3>Water in motion</h3><p>Wind over the water and the stretch of open water upwind influence the simulated waves. Wind offshore can differ from the reading below your camera. Stronger winds can bring whitecaps, foam streaks and spray. </p>
 <h3>Ocean swell and breaking waves</h3><p>Open a live forecast at an exposed beach such as Fitzroy Beach in New Plymouth. Look towards shore from offshore and press <b>Play</b>. Swell can arrive from a different direction to the wind. The crests turn as they approach shallow water. Watch for patches of foam advancing up the beach and draining back between waves.</p>
-<p>The viewer uses the main swell height, period and direction from <a href="./about.html#marine">Open-Meteo and its marine data providers</a>. It uses New Zealand coastal surveys where available and estimates depths elsewhere. If a breaker looks frozen, switch off aerial imagery in Settings to check whether it is part of the photograph.</p>
-<p>Lake waves and Time Machine use wind alone. Missing marine data also leaves wind waves active. Tides, currents and exact breaker locations are outside this simulation. Never use it to judge swimming, surfing or boating safety.</p>
+<p>Live forecasts use the main swell height, period and direction from <a href="./about.html#marine">Open-Meteo and its marine data providers</a>. It uses New Zealand coastal surveys where available and estimates depths elsewhere. If a breaker looks frozen, switch off aerial imagery in Settings to check whether it is part of the photograph.</p>
+<p>In sheltered bays, land can block offshore swell. Small waves leave less foam and wash a shorter distance up and down the beach. Use <b>Settings → Animate waves</b> to control motion.</p>
+<h3>Waves in Time Machine</h3>
+<p>Try <a href="./view.html?era=gabrielle&amp;step=8&amp;bearing=142&amp;height=58&amp;pitch=-18">Cyclone Gabrielle at Napier</a> and press <b>Play</b>. ERA5-Ocean combines swell and locally generated waves. The viewer uses the offshore height, mean period and direction, then estimates how the coast shelters the water and where waves break.</p>
+<p>The historical wave grid is about 50 km across per cell. Individual breakers and conditions inside harbours are approximate. Lakes and places without marine data, including the D-Day example, use wind waves alone. Tides, currents and exact breaker locations are outside this simulation. Never use it to judge swimming, surfing or boating safety.</p>
 <p>Press Play to see reflections move. Pausing stops wave motion. Use <b>Animate waves</b> in Settings to turn motion off during playback and recording. Reduced motion starts with waves paused.</p>
 <h3>What’s on the ground?</h3><p>Check aerial imagery and 3D building coverage on the opening map. Allow nearby detail to load. In New Zealand, Buildings also controls bridge decks. Turn on aerial imagery for photographic road surfaces. Try the Ōtaki Health Camp pin on the map to see its octagonal rotunda. Try <b>Settings → Terrain &amp; imagery</b> for aerial imagery, artificial lighting and residential greenery where supported. Coverage and survey dates vary.</p>
 <aside><b>Try this</b> Look towards sunset from a hill above the sea. Fly down closer to the water and compare the position of the bright reflection.</aside>
@@ -192,7 +195,7 @@ header small{display:none}#tools>*{font-size:13px;padding:4px 6px}#tools{gap:4px
 </article>
 <div id="turn"><button id="previous"></button><button id="next"></button></div>
 </div></main>
-<dialog id="media" aria-label="Guide media"><div id="tools"><button id="zoom">Enlarge</button><a class="save" href="controls.jpg" download="Local Weather View v0.8.1.jpg">Save card</a><button id="done">Done</button></div><div id="canvas"></div></dialog>
+<dialog id="media" aria-label="Guide media"><div id="tools"><button id="zoom">Enlarge</button><a class="save" href="controls.jpg" download="Local Weather View v0.8.2.jpg">Save card</a><button id="done">Done</button></div><div id="canvas"></div></dialog>
 <script type="module">
 const $=id=>document.getElementById(id);
 const articles=[...document.querySelectorAll('article')], nav=document.querySelector('nav');

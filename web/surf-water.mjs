@@ -21,8 +21,8 @@ fn shoreWash(xy:vec2f,metres:f32,normalOut:vec2f,hs:f32)->vec2f {
  let arrival=dot(carrier.xy,coastPoint)+carrier.z+3.2*groups+2.12*shortSet+.41*roughEdge;
  let pulse=.5+.5*sin(arrival);
  let retreat=smoothstep(-.68,.68,-cos(arrival));
- let size=clamp(sqrt(hs)*(.94+.74*packet)+.29,.63,1.65);
- let edgeM=mix(11.5,-5.-8.*packet,pulse)*size+2.7*roughEdge;
+ let size=clamp(sqrt(hs)*(.79+.56*packet),.06,1.47);
+ let edgeM=(mix(8.,-3.5-6.*packet,pulse)+2.*roughEdge)*size;
  let delta=metres-edgeM;
  let outline=1.-smoothstep(1.,4.+3.*size,abs(delta));
  let wet=smoothstep(-2.,2.,delta);
@@ -256,9 +256,9 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      whitewater=mix(whitewater+residual*(1.-whitewater),coverage,max(blur,.16*outer))*smoothstep(.0,.16,hs)*(1.-smoothstep(42.,160.,projected));
    }
    if(bed.y<34. && edge<104. && depthM<3. && projected<45.){
-     let w=shoreWash(atSea,bed.y,offshore,s.shore.w*s.shore.z);
-     let zone=(1.-outer)*(1.-smoothstep(15.,34.,bed.y))*(1.-smoothstep(1.,3.,depthM))*(1.-smoothstep(15.,45.,projected));
-     whitewater=mix(whitewater,max(w.x*smoothstep(.015,.15,max(hs,.65*s.shore.w*s.shore.z)),whitewater*(.06+.73*w.y)),zone);
+     let w=shoreWash(atSea,bed.y,offshore,hs);
+     let zone=smoothstep(.16,.65,hs)*(1.-outer)*(1.-smoothstep(15.,34.,bed.y))*(1.-smoothstep(1.,3.,depthM))*(1.-smoothstep(15.,45.,projected));
+     whitewater=mix(whitewater,max(w.x*smoothstep(.12,.52,hs),whitewater*(.06+.73*w.y)),zone);
    }
    if(coarse>0.){
      distant*=clamp(1.+5.2*dot(roll,d.xy)+1.5*dot(roll,s.sun.xy)+2.4*bank,.55,1.5);
@@ -298,7 +298,10 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
     let c=waveTrain(i,dir);
     let k=length(c.xy);
     let ka=k*cap;
-    let energy=smoothstep(1.9,7.2,ka);
+    // ERA5 includes the wind sea. Remove overlapping long wind components,
+    // retaining short chop, local spray and lake waves.
+    let archive=select(s.seaGrid.z,0.,lakeWater);
+    let energy=smoothstep(1.9,7.2,ka)*mix(1.,smoothstep(.55,2.8,k/max(.001,length(s.swell[0].xy))),archive);
     let slope=steepness*c.w*energy;
     // Project one pixel along the wave vector. Short unresolved waves
     // broaden highlights instead of aliasing into moving stripes.
@@ -425,7 +428,7 @@ export function compose(code){
          let runDistance=clamp((.0005-hit.z)*12500.,-18.,6.);
          let shoreN=mix(outward,n.xy/max(.01,length(n.xy)),.65);
          let front=shoreWash(x*1000.,runDistance,shoreN,s.shore.w*s.shore.z);
-         let runup=(1.-smoothstep(78.,104.,sep))*(1.-smoothstep(.0004,.0018,hit.z))*smoothstep(.02,.155,s.shore.w*s.shore.z)*(1.-smoothstep(.52,.99,dot(shoreN,normalize(s.swell[0].xy))));
+         let runup=(1.-smoothstep(78.,104.,sep))*(1.-smoothstep(.0004,.0018,hit.z))*smoothstep(.18,.7,s.shore.w*s.shore.z)*(1.-smoothstep(.52,.99,dot(shoreN,normalize(s.swell[0].xy))));
          let sunWash=vec3f(.78,.85,.88)*day*(.57+.43*clamp(directSun/max(.035,s.sun.z),0.,1.));
          // Attenuate bright breakers frozen into the aerial photograph.
          let marginSand=smoothstep(-49.,-27.,sand.y)*(1.-smoothstep(22.,40.,sand.y));

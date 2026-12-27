@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.8.1">Version 0.8.1</a> · <a href="./era5.html#archive">Time Machine data and credits</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.8.2">Version 0.8.2</a> · <a href="./era5.html#archive">Time Machine data and credits</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -488,7 +488,9 @@
         <dd>Some airborne laser pulses bounce off the treetops and others reach the ground. The difference between the two elevations gives us an estimate of canopy height. We draw individual trees nearby and blend them into a continuous canopy further away. Sunshine and cloud shadows change with the forecast.
         <p>Tree shapes and positions are simulated. Short vegetation, isolated trees and areas without both elevation models may be missing. <a href="./nz-lidar.png">See the national LiDAR gap map</a>.</p>
         Canopy adapted from <a href="https://data.linz.govt.nz/layer/122082-new-zealand-lidar-1m-dsm/">LINZ LiDAR surface</a> and <a href="https://data.linz.govt.nz/layer/121859-new-zealand-lidar-1m-dem/">ground</a> data. Sourced from the LINZ Data Service and licensed by Toitū Te Whenua Land Information New Zealand for re-use under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Forest mask © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0.</dd>
-        <dt id="marine">Ocean swell in live forecasts</dt>
+        <dt id="marine">Ocean waves in Time Machine</dt>
+        <dd>Generated using Copernicus Climate Change Service information from <a href="https://doi.org/10.24381/cds.adbb2d47">ERA5 hourly data on single levels</a> via <a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo ERA5-Ocean</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Local Weather View interpolates offshore significant wave height, mean direction and period on the hourly timeline. These include both swell and wind waves. Shelter, depth effects, breaking and foam are simulated.</dd>
+        <dt>Ocean swell in live forecasts</dt>
         <dd>Local Weather View adapts hourly swell height, period and direction from the
           <a href="https://open-meteo.com/en/docs/marine-weather-api">Open-Meteo Marine API</a>
           (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
@@ -662,7 +664,7 @@
         </dd>
       </dl>
       <h2>What gets sent to other services?</h2>
-      <p>Near the coast in a live forecast, your browser requests swell data directly from Open-Meteo. It sends the camera latitude and longitude rounded to three decimal places and the forecast time range. Moving about 10 km can trigger a new request. See <a href="https://open-meteo.com/en/terms">Open-Meteo privacy and terms</a>.</p>
+      <p>Near the coast in live forecasts and Time Machine, your browser can request waves directly from Open-Meteo. This sends camera latitude and longitude rounded to three decimal places and the requested time range. Saved historical examples use local files at the starting viewpoint. Moving about 10 km can trigger a new request. See <a href="https://open-meteo.com/en/terms">Open-Meteo privacy and terms</a>.</p>
       <p>
         Place suggestions send partial searches to geocoding services.
         Numbered address suggestions send partial searches after six characters and a pause. These and submitted unmatched searches go

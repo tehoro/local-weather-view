@@ -2228,12 +2228,12 @@ async function start() {
     : typeof bundle === "undefined"
       ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl" : "ray.wgsl")).text()
       : bundle.shader;
-  const coastal=hosted && live && !scene.global && !scene.era && !scene.day && !scene.study && !eclipse;
+  const coastal=hosted && live && (scene.era || (!scene.global && !scene.day)) && !scene.study && !eclipse;
   const waveModule=coastal ? await import("./surf-water.mjs") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs") : null;
   const sea=waveModule?.windSea(scene,()=>{if(ready&&!busy)invalidate()});
   const refreshSea=()=>{if(ready&&!busy)invalidate()};
   const shore=coastal?(await import("./shore.mjs")).coast(dev,refreshSea):null;
-  const swell=coastal?(await import("./swell.mjs")).mount(origin,origin+endMinute*60000,refreshSea):null;
+  const swell=coastal?(await import("./swell.mjs")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
   if(sea){
     $("waterOption").hidden=false;
     if(coastal){
@@ -2241,7 +2241,7 @@ async function start() {
       link.href="./about.html#marine";
       link.target="_blank";
       link.rel="noopener";
-      link.textContent="Ocean swell · Open-Meteo and coastal credits";
+      link.textContent=scene.era ? "ERA5 ocean waves via Open-Meteo · Credits" : "Ocean swell · Open-Meteo and coastal credits";
       $("waterOption").after(link);
     }
     $("waterMotion").checked=!paused;

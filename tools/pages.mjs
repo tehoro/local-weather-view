@@ -135,6 +135,8 @@ for (const dir of ["eclipse","replay-cards","era-trial"]) mkdirSync(root+dir,{re
 for (const name of [...historical,"era5.html","sky.html","eclipse/protomaps-license.txt"])
   copyFileSync((["sky-day.mjs","civil.mjs","iana.mjs"].includes(name)?"web/":"pages/")+name,root+name);
 for (const id of ["wahine","nyc","omaha","smoke","gabrielle"]) {
+  if (["wahine","gabrielle","smoke"].includes(id))
+    copyFileSync("time-machine/examples/"+id+".sea.json",root+"era-trial/"+id+".sea.json");
   for (const suffix of [".bin",".json"])
     copyFileSync("time-machine/examples/"+id+suffix,root+"era-trial/"+id+suffix);
   copyFileSync("pages/replay-cards/"+id+".jpg",root+"replay-cards/"+id+".jpg");
