@@ -1,10 +1,12 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.3](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.3) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.4](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.4) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
 ## Coastal waves
+
+In v0.8.4, live forecasts and Time Machine use detailed terrain where available to place breaking waves. Smoothing the depth estimates reduces steps along the beach. A limit on refraction and on changes in wave direction and spacing helps crests keep moving forward during fast playback. Foam follows the breaking crest and a thin wash retreats at the waterline.
 
 **Time Machine** uses hourly ERA5-Ocean significant wave height, mean period and direction from [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api). These combine swell and wind waves, so the renderer reduces overlapping wind waves while keeping fine wind ripples. The 0.5° offshore grid cannot resolve a beach or harbour. Shelter, refraction and breaking are estimated locally. Try [Cyclone Gabrielle off Napier](https://localweatherview.neilgordon.me/view.html?era=gabrielle&step=8&bearing=142&height=58&pitch=-18).
 

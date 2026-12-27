@@ -2233,6 +2233,7 @@ async function start() {
   const sea=waveModule?.windSea(scene,()=>{if(ready&&!busy)invalidate()});
   const refreshSea=()=>{if(ready&&!busy)invalidate()};
   const shore=coastal?(await import("./shore.mjs")).coast(dev,refreshSea):null;
+  if(shore)shore.ground=(x,y)=>groundBits&&regionalBits?scene.base+flightTerrain(x,y):NaN;
   const swell=coastal?(await import("./swell.mjs")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
   if(sea){
     $("waterOption").hidden=false;

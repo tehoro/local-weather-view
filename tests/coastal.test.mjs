@@ -82,3 +82,45 @@ test('an inland camera cannot see offshore swell through a land barrier',t=>{
   assert.equal(exposure(0),0);
   assert(exposure(180)>.95);
 });
+
+test('terrain anchors the shoreline and a change of swell bearing cannot flip the phase gradient',t=>{
+  t.after(()=>delete globalThis.GPUBufferUsage);
+  globalThis.GPUBufferUsage={STORAGE:1,COPY_DST:2};
+  const N=224,L=N*N,writes=new Map();
+  const m=coast({createBuffer:()=>({}),queue:{writeBuffer(_,offset,a){writes.set(offset,a.slice())}}},()=>{});
+  m.ground=(x,y)=>x<50+20*Math.sin(y/90)?2:0;
+  const update=from=>m.prepare({wet:()=>true},{lat:1,lon:10},0,{x:0,y:0},null,1,from,5);
+  update(271);
+  const centre=4*(112*N+112),bed=writes.get(0),path=writes.get(16*L);
+  assert(bed[centre+1]<0 && bed[centre+41]>0);
+  for(let i=0;i<L-N;i++)if(i%N<N-1){
+    for(const step of [1,N])assert(Math.abs(path[i*4]-path[(i+step)*4])<=4.601);
+  }
+  update(276);
+  const next=writes.get(16*L);
+  for(let i=0;i<L;i++)assert.equal(next[i*4],path[i*4]);
+});
+
+test('accelerated two-hour Pukerua swell keeps advancing at 600 m',async t=>{
+  const prior=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=prior});
+  globalThis.fetch=async()=>({ok:true,json:async()=>({latitude:-41.026,longitude:174.902,hourly:{
+    time:[0,3600,7200],swell_wave_height:[.5,.52,.58],swell_wave_direction:[271,269,276],swell_wave_period:[4.65,4.8,4.65]}})});
+  const out=new Float32Array(1600);
+  let done;
+  const loaded=new Promise(resolve=>{done=resolve});
+  const frame=mount(0,7200000,done);
+  const tick=i=>frame(out,{lat:-41.026,lon:174.902},24000*i,243,{x:0,y:0},i/30,{prepare:()=>[0,0,1,'Estimated depths']},{ocean:()=>true},null,0);
+  tick(0);await loaded;
+  let last;
+  for(let i=0;i<=300;i++){
+    tick(i);
+    const now=out.slice(-24,-4);
+    if(last)for(let n=0;n<20;n+=4){
+      const drift=600*Math.hypot(now[n]-last[n],now[n+1]-last[n+1]);
+      const d=now[n+2]-last[n+2];
+      assert(Math.atan2(Math.sin(d),Math.cos(d))+drift<0);
+    }
+    last=now;
+  }
+});
