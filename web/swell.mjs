@@ -1,0 +1,48 @@
+const tau=2*Math.PI;
+// One narrow directional band. Sum of component variances = (Hs/4)^2.
+const band=[[1,0,1,0],[.94,-9,.62,2],[1.075,7,.59,4],[.88,13,.32,1],[1.14,-15,.31,5]];
+const norm=Math.sqrt(8*band.reduce((v,b)=>v+b[2]**2,0));
+const hour=(t)=>new Date(t).toISOString().slice(0,13)+':00';
+export function mount(start,end,refresh){
+ let centre,data,next=0,request=0;
+ async function load(pos){
+   centre={...pos};data=null;const id=++request;next=performance.now()+15000;
+   const q=new URLSearchParams({latitude:pos.lat.toFixed(3),longitude:(((pos.lon+540)%360)-180).toFixed(3),cell_selection:'sea',hourly:'swell_wave_height,swell_wave_direction,swell_wave_period',timeformat:'unixtime',start_hour:hour(start),end_hour:hour(Math.ceil(end/36e5)*36e5)});
+   try{
+     const r=await fetch('https://marine-api.open-meteo.com/v1/marine?'+q,{signal:AbortSignal.timeout(12000)});
+     if(!r.ok)throw Error(r.status);
+     const response=await r.json();
+     if(111*Math.hypot(pos.lat-response.latitude,((pos.lon-response.longitude+540)%360-180)*Math.cos(pos.lat*tau/360))>40)throw Error();
+     const h=response.hourly;
+     if(!h?.time?.length||![h.swell_wave_height,h.swell_wave_period,h.swell_wave_direction].every(Array.isArray))throw Error('No hours');
+     if(id===request){data=h;refresh()}
+   }catch(e){if(id===request){data=null;centre=null;next=performance.now()+60000}}
+ }
+ const phases=band.map(b=>b[3]),prev=[];
+ let before=0;
+ return (out,pos,time,home,flight,clock,shore,sea,bits,rev)=>{
+   out.fill(0,-24);
+   if(!sea.ocean(flight))return null;
+   const distance=centre?111*Math.hypot(pos.lat-centre.lat,((pos.lon-centre.lon+540)%360-180)*Math.cos(pos.lat*tau/360)):Infinity;
+   if(distance>10 && performance.now()>=next)load(pos);
+   if(distance>15)return null;
+   if(!data)return;
+   const h=(time/1000-data.time[0])/3600,i=Math.floor(h),j=Math.ceil(h),f=h-i;
+   const get=(a,dir=false)=>Number.isFinite(a[i])&&Number.isFinite(a[j])?a[i]+f*(dir?((a[j]-a[i]+540)%360-180):a[j]-a[i]):NaN;
+   const H=get(data.swell_wave_height),T=get(data.swell_wave_period),B=(get(data.swell_wave_direction,true)+360)%360;
+   if(!(H>0&&T>=2&&Number.isFinite(B)))return null;
+   const [x0,y0,exposure,source]=shore.prepare(sea,pos,home,flight,bits,rev,B,T);
+   out.set([x0,y0,exposure,H],out.length-4);
+   band.forEach(([ratio,angle,weight],n)=>{
+     const omega=tau/(T*ratio),k=omega*omega/9.81,r=(B+angle-home)*tau/360;
+     const x=-k*Math.cos(r),y=k*Math.sin(r);
+     // Preserve phase at the eye when the forecast changes.
+     if(prev[n])phases[n]=(phases[n]+(prev[n][0]-x)*flight.x+(prev[n][1]-y)*flight.y-omega*(clock-before))%tau;
+     prev[n]=[x,y];
+     out.set([x,y,phases[n],H*weight/norm],out.length-24+n*4);
+   });
+   before=clock;
+   return exposure>.002 ? {linz:source.startsWith("LINZ")} : null;
+ };
+
+}

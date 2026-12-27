@@ -18,7 +18,7 @@ try{
  section{display:grid;grid-template-columns:1fr 1fr;gap:54px;margin-top:16px}h2{font-size:25px;margin:20px 0 8px;color:#a7eaff}
  div{gap:16px;padding:8px 0;border-top:1px solid #ffffff23}i{background:#244960;border-radius:50%;width:47px;height:47px;flex:none;color:white;display:grid;place-items:center;font:700 21px system-ui}
  p{margin:0}b{color:white;margin-right:8px}footer{border-top:1px solid #ffffff42;margin-top:17px;padding-top:16px;color:#c4e9ff}
- </style><main><header><strong>Local Weather View</strong>Quick reference · v0.8.0</header>
+ </style><main><header><strong>Local Weather View</strong>Quick reference · v0.8.1</header>
  <nav>${layers.map(([k,n])=>`<span>${glyph(k)}${n}</span>`).join('')}</nav>
  <p><b>Layers</b> Blue means on. Choose Sky labels with Stars to identify planets and constellations.</p>
  <section><article><h2>View controls</h2>
@@ -26,14 +26,14 @@ try{
  ${row('layers','Layers','Choose what appears. Try Stars and Lights after dark. Buildings and Trees depend on coverage.')}
  ${row('drone','Drone','Tap to fly. Tap again to stay at this viewpoint.')}
  ${row('A','Quality','Select Adaptive or a fixed width. Pause Adaptive playback for finer detail.')}
- ${row('camera','Camera','Save a photo or record a stretch of the timeline.')}
+ ${row('camera','Camera','Save a photo or record video. Pick a start to select the next end time.')}
  ${row('☼','Sun and Moon','Aim at either body or compare rise and set times with the hills.')}
  ${row('◎','Atmospheric optics','Tap the rainbow and ring, then Find for nearby rainbows, halos or sundogs.')}
  ${row('gear','Settings','Adjust units, playback and imagery. With Stars on, choose Naked eye or Astrophotography.')}
  ${row('chart','Forecast chart','See weather at the point below you.')}
  </article><article><h2>Explore the scene</h2>
  ${row('↔','Look around','Drag to turn. Pinch or scroll to zoom. Double-tap to level the view.')}
- ${row('▶','Playback','Tap play or pause. Choose seconds per forecast hour beside the timeline.')}
+ ${row('▶','Playback','Press Play to see clouds and waves move. Set speed beside the timeline.')}
  ${row('±','Time','Step, drag the timeline or slide two fingers sideways. The blue line shows downloaded hours.')}
  <h2>Fly the drone</h2>
  ${row('L','Left stick','Climb or descend vertically. Move sideways to turn.')}

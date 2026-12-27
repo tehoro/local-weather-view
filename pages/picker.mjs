@@ -13,7 +13,7 @@ export function configure(point,position,go,saved){
  const previous=saved?.historyDate||open.dataset.day||stored||'1968-04-10';
  function years(sky,selected){
    const lo=sky?1800:+min.slice(0,4),hi=sky?2200:+max.slice(0,4);
-   if(year.length!==hi-lo+1)year.replaceChildren(...Array.from({length:hi-lo+1},(_,i)=>new Option(hi-i,hi-i)));
+   if(year.length!==hi-lo+1)year.replaceChildren(...Array.from({length:hi-lo+1},(_,i)=>new Option(lo+i,lo+i)));
    year.value=Math.min(hi,Math.max(lo,Number(selected)||1968));
  }
  if(!month.length)for(let i=1;i<=12;i++)month.add(new Option(new Date(2000,i-1,1).toLocaleDateString('en-GB',{month:'short'}),pad(i)));

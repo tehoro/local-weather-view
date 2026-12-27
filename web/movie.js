@@ -514,6 +514,7 @@ export function chooseRange(
             ? ""
             : " · 30 fps encoding unavailable.";
   }
+  let setEnd;
   for (const select of [start, stop]) {
     const slider = form.elements[select.name + "Minute"];
     slider.max = end;
@@ -532,10 +533,16 @@ export function chooseRange(
       slider.setAttribute("aria-valuetext", select.selectedOptions[0].text);
       update();
     }
-    slider.oninput = () => set(slider.valueAsNumber);
-    select.onchange = () => set(+select.value);
+    if (select === stop) setEnd = set;
+    function choose(n) {
+      set(n);
+      // A scrubbed start can fall between two forecast slots.
+      if (select === start) setEnd(Math.min(end, (Math.floor(n / interval) + 1) * interval));
+    }
+    slider.oninput = () => choose(slider.valueAsNumber);
+    select.onchange = () => choose(+select.value);
     form.elements[select.name + "Current"].onclick = () =>
-      set(Math.round(current / stride) * stride);
+      choose(Math.round(current / stride) * stride);
     set(select === start ? 0 : end);
   }
   // Work in forecast minutes so a local day can be 23 or 25 hours.
@@ -556,10 +563,7 @@ export function chooseRange(
     today.onclick=()=>{if(times)range(...times)};
   }
   form.querySelector("#allMovie").onclick = () => {
-    start.value = 0;
-    stop.value = end;
-    start.onchange();
-    stop.onchange();
+    range(0,end);
   };
   form.hidden = false;
   dialog.querySelector("#movieStatus").textContent = "Record video";

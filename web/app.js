@@ -2228,10 +2228,22 @@ async function start() {
     : typeof bundle === "undefined"
       ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl" : "ray.wgsl")).text()
       : bundle.shader;
-  const waveModule=hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs") : null;
+  const coastal=hosted && live && !scene.global && !scene.era && !scene.day && !scene.study && !eclipse;
+  const waveModule=coastal ? await import("./surf-water.mjs") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs") : null;
   const sea=waveModule?.windSea(scene,()=>{if(ready&&!busy)invalidate()});
+  const refreshSea=()=>{if(ready&&!busy)invalidate()};
+  const shore=coastal?(await import("./shore.mjs")).coast(dev,refreshSea):null;
+  const swell=coastal?(await import("./swell.mjs")).mount(origin,origin+endMinute*60000,refreshSea):null;
   if(sea){
     $("waterOption").hidden=false;
+    if(coastal){
+      const link=document.createElement("a");
+      link.href="./about.html#marine";
+      link.target="_blank";
+      link.rel="noopener";
+      link.textContent="Ocean swell · Open-Meteo and coastal credits";
+      $("waterOption").after(link);
+    }
     $("waterMotion").checked=!paused;
     $("waterMotion").onchange=()=>{lastWave=0;invalidate()};
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastWave=0;invalidate()}});
@@ -2364,6 +2376,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       [18, { texture: { sampleType: "depth" } }],
       [19, { sampler: { type: "comparison" } }],
       [21, { buffer: { type: "read-only-storage" } }],
+      ...(shore?[[24,{buffer:{type:"read-only-storage"}}]]:[]),
       ...(trees?[[22,sampled("2d")],[23,{buffer:{}}]]:[]),
     ].filter(([n])=>!air||n!==13).map(([binding, entry]) => ({ binding, visibility: GPUShaderStage.FRAGMENT, ...entry })),
   });
@@ -3198,6 +3211,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       .map((resource, binding) => ({ binding, resource }))
       .filter((entry) => entry.resource);
     entries.push({ binding: 21, resource: { buffer: lunarBuffer } });
+    if(shore)entries.push({binding:24,resource:{buffer:shore.buffer}});
     if (trees) entries.push({binding:22,resource:trees.atlas.view},{binding:23,resource:{buffer:trees.atlas.params}});
     airBound=null;
     return (bound = dev.createBindGroup({layout:sceneLayout,entries}));
@@ -3435,7 +3449,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     // A dry hour does not remove the model's rain controls.
     const unavailable = !a.dry && !b.dry && a.rain === noRain && b.rain === noRain;
     const dry = unavailable || (a.dry && b.dry);
-    let waves=[];
+    let waves=[],marine=null;
     if(sea){
       const enabled=$("waterMotion").checked;
       const moving=enabled && !still &&
@@ -3444,7 +3458,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
       lastWave=moving && movieDelta==null ? start : 0;
       const waveArgs=[scene.era?.records??series?.rows??[],(scene.era?current():steps.indexOf(current()))+f,intervalMinutes,home,flight,region,regionalBits,terrainRev,waveClock];
       waves=sea.frame(...waveArgs);
-      movingWater=enabled && waves[0]>0 && waves[1]>.5 && altitude<2800 && (sea.visible?sea.visible(flight,(home-az)*deg,fov):sea.nearby());
+      if(swell) marine=swell(waves,cameraCoordinates(scene,flight),Date.parse(scene.times[h])+f*stepMs,home,flight,waveClock,shore,sea,regionalBits,terrainRev);
+      movingWater=enabled && waves[0]>0 && (waves[1]>.5 || !!marine) && altitude<2800 && (sea.visible?sea.visible(flight,(home-az)*deg,fov):sea.nearby());
     }
     q.writeBuffer(
       buf,
@@ -3605,6 +3620,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         // Sample the same layer switches as the draw, before asynchronous
         // readback. A forecast may cross sunset and flights can change tiles.
         capture.footer = capture.sources?.observe({
+          swell: !!marine, coastalDepth: !!marine?.linz,
           image: photo && movieCredit,
           city: city && (!blocks || blocks.loaded.size || bridgeLayer?.loaded.size) && $("buildings").checked && cityCredit,
           trees: !!trees?.on,

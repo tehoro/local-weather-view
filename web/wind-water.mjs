@@ -64,10 +64,10 @@ export function groundOnly(msl,pitch,fov,aspect){
  const depression=-pitch*Math.PI/180-half;
  return depression>0 && Math.max(0,msl)+100 < 6500*Math.tan(depression);
 }
-export function windSea(scene={},refresh=()=>{}){
+export function windSea(scene={},refresh=()=>{},slots=vectors){
  let lastClock=0,driftX=0,driftY=0;
  let nearby=false,mask=null,priorDEM,originX,originY,rev;
- const out=new Float32Array(4*vectors);
+ const out=new Float32Array(4*slots);
  function lakes(mask4,n){
    // One bit for each lake sample in each of the two wider rings.
    mask={n,bits:new Uint8Array(n*n/4)};
@@ -77,8 +77,8 @@ export function windSea(scene={},refresh=()=>{}){
    }
    priorDEM=null;
  }
- function wetAt(bits,cx,cy,x,y){
-   if(mask){
+ function wetAt(bits,cx,cy,x,y,ocean=false){
+   if(!ocean&&mask){
      const {bits:water,n}=mask;
      const inner=Math.max(Math.abs(x),Math.abs(y))<20000;
      const span=inner?40000:160000;
@@ -244,7 +244,20 @@ export function windSea(scene={},refresh=()=>{}){
    }
    return out;
  }
- return {frame,lakes,visible,distantWater:()=>distant,wait:()=>batch,loaded:()=>loaded,nearby:()=>nearby};
+ let oceanKey,hasOcean=false;
+ function ocean(flight){
+   const x=Math.round(flight.x/500)*500,y=Math.round(flight.y/500)*500;
+   if(!priorDEM)return false;
+   if(oceanKey&&oceanKey.x===x&&oceanKey.y===y&&oceanKey.rev===rev&&oceanKey.bits===priorDEM)return hasOcean;
+   oceanKey={x,y,rev,bits:priorDEM};hasOcean=false;
+   if(!nearby&&!distant)return false;
+   let n=0;
+   for(let j=-4500;j<=4500;j+=300)for(let i=-4500;i<=4500;i+=300){
+     if(wetAt(priorDEM,rx,ry,x+i,y+j,true)&&++n>=6)return hasOcean=true;
+   }
+   return false;
+ }
+ return {ocean,wet:water,frame,lakes,visible,distantWater:()=>distant,wait:()=>batch,loaded:()=>loaded,nearby:()=>nearby};
 }
 // Reflection and slope shading at the actual terrain intersection. No
 // displacement of shorelines, depth buffers, sea ice or silhouettes.

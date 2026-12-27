@@ -4,6 +4,16 @@
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
+## Ocean swell and surf in 0.8.1
+
+Select a live coastal forecast, look towards a beach and press **Play**. The main ocean swell can cross wind waves. Near shore, crests turn and compress, break into patches of foam and wash back down low beaches. Use **Settings → Animate waves** to control movement. The position of breakers is illustrative. Tides and currents are omitted. Aerial imagery may contain static foam.
+
+The browser requests hourly swell height, direction and period for the vicinity of the camera from the [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api) (CC BY 4.0). These data can come from a different run than the weather. See [marine providers, adaptations and privacy](https://localweatherview.neilgordon.me/about.html#marine). Wind waves continue without swell if the service is unavailable. This live feature excludes inland lakes and Time Machine. The free API is for non-commercial use subject to [usage limits](https://open-meteo.com/en/terms).
+
+New Zealand Coastal Elevation was accessed on 27 December 2026 from https://registry.opendata.aws/nz-coastal. Licensed by Toitū Te Whenua Land Information New Zealand for re-use under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The viewer fetches nearby compressed depth tiles only. It uses resampled survey depths where available and approximate coastal slopes elsewhere. This is a visualisation and is unsuitable for navigation or water safety decisions.
+
+Time Machine lists years in ascending order. In **Camera → Record video**, choosing a start sets the end to the next available time slot. Adjust it to make a longer recording.
+
 ## Time Machine in 0.8.0
 
 Choose **Time Machine** on the map to explore past weather. Start with a saved day, or pick a place and a local date. Custom days open at local noon. Try the Wahine storm at 9 am NZST on 10 April 1968 and drag the timeline back towards dawn. **Save view** remembers the date, time and camera. Historical views do not support downloading a weather case study.
@@ -26,9 +36,9 @@ The renderer reuses local wave slopes and estimates the effect of smaller ripple
 
 The [water renderer](web/wind-water.mjs) samples forecast 10 m winds on a 9 × 9 grid at 2 km intervals around the camera. It prefers nearby water cells and falls back to local surface winds where coverage is limited. It reuses loaded WRF data. Other forecasts can request additional surface tiles. Recent winds and the distance to land upwind help distinguish sheltered water from exposed sea. Beyond the grid, the renderer uses the outer samples in that direction.
 
-This illustrates local wind waves on the sea and mapped New Zealand lakes. It may miss narrow islands and small sheltered inlets. It provides no wave-height forecast and excludes remote swell, tides and breaking surf at the shore.
+Wind waves apply to the sea and mapped New Zealand lakes. Narrow islands and sheltered inlets may be missed.
 
-Disable **Settings → Animate wind waves** to keep the water still during playback too. Motion starts paused when the device requests reduced motion.
+Disable **Settings → Animate waves** to keep the water still during playback too. Motion starts paused when the device requests reduced motion.
 
 ## Falling snow in 0.7.1
 

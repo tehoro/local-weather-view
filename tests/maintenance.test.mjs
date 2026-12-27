@@ -1,3 +1,4 @@
+import {compose as withSurf} from "../web/surf-water.mjs";
 import {variants,shader} from "../tools/shaders.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -24,10 +25,10 @@ const sight = read("pages/landmarks.js").split("const shader = `")[1].split("`;"
 const sorted = list => [...list].sort((a,b)=>a-b);
 // Read the same descriptors the viewer hands to WebGPU. Stub resource
 // objects, including the unused slots, without needing a GPU in Node.
-const layouts = new Function("dev","trees","GPUShaderStage",
+const layouts = new Function("dev","trees","GPUShaderStage","shore",
   app.slice(app.indexOf("  const sampled ="),app.indexOf("  const pipeline = (entryPoint"))+
   "return [sceneLayout,airLayout,splitLayout].map(d=>d.entries.map(e=>e.binding))");
-const resources = new Function("trees",`
+const resources = new Function("trees","shore",`
   const buf={},lin={},rep={},alps={},peak={},noise={},withIce=true,blendedView={},
     a={snowtex:{},rain:{}},b=a,photoView={},cityView={},noCity=cityView,
     noShadow={},distant={},movingView={},compare={},lunarBuffer={};
@@ -80,13 +81,14 @@ function finalSky(preview,fast){
   ])expected(lit,marker,count);
   return lit;
 }
-function check(source,woods,fast=true){
+function check(source,woods,fast=true,shore=null){
   const trees=woods?{atlas:{view:{},params:{}}}:null;
-  const [scene,air,split]=layouts({createBindGroupLayout:d=>d},trees,{FRAGMENT:2});
-  const code=(finalSky(withPreview(source,read("tools/cloud-preview.wgsl")),fast)+shadow+sight).replace(/\/\/[^\n]*/g,"");
+  const [scene,air,split]=layouts({createBindGroupLayout:d=>d},trees,{FRAGMENT:2},shore);
+  const sky=finalSky(withPreview(source,read("tools/cloud-preview.wgsl")),fast);
+  const code=((shore?withSurf(sky):sky)+shadow+sight).replace(/\/\/[^\n]*/g,"");
   const vars=[...code.matchAll(/@group\((\d+)\)\s*@binding\((\d+)\)\s*var(?:<[^>]+>)?\s+(\w+)/g)];
   const slots=g=>vars.filter(m=>+m[1]===g).map(m=>+m[2]);
-  const entries=resources(trees);
+  const entries=resources(trees,shore);
   assert.deepEqual(sorted(slots(0)),sorted([...scene,20]));
   assert.deepEqual(sorted(slots(1)),sorted(split));
   assert.deepEqual(sorted(entries.map(e=>e.binding)),sorted(scene));
@@ -99,6 +101,8 @@ for (const file of Object.keys(variants)){
     const source = shader(file), woods=file.includes("woods");
     check(source,woods);
     check(source,woods,false);
+    check(source,woods,true,{buffer:{}});
+    check(source,woods,false,{buffer:{}});
     const preview=withPreview(source,read("tools/cloud-preview.wgsl"));
     for(const marker of ["+moonDisc(d);","var dist=entry+.03;"]){
       assert.throws(()=>finalSky(preview.replace(marker,"")),/Missing or duplicated/);
