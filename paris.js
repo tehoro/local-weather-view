@@ -1,4 +1,4 @@
-import {windowShader,nightSurfaceCache} from "./night-lights.mjs?v=6d96540ce255";
+import {windowShader,nightSurfaceCache} from "./night-lights.mjs?v=3b0a981d28a1";
 // IGN BD TOPO, December 2026. Rasterize the nearest city surface into
 // linear colour and ray distance. The weather pass integrates up to it.
 export async function paris(device, uniforms, eye, shadowCode, compare) {

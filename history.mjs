@@ -1,7 +1,7 @@
-import {localSurface} from './local-surface.mjs?v=6d96540ce255';
-import {civilDay} from './civil.mjs?v=6d96540ce255';
-import {zone,localClock} from './global.js?v=6d96540ce255';
-import {profileTemperature} from './era.mjs?v=6d96540ce255';
+import {localSurface} from './local-surface.mjs?v=3b0a981d28a1';
+import {civilDay} from './civil.mjs?v=3b0a981d28a1';
+import {zone,localClock} from './global.js?v=3b0a981d28a1';
+import {profileTemperature} from './era.mjs?v=3b0a981d28a1';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const startUTC=Date.parse('1940-01-01T07:00Z'), stopUTC=Date.parse('2026-09-01T06:00Z');
 export function bounds(tz){
@@ -46,10 +46,11 @@ export async function openDay(q,status,prepare){
  const clock=localClock(tz),instant=d.start+first*d.minutes*60000;
  const label=clock.formatTime(instant)+' '+clock.zoneAt(instant);
  const title=new Intl.DateTimeFormat('en-NZ',{timeZone:tz,dateStyle:'medium'}).format(instant)+' · '+label;
- status('ERA5 · '+title);
+ status('Checking for saved weather…\nERA5 · '+title);
  prepare({lat,lon,bearing:axis,global:true,fine:true,step:first,name:q.get('name')});
  const options={method:'POST',headers:{'Content-Type':'application/json','X-Replay':'3'},body:JSON.stringify({surface:1,lat,lon,axis,first,count,minutes:d.minutes,start:d.start})};
  let {key,ticket}=await request('day',options);
+ status('Loading ERA5 weather…\n'+title);
  let challenged=false;
 
  const frames=[],profiles=[],records=[],size=4096*375;
@@ -72,8 +73,10 @@ export async function openDay(q,status,prepare){
      if(doc.state==='verify'){
        if(challenged)throw Error('Verification expired. Reopen the day to try again.');
        challenged=true;
-       const {verifyDay}=await import('./verify-day.mjs?v=6d96540ce255');
+       status('Waiting for verification…');
+       const {verifyDay}=await import('./verify-day.mjs?v=3b0a981d28a1');
        options.headers['X-Turnstile-Response']=await verifyDay();
+       status('Requesting ERA5 weather…\n'+title);
        const retry=await request('day',options);
        if(retry.key!==key)throw Error('Weather request changed. Please retry.');
        ticket=retry.ticket;
@@ -105,7 +108,8 @@ export async function openDay(q,status,prepare){
        for(let j=0;j<binary.length;j++)bytes[j]=binary.charCodeAt(j);
        const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
        if(raw.byteLength!==size+19602)throw Error('Incomplete ERA5 volume.');
-       frames[i]=raw.slice(0,size);profiles[i]=new Int16Array(raw.slice(size));records[i]=frame.values;data.addSurface(i,frame.surface);
+       profiles[i]=new Int16Array(raw.slice(size));records[i]=frame.values;data.addSurface(i,frame.surface);
+       frames[i]=raw.slice(0,size);
        got++;data.loaded.add(i);data.changed?.();
        if(i===first)resolveFirst(data);
      }
