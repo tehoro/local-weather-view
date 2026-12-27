@@ -594,6 +594,10 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
  var seaLight=max(0.,sun.z);
  var t=entry+.003;
  var last=entry;
+ // On an upward ray the valley floor can be hundreds of metres below
+ // a narrow crest. A gap-based stride alone can leap across the ridge.
+ let cliff=d.z>.18 && s.localSnow.y>eye.z+.15;
+ let cliffRange=select(0.,min(5.,(s.localSnow.y-eye.z)/max(.18,d.z)),cliff);
  let radius=horizonRange();
  let extent=select(radius,182.,radius>100.);
  // Grazing rays over valleys and lakes must be able to reach the far shore.
@@ -664,7 +668,7 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
    break;
   }
   last=t;
-  t+=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),.29);
+  t+=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),select(.29,.010+.0036*t,t<cliffRange));
  }
  // The planet continues behind the DEM even where the last sample is
  // land. Only tint the distant surface with the edge elevation. A binary
@@ -934,6 +938,10 @@ fn backdrop(pix:vec2f)->Backdrop{
  var seaLight=max(0.,sun.z);
  var t=entry+.003;
  var last=entry;
+ // On an upward ray the valley floor can be hundreds of metres below
+ // a narrow crest. A gap-based stride alone can leap across the ridge.
+ let cliff=d.z>.18 && s.localSnow.y>eye.z+.15;
+ let cliffRange=select(0.,min(5.,(s.localSnow.y-eye.z)/max(.18,d.z)),cliff);
  let radius=horizonRange();
  let extent=select(radius,182.,radius>100.);
  // Grazing rays over valleys and lakes must be able to reach the far shore.
@@ -1004,7 +1012,7 @@ fn backdrop(pix:vec2f)->Backdrop{
    break;
   }
   last=t;
-  t+=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),.29);
+  t+=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),select(.29,.010+.0036*t,t<cliffRange));
  }
  // The planet continues behind the DEM even where the last sample is
  // land. Only tint the distant surface with the edge elevation. A binary

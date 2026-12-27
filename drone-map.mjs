@@ -142,10 +142,17 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
       zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false,
       minZoom:3,maxZoom:18,doubleClickZoom:false,boxZoom:false,inertia:false})
       .setView(point(pos),zoom);
-    tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    if(new URLSearchParams(location.search).has("eclipse") || (pos.lat>=10&&pos.lat<=40&&pos.lon>=-18&&pos.lon<=60)){
+      try{
+        const english=await import("./english-map.mjs?v=3f4824adf9c6");
+        tiles=await english.englishMap(L);
+        $("navCredit").innerHTML=english.credit;
+      }catch{tiles=null}
+    }
+    tiles=(tiles||L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
       referrerPolicy:"strict-origin",keepBuffer:1,updateWhenIdle:true,updateWhenZooming:false,
       attribution:credit,maxZoom:18,
-    }).on("tileerror",()=>{$("navError").hidden=false;})
+    })).on("tileerror",()=>{$("navError").hidden=false;})
       .on("tileload",()=>{$("navError").hidden=true;}).addTo(map);
     launch=L.marker(point(home()),{interactive:false,keyboard:false,
       icon:icon('<span class="navHome" title="Starting point">H</span>',22)}).addTo(map);
@@ -223,7 +230,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     overview.disabled=pending=!!key;
     if (!key) return;
     legend.textContent=titles[key];
-    import("./regions.js?v=72f41a4133dc").then(({footprints,contains})=>{
+    import("./regions.js?v=3f4824adf9c6").then(({footprints,contains})=>{
       if (id!==openingId) return;
       const area=footprints[key].map(([lat,lon])=>[lat,wrap(lon,scene.lon)]);
       coverage=L.polygon(area,{interactive:false,weight:3,color:"#bb420b",fillOpacity:.055}).addTo(map);
@@ -301,7 +308,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     play(false);stamp();
     if(!enabled()){overlay?.close();return;}
     try {
-      const {weatherLayers}=await import("./map-weather.mjs?v=72f41a4133dc");
+      const {weatherLayers}=await import("./map-weather.mjs?v=3f4824adf9c6");
       if(original!==id || !enabled() || !dialog.open)return;
       overlay??=weatherLayers({L,map,$,presented,inside:ll=>!inModel||inModel(ll),area:()=>coverage?.getLatLngs()[0]});
       overlay.open(session,pin?.getLatLng());

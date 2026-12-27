@@ -40,7 +40,15 @@ header #tourLink:hover{background:#245065}
 #panel #transfer .pair{display:flex;gap:6px;align-items:center}
 #panel #transfer button{font-size:14px}
 #panel #transfer p{font-size:13px;color:#b4cada}
-#guideText small{display:block;margin-block:12px}
+#mapGuide{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;min-height:40px;border:1px solid #436479;border-radius:12px;text-decoration:none;color:#bdeeff;font-size:15px;font-weight:600;white-space:nowrap}
+#mapGuide span{font-size:18px}
+@media(max-width:760px){header #tourLink+a{display:none}#mapGuide{font-size:0;gap:0;width:40px;padding:0}}
+@media(max-width:450px){body>header:has(#mapGuide){gap:5px;padding-inline:6px}header #tourLink em{display:none}header #tourLink{padding:6px}header #extent{font-size:0;gap:0}header #extent svg{display:block}}
+#guide{padding:0;width:min(1120px,97vw);height:min(940px,95dvh);max-width:none;max-height:none;background:#0c2030;color:white;border:1px solid #436479;border-radius:18px;overflow:hidden}
+#guide::backdrop{background:#03111ed9}
+#guide iframe{border:none;display:block;width:100%;height:100%}
+#guide button{position:absolute;top:9px;right:12px;min-height:42px;padding:0 14px;font:650 15px system-ui;color:#092433;background:#a5eaff;border:0;border-radius:12px;cursor:pointer}
+@media(max-width:640px){#guide{width:100vw;height:100dvh;border:none;border-radius:0}}
 #transport #speedButton{font-size:13px;border-radius:22px;border:1px solid #ffffff55;background:#102438ca;padding-inline:9px;height:36px;color:#c7f2ff;order:5}
 #top .directMenu,#bottom .directMenu{display:grid;position:fixed;pointer-events:auto;z-index:100;gap:4px;grid-template-columns:repeat(2,1fr);background:#102635fa;border:1px solid #547183;border-radius:15px;box-shadow:0 8px 28px #0006;padding:10px;width:206px;text-shadow:none}
 .directMenu strong{grid-column:1/-1;font:600 14px system-ui;padding:4px 0 8px;text-align:center}
@@ -138,3 +146,6 @@ header #tourLink+a{margin-left:auto}
   body>header:has(#tourLink) div svg{display:none}
   header #extent{min-height:36px;padding:5px 9px}
 }
+
+body>header #mapGuide{margin-left:0;flex:none}
+@media(max-width:1150px){body>header #tourLink{position:static;margin-left:auto;transform:none}body>header #tourLink+a{margin-left:6px}}

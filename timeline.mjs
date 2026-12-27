@@ -1,3 +1,4 @@
+import {solarCrossings} from './sky-day.mjs?v=3f4824adf9c6';
 // Look for a date change in hourly brackets, then bisect to the minute.
 // UTC arithmetic keeps repeated hours and fractional offsets unambiguous.
 function dayBoundaries(origin, end, calendar) {
@@ -33,18 +34,9 @@ export function todayRange(zone, origin, end, stride, now = Date.now()) {
   return null;
 }
 
-// Use the viewer's solar centre and level horizon, as in the clear-sky
-// picker. UTC minutes also handle short/long civil days and the date line.
-export function solarEvents(origin,end,lat,lon,solar) {
-  const up = n=>solar(new Date(origin+n*60000),lat,lon,0,1)[2]>=0;
-  let previous=up(-1);
-  const events=[];
-  for(let n=0;n<=end;n++){
-    const above=up(n);
-    if(above!==previous) events.push({minute:n,rise:above});
-    previous=above;
-  }
-  return events;
+// Use the same apparent upper limb as the Sun and Moon panel.
+export function solarEvents(origin,end,lat,lon) {
+  return solarCrossings(origin,end,{lat,lon});
 }
 
 // Keep labels tappable even for short nights, without moving their ticks.
@@ -65,9 +57,9 @@ function eventButtons({scene,origin,endMinute,bar,seek,dayAt,formatTime,zoneAt,j
   now.onclick=()=>jump(Math.min(endMinute,Math.max(0,Math.floor((Date.now()-origin)/60000))));
   seek.append(now);
   let last, signature,items=[];
-  function update() {
+  function update(force=false) {
     const pos=position();
-    if(last && Math.hypot(pos.x-last.x,pos.y-last.y)<2000)return;
+    if(!force && last && Math.hypot(pos.x-last.x,pos.y-last.y)<2000)return;
     last=pos;
     const events=solarEvents(origin,endMinute,pos.lat,pos.lon,scene.solar);
     const next=JSON.stringify(events);

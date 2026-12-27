@@ -467,7 +467,7 @@ body {
 body > * {
   font-size: 16px;
 }
-body > :not(#guide, #bows, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
+body > :not(#archiveLoad, #guide, #bows, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
   display: none !important;
 }
 body [hidden] {
@@ -1645,22 +1645,6 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
 }
 
 #help {font:700 22px system-ui}
-#guide {
-  width:min(97vw,1750px);height:min(96dvh,calc(81vw + 56px));
-  max-width:100%;max-height:100%;border:1px solid #395264;
-  border-radius:16px;padding:0;background:#0b1b29;color:white;
-}
-#guide[open] {display:flex;flex-direction:column}
-#guide::backdrop {background:#03111edf}
-#guide div {display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid #395264}
-#guide strong {margin-right:auto}
-#guide :is(button,a) {background:#234156;border:none;border-radius:10px;font:600 14px system-ui;color:white;padding:10px;text-decoration:none}
-#guide #closeGuide {background:var(--ice);color:#102231}
-#guide section {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
-#guide img {display:block;width:100%;height:100%;object-fit:contain}
-#guide .large img {width:1750px;max-width:none;height:auto}
-@media(max-width:700px){#guide {height:94dvh}}
-
 #deckHandle {
   display:flex;align-items:center;justify-content:center;gap:8px;
   width:100%;height:34px;background:transparent;color:var(--ice);
@@ -1695,19 +1679,6 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
   #pilot {--pad:clamp(68px,20vh,94px)}
   #deckHandle {height:26px}
   .flightDeck {bottom:calc(109px + env(safe-area-inset-bottom))}
-}
-#guideText {display:none}
-@media(max-width:960px) {
-  #guide {height:94dvh}
-  #guide section:not(.large) img {height:auto;max-height:55dvh}
-  #guide section:not(.large) #guideText {
-    display:block;padding:0 18px 18px;font:16px/1.45 system-ui;color:#dbeaf6;
-  }
-  #guideText h2 {font:700 19px system-ui;color:var(--ice)}
-  #guideText b {color:white}
-  #guideText p {margin:12px 0}
-  #guideText span {display:inline-block;width:26px;color:var(--ice);font-weight:bold}
-  #guideText svg {width:20px;vertical-align:middle}
 }
 #stripCredits {display:none}
 @media(max-width:530px) and (orientation:portrait) {
@@ -2189,6 +2160,13 @@ body:has(#navDialog[open]) #navDock {visibility:hidden}
 @media(min-height:700px) and (min-width:751px){
   #cinema #flightActions {position:sticky;bottom:0;background:#0d2537;border-radius:14px;box-shadow:0 0 0 5px #0d2537}
 }
+
+#archiveLoad{position:fixed;bottom:calc(158px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:1000;background:#0a2235ed;color:#d2efff;border:1px solid #72d3ff70;padding:10px 16px;border-radius:14px;font:500 15px/1.35 system-ui;text-align:center;max-width:85%;width:max-content}
+#archiveLoad button{margin-left:12px}
+#archiveLoad:empty,body:not(.rendered) #archiveLoad{display:none}
+body:has(#archiveLoad) :is(#playback,#play,#prev,#next,#sunTimes,#record,#graph,#snapshot,#met,#chartSwitch){opacity:.42;pointer-events:none}
+
+#msg{white-space:pre-line;line-height:1.8}body:has(#archiveLoad) #progress{pointer-events:none}
 </style><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
 header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
 header #tourLink span{width:27px;height:27px;font-size:12px}
@@ -2231,7 +2209,15 @@ header #tourLink:hover{background:#245065}
 #panel #transfer .pair{display:flex;gap:6px;align-items:center}
 #panel #transfer button{font-size:14px}
 #panel #transfer p{font-size:13px;color:#b4cada}
-#guideText small{display:block;margin-block:12px}
+#mapGuide{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;min-height:40px;border:1px solid #436479;border-radius:12px;text-decoration:none;color:#bdeeff;font-size:15px;font-weight:600;white-space:nowrap}
+#mapGuide span{font-size:18px}
+@media(max-width:760px){header #tourLink+a{display:none}#mapGuide{font-size:0;gap:0;width:40px;padding:0}}
+@media(max-width:450px){body>header:has(#mapGuide){gap:5px;padding-inline:6px}header #tourLink em{display:none}header #tourLink{padding:6px}header #extent{font-size:0;gap:0}header #extent svg{display:block}}
+#guide{padding:0;width:min(1120px,97vw);height:min(940px,95dvh);max-width:none;max-height:none;background:#0c2030;color:white;border:1px solid #436479;border-radius:18px;overflow:hidden}
+#guide::backdrop{background:#03111ed9}
+#guide iframe{border:none;display:block;width:100%;height:100%}
+#guide button{position:absolute;top:9px;right:12px;min-height:42px;padding:0 14px;font:650 15px system-ui;color:#092433;background:#a5eaff;border:0;border-radius:12px;cursor:pointer}
+@media(max-width:640px){#guide{width:100vw;height:100dvh;border:none;border-radius:0}}
 #transport #speedButton{font-size:13px;border-radius:22px;border:1px solid #ffffff55;background:#102438ca;padding-inline:9px;height:36px;color:#c7f2ff;order:5}
 #top .directMenu,#bottom .directMenu{display:grid;position:fixed;pointer-events:auto;z-index:100;gap:4px;grid-template-columns:repeat(2,1fr);background:#102635fa;border:1px solid #547183;border-radius:15px;box-shadow:0 8px 28px #0006;padding:10px;width:206px;text-shadow:none}
 .directMenu strong{grid-column:1/-1;font:600 14px system-ui;padding:4px 0 8px;text-align:center}
@@ -2329,6 +2315,9 @@ header #tourLink+a{margin-left:auto}
   body>header:has(#tourLink) div svg{display:none}
   header #extent{min-height:36px;padding:5px 9px}
 }
+
+body>header #mapGuide{margin-left:0;flex:none}
+@media(max-width:1150px){body>header #tourLink{position:static;margin-left:auto;transform:none}body>header #tourLink+a{margin-left:6px}}
 </style></head>
   <body>
     <a href="./" id="back">← Choose location and hour</a><a href="./about.html">About &amp; credits</a><header>
@@ -2499,7 +2488,7 @@ header #tourLink+a{margin-left:auto}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=72f41a4133dc").catch(() => {
+  import("./view.js?v=3f4824adf9c6").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

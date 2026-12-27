@@ -1,4 +1,4 @@
-import {library} from './library.mjs?v=72f41a4133dc';
+import {library} from './library.mjs?v=3f4824adf9c6';
 const $=id=>document.getElementById(id);
 function menu(button,control,title,top){
  const box=document.createElement('div');
@@ -44,9 +44,9 @@ function menu(button,control,title,top){
 }
 export function organize(scene){
  if($('savedGroup'))return;
- const options=$('options'),root=$('panel').querySelector('.saved'),guide=$('guideText');
+ const options=$('options'),root=$('panel').querySelector('.saved');
  const help=document.createElement('details');help.innerHTML='<summary>More about controls and flight</summary>';
- help.append(...options.querySelectorAll(':scope > small:not([id])'));guide.append(help);
+ help.append(...options.querySelectorAll(':scope > small:not([id])'));
  const summaries=[];
  function group(id,title,read){
    const el=$(id)||document.createElement('details');el.id=id;
@@ -178,6 +178,7 @@ export function organize(scene){
    updates.observe($(id),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
  updates.observe($('panel'),{attributes:true,attributeFilter:['open']});
  info.addEventListener('toggle',renderFacts);
+ if(help.querySelector('small'))options.append(help);
  $('quick').hidden=true;
  const speed=document.createElement('button');speed.id='speedButton';speed.title='Playback speed · seconds per forecast hour';
  $('play').parentNode.append(speed);

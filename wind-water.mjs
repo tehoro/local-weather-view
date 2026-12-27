@@ -56,6 +56,14 @@ export function trace(wet,x,y,angle){
  }
  return last;
 }
+// If the top corners intersect sea level inside the surveyed dry area,
+// a distant lake cannot be visible. Use the diagonal and allow for flight
+// between grid updates (8 km half extent, at most 1 km offset per axis).
+export function groundOnly(msl,pitch,fov,aspect){
+ const half=Math.atan(Math.tan(fov*Math.PI/360)*Math.hypot(1,aspect));
+ const depression=-pitch*Math.PI/180-half;
+ return depression>0 && Math.max(0,msl)+100 < 6500*Math.tan(depression);
+}
 export function windSea(scene={},refresh=()=>{}){
  let lastClock=0,driftX=0,driftY=0;
  let nearby=false,mask=null,priorDEM,originX,originY,rev;
@@ -168,7 +176,8 @@ export function windSea(scene={},refresh=()=>{}){
  }
  // Keep the old near-water animation guard. Beyond that, only tick
  // when water is in the forward sector, with margin for the coarse grid.
- let previous,wetNodes=[],close=false;
+ let surfaceRevision;
+ let previous,wetNodes=[],close=false,distant=false;
  function visible(flight,heading,fov){
    if(!nearby||close)return nearby;
    const u=Math.cos(heading),v=Math.sin(heading);
@@ -192,11 +201,21 @@ export function windSea(scene={},refresh=()=>{}){
      for(let y=0;y<=16000&&!nearby;y+=200)
        for(let x=0;x<=16000;x+=200)if(water(cx+x,cy+y)){nearby=true;break}
      if(nearby&&!wetNodes.some(Boolean))close=true;
+     // Preserve distant coasts outside the wind grid. Scan only when the
+     // DEM, lake mask or grid centre changes, never on a camera rotation.
+     distant=false;
+     if(!nearby){
+       for(let y=-18000;y<=18000&&!distant;y+=360)
+         for(let x=-18000;x<=18000;x+=360)
+           if(water(region.x+x,region.y+y)){distant=true;break}
+     }
      request(cx,cy);
    }
    const dt=Math.max(0,clock-lastClock);
    if(clock<lastClock)driftX=driftY=0;
    lastClock=clock;
+   // ERA5 updates the camera readings in place, even when the timeline is paused.
+   if(surfaceRevision!==scene.era?.surfaceRevision){surfaceRevision=scene.era?.surfaceRevision;lastIndex=null}
    const wind=history(rows,index,minutes,home)||history(ready.find(Boolean)||[],index,minutes,home);
    out[0]=0;
    if(!wind)return out;
@@ -225,7 +244,7 @@ export function windSea(scene={},refresh=()=>{}){
    }
    return out;
  }
- return {frame,lakes,visible,wait:()=>batch,loaded:()=>loaded,nearby:()=>nearby};
+ return {frame,lakes,visible,distantWater:()=>distant,wait:()=>batch,loaded:()=>loaded,nearby:()=>nearby};
 }
 // Reflection and slope shading at the actual terrain intersection. No
 // displacement of shorelines, depth buffers, sea ice or silhouettes.
@@ -293,9 +312,11 @@ fn distantSea(dir:vec2f,wind:f32,reach:f32,shape:vec4f,base:vec3f,p:vec2f,d:vec3
    let slope=dir*(.025*ridge+.024*bands*visibility)+crossSea*.026*fleckVisibility*mottling;
    waveMirror=vec4f(amount*slope,amount,.038*amount);
  }
- let rough=sea*(1.+chop*(.23*groups+.29*foamGroup+.39*visibility*bands+.43*fleckVisibility*mottling+.21*ridge));
- let flecks=smoothstep(.19,.57,.41*ridge+.82*mottling+.36*bands+.32*foamGroup+.17*groups)*fleckVisibility+
-            .29*smoothstep(.17,.42,bands+.44*foamGroup+.26*groups+.25*ridge)*visibility;
+ let rough=sea*(1.+chop*(.23*groups+.29*foamGroup+.39*visibility*bands+.43*fleckVisibility*mottling+.085*ridge));
+ // Thresholding the six crossing carriers creates regular dots. Keep
+ // their slopes for light, but let irregular groups decide where foam breaks.
+ let flecks=smoothstep(.19,.57,1.03*mottling+.36*bands+.32*foamGroup+.17*groups)*fleckVisibility+
+            .29*smoothstep(.17,.42,bands+.51*foamGroup+.31*groups)*visibility;
  let foam=whitecaps*(.015+.062*smoothstep(11.,25.,wind)+.06*groups+.09*foamGroup+.69*flecks);
  // Integrate unresolved slopes around the mirror direction. At low
  // sun angles the reflected path is narrower across than along the view.
@@ -354,6 +375,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
  let grazing=1./max(.045,abs(d.z));
  var grad=vec2f(0.);
  var crest=0.;
+ var foamCrest=0.;
  var variance=0.;
  let metres=p*1000.;
  // Modulate phase and amplitude over different distances to break up
@@ -376,13 +398,17 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
 
       let w=slope*vis;
       grad+=c.xy*(w*cos(phase)/k);
-      crest+=w*sin(phase);
+      let rise=sin(phase);
+      crest+=w*rise;
+      // Suppress repeated long-wave intersections as short waves disappear.
+      let foamWeight=w*mix(.42,1.,smoothstep(.31,.64,k));
+      foamCrest+=foamWeight*rise;
       wavePower+=w*w;
       // Re-evaluate crests a fraction of a second earlier to leave
       // foam behind them. Spindrift comes from a source upwind.
       if(breaking>.04){
         let omega=sqrt(9.81*k);
-        oldCrest+=w*sin(phase+.44*omega);
+        oldCrest+=foamWeight*sin(phase+.44*omega);
         if(spindrift>.005){
           plume+=w*sin(phase+.31*(omega-dot(c.xy,localDown)*wind*.63));
         }
@@ -421,7 +447,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
  if(wind>3.8 && breaking>.001){
    let gain=inverseSqrt(wavePower+.0025)*(.98+wide.y*.39+fine.x*.55);
    let threshold=mix(1.64,.63,sqrt(breaking));
-   let front=smoothstep(threshold,threshold+.46,crest*gain);
+   let front=smoothstep(threshold,threshold+.46,foamCrest*gain);
    let trail=smoothstep(threshold-.09,threshold+.48,oldCrest*gain);
    let fade=1.-smoothstep(.7,2.35,footprint*grazing*.16);
    let foam=(front+.39*trail)*smoothstep(0.,.15,breaking)*min(1.,wavePower*180.);

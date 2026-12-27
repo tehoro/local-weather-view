@@ -2,7 +2,7 @@
 // Table 2 and Appendix A, https://doi.org/10.5194/acp-13-10005-2013.
 // Mass in g/m³, rate in mm/h water equivalent, diameter in mm.
 // Camera weighting, optical spread and local extinction are display estimates.
-export function estimateSnow(solid, temperature, altitude, rows, index, fraction) {
+export function estimateSnow(solid, temperature, altitude, rows, index, fraction, weight=1) {
   const mass = Number.isFinite(solid) ? Math.max(0, solid) : 0;
   const airborne = (mass / 0.37) ** (1 / 0.94);
   const a = rows?.[index]?.[4], b = rows?.[index + 1]?.[4];
@@ -15,7 +15,7 @@ export function estimateSnow(solid, temperature, altitude, rows, index, fraction
   const phase = known ? 1 - snowFade((temperature - 1) / 3) : 1;
   const nearGround = known ? 1 - snowFade((altitude - 75) / 325) : 0;
   const support = snowFade(mass / 0.008);
-  const rate = phase * (airborne + 0.85 * nearGround * support * Math.max(0, surface - airborne));
+  const rate = phase * (airborne + 0.85 * weight * nearGround * support * Math.max(0, surface - airborne));
   if (rate < 0.001)
     return {rate: 0, far: 0, near: 0, extra: 0, beta: 1, gain: 1, cut: 1, nearTail: 1};
 

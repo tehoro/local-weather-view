@@ -1,10 +1,11 @@
-import { solar } from "./weather.js?v=72f41a4133dc";
-import { replayCover } from "./study.js?v=72f41a4133dc";
-import { localClock } from "./time.mjs?v=72f41a4133dc";
+import {civilDay} from "./civil.mjs?v=3f4824adf9c6";
+import { solar } from "./weather.js?v=3f4824adf9c6";
+import { replayCover } from "./study.js?v=3f4824adf9c6";
+import { localClock } from "./time.mjs?v=3f4824adf9c6";
 export { localClock };
-import {destination} from "./terrain.js?v=72f41a4133dc";
+import {destination} from "./terrain.js?v=3f4824adf9c6";
 // Local civil time at the launch point. No geolocation or time service required.
-import tzlookup from "./zones.js?v=72f41a4133dc";
+import tzlookup from "./zones.js?v=3f4824adf9c6";
 export const duration = 36*60;
 export function zone(lat,lon) {
   if(lat>=-78.45 && lat<=-76.55 && lon>=164.6 && lon<=170.4) return "Pacific/Auckland";
@@ -116,14 +117,23 @@ export function picker(pin,build,target,previousStart) {
   return () => start + offset*60000;
 }
 
-export async function launch(url,adapter,status,terrain,streamTerrain,solar,study) {
+export async function launch(url,adapter,status,terrain,streamTerrain,solar,study,era) {
   const q=url.searchParams;
   const p={lat:+q.get("lat"),lon:+q.get("lon"),bearing:+q.get("axis"),step:+q.get("step"),name:(q.get("name")||"Map point").slice(0,76),fine:true,global:true};
-  if (!(q.has("lat") && q.has("lon") && Math.abs(p.lat)<=85 && Math.abs(p.lon)<=180 && p.bearing>=0 && p.bearing<=360 && Number.isInteger(p.step) && p.step>=0 && p.step<=36))
+  if (!(q.has("lat") && q.has("lon") && Math.abs(p.lat)<=85 && Math.abs(p.lon)<=180 && p.bearing>=0 && p.bearing<=360 && Number.isInteger(p.step) && p.step>=0 && p.step<=(q.has("day")?52:36)))
     throw Error("Choose a point on the world map.");
-  const start=+q.get("start")||startMinute();
-  if(!Number.isSafeInteger(start)||start<0||start>8640000000000000-36*3600000)throw Error("Invalid start time");
-  if(q.get("noon")==="1" || (!q.has("step") && !q.has("minute"))){
+  const day=q.has("day")?civilDay(q.get("day"),zone(p.lat,p.lon)):null;
+  if(era && (day?.start!==era.start||day.length/day.minutes!==(era.count??24)))throw Error("Historical time zone mismatch");
+  const sky=day?await import("./sky-day.mjs?v=3f4824adf9c6"):null;
+  const start=day?.start??(+q.get("start")||startMinute());
+  const minutes=day?.minutes??60,count=day?day.length/minutes:36;
+  if(day && (!q.has("step")||p.step>count)){
+    p.step=Math.floor(day.noon/minutes);
+    q.set("step",p.step);
+    q.set("minute",day.noon%minutes);
+  }
+  if(!Number.isSafeInteger(start)||(!day && start<0)||start>8640000000000000-36*3600000)throw Error("Invalid start time");
+  if(!day && (q.get("noon")==="1" || (!q.has("step") && !q.has("minute")))){
     const offset=(q.get("noon")==="1"?null:sunrise(start,p.lat,p.lon)) ?? midday(start,zone(p.lat,p.lon));
     p.step=Math.floor(offset/60);
     q.set("minute",offset%60);
@@ -135,43 +145,48 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
   const $=id=>document.getElementById(id);
   document.title="Global · "+p.name;
   $("placeTitle").textContent=p.name;
-  $("model").textContent="Global · Sun and shadows";
-  document.body.classList.add("globalView");
+  $("model").textContent=era?"ERA5 · Hourly reanalysis · ~31 km":day?"Time Machine · Clear sky":"Global · Sun and shadows";
+  document.body.classList.add(era?"eraView":"globalView");
   const style=document.createElement("style");
   style.textContent=`#readings,#flightWeather,#graph,#skySwitch,#met,#units [data-unit="temperature"],#units [data-unit="rain"],#clouds,#village,#line,#label,#driftOption,#rainOption,#fall,#pause,#quick label:has(#chartSwitch){display:none!important}
   #strip {display:flex!important;justify-content:space-between} #direction{margin-left:auto}`;
+  if(era){
+    style.textContent="#village,#line,#label{display:none!important}";
+    document.querySelector("#met summary b").textContent="ERA5 meteogram";
+    document.querySelector("#met small").textContent="Surface at current location · Interpolated ERA5 · Precipitation for the preceding hour · Snow in water equivalent · Arrows point downwind";
+  }
   document.head.append(style);
   $("weather").querySelector("summary").textContent="Time and playback";
   $("more").querySelector("summary").textContent="View and performance";
-  for(const help of document.querySelectorAll("#options > small")) {
+  if(!era)for(const help of document.querySelectorAll("#options > small")) {
     help.textContent=help.textContent.replace("watch the weather","watch the sunlight change").replace(/Surface readings.*Reset returns/,"Reset returns");
   }
   $("smooth").checked=true;
   document.querySelector("footer").textContent="Global · Terrain © Mapterhorn";
   const a=Math.sin(p.bearing*Math.PI/180), b=Math.cos(p.bearing*Math.PI/180);
   status("Building the terrain…");
-  const cover=study?replayCover(study):globalCover(p,start).catch(error=>{console.warn(error);return null;});
+  const cover=day?null:study?replayCover(study):globalCover(p,start).catch(error=>{console.warn(error);return null;});
   const land=await terrain(p,status);
   const detail=land.detail;
-  const iso=step=>new Date(start+step*3600000).toISOString();
-  const light=(step,east=0,north=0)=>solar(new Date(start+step*3600000),p.lat+north/111160,
+  const iso=step=>new Date(start+step*minutes*60000).toISOString();
+  const light=(step,east=0,north=0)=>solar(new Date(start+step*minutes*60000),p.lat+north/111160,
     p.lon+east/(111320*Math.cos(p.lat*Math.PI/180)),a,b);
-  const cam=q.has("webcam") ? await import("./webcam.js?v=72f41a4133dc") : null;
+  const cam=q.has("webcam") ? await import("./webcam.js?v=3f4824adf9c6") : null;
   const camera=cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam=camera ? {camera,time:start+p.step*3600000+(+q.get("minute")||0)*60000} : null;
   if(camera)$("titleBlock").append(cam.cameraLink(camera,()=>webcam.time));
   globalThis.localPack={
-    webcam,
+    webcam,day,sky,era,
     id:"pages",global:true,cover,light,request:p,place:p.name,target:"Initial view",lat:p.lat,lon:p.lon,
-    model:"global",minutes:60,km:0,zone:zone(p.lat,p.lon),run:iso(0),times:[iso(p.step)],defaultHour:0,
-    steps:Array.from({length:37},(_,i)=>i),bearing:p.bearing,pitch:camera?.pitch??-3,fov:camera?cam.openingFov(camera,innerWidth/innerHeight):66,
+    model:"global",minutes,km:0,zone:zone(p.lat,p.lon),run:iso(0),times:[iso(p.step)],defaultHour:0,
+    steps:Array.from({length:count+1},(_,i)=>i),bearing:p.bearing,pitch:camera?.pitch??-3,fov:camera?cam.openingFov(camera,innerWidth/innerHeight):66,
     base:land.base,eye:land.base+4,modelHeights:[],patch:land.patch,
     streamTerrain:(publish,unavailable)=>streamTerrain({...p,detail},publish,unavailable),preparedTerrain:!!land.preset,
   };
   document.querySelector("header .muted").textContent="Global · "+(detail?"Detailed terrain":"Regional terrain");
   // The renderer binds a single empty volume throughout playback.
   Object.assign(globalThis,{viewerAdapter:adapter,sun:[light(p.step)],weather:[[0,0,0,0,0]],snow:[[]],
-    swath:{cells:[],z:[],amount:[[],[]]},localData:{far:land.far,peak:land.peak,alps:land.alps,h0:new ArrayBuffer(4096*254)}});
+    swath:{cells:[],z:[],amount:[[],[]]},localData:{far:land.far,peak:land.peak,alps:land.alps,h0:era?era.hour(p.step):new ArrayBuffer(4096*254)}});
   status("Drawing the view…");
 }
 

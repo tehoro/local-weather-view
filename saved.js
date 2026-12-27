@@ -1,6 +1,6 @@
-import { openStudies } from "./study.js?v=72f41a4133dc";
-import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=72f41a4133dc";
-import { dataset } from "./nz.js?v=72f41a4133dc";
+import { openStudies } from "./study.js?v=3f4824adf9c6";
+import { pairedRuns, iconRuns, iconRun, archive } from "./icon.js?v=3f4824adf9c6";
+import { dataset } from "./nz.js?v=3f4824adf9c6";
 const key = "lwv.views.1";
 function views() {
   try {
@@ -25,6 +25,7 @@ async function resolve(view) {
   url.search = new URLSearchParams(view.params);
   const q = url.searchParams;
   if(q.get("global")==="1"){
+    if(q.has("day"))return url.href;
     const offset=Math.max(0,Math.min(2160,view.offset||0));
     q.set("step",Math.floor(offset/60));
     q.set("minute",offset%60);
@@ -85,9 +86,9 @@ async function resolve(view) {
   }
   throw Error("Forecast unavailable. Please try again.");
 }
-export function saved(root, snapshot) {
+export function saved(root, snapshot, allowStudies=true) {
   root.innerHTML =
-    '<p>Saved views use available forecasts. Global bookmarks reopen at the same offset from now.</p><div class="entries"></div><small role="status"></small>';
+    '<p>Saved views use available forecasts. Time Machine keeps the local date and time. Other global bookmarks reopen at the same offset from now.</p><div class="entries"></div><small role="status"></small>';
   const note = root.querySelector("small"),
     list = root.querySelector(".entries");
   function store(items) {
@@ -116,7 +117,7 @@ export function saved(root, snapshot) {
     sync.id="sync";
     sync.style.cssText="margin:12px 0;padding:12px;border:1px solid #365468;border-radius:12px;background:#102637";
     root.prepend(form,sync);
-    import("./sync.mjs?v=72f41a4133dc").then(m=>m.init(sync)).catch(()=>{
+    import("./sync.mjs?v=3f4824adf9c6").then(m=>m.init(sync)).catch(()=>{
       sync.textContent="iCloud controls unavailable. Reopen this page to retry.";
     });
   }
@@ -157,14 +158,14 @@ export function saved(root, snapshot) {
     }
   }
   window.addEventListener("librarydraw",draw);draw();
-  if(snapshot)openStudies(root);
+  if(snapshot && allowStudies)openStudies(root);
 }
 if (document.querySelector("#lookup")) {
   const d = document.createElement("details");
   d.innerHTML =
     '<summary style="cursor:pointer;color:#9fe2ff;padding:8px 0">Saved views</summary><div class="saved"></div>';
   document.querySelector("#library").append(d);
-  saved(d.lastChild);import("./library.mjs?v=72f41a4133dc").then(m=>m.library(d));
+  saved(d.lastChild);import("./library.mjs?v=3f4824adf9c6").then(m=>m.library(d));
   const slot = document.createElement("div");
   d.after(slot);
   openStudies(slot);
