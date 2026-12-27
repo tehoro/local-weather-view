@@ -2484,6 +2484,29 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     // 111 m maximum canopy plus interpolation and rounding headroom.
     terrainCeiling = Math.min(9, Math.max(terrainCeiling, offset + z + .13));
   }
+  // Survey the local 18 m DEM once per 288 m camera cell. Sample every
+  // 72 m and allow a margin for camera movement and unsampled summits.
+  // Only cliffs rising over 100 m in 72 m need shorter uphill ray steps.
+  let cliffGrid, cliffX, cliffY, cliffTop;
+  function cliffCeiling(bits,x,y){
+    if(!bits)return 0;
+    const cx=Math.round(x/288)*16+1024,cy=Math.round(y/288)*16+1024;
+    if(bits===cliffGrid && cx===cliffX && cy===cliffY)return cliffTop;
+    cliffGrid=bits;cliffX=cx;cliffY=cy;
+    let top=0;
+    const metres=h=>(1024+(h&1023))*1000*2**((h>>10)-25);
+    for(let row=Math.max(0,cy-300);row<=Math.min(2043,cy+300);row+=4){
+      for(let col=Math.max(0,cx-300);col<=Math.min(2043,cx+300);col+=4){
+        const i=row*2048+col;
+        const a=bits[i],b=bits[i+4],c=bits[i+8192];
+        const hi=Math.max(a,b,c);
+        if(hi<=top || hi>=32768)continue;
+        if(Math.max(Math.abs(metres(a)-metres(b)),Math.abs(metres(a)-metres(c)))>100)top=hi;
+      }
+    }
+    cliffTop=top?(metres(top)+200)/1000:0;
+    return cliffTop;
+  }
   async function land(name, w, height) {
     const source = await raw(name);
     if (name === "peak" && source instanceof Float32Array) {
@@ -3476,7 +3499,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
         terrainCeiling, ...photoCurve,
         // Extra scattering from unresolved flakes in the local air volume.
         hosted && (scene.era || !scene.global && cell) && show && air
-          ? (cameraWeather().spectrum?.extra ?? 0) : 0, 0, 0, 0,
+          ? (cameraWeather().spectrum?.extra ?? 0) : 0,
+        // localSnow.y carries the nearby cliff ceiling in km.
+        cliffCeiling(regionalBits,flight.x-region.x,flight.y-region.y), 0, 0,
         ...waves,
       ]),
     );

@@ -28,3 +28,15 @@ for(const f of ['paris','woods-city']){
   assert.equal(reuse('sun2'),true);assert.equal(reuse(null),false);assert.equal(reuse('sun2'),false);
  });
 }
+
+test("local cliff sampling ignores plains and refreshes after flight or a new regional grid",()=>{
+ const ceiling=new Function(app.slice(app.indexOf("let cliffGrid"),app.indexOf("async function land("))+"return cliffCeiling")();
+ const flat=new Uint16Array(2048*2048).fill(half(1.2));
+ assert.equal(ceiling(flat,0,0),0);
+ const valley=flat.slice();
+ valley[1024*2048+1024]=half(2.1);
+ assert.ok(ceiling(valley,0,0)>2.29);
+ assert.ok(ceiling(valley,20,10)>2.29);
+ assert.equal(ceiling(valley,7000,0),0);
+ assert.equal(ceiling(flat,0,0),0);
+});
