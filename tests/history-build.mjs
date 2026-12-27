@@ -35,3 +35,11 @@ for(const id of ['wahine','gabrielle','smoke']){
  }
 }
 console.log('Time Machine release files checked',hash);
+
+const cities=JSON.parse(read('buildings-v1/index.json'));
+const names=new Set(cities.map(c=>c.name));
+assert.equal(names.size,cities.length,'Duplicate building districts');
+assert.ok(names.size>=97,'Incomplete Pages building catalogue');
+assert.ok(cities.some(c=>c.name==='nyc' && c.tiles.length && c.skyline),'Missing New York buildings');
+for(const city of JSON.parse(readFileSync('pages/city-index.json','utf8')))
+  assert.ok(names.has(city.name),'Missing building district '+city.name);

@@ -33,6 +33,14 @@ writeFileSync(root+"nz-residential-v1.bin",gzipSync(JSON.stringify(Object.keys(r
 if (existsSync(".cache/ea-v1")) cpSync(".cache/ea-v1", root+"ea-v1", {recursive:true});
 // Generate with uv run tools/buildings.py. Keep pre-existing Pages
 // tiles when rebuilding without a local copy of the source extracts.
+// Fresh release builds are copied over Pages, where the tile binaries live.
+// Preserve the published catalogue even with an empty or partial local cache.
+const indexPath=root+"buildings-v1/index.json";
+const cities=new Map();
+for (const path of ["pages/city-index.json",indexPath,".cache/cities/buildings-v1/index.json"]) {
+  if(path!== "pages/city-index.json" && !existsSync(path)) continue;
+  for(const city of JSON.parse(readFileSync(path,"utf8"))) cities.set(city.name,city);
+}
 if (existsSync(".cache/cities/buildings-v1/index.json")) {
   cpSync(".cache/cities/buildings-v1", root+"buildings-v1", {recursive:true});
   copyFileSync("tools/buildings.py",root+"buildings-v1/buildings.py");
@@ -47,8 +55,7 @@ mkdirSync(root+"buildings-v1/marchissy",{recursive:true});
 copyFileSync("pages/swiss/marchissy.bin",root+"buildings-v1/marchissy/stations.bin");
 for (const file of ["marchissy-streets.bin","marchissy-names.json"])
   copyFileSync("pages/swiss/"+file, root+file);
-const indexPath=root+"buildings-v1/index.json";
-const places=existsSync(indexPath)?JSON.parse(readFileSync(indexPath,"utf8")):[];
+const places=[...cities.values()];
 writeFileSync(indexPath,JSON.stringify([...places.filter(a=>a.name!=="ross" && a.name!=="otakicamp" && a.name!=="marchissy"),
   {name:"marchissy",label:"Marchissy, Vaud",lat:46.488647,lon:6.246131,radius:4.8,tiles:[]},
   {name:"otakicamp",label:"Ōtaki Health Camp",lat:-40.7453651,lon:175.1149571,radius:.15,tiles:[]},
