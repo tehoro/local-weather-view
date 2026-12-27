@@ -308,11 +308,12 @@ The browser sends partial and submitted numbered addresses and unmatched searche
 
 [Watch the captioned tour](https://localweatherview.neilgordon.me/?tour=1) in the map or use the video controls to skip ahead.
 
-- 0:00 · Set up a Wellington forecast and explore the harbour lights.
-- 0:24 · Try Time Machine, starting with the Wahine storm, D-Day and the New York blizzard.
-- 0:51 · Choose Cambridge, Massachusetts, on 5 August 1951.
-- 1:12 · Preview an orbit over Petone, then record a flight between two waypoints.
-- 1:50 · Export three hours of weather at Omaha Beach.
+- 0:00 · Watch a double rainbow over Lake Wakatipu and set up a Wellington forecast.
+- 0:24 · Play through sunrise, clearing cloud in the Cascades and sunset in Wellington.
+- 0:55 · Climb, turn and fly over Wellington Harbour using the drone controls and Cruise.
+- 1:23 · Record a flight between two waypoints over Petone.
+- 1:36 · Revisit the Wahine storm with Time Machine.
+- 1:53 · Export three hours of weather at Omaha Beach.
 
 ## Usage statistics
 
