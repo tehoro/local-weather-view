@@ -1197,22 +1197,6 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
 }
 
 #help {font:700 22px system-ui}
-#guide {
-  width:min(97vw,1750px);height:min(96dvh,calc(81vw + 56px));
-  max-width:100%;max-height:100%;border:1px solid #395264;
-  border-radius:16px;padding:0;background:#0b1b29;color:white;
-}
-#guide[open] {display:flex;flex-direction:column}
-#guide::backdrop {background:#03111edf}
-#guide div {display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid #395264}
-#guide strong {margin-right:auto}
-#guide :is(button,a) {background:#234156;border:none;border-radius:10px;font:600 14px system-ui;color:white;padding:10px;text-decoration:none}
-#guide #closeGuide {background:var(--ice);color:#102231}
-#guide section {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
-#guide img {display:block;width:100%;height:100%;object-fit:contain}
-#guide .large img {width:1750px;max-width:none;height:auto}
-@media(max-width:700px){#guide {height:94dvh}}
-
 #deckHandle {
   display:flex;align-items:center;justify-content:center;gap:8px;
   width:100%;height:34px;background:transparent;color:var(--ice);
@@ -1247,19 +1231,6 @@ figure.wcPair :is(#view,#flakes) {transform:translateX(-25%) scale(.5)}
   #pilot {--pad:clamp(68px,20vh,94px)}
   #deckHandle {height:26px}
   .flightDeck {bottom:calc(109px + env(safe-area-inset-bottom))}
-}
-#guideText {display:none}
-@media(max-width:960px) {
-  #guide {height:94dvh}
-  #guide section:not(.large) img {height:auto;max-height:55dvh}
-  #guide section:not(.large) #guideText {
-    display:block;padding:0 18px 18px;font:16px/1.45 system-ui;color:#dbeaf6;
-  }
-  #guideText h2 {font:700 19px system-ui;color:var(--ice)}
-  #guideText b {color:white}
-  #guideText p {margin:12px 0}
-  #guideText span {display:inline-block;width:26px;color:var(--ice);font-weight:bold}
-  #guideText svg {width:20px;vertical-align:middle}
 }
 #stripCredits {display:none}
 @media(max-width:530px) and (orientation:portrait) {

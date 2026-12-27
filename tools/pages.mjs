@@ -62,7 +62,7 @@ put("zones.js",text("node_modules/tz-lookup/tz.js")+"\nexport default tzlookup;\
 for (const path of [
   "pages/nz-lidar.png", "pages/canopy-nz.json",
   "pages/nz-trees.js", "pages/woods-city.js",
-  "pages/controls.jpg",
+  "pages/controls.jpg", "pages/help.mjs", "pages/guide.html",
   "pages/tour.jpg",
   "pages/tour.mp4",
   "pages/global.js",
@@ -221,7 +221,7 @@ put(
   template("selector/explore.html", text("selector/explore.html"))
     .replace(
       "</head>",
-      '<link rel="stylesheet" href="./saved.css"><link rel="stylesheet" href="./explore.css"><script type="module" src="./saved.js"></script><meta name="viewer-build" content="BUILD_HASH"><script type="module" src="./update.mjs"></script><link rel="stylesheet" href="./design.css"></head>',
+      '<link rel="stylesheet" href="./saved.css"><link rel="stylesheet" href="./explore.css"><script type="module" src="./saved.js"></script><script type="module" src="./help.mjs"></script><meta name="viewer-build" content="BUILD_HASH"><script type="module" src="./update.mjs"></script><link rel="stylesheet" href="./design.css"></head>',
     )
     .replace("<body>", "<body data-hosted>")
     .replaceAll('="/', '="./')
@@ -300,7 +300,7 @@ const code = [
   "fields.js", "study.js",
   "icon.js",
   "nz.js",
-  "shell.js",
+  "shell.js", "help.mjs",
   "pilot.js", "drone-map.mjs", "map-weather.mjs", "map-weather-worker.mjs", "flight-models.mjs", "webcam.js",
   "landmarks.js",
   "lakes.js",
@@ -333,7 +333,8 @@ const code = [
   "border.js",
   "orthoborders.js", "us-border.js", "canada.js",
 ];
-const files = [...entryPoints, "era5.html", "sky.html", ...code];
+cpSync("pages/guide",root+"guide",{recursive:true});
+const files = ["guide.html",...entryPoints, "era5.html", "sky.html", ...code];
 const hash = createHash("sha256");
 for (const name of files)
   hash
@@ -341,6 +342,7 @@ for (const name of files)
     .update("\0")
     .update(text(root + name))
     .update("\0");
+for (const file of readdirSync(root+"guide").sort()) hash.update(file).update(readFileSync(root+"guide/"+file));
 hash.update(readFileSync(root + "controls.jpg"));
 hash.update(readFileSync(root + "sleigh.mp3"));
 
@@ -355,7 +357,8 @@ for (const name of files) {
   const source = text(root + name);
   const file = template(name, source);
   if (name === "index.html") file.replace('content="BUILD_HASH"', 'content="'+release+'"');
-  if (name === "shell.js") file.replace('href="controls.jpg"', 'href="controls.jpg?v='+release+'"');
+  if (name === "guide.html") file.replaceAll('controls.jpg"', 'controls.jpg?v='+release+'"').replaceAll('.jpg" data-shot', '.jpg?v='+release+'" data-shot');
+  if (name === "help.mjs") file.replace('"./guide.html"', '"./guide.html?v='+release+'"');
   const updated = file.result().replace('"../pages/scenery-fixes.mjs"', '"./scenery-fixes.mjs"')
     .replace(
       /(["'])(\.\/)?((?:eclipse\/)?[\w-]+\.(?:js|mjs|wgsl|css))\1/g,

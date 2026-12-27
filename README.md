@@ -304,6 +304,12 @@ Enter a street number, street and locality, then add the country if needed. Numb
 
 The browser sends partial and submitted numbered addresses and unmatched searches directly to [Photon](https://github.com/komoot/photon) (© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL). The public endpoint is for occasional lookups only. For higher usage, configure your own Photon endpoint in selector/selector.js. Ordinary place suggestions use the existing providers.
 
+## User guide
+
+Open [the illustrated guide](https://localweatherview.neilgordon.me/?guide=1) from **Guide** on the map or **?** in the viewer. Search by task, for example “find halos”, “waypoint altitude” or “record video”. Tap a picture to enlarge it. **Quick reference** opens a downloadable controls card. Close the guide to return to your view.
+
+The guide lives in `pages/guide.html` with viewer captures in `pages/guide/`. Run `node tools/controls.mjs` in a checkout with Chrome to regenerate the card after changing toolbar controls.
+
 ## Video tour
 
 [Watch the captioned tour](https://localweatherview.neilgordon.me/?tour=1) in the map or use the video controls to skip ahead.

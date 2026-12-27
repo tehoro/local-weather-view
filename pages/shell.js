@@ -63,7 +63,7 @@ intro.innerHTML =
   '<button type="button" class="orb" id="qualitySwitch">A</button>' +
   button("snapshot", "camera", "Save photo or record video") +
   button("screenSwitch", "expand", "Enter full screen") +
-  '<button type="button" class="orb" id="help" aria-label="Controls guide" title="Controls guide" aria-haspopup="dialog">?</button>' +
+  '<button type="button" class="orb" id="help" aria-label="User guide" title="User guide" aria-haspopup="dialog">?</button>' +
   button("gear", "gear", "Settings");
 intro.querySelector("#snapshot").disabled = true;
 intro.querySelector("#fly").disabled = true;
@@ -157,107 +157,8 @@ function bindLayer(id,input){
   sync();
   item.hidden=false;
 }
-// Keep the full-resolution reference off the initial weather download.
-const guideItems = [
-['map','Map','Return to your map and view setup.'],
-['layers','Layers','Open the display row. Leave it open during playback or tap Layers again to collapse it. Blue means on.'],
-['stars','Stars','Show stars, planets and the Milky Way at night.'],
-['bulb','Lights','Show city lights, reflections and skyglow at night. Nearby water outlines load automatically.'],
-['city','Buildings','Show 3D buildings and nearby New Zealand bridges where available.'],
-['tree','Trees','Show trees where available.'],
-['cloud','Clouds','Show or hide clouds, rain and falling snow.'],
-['haze','Haze','Toggle atmospheric haze.'],
-['tag','Labels','Identify visible peaks and places.'],
-['drone','Drone','Tap to fly. Tap again to stay at this viewpoint.'],
-['A','Quality','Choose adaptive (A) or a fixed resolution.'],
-['camera','Photo & video','Save a photo or record a video over a chosen time range.'],
-['expand','Full screen','Enter or exit full screen on supported browsers.'],
-['?','Help','Open this guide, enlarge it or save a copy.'],
-['gear','Settings','Choose units, imagery and playback options.'],
-['chart','Forecast chart','Show or hide the forecast graph.']];
-const guide = document.createElement("dialog");
-guide.id = "guide";
-guide.setAttribute("aria-label", "Main screen and drone controls");
-guide.innerHTML = `<div><strong>Controls</strong><button id="zoomGuide">Enlarge</button>
-<a href="controls.jpg" download="Local Weather View controls.jpg">Save</a>
-<button id="closeGuide" autofocus>Close</button></div>
-<section><img alt="Local Weather View main screen and drone controls cheat sheet">
-<article id="guideText">
-<p><b>Version 0.8.0 · Time Machine</b> · Choose an example or pick a place and a local date. Custom dates open at local noon. Examples open at a time chosen for the event. ERA5 estimates weather on a roughly 31 km grid. Buildings and terrain are modern. Clear sky lets you explore the Sun and stars without fetching weather. <a href="./era5.html">Examples, limits and sources</a></p>
-<p><b>Version 0.7.6 · New Zealand shorelines</b> · Wide views from the coast keep detailed LINZ imagery nearby. Zoom in to focus on the opposite shore. A sea-level filter reduces stray shrubs in the water.</p>
-<p><b>Night reflections</b> · After dark, turn on <b>Layers → Lights</b> and <b>Buildings</b>. Look across a harbour or lake and press Play to see waterfront reflections move with the waves.</p>
-<p><b>Pause for a sharper view</b> · Pausing the timeline freezes wave motion so Adaptive can sharpen the scene and save battery. Press Play to resume.</p>
-<p><b>Offshore waves and reflections</b> · Look out to sea from a headland or across a mapped New Zealand lake. The wind over the water can differ from the surface reading below the camera. Try facing the setting Sun and stepping through the last hour of daylight to see its reflection move out towards the horizon. A long stretch of open water upwind gives waves room to grow. Strong winds bring whitecaps, streaks of foam and blowing spray. These are visual estimates of local wind waves. Swell, tides and breaking surf at the shore are excluded.</p>
-<p>Turn off <b>Settings → Animate wind waves</b> to keep wave motion off during playback and in exported videos. Reduced motion starts with waves paused.</p>
-<p><b>Falling snow</b> · Near the ground, the forecast snowfall rate helps set how many flakes you see. Fine snow softens distant hills. As you climb, the view follows the snow and temperature at the camera.</p>
-<p><b>Cinematic flights</b> · Tap <b>Drone → Flights</b>. For an <b>Orbit</b>, tap the ground to choose a centre, then set the radius, height and direction. For <b>Waypoints</b>, use <b>Add view</b> as you fly or <b>Plot on map</b>. Map points inherit the last altitude above sea level.</p>
-<p>Choose a duration and <b>Preview</b> the route. Pause or scrub to check clearance, especially near buildings. <b>Record video</b> follows the route at the selected forecast time. Your plan stays in this browser for this view.</p>
-<p><b>Export credits</b> · Photos and videos show a short credit. Both flight and forecast videos add four seconds of credits at the end. Keep these when sharing. <a href="./about.html#sources">Full sources</a></p>
-<p><b>New Zealand roads and bridges</b> · Fly low over Transmission Gully to see smoother approaches. Turn on <b>Aerial imagery</b> for photographic road decks. <b>Layers → Buildings</b> shows or hides the bridges. Allow a moment for nearby details to load.</p>
-<p><b>Drone map</b> · Tap the drone, then the inset above the controls to hover and pause the clock. North stays up. The arrow shows your heading and the blue fan shows your field of view. Drag or pinch to explore. Choose <b>Centre</b> to return to the drone.</p>
-<p><b>Weather along your route</b> · Choose <b>Cloud</b> for estimated cloud overhead or <b>Rain &amp; snow</b> for surface rates. Blue shows rain and purple shows snow. Darker shades mean heavier precipitation. Hatching means missing data. Adjust <b>Opacity</b> to see the map beneath. Tap a point for readings. Zoom in if the area is too large.</p>
-<p><b>Choose a time</b> · With a weather layer on, scrub, step or play through the current forecast run. The map shows the last loaded time while updating. Choose <b>Back to flight</b> to use the selected time or tap a destination and choose <b>Move here</b> to jump there at the same height above ground. <b>Reset time</b> restores the time when you opened the map.</p>
-<p><b>Playback and recording</b> · Drag the timeline to see the local date and time. Tap <b>Now</b> or a sunrise or sunset symbol to jump to that minute. The times use the Sun’s centre at a level horizon. Hills and clouds can hide it. In <b>Camera → Record video</b>, choose <b>Next 6 h</b> from the selected time, <b>Today</b> at the viewpoint or <b>Full timeline</b>.</p>
-<p><b>Playback and video</b> · Hold a view steady while playing or recording to let the viewer reuse the terrain. Weather and lighting still change with time. For a smooth movie, choose <b>Camera → Record video → High</b> where available and keep the tab visible.</p>
-<p><b>Atmospheric optics</b> · Tap the ring and rainbow beside Layers. Tap <b>Rainbows</b> or <b>Halos &amp; sundogs</b> to switch that effect on or off. Keep clouds on.</p>
-<p>Tap <b>Find ›</b> beside either layer to search within 50 km of your camera, or <b>Extend to 80 km</b>. Tap a result to jump to its local time and view. Heights are metres above ground (AGL). Reopen the same finder for <b>Original view</b> or <b>Search from here</b>.</p>
-<p>In the simulated sky, look for a 22° ring around the Sun or Moon and bright sundogs either side of the Sun. Lunar results favour thin, widespread ice cloud. Searches sample the forecast and cannot predict crystal orientation.</p>
-<p>Rainbows appear opposite the Sun in sunlit showers. Enable rain under <b>Settings → Weather &amp; sky</b>. <b>Estimated rain</b> marks ICON-EU and global ICON results over Australia and New Zealand. These use column rainwater, temperature, clouds and hourly rain to estimate where drops occur. The forecast rain field controls how dense the rain looks across the sky. The finder uses the same profiles and favours low viewpoints. Trees or buildings may block a suggested view.</p>
-<p>Turn on <b>Layers → Buildings</b> and fly low over a New Zealand suburb to see roof slopes estimated from LiDAR. Pause to restore full detail. Where a fit was uncertain, the previous roof remains.</p>
-<p>Try <b>Layers → Sky labels</b> at night to identify constellations and planets. Fly low in New Zealand and use <b>Layers → Buildings</b> and <b>Trees</b>. With Trees on, compare gardens and hedges using <b>Settings → Terrain &amp; imagery → Residential greenery</b>. Survey dates and coverage vary.</p>
-<p>Open the Ōtaki Health Camp building pin on the map for a view of the whole camp or a close look at its octagonal rotunda.</p>
-<p><b>Shorelines</b> · Try <b>Layers → Lights</b> after dark beside a lake or harbour. Lights follow mapped shorelines and their reflections break up as the wind rises.</p>
-<p>In <b>Settings → Display quality</b>, choose Adaptive and enable <b>Playback → Smooth transitions</b>. Detailed (default) aims for 20 fps, Balanced for 24 and Smooth for 30. During playback, Detailed can reach 1280 pixels wide when the device has spare capacity. Balanced and Smooth can reach 1080 pixels. The view sharpens to 1920 pixels when paused and stationary. Adaptive can soften clouds during motion. Pause to restore full detail. Artificial lighting under Terrain &amp; imagery shows satellite-derived settlement lights and skyglow. Fixed quality, snapshots and videos keep full cloud detail.</p>
-<p>The timeline speed controls seconds per forecast hour. The thin blue line shows downloaded weather. Leave preloading off to save memory on long forecasts. You can change <b>Preload entire forecast</b> separately for each supported model and grid under Playback.</p>
-<p><b>Sky labels</b> in Layers adds faint dotted lines and names for constellations. Gold rings identify planets. Look up after dark. Clouds, haze, twilight and the skyline can hide them. Switching Stars off hides the guide too.</p>
-<p><b>Layers</b> stays open while you play. The Stars layer starts on in Naked eye mode. Toggle Stars and Lights independently. Artificial lighting is under Settings → Terrain &amp; imagery. With Stars on, use Settings → Weather &amp; sky to choose Naked eye or Astrophotography.</p>
-<p>The map icon returns to your last setup. On the map, <b>Home</b> restores the opening sidebar and world view. Choose another location keeps your zoom. After flying you can start again from the drone position.</p>
-<p>Shared links keep the original forecast while available. When it expires, the same view opens with the latest available forecast at a similar local time.</p>
-<p>In Settings, use <b>Saved views &amp; sharing</b> for bookmarks, export, import and optional iCloud sync. Use <b>Playback</b> for transitions and <b>Display quality</b> for resolution.</p>
-<p>Enhanced ICON clouds illustrate storm structure from model estimates. Individual towers and anvils are approximate.</p>
-<p>Tap the scenery to hide or restore the toolbar, timeline, drone controls and inset map. Cruise continues while the controls are hidden. Drag to look around, pinch or scroll to zoom, and double-tap in drone mode to level the view.</p>
-<p><b>Flight limits</b> · Tap <b>Limits</b> on the expanded map to see the forecast boundary in orange and the flight limit in dashed blue. Tap beyond either line and choose <b>Options</b>, or use <b>Model</b> anywhere to change forecast or fly under clear skies at the selected time. The drone hovers at a limit and offers the same choices. Switching starts a new flight and sets a new Home.</p>
-<p>Restart Cruise when ready. Use the minus button to tuck the inset away.</p>
-<p>Swipe the drone handle down to fold the panel or up to reopen it. You can also click or tap the handle.</p>
-<h2>Buttons</h2>
-${guideItems.map(([key,title,desc]) =>
-  `<p><span>${["A","?"].includes(key) ? key : icon(key)}</span><b>${title}</b> ${desc}</p>`
-).join("")}
-<article><h2>Set up your flight</h2>
-<p><b>Speed slider</b> Set manual and cruise speed up to 2,000 km/h or 1,250 mph. Uses wind units.</p>
-<p><b>Hold MSL</b> Keep altitude above mean sea level. The drone climbs to clear terrain.</p>
-<p><b>Hold AGL</b> Follow the broad shape of the terrain. The drone smooths out small bumps and dips, so the actual height shown can vary around your chosen height.</p>
-<p><b>Cruise</b> Fly straight ahead from hover or continue moving. Tap again to hover.</p>
-<p><b>Home</b> Return to your starting view.</p></article>
-<article><h2>Fly and aim</h2>
-<p><b>Left stick</b> Drag up or down to climb or descend. Drag sideways to turn.</p>
-<p><b>Right stick</b> Drag to fly forward, backward or sideways without turning.</p>
-<p><b>Tilt</b> Point the camera up or down without changing altitude.</p>
-<p><b>Below the sticks</b> Read your heading, AGL and MSL, flight speed, and the temperature and wind at drone height.</p>
-<p><b>≈</b> Temperature estimated from the surface.</p></article>
-<article><h2>Explore the forecast</h2>
-<p>For Ross Island, open Featured locations on the map and choose one of the eight Antarctic views. AMPS shows hours 1–39 in New Zealand time. The hourly rain and snow split is estimated from air temperature. Sea ice and surface reflectivity stay fixed at hour six. Choose Erebus crater to watch an illustrative steam plume follow the summit wind. The cloud button also hides the plume.</p>
-<p><b>Clock</b> Local date and time at the viewpoint. The model run at top left uses UTC.</p>
-<p><b>Surface</b> Temperature, wind, rain and snow below you. Snow rate shows how much water the snow would yield if melted, averaged over the preceding interval. Snow at the camera can differ from this surface reading.</p>
-<p><b>▶ / Ⅱ</b> Play or pause the forecast. Tap the speed beside the timeline to set seconds per forecast hour. Use the − and + buttons to step back or forward by the interval shown.</p>
-<p><b>Timeline</b> Drag the white handle to a time. The thin blue line underneath shows downloaded weather data.</p></article>
-<p>Slide two fingers sideways on the scenery to change time.</p>
-</article></section>`;
-document.body.append(guide);
-const paper = guide.querySelector("section");
-$("help").onclick = () => {
-  paper.firstElementChild.src = guide.querySelector("a").href;
-  guide.showModal();
-  zoomGuide(false);
-};
-function zoomGuide(large) {
-  paper.classList.toggle("large",large);
-  $("zoomGuide").textContent = large ? "Fit" : "Enlarge";
-  paper.scrollTo(0,0);
-}
-$("zoomGuide").onclick = () => zoomGuide(!paper.classList.contains("large"));
-$("closeGuide").onclick = () => guide.close();
-guide.onclick = e => { if(e.target === guide) guide.close(); };
+import {attachGuide} from "./help.mjs";
+attachGuide($("help"));
 
 const options = $("options"),
   quick = $("quick");

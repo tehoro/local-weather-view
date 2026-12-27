@@ -13,4 +13,17 @@ for(const file of readdirSync(root).filter(n=>/\.(m?js|html)$/.test(n))){
 }
 for(const f of ['eclipse.html','wave-compare.mjs','reflection-compare.mjs','live-sea.mjs'])assert.ok(!existsSync(root+'/'+f),f);
 for(const f of ['eclipse/protomaps.js','eclipse/protomaps-license.txt','era5.html','sky.html'])assert.ok(existsSync(root+'/'+f),f);
+// The guide is shared by the map and viewer and uses the same release hash.
+assert.ok(read('index.html').includes('id="mapGuide"'));
+assert.ok(read('shell.js').includes('attachGuide($("help"))'));
+assert.ok(read('help.mjs').includes('guide.html?v='+hash));
+const manual=read('guide.html');
+assert.ok(manual.includes('controls.jpg?v='+hash));
+assert.ok(manual.includes('type="search"'));
+const illustrations=[...manual.matchAll(/src="(guide[/][a-z]+[.]jpg)[?]v=([a-f0-9]+)" data-shot/g)];
+assert.ok(illustrations.length>=12);
+for(const [,file,revision] of illustrations){
+ assert.equal(revision,hash);
+ assert.ok(existsSync(root+'/'+file),file);
+}
 console.log('Time Machine release files checked',hash);
