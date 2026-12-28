@@ -4,7 +4,7 @@ import { cinema } from "./cinema.mjs";
 import {timelineLabels} from "./timeline.mjs";
 import {estimateSnow, makeFlakes} from "./precipitation.mjs";
 import {recoverView} from "./recovery.mjs";
-import {motionController,motionWidth,frameTimer} from "./adaptive.mjs";
+import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs";
 import {stationaryTerrain} from "./stationary-terrain.mjs";
 import { encodePhoto, creditVideo, exportSources, creditSeconds } from "./export-credit.js";
 import { lunarSky, lunarPixels } from "./moon.mjs";
@@ -2246,7 +2246,7 @@ async function start() {
       $("waterOption").after(link);
     }
     $("waterMotion").checked=!paused;
-    $("waterMotion").onchange=()=>{lastWave=0;invalidate()};
+    $("waterMotion").onchange=()=>{lastWave=0;if(!$("waterMotion").checked && idleOn)idleToggle(false);invalidate()};
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastWave=0;invalidate()}});
   }
   const skyEngine=hosted ? await import("./night-sky.mjs") : null;
@@ -2256,8 +2256,25 @@ async function start() {
    let variation=clamp(rough*2.4,-1.,1.)*(1.-smoothstep(1.,6.,t));
    let cover=fractionOnGround+min(fractionOnGround,1.-fractionOnGround)*variation;`);
   if(skyEngine)code=lightEngine.composeSky(code,skyEngine.withStars);
-  const landSource=code;
+  // Motion-only uniforms use two spare lanes. Preserve the stationary geometry generator's anchors.
+  const optimise=source=>source
+    .replaceAll("for(var j=0;j<7;j++){","for(var j=0;j<select(7,5,s.localSnow.z>0. && t>.55);j++){")
+    .replaceAll("select(.027,.06,low)+k*.028","select(.027,.06,low)+k*.028+max(0.,s.localSnow.z)*(.022+.011*k)")
+    .replaceAll("shade+=cloud(sample);","shade+=cloud(sample);if(s.localSnow.z>0. && shade>.72){break;}")
+    .replaceAll("let coarse=max(smoothstep(1.15,2.8,t),smoothstep(3.,15.,projected));",
+      "let lod=1.+.32*s.localSnow.z;let coarse=max(smoothstep(1.15,2.8,t*lod),smoothstep(3.,15.,projected*lod));")
+    .replace(" let a=march(vec2f(pick)+.5,best,disc);",`
+ // Alternate 8x8 groups. The source group was freshly traced in the preceding frame.
+ // Reject sharp depth changes, very close geometry and the solar disc.
+ if(s.localSnow.w>0. && ((block.x/8+block.y/8)&1)==i32(s.localSnow.w)-1 && best>.35 && disc==0.){
+   let old=textureLoad(airTarget,block,0);
+   let oldStop=bitcast<f32>(old.w);
+   if(abs(oldStop-best)<.008*best){return old;}
+ }
+ let a=march(vec2f(pick)+.5,best,disc);`);
+  const landSource=optimise(code);
   if(sea)code=waveModule.compose(code);
+  code=optimise(code);
   if(hosted){
     const label=document.createElement('label');
     label.innerHTML='<input type="checkbox" id="nightSky" checked> Show stars, planets and Milky Way';
@@ -2399,12 +2416,91 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     },
   });
   const fullPipe = await pipeline("fs",[fmt],[sceneLayout]);
+  // Only allocate the still-scene cache on request. Its alpha doubles as
+  // a full-resolution mask. Shore wash is animated along with open water.
+  let idlePipe,idleLayout,idleStore,idleTimer,idleOn=false,idleKey='';
+  let resolvePipe,idleScale=1,idleCosts=[];
+  const idleOK=()=>idleOn && !busy && !playing && !drag && !flying() && !latched &&
+    !failed && !captureFrame && movieDelta==null && seeking===null &&
+    !document.hidden && $("waterMotion").checked;
+  const waveSwitch=$("idleWaves");
+  if(coastal && waveSwitch){
+    waveSwitch.hidden=false;
+    waveSwitch.setAttribute("aria-pressed","false");
+    waveSwitch.onclick=async()=>{
+      waveSwitch.disabled=true;
+      try{await idleToggle(!idleOn)}
+      catch(error){
+        console.warn(error);
+        globalThis.viewerUI.feedback("Could not animate water while paused.");
+      }finally{waveSwitch.disabled=false}
+    };
+  }
+  async function idleToggle(enabled){
+    if(enabled && !idlePipe){
+      const shader=code.replace('@fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{',
+        'fn idleColour(pix:vec4f)->vec4f{')
+        .replace(/fn localWaves[^{}]+\{/,match=>match+'isWet=true;')
+        .replaceAll('let front=shoreWash','isWet=true;let front=shoreWash')+shadowCode+`
+var<private> isWet:bool;
+@group(1) @binding(2) var<storage,read_write> frozenScene:array<u32>;
+@fragment fn idleFS(@builtin(position) pix:vec4f)->@location(0) vec4f{
+ let scale=max(1.,-s.localSnow.w-1.);
+ let xy=min(floor(pix.xy*scale),s.screen.xy-1.);
+ let i=u32(xy.y)*u32(s.screen.x)+u32(xy.x);
+ if(s.localSnow.w< -1.5){
+   let old=unpack4x8unorm(frozenScene[i]);
+   if(old.a>.5){return select(old,vec4f(0.),scale>1.);}
+ }
+ let result=idleColour(vec4f(xy+.5,pix.zw));
+ if(s.localSnow.w> -1.5){
+   frozenScene[i]=pack4x8unorm(vec4f(result.rgb,select(1.,0.,isWet)));
+ }
+ return result;
+}`;
+      idleLayout=dev.createBindGroupLayout({entries:[{binding:2,visibility:GPUShaderStage.FRAGMENT,buffer:{type:'storage'}}]});
+      const resolveModule=dev.createShaderModule({code:`
+@group(0) @binding(0) var<storage,read> frozen:array<u32>;
+@group(0) @binding(1) var water:texture_2d<f32>;
+@group(0) @binding(2) var linearSampler:sampler;
+@group(0) @binding(3) var<uniform> dimensions:vec4f;
+@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
+ return vec4f(array<vec2f,3>(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3))[i],0.,1.);
+}
+@fragment fn resolve(@builtin(position) p:vec4f)->@location(0) vec4f{
+ let old=unpack4x8unorm(frozen[u32(p.y)*u32(dimensions.x)+u32(p.x)]);
+ if(old.a>.5){return old;}
+ // Renormalise at the coast. Keep the original colour for subpixel water.
+ let c=textureSampleLevel(water,linearSampler,p.xy/dimensions.zw,0.);
+ return vec4f(select(old.rgb,c.rgb/max(.01,c.a),c.a>.01),1.);
+}`});
+      resolvePipe=await dev.createRenderPipelineAsync({layout:'auto',vertex:{module:resolveModule,entryPoint:'vs'},
+        fragment:{module:resolveModule,entryPoint:'resolve',targets:[{format:fmt}]}});
+      idlePipe=await pipeline('idleFS',[fmt],[sceneLayout,idleLayout],dev.createShaderModule({code:shader}));
+    }
+    idleOn=enabled;clearTimeout(idleTimer);idleKey='';lastWave=0;
+    idleScale=1;idleCosts=[];
+    if(!enabled)releaseIdle();
+    else $("waterMotion").checked=true;
+    waveSwitch.setAttribute("aria-pressed",String(enabled));
+    requestDetail();invalidate();
+  }
+  function releaseIdle(){
+    idleStore?.buffer.destroy();idleStore?.dims.destroy();idleStore?.small?.destroy();idleStore=null;
+  }
+  async function ripple(w,height){
+    if(!idleOK()||!movingWater||running||dirty||cv.width!==w||cv.height!==height)return;
+    running=true;
+    try{await render(w,height,false,null,true)}
+    finally{running=false;if(dirty&&!busy)draw().catch(fail)}
+  }
+
   let terrainRev=0;
   const groundCache=hosted && !scene.global && !scene.erebus && code.includes("fn backdropPass(")
     ? stationaryTerrain(dev,code+shadowCode,sceneLayout,terrainConstants,fmt) : null;
   // Keep the full pipeline available while the optional motion passes compile.
   let previewPipes;
-  if (hosted && !scene.global && !scene.erebus && code.includes("fn backdropPass(")) {
+  if (hosted && (scene.era||!scene.global) && !scene.erebus && code.includes("fn backdropPass(")) {
     Promise.all([
       pipeline("backdropPass", ["rgba32uint"], [sceneLayout]),
       pipeline("airPass", ["rgba32uint"], [airLayout, splitLayout]),
@@ -2427,7 +2523,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       landPipes={full,backdrop,cache};
     }).catch(e=>console.warn("Keeping water renderer",e));
   }
-  let airBound;
+  let airBound,previousAir,phase=0;
   let split;
   function splitTargets(w, h) {
     if (split?.w === w && split?.h === h) return split;
@@ -2438,20 +2534,12 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     });
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
-    const textures = [
-      make(w, h, "rgba32uint"), make(hw, hh, "rgba32uint"), make(1, 1, "rgba32uint"),
-    ];
-    const [backdrop, air, noAir] = textures.map((t) => t.createView());
-    const group = (views) => dev.createBindGroup({
-      layout: splitLayout,
-      entries: views.map((resource, binding) => ({ binding, resource })),
-    });
-    return (split = {
-      w, h, textures, backdrop, air,
-      // The air pass renders into the half-resolution target, so bind a placeholder.
-      airGroup: group([backdrop, noAir]),
-      compositeGroup: group([backdrop, air]),
-    });
+    const textures=[make(w,h,"rgba32uint"),make(hw,hh,"rgba32uint"),make(hw,hh,"rgba32uint")];
+    const [backdrop,...air]=textures.map(t=>t.createView());
+    const groups=air.map(view=>dev.createBindGroup({layout:splitLayout,
+      entries:[{binding:0,resource:backdrop},{binding:1,resource:view}]}));
+    previousAir=null;
+    return split={w,h,textures,backdrop,air,groups};
   }
   let regionalTexture;
   const owner=new WeakMap(), resident=new Map();
@@ -3334,7 +3422,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
       return scene.base+surfaceOffset(flightPosition(scene.patch,x,y,region),scene.base,regionalBits,groundBits,detail,region);
     }
   });
-  render = async (w, height, low, still) => {
+  render = async (w, height, low, still, rippleOnly=false) => {
+    clearTimeout(idleTimer);
+    if(!rippleOnly)idleKey='';
     if(pendingFrame){await pendingFrame;pendingFrame=null}
     const start = performance.now();
     const capture = still || captureFrame;
@@ -3450,10 +3540,32 @@ fn cloudSlope(a:f32,b:f32)->f32{
     // A dry hour does not remove the model's rain controls.
     const unavailable = !a.dry && !b.dry && a.rain === noRain && b.rain === noRain;
     const dry = unavailable || (a.dry && b.dry);
+    if(low || playing || $("quality").value!=="auto"){
+      idleScale=1;idleCosts.length=0;
+    }
+    const idleFrame=idleOK() && !capture && !low && w*height<=8000000 &&
+      ($("quality").value!=="auto"||pausedDetail) && movingWater;
+    const frozenKey=[w,height,az,pitch,fov,flight.x,flight.y,groundOffset,altitude,terrainRev,h,f].join('/');
+    const hold=idleFrame && rippleOnly && idleKey===frozenKey;
+    const splitNow=!!previewPipes && low && show && !capture && !busy &&
+      movieDelta==null && (playing||drag) && w<=1280;
+    const fast=splitNow;
+    const targets=splitNow?splitTargets(w,height):null;
+    const pose=flightPose();
+    const stamp=Date.parse(scene.times[h])+f*stepMs;
+    const signature=[home,az,pitch,fov,showHaze,air,$("rain").checked,$("rainbows").checked,spectral,terrainRev,region.x,region.y].join('/');
+    const prev=previousAir;
+    const reuse=fast && !drag && !document.hidden && prev && signature===prev.signature &&
+      start-prev.start<180 && Math.abs(stamp-prev.stamp)<90e3 && prev.vol===a.vol &&
+      Math.hypot(pose.x-prev.pose.x,pose.y-prev.pose.y,pose.z-prev.pose.z)<1.2;
+    phase=1-phase;
+    previousAir=fast?{pose,signature,start,stamp,vol:a.vol}:null;
+    const atEye=hosted && (scene.era||!scene.global&&cell) && show && air ? cameraWeather():null;
+    const reliefLOD=fast ? .4+Math.min(.6,(atEye?.rain||0)*.09+(atEye?.amount||0)*.4):0;
     let waves=[],marine=null;
     if(sea){
       const enabled=$("waterMotion").checked;
-      const moving=enabled && !still &&
+      const moving=rippleOnly || enabled && !still &&
         (movieDelta!=null || (!document.hidden && (captureFrame || (playing && !busy))));
       if(moving)waveClock+=movieDelta??(lastWave?Math.min(.16,(start-lastWave)/1000):0);
       lastWave=moving && movieDelta==null ? start : 0;
@@ -3514,10 +3626,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
         ...haloTemperatures(f),
         terrainCeiling, ...photoCurve,
         // Extra scattering from unresolved flakes in the local air volume.
-        hosted && (scene.era || !scene.global && cell) && show && air
-          ? (cameraWeather().spectrum?.extra ?? 0) : 0,
+        atEye?.spectrum?.extra ?? 0,
         // localSnow.y carries the nearby cliff ceiling in km.
-        cliffCeiling(regionalBits,flight.x-region.x,flight.y-region.y), 0, 0,
+        cliffCeiling(regionalBits,flight.x-region.x,flight.y-region.y), reliefLOD, idleFrame?(hold?-(idleScale+1):-1):reuse?phase+1:0,
         ...waves,
       ]),
     );
@@ -3585,21 +3696,46 @@ fn cloudSlope(a:f32,b:f32)->f32{
         })),
       });
       pass.setPipeline(stage);
-      pass.setBindGroup(0,group?airBound:sceneGroup);
+      pass.setBindGroup(0,group&&stage!==idlePipe?airBound:sceneGroup);
       if (group) pass.setBindGroup(1, group);
       else if(cachedGround)pass.setBindGroup(1,cachedGround.binding);
       pass.draw(3);
       pass.end();
     };
     const encode = () => {
-      if (!previewPipes || !low || !show || capture || busy || movieDelta != null ||
-          !(playing || drag) || w > 1280) return run(cachedGround?.full ?? landPass?.full ?? fullPipe, [image]);
+      if(idleFrame){
+        if(idleStore?.w!==w || idleStore?.height!==height){
+          releaseIdle();
+          const buffer=dev.createBuffer({size:w*height*4,usage:GPUBufferUsage.STORAGE});
+          const dims=dev.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+          idleStore={w,height,buffer,dims,group:dev.createBindGroup({layout:idleLayout,entries:[{binding:2,resource:{buffer}}]})};
+        }
+        idleKey=frozenKey;
+        const t=idleStore;
+        if(!hold||idleScale===1)return run(idlePipe,[image],t.group);
+        if(t.scale!==idleScale){
+          t.small?.destroy();
+          const x=Math.ceil(w/idleScale),y=Math.ceil(height/idleScale);
+          t.scale=idleScale;
+          t.small=dev.createTexture({size:[x,y],format:fmt,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
+          t.view=t.small.createView();
+          q.writeBuffer(t.dims,0,new Float32Array([w,height,x*idleScale,y*idleScale]));
+          t.resolve=dev.createBindGroup({layout:resolvePipe.getBindGroupLayout(0),
+            entries:[{buffer:t.buffer},t.view,dev.createSampler({minFilter:'linear',magFilter:'linear'}),{buffer:t.dims}]
+              .map((resource,binding)=>({binding,resource}))});
+        }
+        run(idlePipe,[t.view],t.group);
+        const pass=cmd.beginRenderPass({colorAttachments:[{view:image,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}]});
+        pass.setPipeline(resolvePipe);pass.setBindGroup(0,t.resolve);pass.draw(3);pass.end();
+        return;
+      }
+      if (!splitNow) return run(cachedGround?.full ?? landPass?.full ?? fullPipe, [image]);
       const [backdropPipe, airPipe, compositePipe] = previewPipes;
       airBound??=dev.createBindGroup({layout:airLayout,entries:entries.filter(e=>e.binding!==13)});
-      const t = splitTargets(w, height);
+      const t = targets;
       run(cachedGround?.backdrop ?? landPass?.backdrop ?? backdropPipe, [t.backdrop]);
-      run(airPipe, [t.air], t.airGroup);
-      run(compositePipe, [image], t.compositeGroup);
+      run(airPipe, [t.air[phase]], t.groups[1-phase]);
+      run(compositePipe, [image], t.groups[phase]);
     };
     encode();
     timing?.resolve();
@@ -3647,7 +3783,14 @@ fn cloudSlope(a:f32,b:f32)->f32{
       lastSubmit=now;
       return Math.min(300,delta);
     } else {lastSubmit=0;await q.onSubmittedWorkDone();}
-    return performance.now() - start;
+    const cost=performance.now()-start;
+    if(idleFrame && idleOK() && movingWater){
+      if(hold && $("quality").value==="auto"){
+        idleScale=waterStride(idleScale,idleCosts,cost);
+      }
+      idleTimer=setTimeout(()=>ripple(w,height).catch(fail),Math.max(84-cost,cost));
+    }
+    return cost;
   };
   await render(960, 540, true);
   if (failed) return;

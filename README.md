@@ -4,6 +4,12 @@
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
+## v0.8.5 · Smoother playback and optional water motion
+
+In live forecasts and Time Machine, pause the timeline and select **Layers → Animate waves while paused**. Try the Auckland waterfront at night with Lights and Buildings on. The reflected lights move while the skyline stays sharp. The option starts off and uses extra battery when enabled.
+
+Adaptive adjusts the drawing width during playback and flight using frame times and GPU timings where available. During motion the renderer can draw clouds separately, reuse selected atmospheric samples for one frame and simplify distant terrain shadows and water. Paused water uses a full-resolution shoreline mask and refreshes at up to 12 fps. If drawing slows down, Adaptive reduces water resolution independently of the rest of the scene. Fixed widths and exports retain their selected resolution.
+
 ## Coastal waves
 
 In v0.8.4, live forecasts and Time Machine use detailed terrain where available to place breaking waves. Smoothing the depth estimates reduces steps along the beach. A limit on refraction and on changes in wave direction and spacing helps crests keep moving forward during fast playback. Foam follows the breaking crest and a thin wash retreats at the waterline.
@@ -38,7 +44,7 @@ The [ERA5 reanalysis](https://doi.org/10.24381/cds.adbb2d47) estimates weather o
 
 The renderer reuses local wave slopes and estimates the effect of smaller ripples at a distance. Where wave data is unavailable, reflections still use local wind speed. The lights and reflections are illustrative.
 
-**Pause for a sharper view.** Wind waves now pause with the timeline. Adaptive quality can finish a detailed frame without continuously redrawing the sea. Move the camera or scrub to another time and the water still responds to the new wind and viewpoint. Press Play to resume wave motion. Exported videos retain wave animation when enabled.
+**Pause for a sharper view.** Wind waves pause with the timeline by default. Adaptive quality can finish a detailed frame without continuously redrawing the sea. Move the camera or scrub to another time and the water still responds to the new wind and viewpoint. Press Play to resume wave motion. Exported videos retain wave animation when enabled.
 
 **Offshore waves and reflections in live forecasts** follow winds over the water, even when you look out from land. Waves, whitecaps and blowing spray remain visible farther offshore. Face the setting Sun from a headland to watch its reflection stretch across distant waves. Try the same view from lower down.
 

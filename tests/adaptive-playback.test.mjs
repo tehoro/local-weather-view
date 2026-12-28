@@ -65,3 +65,19 @@ test("extended detail needs sustained spare time and respects the target",()=>{
     assert.equal(c.cruise.width,expected);
   }
 });
+
+import {waterStride} from '../web/adaptive.mjs';
+test('paused water adapts to sustained cost without bouncing on a single stall',()=>{
+  const samples=[];
+  let stride=1;
+  function step(times){
+    for(const ms of times)stride=waterStride(stride,samples,ms);
+    return stride;
+  }
+  assert.equal(step([30,31,197,30,32]),1);
+  assert.equal(step(Array(5).fill(198)),2);
+  assert.equal(step(Array(5).fill(48)),2);
+  assert.equal(step(Array(10).fill(75)),3);
+  assert.equal(step(Array(5).fill(16)),2);
+  assert.equal(step(Array(10).fill(9)),1);
+});
