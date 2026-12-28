@@ -11,29 +11,29 @@ export function motionController(target=20, limit=1080, floor=320) {
     c.last=now;
     if(gap>1000 || gap<=0){c.samples=[];c.fast=0;return}
     if(now-c.changed<350 || !Number.isFinite(ms) || ms<=0)return;
-    // GPU samples veto growth under load. Never infer spare CPU capacity
-    // from the GPU alone, especially when work is limited by the display.
-    c.samples.push([Math.max(ms,gpuMs),gap]);
-    if(c.samples.length<7)return;
-    const median=i=>c.samples.map(v=>v[i]).sort((a,b)=>a-b)[3];
-    const cost=median(0), cadence=median(1), budget=1000/c.target;
+    // Fast reduction for overload, slower growth to avoid resolution hunting.
+    const budget=1000/c.target;
+    const cost=Math.max(ms,gpuMs);
+    c.samples.push([cost,gap]);
+    const n=cost>1.5*budget?4:8;
+    if(c.samples.length<n)return;
+    const sort=i=>c.samples.map(v=>v[i]).sort((a,b)=>a-b);
+    const mid=Math.floor(c.samples.length/2);
+    const load=sort(0)[mid], cadence=sort(1)[mid];
     c.samples=[];
-    const late=cost>budget*1.01 || (cadence>budget*1.12 && cost>budget*.65);
-    // Cross 1080 only in Detailed after sustained spare capacity. The
-    // extra split targets and cached normals cost up to 12.2 MiB at 4:3.
-    const extra=c.width>=1080;
-    const spare=extra ? c.target===20 && cost<budget*.50 && cadence<budget*.65
-                      : cost<budget*.78 && cadence<budget*1.02;
-    c.fast=spare ? c.fast+1 : 0;
+    const pressure=Math.max(load,Math.min(cadence,1.2*load))/budget;
     let next=c.width;
-    if(late){
-      const factor=Math.max(.76,Math.min(.92,Math.sqrt(.84*budget/cost)));
-      next=Math.max(floor,Math.round(c.width*factor/16)*16);
-    }else if(c.fast>=(extra?8:3) && now-c.changed>(extra?2700:1450)){
-      const factor=Math.min(1.20,Math.sqrt(.85*budget/Math.max(1,cost)));
-      next=Math.min(extra?c.limit:Math.min(c.limit,1080),Math.round(c.width*factor/8)*8);
-    }
-    if(next!==c.width){c.width=next;c.changed=now;c.fast=0}
+    if(pressure>1.06){
+      next=Math.max(floor,16*Math.floor(c.width*Math.max(.62,Math.min(.93,Math.sqrt(.90/pressure)))/16));
+      c.fast=0;
+    }else if(pressure<.78 && cadence<budget*1.06){
+      if(++c.fast>=4 && now-c.changed>1450){
+        const cap=c.target===20 && pressure<.50?c.limit:Math.min(1080,c.limit);
+        next=Math.min(cap,8*Math.round(c.width*Math.min(1.17,Math.sqrt(.88/pressure))/8));
+        c.fast=0;
+      }
+    }else c.fast=0;
+    if(next!==c.width){c.width=next;c.changed=now}
   }
   return {cruise,steer,reset};
 }
@@ -86,4 +86,17 @@ export function frameTimer(dev) {
     return latest?.width===w && latest.height===h && now-latest.at<450 ? latest.ms : 0;
   }
   return {begin,recent};
+}
+
+// Integer water sampling strides. Filter one-off stalls and only restore
+// detail when the larger pixel count is likely to fit the render budget.
+export function waterStride(stride, samples, ms) {
+  if(!Number.isFinite(ms) || ms<=0)return stride;
+  samples.push(ms);
+  if(samples.length<5)return stride;
+  const median=samples.sort((a,b)=>a-b)[2];
+  samples.length=0;
+  if(median>56)return Math.min(3,stride+1);
+  if(median<(stride===3?18:10))return Math.max(1,stride-1);
+  return stride;
 }

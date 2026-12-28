@@ -1,12 +1,13 @@
-import {organize} from "./settings.mjs?v=a51aa7ecf9e8";
-import { pilotControls } from "./pilot.js?v=a51aa7ecf9e8";
-import "./display.js?v=a51aa7ecf9e8";
-import { saved } from "./saved.js?v=a51aa7ecf9e8";
+import {organize} from "./settings.mjs?v=856031a0123e";
+import { pilotControls } from "./pilot.js?v=856031a0123e";
+import "./display.js?v=856031a0123e";
+import { saved } from "./saved.js?v=856031a0123e";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
   shrink: "M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5",
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
+  waves: "M2 7q2-3 5 0t5 0t5 0t5 0M2 12q2-3 5 0t5 0t5 0t5 0M2 17q2-3 5 0t5 0t5 0t5 0",
   layers: "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
   constellation: "M5 16L9 5L19 10L15 19L5 16 M3 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M17 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M13 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
   stars: "M10 3l2.2 6.8L19 12l-6.8 2.2L10 21l-2.2-6.8L1 12l6.8-2.2z M19 2v6m-3-3h6 M19 17v4m-2-2h4",
@@ -138,6 +139,7 @@ for(const [id,key,label,title] of [
   ["lightsSwitch","bulb","Lights","Artificial lighting · visible after dark"],
   ["buildingsSwitch","city","Buildings","3D buildings"],
   ["treesSwitch","tree","Trees","Trees"],
+  ["idleWaves","waves","Animate waves while paused","Animate waves while paused"],
   ["nameSwitch","tag","Labels","Peak and place names"],
 ]){
   row.insertAdjacentHTML("beforeend",button(id,key,title));
@@ -157,7 +159,7 @@ function bindLayer(id,input){
   sync();
   item.hidden=false;
 }
-import {attachGuide} from "./help.mjs?v=a51aa7ecf9e8";
+import {attachGuide} from "./help.mjs?v=856031a0123e";
 attachGuide($("help"));
 
 const options = $("options"),

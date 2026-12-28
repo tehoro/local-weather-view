@@ -1719,3 +1719,12 @@ body:has(#navDialog[open]) #navDock {visibility:hidden}
 body:has(#archiveLoad) :is(#playback,#play,#prev,#next,#sunTimes,#record,#graph,#snapshot,#met,#chartSwitch){opacity:.42;pointer-events:none}
 
 #msg{white-space:pre-line;line-height:1.8}body:has(#archiveLoad) #progress{pointer-events:none}
+
+#top #layerRow #idleWaves{flex:0 0 112px;width:112px;height:50px;white-space:normal;line-height:1.05}
+#idleWaves span{max-width:108px}
+@media(max-width:760px){
+  #top #layerRow{flex-wrap:wrap;justify-content:center}
+  #top #layerRow #idleWaves{order:1;flex:1 0 100%;display:flex;justify-content:center;align-items:center;gap:6px}
+  #idleWaves span{max-width:none}
+  #top #layerRow #idleWaves[hidden]{display:none}
+}

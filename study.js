@@ -1,4 +1,4 @@
-import { volumeRoot, surfaceRoot } from "./fields.js?v=a51aa7ecf9e8";
+import { volumeRoot, surfaceRoot } from "./fields.js?v=856031a0123e";
 
 // The native grid and surface series keep their original time indices.
 // Fetch one extra cloud sample either side of a smooth interval.

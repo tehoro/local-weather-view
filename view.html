@@ -2167,6 +2167,15 @@ body:has(#navDialog[open]) #navDock {visibility:hidden}
 body:has(#archiveLoad) :is(#playback,#play,#prev,#next,#sunTimes,#record,#graph,#snapshot,#met,#chartSwitch){opacity:.42;pointer-events:none}
 
 #msg{white-space:pre-line;line-height:1.8}body:has(#archiveLoad) #progress{pointer-events:none}
+
+#top #layerRow #idleWaves{flex:0 0 112px;width:112px;height:50px;white-space:normal;line-height:1.05}
+#idleWaves span{max-width:108px}
+@media(max-width:760px){
+  #top #layerRow{flex-wrap:wrap;justify-content:center}
+  #top #layerRow #idleWaves{order:1;flex:1 0 100%;display:flex;justify-content:center;align-items:center;gap:6px}
+  #idleWaves span{max-width:none}
+  #top #layerRow #idleWaves[hidden]{display:none}
+}
 </style><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
 header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
 header #tourLink span{width:27px;height:27px;font-size:12px}
@@ -2488,7 +2497,7 @@ body>header #mapGuide{margin-left:0;flex:none}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=a51aa7ecf9e8").catch(() => {
+  import("./view.js?v=856031a0123e").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });
