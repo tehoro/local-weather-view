@@ -3,7 +3,7 @@ export const credit='<a href="https://openfreemap.org/">OpenFreeMap</a> · <a hr
 let loading
 export async function englishMap(L){
  loading??=Promise.all([new Promise((resolve,reject)=>{
- const script=document.createElement('script');script.src='./eclipse/protomaps.js?v=42e963cdd4f3';script.onload=resolve;script.onerror=reject;document.head.append(script)
+ const script=document.createElement('script');script.src='./eclipse/protomaps.js?v=965d55be876a';script.onload=resolve;script.onerror=reject;document.head.append(script)
  }),fetch('https://tiles.openfreemap.org/planet',{signal:AbortSignal.timeout(6500)}).then(r=>r.json())])
  const [,meta]=await loading,P=window.protomapsL,url=meta.tiles[0]
  if(!url.startsWith('https://tiles.openfreemap.org/planet/'))throw Error('Map source changed')

@@ -1,6 +1,6 @@
-import {creditSeconds} from "./export-credit.js?v=42e963cdd4f3";
-import {todayRange} from "./timeline.mjs?v=42e963cdd4f3";
-import { weatherText, hasSnowRate } from "./meteogram.js?v=42e963cdd4f3";
+import {creditSeconds} from "./export-credit.js?v=965d55be876a";
+import {todayRange} from "./timeline.mjs?v=965d55be876a";
+import { weatherText, hasSnowRate } from "./meteogram.js?v=965d55be876a";
 
 // Freeze the viewport ratio before opening the recording dialog. Codecs
 // generally need even dimensions. Keep the GPU budget similar on rotation.
@@ -314,7 +314,7 @@ export async function fixedEncoder(canvas, count) {
   if (!config)
     throw Error("30 fps unavailable for this size. Try Quick recording.");
   const { Output, Mp4OutputFormat, StreamTarget, EncodedVideoPacketSource, EncodedPacket } =
-    await import("./mediabunny.mjs?v=42e963cdd4f3");
+    await import("./mediabunny.mjs?v=965d55be876a");
   // Keep encoded media in Blob chunks. The muxer updates the MP4 header
   // after the last sample, without a second full-size JS buffer.
   let file = new Blob([], { type: "video/mp4" });
@@ -545,6 +545,8 @@ export function chooseRange(
       choose(Math.round(current / stride) * stride);
     set(select === start ? 0 : end);
   }
+  // Initialise after both controls exist so the standard next-slot rule applies.
+  form.elements.startCurrent.click();
   // Work in forecast minutes so a local day can be 23 or 25 hours.
   function range(a,b){
     for(const [name,n] of [["start",a],["stop",b]]){

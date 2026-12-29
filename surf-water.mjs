@@ -1,5 +1,5 @@
-import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=42e963cdd4f3';
-export {groundOnly} from './wind-water.mjs?v=42e963cdd4f3';
+import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=965d55be876a';
+export {groundOnly} from './wind-water.mjs?v=965d55be876a';
 export const vectors=windSlots+6;
 export const windSea=(scene,refresh)=>createSea(scene,refresh,vectors);
 // Reflection and slope shading at the actual terrain intersection. No
@@ -242,7 +242,12 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
    let travel=p-.000035*s.transport.xy;
    let group=surfNoise(travel*30.);
 
-   let slopeGrad=mix(rayBed.yz,-offshore*(ratioK-1.),weight);
+   // Long swell can break on shallow reefs even in light local winds.
+   let incoming=smoothstep(.08,.46,s.shore.w);
+   let bound=mix(adjust,1.,incoming);
+   let limitPhase=mix(2.4,7.,incoming*(1.-irregular));
+   let phaseGain=limitPhase/(limitPhase+dispersion.y*invSlope);
+   let slopeGrad=mix(rayBed.yz,-offshore*(ratioK-1.)*mix(1.,phaseGain*phaseGain,incoming),weight);
    var signal=0.;
    var facing=0.;
    for(var i=0u;i<5u;i++){
@@ -252,7 +257,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      let spanS=length(vec2f(projected*dot(train.xy,d.xy),footprintS*k));
      let resolved=1.-smoothstep(1.25,3.35,spanS*ratioK);
      let depthPhase=finiteDepth(k*depthM).y*invSlope;
-     let delay=mix(k*rayBed.x,mix(depthPhase,2.4*depthPhase/(2.4+abs(depthPhase)),adjust),weight);
+     let delay=mix(k*rayBed.x,mix(depthPhase,limitPhase*depthPhase/(limitPhase+abs(depthPhase)),bound),weight);
      let phaseS=dot(train.xy,atSea)+train.z+delay;
      let wt=train.w*resolved;
      let c=cos(phaseS)*wt;
@@ -277,18 +282,23 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      let tear=patchFoam+.55*froth+.25*fineWash;
      let activeBreak=smoothstep(.12,.42,envelope+.36*group+.66*patchFoam+.25*froth);
      let limited=smoothstep(.48,1.04,hLocal/depthM*(.84+.55*envelope+.55*group));
-     let elapsedWash=age+.12*tear+irregular*(.84*patchFoam+.43*froth);
+     let broken=max(incoming,irregular);
+     let elapsedWash=age+.12*tear+broken*(.84*patchFoam+.43*froth);
      let startWash=smoothstep(-.52,.04,elapsedWash);
-     let lip=exp(-4.6*elapsedWash*elapsedWash);
+     let lip=exp(-(4.6+incoming*3.)*elapsedWash*elapsedWash);
      let remain=exp(-max(0.,elapsedWash)*(.54-.28*group));
-     let lace=smoothstep(-.35,.34,tear+.29*remain-.14);
+     // The wake is faded on both sides of the phase wrap. The background
+     // foam survives it, so its coverage must also be continuous there.
+     let gate=smoothstep(-1.25,-.18,phaseAge)*(1.-smoothstep(3.4,5.,phaseAge));
+     let tailFoam=remain*gate;
+     let lace=smoothstep(-.35,.34,tear+.29*tailFoam-.14);
      let bubbles=clamp(.55+.64*froth+.48*fineWash+.24*patchFoam,.04,1.);
      let wake=remain*lace*(.4+.65*bubbles);
      let gust=smoothstep(5.,17.,wind);
      let drift=noise(vec3f(p*3.-localDown*wind*.002*seconds,.71));
      let spray=gust*lip*smoothstep(-.31,.36,drift+shape.z);
      let fade=smoothstep(-1.25,-.4,phaseAge)*(1.-smoothstep(3.4,5.,phaseAge))*(1.-smoothstep(3.,6.,age));
-     whitewater=mix(1.,.12+.88*smoothstep(-.37,.24,tear+.42*group),irregular)*limited*(.13+.87*activeBreak)*startWash*fade*min(.96,lip*(.27+.73*bubbles)+.86*wake+.25*spray);
+     whitewater=mix(1.,.12+.88*smoothstep(-.37,.24,tear+.42*group),broken)*limited*(.13+.87*activeBreak)*startWash*fade*min(.96,lip*(.27+.73*bubbles)+.86*wake+.25*spray);
      // A distant pixel covers many fragments of a breaking crest. Preserve
      // mean foam coverage with slower variation alongshore as details vanish.
      let blur=smoothstep(4.,22.,projected);
@@ -297,7 +307,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      let sets=smoothstep(-.31,.34,setWave+.74*group+.28*patchFoam);
      let surge=smoothstep(-.24,.42,patchFoam+.72*group+.48*froth);
      let coverage=washLimit*(.14+.46*sets+.14*surge);
-     let residual=washLimit*(.05+.24*surge+.12*sets);
+     let residual=washLimit*(.05+.24*surge+.12*sets)*mix(1.,.16+.73*lace,incoming);
      whitewater=mix(whitewater+residual*(1.-whitewater),coverage,max(blur,.16*outer))*smoothstep(.0,.16,hs)*(1.-smoothstep(42.,160.,projected));
    }
    if(bed.y<34. && edge<104. && depthM<3. && projected<45.){
