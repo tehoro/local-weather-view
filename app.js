@@ -1,16 +1,16 @@
 const eclipse=null,eclipseModule=null;
-import {mount as mountSky} from './sky-day.mjs?v=8ff829e4ca16';
-import { cinema } from "./cinema.mjs?v=8ff829e4ca16";
-import {timelineLabels} from "./timeline.mjs?v=8ff829e4ca16";
-import {estimateSnow, makeFlakes} from "./precipitation.mjs?v=8ff829e4ca16";
-import {recoverView} from "./recovery.mjs?v=8ff829e4ca16";
-import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs?v=8ff829e4ca16";
-import {stationaryTerrain} from "./stationary-terrain.mjs?v=8ff829e4ca16";
-import { encodePhoto, creditVideo, exportSources, creditSeconds } from "./export-credit.js?v=8ff829e4ca16";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=8ff829e4ca16";
-import { localClock } from "./time.mjs?v=8ff829e4ca16";
-import { movie, movieSize } from "./movie.js?v=8ff829e4ca16";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=8ff829e4ca16";
+import {mount as mountSky} from './sky-day.mjs?v=00527e6425ec';
+import { cinema } from "./cinema.mjs?v=00527e6425ec";
+import {timelineLabels} from "./timeline.mjs?v=00527e6425ec";
+import {estimateSnow, makeFlakes} from "./precipitation.mjs?v=00527e6425ec";
+import {recoverView} from "./recovery.mjs?v=00527e6425ec";
+import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs?v=00527e6425ec";
+import {stationaryTerrain} from "./stationary-terrain.mjs?v=00527e6425ec";
+import { encodePhoto, creditVideo, exportSources, creditSeconds } from "./export-credit.js?v=00527e6425ec";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=00527e6425ec";
+import { localClock } from "./time.mjs?v=00527e6425ec";
+import { movie, movieSize } from "./movie.js?v=00527e6425ec";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=00527e6425ec";
 import {
   surfaceOffset, flightGround,
   half, encodeDetail, encodeFlightDetail,
@@ -31,7 +31,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=8ff829e4ca16";
+} from "./view.mjs?v=00527e6425ec";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -654,15 +654,40 @@ function settleView(){
     if(!drag && !playing && !busy && !failed){viewSettled=true;invalidate()}
   },Math.max(0,Math.min(105,settleUntil-performance.now())));
 }
+// Keep the interactive pipeline across pauses within a gesture and
+// short gaps between nudges. Always submit the last pose before settling.
+let panUntil=0;
+
+function panReady(){
+  if(ptr.size)return;
+  if(drag)update(false);
+}
 function update(moving = false) {
   if (busy) return;
   sync();
   const justStopped=drag && !moving && hosted && !playing && !captureFrame &&
     movieDelta==null && !flying() && !latched && $("quality").value==="auto";
   cancelSettle();
+  if(hosted && !playing && !captureFrame && movieDelta==null &&
+     !latched && $("quality").value==="auto"){
+    if(moving && ptr.size){
+      if(!drag && navigator.maxTouchPoints>0 && scene.era)
+        interactive.cruise.width=Math.min(448,interactive.cruise.width);
+      panUntil=performance.now()+650;
+    }
+    if(!moving && drag && (ptr.size || performance.now()<panUntil)){
+      clearTimeout(timer);
+      if(!ptr.size)timer=setTimeout(panReady,Math.ceil(panUntil-performance.now())+1);
+      dirty=true;
+      if(!running && ready)draw().catch(fail);
+      return;
+    }
+  }
   drag = moving;
   clearTimeout(timer);
-  if (moving) timer = setTimeout(() => update(false), 170);
+  if (moving) {
+    if(!ptr.size)timer=setTimeout(()=>update(false),170);
+  }
   else aimPhoto?.();
   if(justStopped){
     settleUntil=performance.now()+260;
@@ -702,7 +727,7 @@ async function draw(inFrame=false) {
     const desired=steady ? cruise.width : preview ? interactive.cruise.width : 1440*Math.sqrt(fullScale);
     const width = sharpen ? 1920 : q === "auto" ? motionWidth(desired,cv.clientWidth,cv.clientHeight,devicePixelRatio) : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
-    const ms = await render(width, height, preview);
+    const ms = await render(width, height, preview, null, false, true);
     const done=performance.now();
     const gpu=gpuTimer?.recent(width,height,done) || 0;
     if (steady) {
@@ -1680,7 +1705,7 @@ async function switchFlight(point,reason,relaunch=false) {
   const state={...point,az,pitch,fov,height:altitude,time,settings,
     hold:$("hold").value,speed:pilot.speed(),clock:localOption(time)};
   try {
-    const {offerModels}=await import("./flight-models.mjs?v=8ff829e4ca16");
+    const {offerModels}=await import("./flight-models.mjs?v=00527e6425ec");
     if(latched)await offerModels(scene,state,reason,relaunch);
   } catch(e) {
     console.warn("Flight choices unavailable",e);
@@ -1692,7 +1717,7 @@ function showDroneMap(on) {
   if (navigatorMap) return navigatorMap.active(on);
   if (!on || mapLoading) return;
   mapLoading = true;
-  import("./drone-map.mjs?v=8ff829e4ca16").then(({navigation}) => {
+  import("./drone-map.mjs?v=00527e6425ec").then(({navigation}) => {
     navigatorMap = navigation({
       scene,
       home: () => cameraCoordinates(scene, studyHome ?? launchCenter),
@@ -1924,6 +1949,7 @@ cv.onpointerdown = (e) => {
   const secondTap = !!lastTap &&
     Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
   cancelSettle();
+  panUntil=0;
   clearTimeout(sharpenTimer);
   cancelPilotTap();
   cv.setPointerCapture(e.pointerId);
@@ -2017,6 +2043,7 @@ cv.onlostpointercapture =
   cv.onpointerup =
     (e) => {
       if (!ptr.delete(e.pointerId)) return;
+      if(drag && !ptr.size && panUntil)panUntil=performance.now()+650;
       if (gesture.mode === "time" && gesture.target != null)
         seekTime(gesture.target, true);
       if (
@@ -2213,28 +2240,28 @@ async function start() {
     if (!recoverView(info, safe, () => viewLink(current(), Math.floor(fraction()*intervalMinutes+1e-8))))
       fail("GPU connection lost. Reload the page. " + info.message);
   });
-  ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
+  ctx.configure({ device: dev, format: fmt, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST, alphaMode: "opaque" });
   let treeModule,woodSource;
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
     try {
-      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=8ff829e4ca16" : "woods-ray.wgsl?v=8ff829e4ca16")).text())().catch(()=>null);
-      treeModule = await import("./nz-trees.js?v=8ff829e4ca16");
+      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=00527e6425ec" : "woods-ray.wgsl?v=00527e6425ec")).text())().catch(()=>null);
+      treeModule = await import("./nz-trees.js?v=00527e6425ec");
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();invalidate()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
   let code = trees
-    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=8ff829e4ca16" : "woods-ray.wgsl?v=8ff829e4ca16")).text())
+    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=00527e6425ec" : "woods-ray.wgsl?v=00527e6425ec")).text())
     : typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=8ff829e4ca16" : "ray.wgsl?v=8ff829e4ca16")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=00527e6425ec" : "ray.wgsl?v=00527e6425ec")).text()
       : bundle.shader;
   const coastal=hosted && live && (scene.era || (!scene.global && !scene.day)) && !scene.study && !eclipse;
-  const waveModule=coastal ? await import("./surf-water.mjs?v=8ff829e4ca16") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs?v=8ff829e4ca16") : null;
+  const waveModule=coastal ? await import("./surf-water.mjs?v=00527e6425ec") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs?v=00527e6425ec") : null;
   const sea=waveModule?.windSea(scene,()=>{if(ready&&!busy)invalidate()});
   const refreshSea=()=>{if(ready&&!busy)invalidate()};
-  const shore=coastal?(await import("./shore.mjs?v=8ff829e4ca16")).coast(dev,refreshSea):null;
+  const shore=coastal?(await import("./shore.mjs?v=00527e6425ec")).coast(dev,refreshSea):null;
   if(shore)shore.ground=(x,y)=>groundBits&&regionalBits?scene.base+flightTerrain(x,y):NaN;
-  const swell=coastal?(await import("./swell.mjs?v=8ff829e4ca16")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
+  const swell=coastal?(await import("./swell.mjs?v=00527e6425ec")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
   if(sea){
     $("waterOption").hidden=false;
     if(coastal){
@@ -2249,8 +2276,8 @@ async function start() {
     $("waterMotion").onchange=()=>{lastWave=0;if(!$("waterMotion").checked && idleOn)idleToggle(false);invalidate()};
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastWave=0;invalidate()}});
   }
-  const skyEngine=hosted ? await import("./night-sky.mjs?v=8ff829e4ca16") : null;
-  const lightEngine=hosted ? await import("./night-lights.mjs?v=8ff829e4ca16") : null;
+  const skyEngine=hosted ? await import("./night-sky.mjs?v=00527e6425ec") : null;
+  const lightEngine=hosted ? await import("./night-lights.mjs?v=00527e6425ec") : null;
   if(scene.era)code=code.replaceAll("let cover=snow(hit);",`
    let fractionOnGround=snow(hit);
    let variation=clamp(rough*2.4,-1.,1.)*(1.-smoothstep(1.,6.,t));
@@ -2658,7 +2685,7 @@ var<private> isWet:bool;
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=8ff829e4ca16");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=00527e6425ec");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2762,7 +2789,7 @@ var<private> isWet:bool;
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=8ff829e4ca16");
+      const module = await import("./aerial.js?v=00527e6425ec");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && (
         (scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179) ||
         (scene.lat>=-44.65 && scene.lat<=-43.5 && scene.lon>=-177.2 && scene.lon<=-175.6)
@@ -2827,9 +2854,9 @@ var<private> isWet:bool;
   let bridgeLayer, deckPhoto;
   if (nzLakes && drone && trees) {
     try {
-      try { scene.crossings = await import("./crossing-data.mjs?v=8ff829e4ca16"); }
+      try { scene.crossings = await import("./crossing-data.mjs?v=00527e6425ec"); }
       catch (error) { console.warn("Using standard NZ crossings", error); }
-      const { bridges } = await import("./nz-bridges.mjs?v=8ff829e4ca16");
+      const { bridges } = await import("./nz-bridges.mjs?v=00527e6425ec");
       bridgeLayer = bridges(dev, scene, () => { invalidate(); followPhoto?.(); });
       deckPhoto = {
         uploads: 0,
@@ -2853,7 +2880,7 @@ var<private> isWet:bool;
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=8ff829e4ca16")
+    import("./lakes.js?v=00527e6425ec")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene,sea?.lakes))
       .then(loaded => {
         if (!loaded) return;
@@ -2999,7 +3026,7 @@ var<private> isWet:bool;
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=8ff829e4ca16");
+      const { paris } = await import("./paris.js?v=00527e6425ec");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -3019,7 +3046,7 @@ var<private> isWet:bool;
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=8ff829e4ca16"),
+        import("./buildings.js?v=00527e6425ec"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
@@ -3036,7 +3063,7 @@ var<private> isWet:bool;
       if (!area && !trees) return;
       const attribution=area?.name==="marchissy" ? "Marchissy · Buildings and roads © swisstopo" :
         area?.name==="geneva" ? "WMO · © swisstopo · "+defaultCredit : area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = trees ? await import("./woods-city.js?v=8ff829e4ca16") : await import("./paris.js?v=8ff829e4ca16");
+      const { renderer } = trees ? await import("./woods-city.js?v=00527e6425ec") : await import("./paris.js?v=00527e6425ec");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         if (trees) {
@@ -3133,7 +3160,7 @@ var<private> isWet:bool;
       if(!guide&&!guideLoading){
         guideLoading=true;
         try{
-          const {createGuide}=await import("./sky-labels.mjs?v=8ff829e4ca16");
+          const {createGuide}=await import("./sky-labels.mjs?v=00527e6425ec");
           guide=await createGuide(dev,code+shadowCode,terrainConstants,guideLayer);
         }catch(e){
           console.warn("Sky guide failed",e);
@@ -3154,7 +3181,7 @@ var<private> isWet:bool;
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=8ff829e4ca16");
+        const { landmarks } = await import("./landmarks.js?v=00527e6425ec");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants, error=>{
           console.warn("Label visibility unavailable",error);
           labels=null;
@@ -3422,13 +3449,24 @@ fn cloudSlope(a:f32,b:f32)->f32{
       return scene.base+surfaceOffset(flightPosition(scene.patch,x,y,region),scene.base,regionalBits,groundBits,detail,region);
     }
   });
-  render = async (w, height, low, still, rippleOnly=false) => {
+  render = async (w, height, low, still, rippleOnly=false, interactiveDraw=false) => {
     clearTimeout(idleTimer);
     if(!rippleOnly)idleKey='';
     if(pendingFrame){await pendingFrame;pendingFrame=null}
     const start = performance.now();
+    if(drag && !low && !still && !captureFrame &&
+       movieDelta==null && $("quality").value==="auto" && !playing && ptr.size){
+      dirty=true;
+      return 0;
+    }
     const capture = still || captureFrame;
-    if (!capture && (cv.width !== w || cv.height !== height)) {
+    // Retain the last complete view while the independent particle canvas
+    // animates. Only idle, interactive rain views use the sliced pass.
+    const slice=interactiveDraw && !low && !capture &&
+      !busy && !playing && !drag && movieDelta==null && !paused &&
+      $("quality").value==="auto" && w>=800 && ready && hosted && show && air &&
+      cameraWeather().rain>=.0003;
+    if (!capture && !slice && (cv.width !== w || cv.height !== height)) {
       cv.width = w;
       cv.height = height;
     }
@@ -3638,7 +3676,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         ...waves,
       ]),
     );
-    const cmd = dev.createCommandEncoder();
+    let cmd = dev.createCommandEncoder();
     if (blocks) {
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
@@ -3678,7 +3716,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
       size:[w,height],format:fmt,
       usage:GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     })) : null;
-    const sceneGroup=bind(a,b),image=(target||ctx.getCurrentTexture()).createView();
+    const staging=slice?dev.createTexture({size:[w,height],format:fmt,
+      usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC}):null;
+    let row=0,rows=height;
+    const frameTex=target||staging||ctx.getCurrentTexture(),sceneGroup=bind(a,b),image=frameTex.createView();
     // Terrain only. The regional DEM and streamed canopy can change
     // in place even when the camera is stationary.
     const stable=(!!captureFrame && !still || playing) && !drag && !flying() && !latched;
@@ -3698,9 +3739,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const pass = cmd.beginRenderPass({
         timestampWrites:timing?.pass(),
         colorAttachments: views.map((view) => ({
-          view, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1],
+          view, loadOp: row?"load":"clear", storeOp: "store", clearValue: [0, 0, 0, 1],
         })),
       });
+      if(slice)pass.setScissorRect(0,row,w,rows);
       pass.setPipeline(stage);
       pass.setBindGroup(0,group&&stage!==idlePipe?airBound:sceneGroup);
       if (group) pass.setBindGroup(1, group);
@@ -3743,9 +3785,38 @@ fn cloudSlope(a:f32,b:f32)->f32{
       run(airPipe, [t.air[phase]], t.groups[1-phase]);
       run(compositePipe, [image], t.groups[phase]);
     };
-    encode();
+    if(slice){
+      // Yield the GPU between strips, not just the JavaScript thread.
+      // Present atomically and never resume work for an obsolete camera.
+      const key=[az,pitch,fov,flight.x,flight.y,altitude,h,f].join('/');
+      let budget=32;
+      try{
+        while(row<height){
+          rows=Math.min(height-row,budget);
+          const tick=performance.now();
+          encode();
+          q.submit([cmd.finish()]);
+          await q.onSubmittedWorkDone();
+          if(drag || playing || busy || captureFrame || movieDelta!=null ||
+             [az,pitch,fov,flight.x,flight.y,altitude,h,fraction()].join('/')!==key){
+            idleKey='';
+            return performance.now()-start;
+          }
+          const ms=performance.now()-tick;
+          if(ms>24)budget=Math.max(8,budget>>1);
+          else if(ms<8)budget=Math.min(128,budget*2);
+          row+=rows;
+          cmd=dev.createCommandEncoder();
+        }
+        if(cv.width!==w || cv.height!==height){cv.width=w;cv.height=height}
+        cmd.copyTextureToTexture({texture:staging},{texture:ctx.getCurrentTexture()},[w,height]);
+      }finally{
+        if(row<height)staging.destroy();
+      }
+    }else encode();
     timing?.resolve();
     q.submit([cmd.finish()]);
+    staging?.destroy();
     timing?.read();
     trimWeather();
     if(guide&&!busy&&!still)guide(guideSky,{x:0,y:0,z:0,turn:(home-az)*deg,pitch:pitch*deg,
@@ -3816,7 +3887,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       show = true;
       update();
     }
-    import("./rainbow.js?v=8ff829e4ca16").then(({mount}) => mount(() => {
+    import("./rainbow.js?v=00527e6425ec").then(({mount}) => mount(() => {
       const model = activeModel?.model || scene.model;
       const m = scene.sources[model].manifest;
       const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
@@ -4147,14 +4218,14 @@ start().catch(fail);
 function snowDistance(t){const x=Math.min(1,Math.max(0,t));return x*x*(3-2*x)}
 function cameraWeather() {
   if(scene.era){
-    const f=fraction(),[,u,v]=scene.era.at(current()+f);
+    const f=fraction(),[,u,v,rate]=scene.era.at(current()+f);
     const sample=g=>sampleParticles(g.particles,flight.x,flight.y,cameraMSL());
     const [solid,water]=mixed(sample(frames.get(current()).group),f?sample(following.group):null);
     const a=Math.sin(home*deg),b=Math.cos(home*deg);
     const value=scene.era.temperature(current()+f,flight.x,flight.y,cameraMSL());
     const spectrum=solid>0 && show && air ? estimateSnow(solid,value,altitude,scene.era.records,current(),f,
       1-snowDistance((Math.hypot(flight.x,flight.y)-1500)/10500)):null;
-    return {temperature:{value},spectrum,amount:spectrum?.rate??(show?flakeAmount(solid,value):0),rain:show&&$("rain").checked?water:0,x:u*a+v*b,y:-u*b+v*a,solid,water,u,v};
+    return {rate,temperature:{value},spectrum,amount:spectrum?.rate??(show?flakeAmount(solid,value):0),rain:show&&$("rain").checked?water:0,x:u*a+v*b,y:-u*b+v*a,solid,water,u,v};
   }
   if(scene.global)return {amount:0,rain:0,x:0,y:0,solid:0};
   if (!hosted) {
@@ -4192,6 +4263,7 @@ function cameraWeather() {
     temperature,
     spectrum,
     amount: spectrum?.rate ?? flakeAmount(solid, temperature?.value),
+    rate: mixed([series?.rows?.[index]?.[3]??0],f?[series?.rows?.[index+1]?.[3]??0]:null)[0],
     rain: $("rain").checked ? water : 0,
     x: u * a + v * b,
     y: -u * b + v * a,
@@ -4374,7 +4446,7 @@ async function recordMovie(flightClip = null) {
       fixedEncoder,
       appendCredits,
       fps,
-    } = await import("./movie.js?v=8ff829e4ca16");
+    } = await import("./movie.js?v=00527e6425ec");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));

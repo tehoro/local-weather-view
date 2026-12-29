@@ -1,4 +1,4 @@
-import { streets } from "./street-detail.mjs?v=8ff829e4ca16";
+import { streets } from "./street-detail.mjs?v=00527e6425ec";
 // Bias only the finest mosaic towards the foreground. Preserve the original
 // aim for wider layers so the far side of the street stays in focus.
 export function fineSide(target){
@@ -12,12 +12,12 @@ export function detailAim(target){
   const retreat=Math.min(.20,.105/Math.max(.001,Math.hypot(dx,dy)));
   return {east:focus.east-dx*retreat,north:focus.north-dy*retreat};
 }
-import canada from "./canada.js?v=8ff829e4ca16";
+import canada from "./canada.js?v=00527e6425ec";
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=8ff829e4ca16";
-import usa from "./us-border.js?v=8ff829e4ca16";
-import borders from "./orthoborders.js?v=8ff829e4ca16";
-import rings from "./border.js?v=8ff829e4ca16";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=00527e6425ec";
+import usa from "./us-border.js?v=00527e6425ec";
+import borders from "./orthoborders.js?v=00527e6425ec";
+import rings from "./border.js?v=00527e6425ec";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
 export function inSwitzerland({ lat, lon }) {

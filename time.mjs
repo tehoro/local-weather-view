@@ -1,4 +1,4 @@
-import {historicName} from './iana.mjs?v=8ff829e4ca16';
+import {historicName} from './iana.mjs?v=00527e6425ec';
 // A short English zone name depends on the locale as well as the instant.
 // As in Weather Explorer, try several locales before falling back. Match the
 // named season, never infer a zone from its offset or the viewer's device.
