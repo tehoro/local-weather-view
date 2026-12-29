@@ -198,3 +198,35 @@ test('nearby sea behind a camera does not start a marine download',async t=>{
  const tick=visible=>frame(out,{lat:1,lon:2},0,0,{x:0,y:0},0,null,{ocean:()=>true},null,0,()=>visible);
  tick(false);assert.equal(calls,0);tick(true);tick(true);assert.equal(calls,1);
 });
+
+test('compressed playback keeps the offshore phase advancing across both shore grids', async t=>{
+  const original=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original});
+  for(const historical of [false,true]){
+    const fields=historical?['wave_height','wave_period','wave_direction']:
+      ['swell_wave_height','swell_wave_period','swell_wave_direction'];
+    const hourly={time:[0,3600],[fields[0]]:[.64,.7],[fields[1]]:[10.25,8.55],[fields[2]]:[280,309]};
+    globalThis.fetch=async()=>({ok:true,json:async()=>({latitude:1,longitude:2,hourly})});
+    let ready;
+    const loaded=new Promise(resolve=>ready=resolve);
+    const frame=mount(0,3600000,ready,historical?'archive':null);
+    const out=new Float32Array(4*sea);
+    const draw=seconds=>frame(out,{lat:1,lon:2},seconds*360000,216,{x:0,y:0},seconds,
+      {prepare:()=>[0,0,1,'LINZ']},{ocean:()=>true},null,1);
+    draw(0);
+    await loaded;
+    assert(draw(0));
+    let last=out.slice(-24);
+    for(let i=1;i<=300;i++){
+      assert(draw(i/30));
+      const next=out.slice(-24);
+      for(let j=0;j<20;j+=4){
+        const change=next[j+2]-last[j+2];
+        const advance=-Math.atan2(Math.sin(change),Math.cos(change));
+        const drift=4600*Math.hypot(next[j]-last[j],next[j+1]-last[j+1]);
+        assert(advance>0 && drift<advance*.35);
+      }
+      last=next;
+    }
+  }
+});

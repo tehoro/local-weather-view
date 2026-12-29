@@ -66,16 +66,17 @@ export function mount(start,end,refresh,historyId=null){
    const ramp=clock>0&&clock>=fadeAt?Math.min(1,.1+(clock-fadeAt)/1.2):1;
    if(ramp===1)fadeAt=-2;
    out.set([x0,y0,exposure,ramp*H],out.length-4);
-   const dt=clock-before,advance=dt>=0&&dt<.5&&(dt>0||time===lastTime)&&Math.abs(time-lastTime)<900000;
+   const dt=clock-before,advance=dt>=0&&dt<=1&&(dt>0||time===lastTime)&&Math.abs(time-lastTime)<900000;
    lastTime=time;
    band.forEach(([ratio,angle,weight],n)=>{
      const omega=tau/(T*ratio),k=omega*omega/9.81,r=(B+angle*(1+1.2*short)-home)*tau/360;
      let x=-k*Math.cos(r),y=k*Math.sin(r);
-     // Limit acceleration of the wave vector during compressed forecast playback.
-     // Within 1 km, vector drift can consume at most half a period per period.
+     // Changes in direction and spacing shift distant crests during fast playback.
+     // Bound this drift to 36% of the phase advance at 4.9 km, beyond
+     // the corners of the outer shore grid. A time jump starts a new view.
      if(advance&&prev[n]){
        const [px,py]=prev[n],dx=x-px,dy=y-py;
-       const f=Math.min(1,.5*omega*dt/(1050*Math.max(1e-12,Math.hypot(dx,dy))));
+       const f=Math.min(1,.36*omega*dt/(4900*Math.max(1e-12,Math.hypot(dx,dy))));
        x=px+f*dx;y=py+f*dy;
      }
      // Preserve phase at the eye when the forecast changes.
