@@ -545,6 +545,8 @@ export function chooseRange(
       choose(Math.round(current / stride) * stride);
     set(select === start ? 0 : end);
   }
+  // Initialise after both controls exist so the standard next-slot rule applies.
+  form.elements.startCurrent.click();
   // Work in forecast minutes so a local day can be 23 or 25 hours.
   function range(a,b){
     for(const [name,n] of [["start",a],["stop",b]]){

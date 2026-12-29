@@ -35,12 +35,14 @@ const assert = require("node:assert/strict");
     await p.waitForSelector("#clipstart");
     const high = !(await p.locator("#clipQuality option").first().isDisabled());
     assert.equal(await p.inputValue("#clipQuality"), high ? "high" : "quick");
-    const expectedDuration = Number(await p.inputValue("#clipstop")) / 60 + 4;
+    const expectedDuration = Number(await p.getAttribute("#progress","max")) / 60 + 4;
     assert.equal(await p.inputValue("#clipSpeed"), "3");
     assert.match(await p.innerText("#movieNote"), /3 s per forecast hour/);
     await p.selectOption("#clipSpeed", "1");
     assert.match(await p.innerText("#movieNote"), /1 s per forecast hour/);
     assert.equal(await p.inputValue("#speed"), "3");
+    assert.equal(await p.inputValue("#clipstart"),await p.inputValue("#progress"));
+    await p.click("#allMovie");
     assert.equal(await p.inputValue("#clipstart"), "0");
     assert.equal(
       await p.inputValue("#clipstop"),
