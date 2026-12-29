@@ -257,7 +257,20 @@ export function windSea(scene={},refresh=()=>{},slots=vectors){
    }
    return false;
  }
- return {ocean,wet:water,frame,lakes,visible,distantWater:()=>distant,wait:()=>batch,loaded:()=>loaded,nearby:()=>nearby};
+ // Only used before a marine request. Allow a margin around the visible
+ // sector. A sea-level height sample cannot account for every occluding ridge.
+ function oceanAhead(flight,heading,pitch,fov,msl){
+   if(!ocean(flight)||pitch>fov*.65+8)return false;
+   for(let j=-5;j<=5;j++){
+     const th=heading+j*(fov*.55+6)*Math.PI/900;
+     for(let r=35;r<=5800;r*=1.32){
+       if(Math.abs(pitch+Math.atan2(msl,r)*180/Math.PI)>fov*.65+8)continue;
+       if(wetAt(priorDEM,rx,ry,flight.x+r*Math.cos(th),flight.y+r*Math.sin(th),true))return true;
+     }
+   }
+   return false;
+ }
+ return {ocean,oceanAhead,wet:water,frame,lakes,visible,distantWater:()=>distant,wait:()=>batch,loaded:()=>loaded,nearby:()=>nearby};
 }
 // Reflection and slope shading at the actual terrain intersection. No
 // displacement of shorelines, depth buffers, sea ice or silhouettes.

@@ -88,7 +88,7 @@ const grindelwald =
   !!live &&
   Math.hypot((scene.lat - 46.624) * 111.16, (scene.lon - 8.041) * 76.5) < 2;
 const params = new URL(location.href).searchParams;
-let waveClock=0, lastWave=0, movingWater=false;
+let waveClock=0, lastWave=0, movingWater=false, waterInterval=0;
 const waterMotion=()=>playing && movingWater && !busy && !captureFrame && movieDelta==null && !document.hidden;
 const requestedHeight = Number(params.get("height"));
 
@@ -2242,7 +2242,7 @@ async function start() {
       link.href="./about.html#marine";
       link.target="_blank";
       link.rel="noopener";
-      link.textContent=scene.era ? "ERA5 ocean waves via Open-Meteo · Credits" : "Ocean swell · Open-Meteo and coastal credits";
+      link.textContent=scene.era ? "ERA5 combined waves via Open-Meteo · Credits" : "Météo-France MFWAM swell · Open-Meteo and coastal credits";
       $("waterOption").after(link);
     }
     $("waterMotion").checked=!paused;
@@ -3567,11 +3567,17 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const enabled=$("waterMotion").checked;
       const moving=rippleOnly || enabled && !still &&
         (movieDelta!=null || (!document.hidden && (captureFrame || (playing && !busy))));
-      if(moving)waveClock+=movieDelta??(lastWave?Math.min(.16,(start-lastWave)/1000):0);
+      // A paused timeline freezes the weather, not the water clock.
+      // Keep the playback stall guard separate from the real-time view.
+      const elapsedWater=lastWave?Math.max(0,(start-lastWave)/1000):0;
+      if(moving)waveClock+=movieDelta??(rippleOnly?elapsedWater:Math.min(.16,elapsedWater));
+      if(!rippleOnly)waterInterval=0;
+      else if(elapsedWater)waterInterval+= (elapsedWater-waterInterval)*(waterInterval ? .22 : 1);
       lastWave=moving && movieDelta==null ? start : 0;
       const waveArgs=[scene.era?.records??series?.rows??[],(scene.era?current():steps.indexOf(current()))+f,intervalMinutes,home,flight,region,regionalBits,terrainRev,waveClock];
       waves=sea.frame(...waveArgs);
-      if(swell) marine=swell(waves,cameraCoordinates(scene,flight),Date.parse(scene.times[h])+f*stepMs,home,flight,waveClock,shore,sea,regionalBits,terrainRev);
+      if(coastal)waves[1154]=waterInterval; // transport.z, seconds between water samples
+      if(swell) marine=swell(waves,cameraCoordinates(scene,flight),Date.parse(scene.times[h])+f*stepMs,home,flight,waveClock,shore,sea,regionalBits,terrainRev,()=>sea.oceanAhead(flight,(home-az)*deg,pitch,fov,cameraMSL()));
       movingWater=enabled && waves[0]>0 && (waves[1]>.5 || !!marine) && altitude<2800 && (sea.visible?sea.visible(flight,(home-az)*deg,fov):sea.nearby());
     }
     q.writeBuffer(
@@ -3785,6 +3791,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     } else {lastSubmit=0;await q.onSubmittedWorkDone();}
     const cost=performance.now()-start;
     if(idleFrame && idleOK() && movingWater){
+      if(!hold)lastWave=start;
       if(hold && $("quality").value==="auto"){
         idleScale=waterStride(idleScale,idleCosts,cost);
       }

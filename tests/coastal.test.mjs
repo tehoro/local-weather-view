@@ -36,8 +36,8 @@ test('swell skips inland views, interpolates across north and clears stale hours
   t.after(()=>{globalThis.fetch=original});
   let calls=0,ready,direction;
   const loaded=new Promise(resolve=>ready=resolve);
-  globalThis.fetch=async()=>{calls++;return {ok:true,json:async()=>({latitude:1,longitude:2,
-    hourly:{time:[0,3600],swell_wave_height:[1,2],swell_wave_period:[7,9],swell_wave_direction:[359,1]}})}};
+  globalThis.fetch=async url=>{calls++;checkMarine(url);return {ok:true,json:async()=>fixture({latitude:1,longitude:2,
+    hourly:{time:[0,3600],swh1:[1,2],mwp1:[7,9],mwd1:[359,1]}})}};
   const swell=mount(0,3600000,ready);
   const shore={prepare(...args){direction=args[6];return [0,0,1,'LINZ + estimated']}};
   const update=(time,ocean)=>swell(out,{lat:1,lon:2},time,0,{x:0,y:0},0,shore,{ocean:()=>ocean},null,1);
@@ -53,23 +53,24 @@ test('swell skips inland views, interpolates across north and clears stale hours
   assert.equal(calls,1);
 });
 
-test('ERA5 uses combined waves, clears the wind adjustment on gaps and covers UTC boundaries',async t=>{
-  const original=globalThis.fetch;
-  t.after(()=>{globalThis.fetch=original});
-  let url,resolve;
-  const ready=new Promise(r=>resolve=r);
+test('Time Machine uses combined ERA5 only and clears the overlap mask on gaps',async t=>{
+  const old=globalThis.fetch;
+  t.after(()=>globalThis.fetch=old);
+  let url,ready;
+  const loaded=new Promise(resolve=>ready=resolve);
   globalThis.fetch=async u=>{
-    url=new URL(u);
-    return {ok:true,json:async()=>({latitude:1,longitude:2,hourly:{
+    url=u;
+    return {ok:true,json:async()=>({latitude:-41.5,longitude:171.5,hourly:{
       time:[0,3600,7200],wave_height:[5,6,null],wave_period:[7,8,null],wave_direction:[359,1,null]}})};
   };
-  const frame=mount(1800000,5400000,resolve,'archive'),out=new Float32Array(4*sea);
-  const tick=t=>frame(out,{lat:1,lon:2},t,0,{x:0,y:0},0,{prepare:()=>[0,0,1,'Estimated']},{ocean:()=>true});
-  tick(1800000);await ready;
-  assert.equal(url.searchParams.get('models'),'era5_ocean');
-  assert.equal(url.searchParams.get('start_hour'),'1970-01-01T00:00');
-  assert.equal(url.searchParams.get('end_hour'),'1970-01-01T02:00');
-  tick(1800000);assert.equal(out[6],1);assert.equal(out.at(-1),5.5);
+  const out=new Float32Array(4*sea);
+  const frame=mount(0,7200000,ready,'archive');
+  const tick=time=>frame(out,{lat:-41.766,lon:171.445},time,0,{x:0,y:0},0,{prepare:()=>[0,0,1,'Estimated']},{ocean:()=>true});
+  tick(0);await loaded;
+  const q=new URL(url).searchParams;
+  assert.equal(q.get('models'),'era5_ocean');
+  assert.equal(q.get('hourly'),'wave_height,wave_direction,wave_period');
+  assert.equal(tick(1800000).B,0);assert.equal(out[6],1);assert.equal(out.at(-1),5.5);
   tick(5400000);assert.equal(out[6],0);assert.equal(out.at(-1),0);
 });
 
@@ -104,8 +105,8 @@ test('terrain anchors the shoreline and a change of swell bearing cannot flip th
 test('accelerated two-hour Pukerua swell keeps advancing at 600 m',async t=>{
   const prior=globalThis.fetch;
   t.after(()=>{globalThis.fetch=prior});
-  globalThis.fetch=async()=>({ok:true,json:async()=>({latitude:-41.026,longitude:174.902,hourly:{
-    time:[0,3600,7200],swell_wave_height:[.5,.52,.58],swell_wave_direction:[271,269,276],swell_wave_period:[4.65,4.8,4.65]}})});
+  globalThis.fetch=async()=>({ok:true,json:async()=>fixture({latitude:-41.026,longitude:174.902,hourly:{
+    time:[0,3600,7200],swh1:[.5,.52,.58],mwd1:[271,269,276],mwp1:[4.65,4.8,4.65]}})});
   const out=new Float32Array(1600);
   let done;
   const loaded=new Promise(resolve=>{done=resolve});
@@ -123,4 +124,77 @@ test('accelerated two-hour Pukerua swell keeps advancing at 600 m',async t=>{
     }
     last=now;
   }
+});
+
+test('the offshore wave band completes one cycle per model period at a fixed forecast time',async t=>{
+  const original=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original});
+  for(const archive of [false,true]){
+
+    const start=archive?1688385600000:0;
+    const hourly={time:[start/1000,start/1000+3600],swh1:[1,1],mwp1:[8,8],mwd1:[270,270]};
+    globalThis.fetch=async()=>({ok:true,json:async()=>fixture({latitude:-42,longitude:171.5,hourly})});
+    let ready;
+    const loaded=new Promise(resolve=>ready=resolve);
+    const render=mount(start,start+3600000,ready,archive?'archive':null);
+    const out=new Float32Array(4*sea);
+    const tick=seconds=>render(out,{lat:-42,lon:171.5},start,0,{x:0,y:0},seconds,
+      {prepare:()=>[0,0,1,'Estimated']},{ocean:()=>true});
+    tick(0);await loaded;
+    for(let j=0;j<=20;j++){
+      tick(j*.4);
+      const angle=out.at(-22)+2*Math.PI*j/20;
+      assert(Math.abs(Math.sin(angle))<1e-5&&Math.cos(angle)>0);
+      assert(Math.abs(2*Math.PI/Math.hypot(out.at(-24),out.at(-23))-99.924)<.01);
+    }
+  }
+});
+
+import {dispersionTable} from '../web/shore.mjs';
+test('finite-depth table matches linear wave theory, including the spatial phase gradient',()=>{
+  const table=dispersionTable();
+  for(const [period,depth,speed] of [[8,2,4.34],[8,5,6.64],[8,10,8.86],[4,2,4.06],[2,1,2.61]]){
+    const k0=(2*Math.PI/period)**2/9.81;
+    const u=512*Math.sqrt(k0*depth),i=Math.floor(u);
+    const ratio=table[4*i]*(1-u+i)+table[4*i+4]*(u-i);
+    assert(Math.abs(9.81*period/(2*Math.PI*ratio)-speed)<.01);
+    const slope=(table[4*i+5]-table[4*i-3])/(4*i/512**2);
+    assert(Math.abs(1-slope-table[4*i])<.002);
+  }
+});
+
+import {shortSea} from '../web/swell.mjs';
+test('period proxy smoothly broadens short seas only',()=>{
+  assert.equal(shortSea(4.5),1);
+  assert.equal(shortSea(6.25),.5);
+  assert.equal(shortSea(8.6),0);
+});
+
+function fixture({latitude:lat,longitude:lon,hourly:{time,...fields}}){
+ return {time,cells:[{lat,lon,...fields}],latitude:lat,longitude:lon,hourly:{time,wave_height:fields.swh1,wave_period:fields.mwp1,wave_direction:fields.mwd1,swell_wave_height:fields.swh1,swell_wave_period:fields.mwp1,swell_wave_direction:fields.mwd1}};
+}
+test('live forecasts have no substitution of secondary swell or combined waves if primary is absent',async t=>{
+ const old=globalThis.fetch;
+ t.after(()=>{globalThis.fetch=old});
+ let done;
+ const loaded=new Promise(resolve=>done=resolve);
+ globalThis.fetch=async()=>({ok:true,json:async()=>({latitude:1,longitude:2,hourly:{time:[0],wave_height:[4],wave_direction:[210],wave_period:[8],secondary_swell_wave_height:[3],secondary_swell_wave_period:[9],secondary_swell_wave_direction:[210]}})});
+ const frame=mount(0,0,done),out=new Float32Array(4*sea).fill(1);
+ const tick=()=>frame(out,{lat:1,lon:2},0,0,{x:0,y:0},0,null,{ocean:()=>true});
+ tick();await new Promise(resolve=>setImmediate(resolve));assert.equal(tick(),null);assert(out.slice(-24).every(x=>x===0));assert.equal(out[6],0);
+});
+
+function checkMarine(url){
+ const p=new URL(url).searchParams;
+ assert.equal(p.get('models'),'meteofrance_wave');
+ assert.equal(p.get('hourly'),'swell_wave_height,swell_wave_direction,swell_wave_period');
+}
+test('nearby sea behind a camera does not start a marine download',async t=>{
+ const old=globalThis.fetch;
+ t.after(()=>{globalThis.fetch=old});
+ let calls=0;
+ globalThis.fetch=async()=>{calls++;return {ok:false}};
+ const frame=mount(0,3600000,()=>{}),out=new Float32Array(4*sea);
+ const tick=visible=>frame(out,{lat:1,lon:2},0,0,{x:0,y:0},0,null,{ocean:()=>true},null,0,()=>visible);
+ tick(false);assert.equal(calls,0);tick(true);tick(true);assert.equal(calls,1);
 });

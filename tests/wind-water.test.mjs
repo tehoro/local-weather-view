@@ -50,3 +50,20 @@ assert.equal(groundOnly(350,-52,64,.75),true);
 assert.equal(groundOnly(350,-12,64,.75),false);
 assert.equal(groundOnly(350,-52,64,2),false);
 assert.equal(groundOnly(5000,-52,64,.75),false);
+
+// At a fixed wind each train advances by sqrt(g k) radians per second.
+const initial=sample(1,0).slice(),later=sample(1,.4);
+for(let j=8;j<128;j+=4){
+  const omega=Math.sqrt(9.81*Math.hypot(initial[j],initial[j+1]));
+  assert(Math.abs(initial[j+2]-later[j+2]-.4*omega)<1e-5);
+}
+
+// Inland viewpoint with a coast just ahead. The ocean request should follow
+// the view, including after a turn without a terrain or position change.
+const coastalView=windSea(),shoreDEM=new Uint16Array(2048*2048).fill(15000);
+for(let row=0;row<2048;row++)shoreDEM.fill(0,row*2048+1064,(row+1)*2048);
+coastalView.frame(rows,12,20,90,pos,pos,shoreDEM,0,0);
+assert.equal(coastalView.oceanAhead(pos,0,-12,82,130),true);
+assert.equal(coastalView.oceanAhead(pos,Math.PI,-12,82,130),false);
+assert.equal(coastalView.oceanAhead(pos,0,72,48,130),false);
+assert.equal(s.oceanAhead(pos,0,-15,82,120),false);

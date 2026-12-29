@@ -1,24 +1,30 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.4](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.4) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.6](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.6) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## v0.8.5 · Smoother playback and optional water motion
+## v0.8.6 · Coastal waves
+
+Wind waves respond to local wind, fetch and duration. Short swell spreads over a wider range of directions and loses more energy behind headlands. In strong winds the crests break up irregularly. Limiting the shift of each crest over shallow reefs reduces persistent dotted lines and rings.
+
+With the timeline paused, water motion now follows elapsed seconds. The viewer uses wave period and estimated water depth to vary crest spacing. At low frame rates it softens rapid ripples to reduce apparent backwards motion.
+
+### Playback and optional water motion
 
 In live forecasts and Time Machine, pause the timeline and select **Layers → Animate waves while paused**. Try the Auckland waterfront at night with Lights and Buildings on. The reflected lights move while the skyline stays sharp. The option starts off and uses extra battery when enabled.
 
 Adaptive adjusts the drawing width during playback and flight using frame times and GPU timings where available. During motion the renderer can draw clouds separately, reuse selected atmospheric samples for one frame and simplify distant terrain shadows and water. Paused water uses a full-resolution shoreline mask and refreshes at up to 12 fps. If drawing slows down, Adaptive reduces water resolution independently of the rest of the scene. Fixed widths and exports retain their selected resolution.
 
-## Coastal waves
+### Coastal data
 
-In v0.8.4, live forecasts and Time Machine use detailed terrain where available to place breaking waves. Smoothing the depth estimates reduces steps along the beach. A limit on refraction and on changes in wave direction and spacing helps crests keep moving forward during fast playback. Foam follows the breaking crest and a thin wash retreats at the waterline.
+Live forecasts and Time Machine use detailed terrain where available to place breaking waves. Smoothing the depth estimates reduces steps along the beach. A limit on refraction and on changes in wave direction and spacing helps crests keep moving forward during fast playback. Foam follows the breaking crest and a thin wash retreats at the waterline.
 
-**Time Machine** uses hourly ERA5-Ocean significant wave height, mean period and direction from [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api). These combine swell and wind waves, so the renderer reduces overlapping wind waves while keeping fine wind ripples. The 0.5° offshore grid cannot resolve a beach or harbour. Shelter, refraction and breaking are estimated locally. Try [Cyclone Gabrielle off Napier](https://localweatherview.neilgordon.me/view.html?era=gabrielle&step=8&bearing=142&height=58&pitch=-18).
+**Time Machine** uses the same combined sea state for saved examples and custom dates wherever available. It uses hourly ERA5-Ocean significant wave height, mean period and direction from [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api). These combine swell and wind waves, so the renderer reduces overlapping wind waves while keeping fine wind ripples. The 0.5° offshore grid cannot resolve a beach or harbour. Shelter, refraction and breaking are estimated locally. Try [Cyclone Gabrielle off Napier](https://localweatherview.neilgordon.me/view.html?era=gabrielle&step=8&bearing=142&height=58&pitch=-18).
 
 The Wahine storm, Cyclone Gabrielle and Auckland smoke examples include wave data for the starting area. Other historical coastal requests can send the approximate camera position and time range directly to Open-Meteo. Missing wave data leaves local wind waves active. ERA5-Ocean is generated using Copernicus Climate Change Service information via [ERA5 single levels](https://doi.org/10.24381/cds.adbb2d47).
 
-**Live forecasts** now have shorter beach wash in light seas. The viewer checks for land between nearby water and incoming swell, so sheltered bays receive less surf.
+**Live forecasts** use the first swell component from Météo-France MFWAM (about 8 km) via Open-Meteo, generated using [E.U. Copernicus Marine Service Information](https://doi.org/10.48670/moi-00017). The browser checks for ocean in the viewing direction before fetching data. Secondary swell and model wind waves are excluded. The viewer checks for land between nearby water and incoming swell, so sheltered bays receive less surf.
 
 Select a live coastal forecast, look towards a beach and press **Play**. The main ocean swell can cross wind waves. Near shore, crests turn and compress, break into patches of foam and wash back down low beaches. Use **Settings → Animate waves** to control movement. The position of breakers is illustrative. Tides and currents are omitted. Aerial imagery may contain static foam.
 
