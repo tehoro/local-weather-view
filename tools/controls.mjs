@@ -18,7 +18,7 @@ try{
  section{display:grid;grid-template-columns:1fr 1fr;gap:54px;margin-top:16px}h2{font-size:25px;margin:20px 0 8px;color:#a7eaff}
  div{gap:16px;padding:8px 0;border-top:1px solid #ffffff23}i{background:#244960;border-radius:50%;width:47px;height:47px;flex:none;color:white;display:grid;place-items:center;font:700 21px system-ui}
  p{margin:0}b{color:white;margin-right:8px}footer{border-top:1px solid #ffffff42;margin-top:17px;padding-top:16px;color:#c4e9ff}
- </style><main><header><strong>Local Weather View</strong>Quick reference · v0.8.7</header>
+ </style><main><header><strong>Local Weather View</strong>Quick reference · v0.8.8</header>
  <nav>${layers.map(([k,n])=>`<span>${glyph(k)}${n}</span>`).join('')}</nav>
  <p><b>Layers</b> Blue means on. Choose Sky labels with Stars to identify planets and constellations.</p>
  <section><article><h2>View controls</h2>

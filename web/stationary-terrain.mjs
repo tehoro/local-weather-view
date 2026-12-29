@@ -11,8 +11,8 @@ export function terrainSource(code) {
   const point=segment("   let point=eye+d*t;","   // Imagery may end");
   const normal=segment("   let delta=mix(.005,.016,", "   surface=shore*");
 
-  const tail=segment("   break;\n  }\n  last=t;\n  t+=clamp(gap*.35", " // The planet continues");
-  const advance=tail.slice(tail.indexOf("  last=t;"));
+  const tail=segment("   break;\n  }\n  var stride=clamp(gap*.35", " // The planet continues");
+  const advance=tail.slice(tail.indexOf("  var stride="));
   const setup=segment(" var entry=0.;"," let airEnd=entry+30.;");
   for(const block of [march,normal,tail])
     if(code.split(block).length!==3)throw Error("Unexpected terrain variant");
