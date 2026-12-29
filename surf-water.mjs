@@ -1,5 +1,5 @@
-import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=00527e6425ec';
-export {groundOnly} from './wind-water.mjs?v=00527e6425ec';
+import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=254fae806b88';
+export {groundOnly} from './wind-water.mjs?v=254fae806b88';
 export const vectors=windSlots+6;
 export const windSea=(scene,refresh)=>createSea(scene,refresh,vectors);
 // Reflection and slope shading at the actual terrain intersection. No
@@ -23,15 +23,17 @@ fn shoreWash(xy:vec2f,metres:f32,normalOut:vec2f,hs:f32,phaseOffset:f32)->vec2f 
    smoothstep(-.15,.35,-dot(carrier.xy/kCoast,normalOut)));
  let arrival=dot(carrier.xy,coastPoint)+carrier.z+nearDelay+.18*(3.2*groups+2.12*shortSet+.41*roughEdge);
  let pulse=.5+.5*sin(arrival);
- let retreat=smoothstep(-.68,.68,-cos(arrival));
+ // Arrival decreases in time. Positive cosine means decreasing run-up.
+ let retreat=smoothstep(-.68,.68,cos(arrival));
  let size=clamp(sqrt(hs)*(.79+.56*packet),.06,1.47);
- let edgeM=(mix(8.,-3.5-6.*packet,pulse)+2.*roughEdge)*size;
+ let edgeM=(mix(2.2,-2.7-4.*packet,pulse)+1.1*roughEdge)*size;
  let delta=metres-edgeM;
  let outline=1.-smoothstep(1.,4.+3.*size,abs(delta));
  let wet=smoothstep(-2.,2.,delta);
  let streak=surfNoise((xy-normalOut*edgeM)*.14+vec2f(groups,shortSet));
- let washFoam=outline*(.36+.31*pulse+.18*packet)*smoothstep(-.51,.13,shortSet+.6*streak+.35*roughEdge+.16*packet)*(1.-.65*retreat)*clamp(.77+.65*streak+.39*roughEdge,.12,1.);
- return vec2f(washFoam+.12*wet*(.5+streak),wet);
+ let washFoam=outline*(.36+.31*pulse+.18*packet)*smoothstep(-.51,.13,shortSet+.6*streak+.35*roughEdge+.16*packet)*(1.-.89*retreat)*clamp(.77+.65*streak+.39*roughEdge,.12,1.);
+ let film=washFoam+.12*wet*(.5+streak);
+ return vec2f(film*(1.-smoothstep(1.,5.,metres))*(.42+.58*packet),wet);
 }
 
 fn surfNoise(coord:vec2f)->f32 {
@@ -250,6 +252,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
    let slopeGrad=mix(rayBed.yz,-offshore*(ratioK-1.)*mix(1.,phaseGain*phaseGain,incoming),weight);
    var signal=0.;
    var facing=0.;
+   var carrier=vec2f(0.);
    for(var i=0u;i<5u;i++){
      let train=s.swell[i];
      let k=length(train.xy);
@@ -262,6 +265,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      let wt=train.w*resolved;
      let c=cos(phaseS)*wt;
      let h=sin(phaseS)*wt;
+     if(i==0u){carrier=vec2f(h,c);}
      signal+=h;
      facing+=c;
      roll+=(train.xy+k*slopeGrad)*c*energy;
@@ -272,7 +276,10 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
    // Spatial fluctuations ride with the wash rather than flickering per frame.
    if(depthM<5.*hs && hs>.035 && bed.y<480.){
      let envelope=length(vec2f(signal,facing))/max(.02,s.shore.w);
-     let phi=atan2(facing,signal+.000001);
+     // Group cancellation can reverse the apparent progress of the foam.
+     // Keep the principal crest dominant while retaining groups for intensity.
+     let crest=mix(carrier,vec2f(signal,facing),.22);
+     let phi=atan2(crest.y,crest.x+.000001);
      let phaseAge=select(phi,phi+6.283185,phi< -1.25);
      let age=phaseAge/sqrt(9.81*k0);
      let along=vec2f(dot(swellDir,travel),dot(vec2f(-swellDir.y,swellDir.x),travel));
@@ -283,17 +290,21 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      let activeBreak=smoothstep(.12,.42,envelope+.36*group+.66*patchFoam+.25*froth);
      let limited=smoothstep(.48,1.04,hLocal/depthM*(.84+.55*envelope+.55*group));
      let broken=max(incoming,irregular);
-     let elapsedWash=age+.12*tear+broken*(.84*patchFoam+.43*froth);
+     // Shift the fine breakup with the crest. The phase wrap falls outside the wake gate.
+     let boreSpeed=min(6.,sqrt(9.81*depthM));
+     let boreDir=normalize(swellDir-offshore*min(.78,onshore*.78));
+     let movingFoam=surfNoise((atSea-boreDir*(age*boreSpeed))*.23+vec2f(froth,group));
+     let elapsedWash=age+.32*patchFoam+.2*movingFoam;
      let startWash=smoothstep(-.52,.04,elapsedWash);
      let lip=exp(-(4.6+incoming*3.)*elapsedWash*elapsedWash);
-     let remain=exp(-max(0.,elapsedWash)*(.54-.28*group));
+     let remain=exp(-max(0.,elapsedWash)*(.88-.28*group));
      // The wake is faded on both sides of the phase wrap. The background
      // foam survives it, so its coverage must also be continuous there.
      let gate=smoothstep(-1.25,-.18,phaseAge)*(1.-smoothstep(3.4,5.,phaseAge));
      let tailFoam=remain*gate;
      let lace=smoothstep(-.35,.34,tear+.29*tailFoam-.14);
      let bubbles=clamp(.55+.64*froth+.48*fineWash+.24*patchFoam,.04,1.);
-     let wake=remain*lace*(.4+.65*bubbles);
+     let wake=remain*lace*(.4+.65*bubbles)*(.84+.52*movingFoam);
      let gust=smoothstep(5.,17.,wind);
      let drift=noise(vec3f(p*3.-localDown*wind*.002*seconds,.71));
      let spray=gust*lip*smoothstep(-.31,.36,drift+shape.z);
@@ -308,7 +319,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      let surge=smoothstep(-.24,.42,patchFoam+.72*group+.48*froth);
      let coverage=washLimit*(.14+.46*sets+.14*surge);
      let residual=washLimit*(.05+.24*surge+.12*sets)*mix(1.,.16+.73*lace,incoming);
-     whitewater=mix(whitewater+residual*(1.-whitewater),coverage,max(blur,.16*outer))*smoothstep(.0,.16,hs)*(1.-smoothstep(42.,160.,projected));
+     whitewater=mix(whitewater+.56*residual*(1.-whitewater),coverage,max(blur,.16*outer))*smoothstep(.0,.16,hs)*(1.-smoothstep(42.,160.,projected));
    }
    if(bed.y<34. && edge<104. && depthM<3. && projected<45.){
      let w=shoreWash(atSea,bed.y,offshore,hs,rayBed.x);

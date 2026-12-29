@@ -144,7 +144,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
       .setView(point(pos),zoom);
     if(new URLSearchParams(location.search).has("eclipse") || (pos.lat>=10&&pos.lat<=40&&pos.lon>=-18&&pos.lon<=60)){
       try{
-        const english=await import("./english-map.mjs?v=00527e6425ec");
+        const english=await import("./english-map.mjs?v=254fae806b88");
         tiles=await english.englishMap(L);
         $("navCredit").innerHTML=english.credit;
       }catch{tiles=null}
@@ -230,7 +230,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     overview.disabled=pending=!!key;
     if (!key) return;
     legend.textContent=titles[key];
-    import("./regions.js?v=00527e6425ec").then(({footprints,contains})=>{
+    import("./regions.js?v=254fae806b88").then(({footprints,contains})=>{
       if (id!==openingId) return;
       const area=footprints[key].map(([lat,lon])=>[lat,wrap(lon,scene.lon)]);
       coverage=L.polygon(area,{interactive:false,weight:3,color:"#bb420b",fillOpacity:.055}).addTo(map);
@@ -308,7 +308,7 @@ export function navigation({scene,home,pose,pause,jump,coordinates,change,weathe
     play(false);stamp();
     if(!enabled()){overlay?.close();return;}
     try {
-      const {weatherLayers}=await import("./map-weather.mjs?v=00527e6425ec");
+      const {weatherLayers}=await import("./map-weather.mjs?v=254fae806b88");
       if(original!==id || !enabled() || !dialog.open)return;
       overlay??=weatherLayers({L,map,$,presented,inside:ll=>!inModel||inModel(ll),area:()=>coverage?.getLatLngs()[0]});
       overlay.open(session,pin?.getLatLng());
