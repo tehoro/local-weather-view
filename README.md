@@ -1,10 +1,16 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.6](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.6) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.7](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.7) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## v0.8.6 · Coastal waves
+## v0.8.7 · Breaking waves and video recording
+
+In live forecasts and Time Machine, incoming swell now breaks into irregular patches of foam even in light winds. The viewer limits excessive bending around reefs and fades residual foam smoothly from one wave to the next.
+
+**Camera → Record video** starts at the time you are viewing. The end defaults to the next listed time, even if you start between forecast steps. For example, at 11:14 am on a 20-minute timeline the end defaults to 11:20 am. Change either time or select **Full timeline**. At the last time, choose an earlier start before recording.
+
+### Coastal waves
 
 Wind waves respond to local wind, fetch and duration. Short swell spreads over a wider range of directions and loses more energy behind headlands. In strong winds the crests break up irregularly. Limiting the shift of each crest over shallow reefs reduces persistent dotted lines and rings.
 
