@@ -1,8 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.8](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.8) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.9](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.9) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## v0.8.9 · Rain in open air
+
+Live forecasts and Time Machine show more raindrops, especially larger ones passing close to the camera. With **Settings → Weather & sky → Show rain haze and drops** enabled, try looking towards a dark hillside. In Adaptive quality the background sharpens in stages after a pan so the rain can keep moving.
+
+The viewer estimates seven diameter bands from 0.55 to 6 mm using a Marshall–Palmer distribution. It uses rainwater at camera height and gives the surface rate less influence as you climb. Drop speeds depend on diameter, with motion slowed for visibility. The number drawn is a limited visual sample. These effects leave model precipitation rates unchanged.
 
 ## v0.8.8 · Clearer cliffs and rock outlines
 

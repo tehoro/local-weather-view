@@ -50,7 +50,7 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
   const context = layer.getContext("webgpu");
   context.configure({ device: dev, format: fmt, alphaMode: "premultiplied" });
   const code = `
- struct Inputs{cam:vec4f,wind:vec4f,size:vec4f,shift:vec4f,snow:vec4f}
+ struct Inputs{cam:vec4f,wind:vec4f,size:vec4f,shift:vec4f,snow:vec4f,rain:vec4f}
  @group(0) @binding(0) var<uniform> u:Inputs;
  struct Vertex{@builtin(position) clip:vec4f,@location(0) xy:vec2f,@location(1) alpha:f32}
  fn rand(a:u32)->f32{
@@ -62,16 +62,28 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
    let drop=i>=u32(u.size.w);
    let nearLens=i>=u32(u.size.z) && !drop;
    let span=select(select(16.,3.,nearLens),7.,drop);
-   let r=select(select(i,i-u32(u.size.z)+150000u,nearLens),i-u32(u.size.w)+160000u,drop)*31u;
+   let id=i-u32(u.size.w);
+   let bin=id/262144u;
+   let slot=id%262144u;
+   let rainSeed=select(bin*65536u+slot,524288u+id,slot>=65536u);
+   let r=select(select(i,i-u32(u.size.z)+150000u,nearLens),rainSeed+160000u,drop)*31u;
    let seed=vec3f(rand(r),rand(r+1u),rand(r+2u));
    // Slow the foreground display while keeping the model wind bearing.
    let t=u.wind.z;
    let phase=6.283185*rand(r+3u);
    let spin=6.283185*rand(r+17u);
    let freq=.55+.61*rand(r+19u);
-   let speed=select(.026+.035*rand(r+4u),.19,drop);
+   let speed=select(.026+.035*rand(r+4u),.62,drop);
    let wind=u.wind.xy*speed;
-   let fall=select(.085+.095*rand(r+5u),.94+.65*rand(r+5u),drop);
+   var diameter=1.;
+   var fall=.085+.095*rand(r+5u);
+   if(drop){
+     let edges=array<f32,8>(.55,.75,1.,1.35,1.8,2.5,3.5,6.);
+     let k=min(6u,(i-u32(u.size.w))/262144u);
+     diameter=mix(edges[k],edges[k+1u],rand(r+6u));
+     // Atlas terminal velocity, slowed with the wind for the preview.
+     fall=.62*(9.65-10.3*exp(-.6*diameter));
+   }
    let sweep=vec2f(sin(t*.42+seed.y*4.),cos(t*.53+seed.x*3.))*.084;
    let drift=vec2f(sin(freq*t+phase),cos(.87*freq*t+spin))*(.065+.075*rand(r+26u));
    let swirl=vec2f(cos(1.93*freq*t+spin),sin(1.57*freq*t+phase))*.025;
@@ -81,12 +93,15 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
    let dir=vec2f(cos(u.cam.x),sin(u.cam.x));
    let forward=dot(dir,p.xy);
    let depth=forward*cos(u.cam.y)+p.z*sin(u.cam.y);
+   if(drop && (depth<=.16 || dot(p,p)>=.2401*span*span)){
+     return Vertex(vec4f(2.,2.,0.,1.),vec2f(0.),0.);
+   }
    let pos=vec2f(dot(p.xy,vec2f(dir.y,-dir.x)),p.z*cos(u.cam.y)-forward*sin(u.cam.y));
    let corner=array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3))[j];
    let scale=2./(max(.15,depth)*u.cam.z);
    // Work in units of frame width, independent of the terrain render target.
    let focus=1.-smoothstep(.32,1.7,depth);
-   let size=rand(r+6u);
+   let size=select(rand(r+6u),smoothstep(.5,2.,diameter),drop);
    // Only the largest flakes get the dendritic aggregation boost.
    let factor=u.shift.z*(1.+u.shift.w*smoothstep(.90,1.,size));
    var physical=(.0012+.0053*size*size)*factor;
@@ -102,6 +117,8 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
    let projected=physical*scale*.5;
    let blur=.0048*focus/max(.32,depth);
    var radius=select(min(.022,sqrt(projected*projected+blur*blur+.00000175*factor)),min(.0015,.00035+.00033*scale),drop);
+   let closeGain=select(0.,(1.-smoothstep(.65,2.45,depth))*(.14+.86*smoothstep(.65,1.65,diameter)),drop);
+   if(drop){radius=min(.004,.00051+.00044*diameter*scale+.0011*focus);radius=min(.0062,radius*(1.+.83*closeGain));}
    if(balanced){
      // Slight optical spread for the fine core, without inflating its mass.
      radius=min(.022,sqrt(projected*projected+blur*blur+.00000064)*u.snow.z);
@@ -118,7 +135,7 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
      let velocity=vec2f(dot(wind,vec2f(dir.y,-dir.x)),-fall*cos(u.cam.y)-vf*sin(u.cam.y));
      let travel=velocity-pos*(vd/max(.15,depth));
      let along=travel/max(.00001,length(travel));
-     offset=corner+along*dot(corner,along)*min(14.,length(travel)*scale*.002/radius);
+     offset=corner+along*dot(corner,along)*min(21.,length(travel)*scale*(.00115+.0011*size)/radius);
    }else if(depth>.16 && depth<2. && abs(pos.x)<depth*u.cam.z && abs(pos.y)<depth*u.cam.z){
      let driftSpeed=freq*(.065+.075*rand(r+26u))*vec2f(cos(freq*t+phase),-.87*sin(.87*freq*t+spin));
      let velocity=wind+driftSpeed+.084*vec2f(.42*cos(t*.42+seed.y*4.),-.53*sin(t*.53+seed.x*3.))
@@ -140,6 +157,8 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
       let resolved=smoothstep(.00012,.00060,projected);
       alpha=fade*smoothstep(.16,.45,depth)*(.58+.39*rand(r+9u))*(1.-.60*focus)*mix(.33,1.,resolved);
    }
+   if(drop){alpha*=1.04+.60*size+.22*u.rain.x;}
+   if(closeGain>0.){alpha=min(.64,alpha*(1.+1.35*closeGain));}
    return Vertex(vec4f(clip,0.,1.),corner,alpha);
  }
  @fragment fn fs(in:Vertex)->@location(0) vec4f {
@@ -162,7 +181,7 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
     },
   });
   const buffer = dev.createBuffer({
-    size: 80,
+    size: 96,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const group = dev.createBindGroup({
@@ -180,7 +199,7 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
     token = 0;
     const {
       spectrum,amount,
-      rain,
+      rain, rate,
       x: east,
       y: north,
       solid,
@@ -235,7 +254,7 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
       Math.round(390000 * amount * appearance.count),
     );
     const nearby = spectrum?.near ?? Math.round(3200 * Math.sqrt(distant / 120000));
-    const drops = Math.min(30000, Math.round(rain * 95000));
+    const bins = rainBins(rain, rate, altitude);
     dev.queue.writeBuffer(
       buffer,
       0,
@@ -257,6 +276,7 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
         appearance.scale,
         appearance.clusters,
         spectrum?.beta ?? 0, spectrum?.cut ?? 0, spectrum?.gain ?? 1, spectrum?.nearTail ?? 0,
+        Math.min(1, Math.sqrt(rain * 3.6)), 0, 0, 0,
       ]),
     );
     const cmd = dev.createCommandEncoder();
@@ -272,7 +292,11 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
     });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
-    pass.draw(3, distant + nearby + drops);
+    if (distant + nearby) pass.draw(3, distant + nearby);
+    // Fixed instance ranges keep the drops in each size band stable.
+    for (let k = 0; k < bins.length; k++) {
+      if (bins[k]) pass.draw(3, bins[k], 0, distant + nearby + k * 262144);
+    }
     pass.end();
     dev.queue.submit([cmd.finish()]);
     if (!paused && !captureFrame) token = requestAnimationFrame(tick);
@@ -283,4 +307,19 @@ export function makeFlakes(dev, fmt, layer, cv, cameraWeather, snowAppearance, s
       tick(performance.now(), target);
     } else if (!token) token = requestAnimationFrame(tick);
   };
+}
+
+// Marshall–Palmer, D in mm and R in mm/h. Infer equivalent rate from
+// airborne mass where the surface interval is unrepresentative.
+export function rainBins(mass,surface,agl) {
+ if(!Number.isFinite(mass) || mass<.0003)return [];
+ const airborne=4.1*(mass/(8*Math.PI))**.25;
+ const w=Number.isFinite(surface) && surface>0 ? .75*(1-snowFade((agl-60)/300)):0;
+ const slope=4.1/(airborne**(1-w)*(w ? Math.min(150,surface) : 1)**(.21*w));
+ // Illustrative subset in 7 m cube, with soft GPU budget for downpours.
+ const edges=[.55,.75,1,1.35,1.8,2.5,3.5,6];
+ const n=8000/slope;
+ const total=n*(Math.exp(-slope*.55)-Math.exp(-slope*6));
+ const scale=60000*Math.tanh(82*total/60000)/total*snowFade(mass/.025);
+ return edges.slice(1).map((d,i)=>3*Math.round(scale*n*(Math.exp(-slope*edges[i])-Math.exp(-slope*d))));
 }

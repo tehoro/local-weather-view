@@ -654,15 +654,40 @@ function settleView(){
     if(!drag && !playing && !busy && !failed){viewSettled=true;invalidate()}
   },Math.max(0,Math.min(105,settleUntil-performance.now())));
 }
+// Keep the interactive pipeline across pauses within a gesture and
+// short gaps between nudges. Always submit the last pose before settling.
+let panUntil=0;
+
+function panReady(){
+  if(ptr.size)return;
+  if(drag)update(false);
+}
 function update(moving = false) {
   if (busy) return;
   sync();
   const justStopped=drag && !moving && hosted && !playing && !captureFrame &&
     movieDelta==null && !flying() && !latched && $("quality").value==="auto";
   cancelSettle();
+  if(hosted && !playing && !captureFrame && movieDelta==null &&
+     !latched && $("quality").value==="auto"){
+    if(moving && ptr.size){
+      if(!drag && navigator.maxTouchPoints>0 && scene.era)
+        interactive.cruise.width=Math.min(448,interactive.cruise.width);
+      panUntil=performance.now()+650;
+    }
+    if(!moving && drag && (ptr.size || performance.now()<panUntil)){
+      clearTimeout(timer);
+      if(!ptr.size)timer=setTimeout(panReady,Math.ceil(panUntil-performance.now())+1);
+      dirty=true;
+      if(!running && ready)draw().catch(fail);
+      return;
+    }
+  }
   drag = moving;
   clearTimeout(timer);
-  if (moving) timer = setTimeout(() => update(false), 170);
+  if (moving) {
+    if(!ptr.size)timer=setTimeout(()=>update(false),170);
+  }
   else aimPhoto?.();
   if(justStopped){
     settleUntil=performance.now()+260;
@@ -702,7 +727,7 @@ async function draw(inFrame=false) {
     const desired=steady ? cruise.width : preview ? interactive.cruise.width : 1440*Math.sqrt(fullScale);
     const width = sharpen ? 1920 : q === "auto" ? motionWidth(desired,cv.clientWidth,cv.clientHeight,devicePixelRatio) : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
-    const ms = await render(width, height, preview);
+    const ms = await render(width, height, preview, null, false, true);
     const done=performance.now();
     const gpu=gpuTimer?.recent(width,height,done) || 0;
     if (steady) {
@@ -1924,6 +1949,7 @@ cv.onpointerdown = (e) => {
   const secondTap = !!lastTap &&
     Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
   cancelSettle();
+  panUntil=0;
   clearTimeout(sharpenTimer);
   cancelPilotTap();
   cv.setPointerCapture(e.pointerId);
@@ -2017,6 +2043,7 @@ cv.onlostpointercapture =
   cv.onpointerup =
     (e) => {
       if (!ptr.delete(e.pointerId)) return;
+      if(drag && !ptr.size && panUntil)panUntil=performance.now()+650;
       if (gesture.mode === "time" && gesture.target != null)
         seekTime(gesture.target, true);
       if (
@@ -2213,7 +2240,7 @@ async function start() {
     if (!recoverView(info, safe, () => viewLink(current(), Math.floor(fraction()*intervalMinutes+1e-8))))
       fail("GPU connection lost. Reload the page. " + info.message);
   });
-  ctx.configure({ device: dev, format: fmt, alphaMode: "opaque" });
+  ctx.configure({ device: dev, format: fmt, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST, alphaMode: "opaque" });
   let treeModule,woodSource;
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
@@ -3422,13 +3449,24 @@ fn cloudSlope(a:f32,b:f32)->f32{
       return scene.base+surfaceOffset(flightPosition(scene.patch,x,y,region),scene.base,regionalBits,groundBits,detail,region);
     }
   });
-  render = async (w, height, low, still, rippleOnly=false) => {
+  render = async (w, height, low, still, rippleOnly=false, interactiveDraw=false) => {
     clearTimeout(idleTimer);
     if(!rippleOnly)idleKey='';
     if(pendingFrame){await pendingFrame;pendingFrame=null}
     const start = performance.now();
+    if(drag && !low && !still && !captureFrame &&
+       movieDelta==null && $("quality").value==="auto" && !playing && ptr.size){
+      dirty=true;
+      return 0;
+    }
     const capture = still || captureFrame;
-    if (!capture && (cv.width !== w || cv.height !== height)) {
+    // Retain the last complete view while the independent particle canvas
+    // animates. Only idle, interactive rain views use the sliced pass.
+    const slice=interactiveDraw && !low && !capture &&
+      !busy && !playing && !drag && movieDelta==null && !paused &&
+      $("quality").value==="auto" && w>=800 && ready && hosted && show && air &&
+      cameraWeather().rain>=.0003;
+    if (!capture && !slice && (cv.width !== w || cv.height !== height)) {
       cv.width = w;
       cv.height = height;
     }
@@ -3638,7 +3676,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         ...waves,
       ]),
     );
-    const cmd = dev.createCommandEncoder();
+    let cmd = dev.createCommandEncoder();
     if (blocks) {
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
@@ -3678,7 +3716,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
       size:[w,height],format:fmt,
       usage:GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     })) : null;
-    const sceneGroup=bind(a,b),image=(target||ctx.getCurrentTexture()).createView();
+    const staging=slice?dev.createTexture({size:[w,height],format:fmt,
+      usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC}):null;
+    let row=0,rows=height;
+    const frameTex=target||staging||ctx.getCurrentTexture(),sceneGroup=bind(a,b),image=frameTex.createView();
     // Terrain only. The regional DEM and streamed canopy can change
     // in place even when the camera is stationary.
     const stable=(!!captureFrame && !still || playing) && !drag && !flying() && !latched;
@@ -3698,9 +3739,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const pass = cmd.beginRenderPass({
         timestampWrites:timing?.pass(),
         colorAttachments: views.map((view) => ({
-          view, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1],
+          view, loadOp: row?"load":"clear", storeOp: "store", clearValue: [0, 0, 0, 1],
         })),
       });
+      if(slice)pass.setScissorRect(0,row,w,rows);
       pass.setPipeline(stage);
       pass.setBindGroup(0,group&&stage!==idlePipe?airBound:sceneGroup);
       if (group) pass.setBindGroup(1, group);
@@ -3743,9 +3785,38 @@ fn cloudSlope(a:f32,b:f32)->f32{
       run(airPipe, [t.air[phase]], t.groups[1-phase]);
       run(compositePipe, [image], t.groups[phase]);
     };
-    encode();
+    if(slice){
+      // Yield the GPU between strips, not just the JavaScript thread.
+      // Present atomically and never resume work for an obsolete camera.
+      const key=[az,pitch,fov,flight.x,flight.y,altitude,h,f].join('/');
+      let budget=32;
+      try{
+        while(row<height){
+          rows=Math.min(height-row,budget);
+          const tick=performance.now();
+          encode();
+          q.submit([cmd.finish()]);
+          await q.onSubmittedWorkDone();
+          if(drag || playing || busy || captureFrame || movieDelta!=null ||
+             [az,pitch,fov,flight.x,flight.y,altitude,h,fraction()].join('/')!==key){
+            idleKey='';
+            return performance.now()-start;
+          }
+          const ms=performance.now()-tick;
+          if(ms>24)budget=Math.max(8,budget>>1);
+          else if(ms<8)budget=Math.min(128,budget*2);
+          row+=rows;
+          cmd=dev.createCommandEncoder();
+        }
+        if(cv.width!==w || cv.height!==height){cv.width=w;cv.height=height}
+        cmd.copyTextureToTexture({texture:staging},{texture:ctx.getCurrentTexture()},[w,height]);
+      }finally{
+        if(row<height)staging.destroy();
+      }
+    }else encode();
     timing?.resolve();
     q.submit([cmd.finish()]);
+    staging?.destroy();
     timing?.read();
     trimWeather();
     if(guide&&!busy&&!still)guide(guideSky,{x:0,y:0,z:0,turn:(home-az)*deg,pitch:pitch*deg,
@@ -4147,14 +4218,14 @@ start().catch(fail);
 function snowDistance(t){const x=Math.min(1,Math.max(0,t));return x*x*(3-2*x)}
 function cameraWeather() {
   if(scene.era){
-    const f=fraction(),[,u,v]=scene.era.at(current()+f);
+    const f=fraction(),[,u,v,rate]=scene.era.at(current()+f);
     const sample=g=>sampleParticles(g.particles,flight.x,flight.y,cameraMSL());
     const [solid,water]=mixed(sample(frames.get(current()).group),f?sample(following.group):null);
     const a=Math.sin(home*deg),b=Math.cos(home*deg);
     const value=scene.era.temperature(current()+f,flight.x,flight.y,cameraMSL());
     const spectrum=solid>0 && show && air ? estimateSnow(solid,value,altitude,scene.era.records,current(),f,
       1-snowDistance((Math.hypot(flight.x,flight.y)-1500)/10500)):null;
-    return {temperature:{value},spectrum,amount:spectrum?.rate??(show?flakeAmount(solid,value):0),rain:show&&$("rain").checked?water:0,x:u*a+v*b,y:-u*b+v*a,solid,water,u,v};
+    return {rate,temperature:{value},spectrum,amount:spectrum?.rate??(show?flakeAmount(solid,value):0),rain:show&&$("rain").checked?water:0,x:u*a+v*b,y:-u*b+v*a,solid,water,u,v};
   }
   if(scene.global)return {amount:0,rain:0,x:0,y:0,solid:0};
   if (!hosted) {
@@ -4192,6 +4263,7 @@ function cameraWeather() {
     temperature,
     spectrum,
     amount: spectrum?.rate ?? flakeAmount(solid, temperature?.value),
+    rate: mixed([series?.rows?.[index]?.[3]??0],f?[series?.rows?.[index+1]?.[3]??0]:null)[0],
     rain: $("rain").checked ? water : 0,
     x: u * a + v * b,
     y: -u * b + v * a,
