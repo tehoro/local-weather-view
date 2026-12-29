@@ -2497,7 +2497,7 @@ body>header #mapGuide{margin-left:0;flex:none}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=965d55be876a").catch(() => {
+  import("./view.js?v=8ff829e4ca16").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

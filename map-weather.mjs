@@ -1,4 +1,4 @@
-import {weatherText} from "./meteogram.js?v=965d55be876a";
+import {weatherText} from "./meteogram.js?v=8ff829e4ca16";
 
 // Lighter tones indicate lower rates. The surface wash sits over cloud.
 function paint(image,options,first){
@@ -135,7 +135,7 @@ export function weatherLayers({L,map,$,presented,inside,area}){
       if(loadedStep!==step)loadedStep=local ? step : undefined;
       if(!worker){
         initial={m,model};
-        worker=new Worker(new URL("./map-weather-worker.mjs?v=965d55be876a",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./map-weather-worker.mjs?v=8ff829e4ca16",import.meta.url),{type:"module"});
         worker.onerror=()=>{unavailable("Weather unavailable");worker?.terminate();worker=null;};
         worker.onmessage=({data})=>{
           if(data.id!==id)return;

@@ -668,6 +668,7 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
  var last=entry;
  // On an upward ray the valley floor can be hundreds of metres below
  // a narrow crest. A gap-based stride alone can leap across the ridge.
+ var prevGap=0.;
  let cliff=d.z>.18 && s.localSnow.y>eye.z+.15;
  let cliffRange=select(0.,min(5.,(s.localSnow.y-eye.z)/max(.18,d.z)),cliff);
  let radius=horizonRange();
@@ -751,8 +752,21 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
    bg=albedo*(day*skylight(hit,directSun)*(.38+.72*n.z)+light*directSun*1.42+moonlight(hit,n));
    break;
   }
+  var stride=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),select(.29,.010+.0036*t,t<cliffRange));
+  // Estimate uphill gradient along this ray, removing the camera slope.
+  // Limit steps near low coastal crags and when approaching steep faces.
+  if(t<5. && gap<.32){
+    // Only guard against unseen narrow rocks when zoomed in.
+    let steep=prevGap-gap>(.55-d.z)*(t-last);
+    if(steep || t<cliffRange){
+      stride=min(stride,max(.00045+.00085*t,gap*.082));
+    } else if(s.cam.z<1.15 && t<1.1 && gap<.11 && d.z>-.6){
+      stride=min(stride,.006);
+    }
+  }
+  prevGap=gap;
   last=t;
-  t+=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),select(.29,.010+.0036*t,t<cliffRange));
+  t+=stride;
  }
  // The planet continues behind the DEM even where the last sample is
  // land. Only tint the distant surface with the edge elevation. A binary
@@ -1164,6 +1178,7 @@ fn backdrop(pix:vec2f)->Backdrop{
  var last=entry;
  // On an upward ray the valley floor can be hundreds of metres below
  // a narrow crest. A gap-based stride alone can leap across the ridge.
+ var prevGap=0.;
  let cliff=d.z>.18 && s.localSnow.y>eye.z+.15;
  let cliffRange=select(0.,min(5.,(s.localSnow.y-eye.z)/max(.18,d.z)),cliff);
  let radius=horizonRange();
@@ -1247,8 +1262,21 @@ fn backdrop(pix:vec2f)->Backdrop{
    bg=albedo*(day*skylight(hit,directSun)*(.38+.72*n.z)+light*directSun*1.42+moonlight(hit,n));
    break;
   }
+  var stride=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),select(.29,.010+.0036*t,t<cliffRange));
+  // Estimate uphill gradient along this ray, removing the camera slope.
+  // Limit steps near low coastal crags and when approaching steep faces.
+  if(t<5. && gap<.32){
+    // Only guard against unseen narrow rocks when zoomed in.
+    let steep=prevGap-gap>(.55-d.z)*(t-last);
+    if(steep || t<cliffRange){
+      stride=min(stride,max(.00045+.00085*t,gap*.082));
+    } else if(s.cam.z<1.15 && t<1.1 && gap<.11 && d.z>-.6){
+      stride=min(stride,.006);
+    }
+  }
+  prevGap=gap;
   last=t;
-  t+=clamp(gap*.35,min(.28,select(.003,.007,low)+.0036*t),select(.29,.010+.0036*t,t<cliffRange));
+  t+=stride;
  }
  // The planet continues behind the DEM even where the last sample is
  // land. Only tint the distant surface with the edge elevation. A binary

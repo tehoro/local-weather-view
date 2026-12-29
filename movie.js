@@ -1,6 +1,6 @@
-import {creditSeconds} from "./export-credit.js?v=965d55be876a";
-import {todayRange} from "./timeline.mjs?v=965d55be876a";
-import { weatherText, hasSnowRate } from "./meteogram.js?v=965d55be876a";
+import {creditSeconds} from "./export-credit.js?v=8ff829e4ca16";
+import {todayRange} from "./timeline.mjs?v=8ff829e4ca16";
+import { weatherText, hasSnowRate } from "./meteogram.js?v=8ff829e4ca16";
 
 // Freeze the viewport ratio before opening the recording dialog. Codecs
 // generally need even dimensions. Keep the GPU budget similar on rotation.
@@ -314,7 +314,7 @@ export async function fixedEncoder(canvas, count) {
   if (!config)
     throw Error("30 fps unavailable for this size. Try Quick recording.");
   const { Output, Mp4OutputFormat, StreamTarget, EncodedVideoPacketSource, EncodedPacket } =
-    await import("./mediabunny.mjs?v=965d55be876a");
+    await import("./mediabunny.mjs?v=8ff829e4ca16");
   // Keep encoded media in Blob chunks. The muxer updates the MP4 header
   // after the last sample, without a second full-size JS buffer.
   let file = new Blob([], { type: "video/mp4" });
