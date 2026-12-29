@@ -1,5 +1,5 @@
-import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=856031a0123e';
-export {groundOnly} from './wind-water.mjs?v=856031a0123e';
+import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=42e963cdd4f3';
+export {groundOnly} from './wind-water.mjs?v=42e963cdd4f3';
 export const vectors=windSlots+6;
 export const windSea=(scene,refresh)=>createSea(scene,refresh,vectors);
 // Reflection and slope shading at the actual terrain intersection. No
@@ -18,7 +18,10 @@ fn shoreWash(xy:vec2f,metres:f32,normalOut:vec2f,hs:f32,phaseOffset:f32)->vec2f 
  let shortSet=surfNoise(coastPoint*.039+vec2f(-.059,.04)*tWash);
  let packet=smoothstep(-.36,.38,groups+.54*shortSet);
  let roughEdge=surfNoise(xy*.19+vec2f(.22,.16)*tWash);
- let arrival=dot(carrier.xy,coastPoint)+carrier.z+phaseOffset*length(carrier.xy)+.18*(3.2*groups+2.12*shortSet+.41*roughEdge);
+ let kCoast=length(carrier.xy);
+ let nearDelay=mix(phaseOffset*kCoast,finiteDepth(kCoast*.22).y*50.,
+   smoothstep(-.15,.35,-dot(carrier.xy/kCoast,normalOut)));
+ let arrival=dot(carrier.xy,coastPoint)+carrier.z+nearDelay+.18*(3.2*groups+2.12*shortSet+.41*roughEdge);
  let pulse=.5+.5*sin(arrival);
  let retreat=smoothstep(-.68,.68,-cos(arrival));
  let size=clamp(sqrt(hs)*(.79+.56*packet),.06,1.47);
@@ -58,6 +61,20 @@ fn waveTrain(i:u32,dir:vec2f)->vec4f {
  let a=abs(alignment);
  return vec4f(v.xy*select(-1.,1.,alignment>=0.),v.z,a*a*sqrt(a)*select(1.,a,i<18u));
 }
+// Keep wave phase physical. Trade unresolved slopes for variance rather
+// than drawing crests that jump or reverse at the water refresh rate.
+// Table follows the two 224-square pairs of bed and ray grids.
+// xy = k/kDeep and integrated excess phase. z = group/phase speed.
+fn finiteDepth(z:f32)->vec3f{
+ if(z>=4.){return vec3f(1.,0.,.5);}
+ let u=512.*sqrt(max(.0001,z));
+ let j=200704u+min(1023u,u32(u));
+ return mix(beach[j].xyz,beach[j+1u].xyz,fract(u));
+}
+fn sampleWidth()->f32{return max(1.,-s.localSnow.w-1.);}
+fn timeFilter(k:f32)->f32{
+ return 1.-smoothstep(1.57,3.14,s.transport.z*sqrt(9.81*k));
+}
 fn distantSea(dir:vec2f,wind:f32,reach:f32,shape:vec4f,base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool,area:f32)->vec3f {
 
  let time=s.windSea.x-1.;
@@ -68,11 +85,11 @@ fn distantSea(dir:vec2f,wind:f32,reach:f32,shape:vec4f,base:vec3f,p:vec2f,d:vec3
  let visibility=inverseSqrt(1.+area*.018)*(1.-smoothstep(110.,480.,area));
  // Foam persists in narrow clusters. The radial footprint grows much
  // faster than the transverse one, so attenuate the two axes separately.
- let pixel=t*1000.*s.cam.z/s.screen.x;
+ let pixel=t*1000.*s.cam.z/s.screen.x*sampleWidth();
  let fleckVisibility=(1.-smoothstep(4.,16.,pixel))*inverseSqrt(1.+area*.046);
  let eddies=noise(vec3f(q*5.7,.073*time+.37));
  let ripple=noise(vec3f(q*7.5,.14*time));
- let mottling=eddies+.62*ripple;
+ let mottling=eddies*(1.-smoothstep(.12,.43,s.transport.z))+.62*ripple*(1.-smoothstep(.075,.24,s.transport.z));
  let chop=smoothstep(.4,8.,wind);
  let whitecaps=smoothstep(3.8,12.,wind)*(.12+.88*sqrt(reach/(reach+2500.)));
  let illum=clamp(beam/max(.035,s.sun.z),0.,1.);
@@ -89,7 +106,7 @@ fn distantSea(dir:vec2f,wind:f32,reach:f32,shape:vec4f,base:vec3f,p:vec2f,d:vec3
    for(var i=0u;i<6u;i++){
      let c=waveTrain(i,dir);
      let span=length(vec2f(area*dot(c.xy,d.xy),pixel*dot(c.xy,vec2f(-d.y,d.x))))+pixel*length(c.xy)*abs(d.z);
-     let w=c.w*(1.-smoothstep(.8,3.4,span));
+     let w=c.w*(1.-smoothstep(.8,3.4,span))*timeFilter(length(c.xy));
      carrier+=w*sin(dot(warped,c.xy)+c.z);
      power+=c.w*c.w;
    }
@@ -144,7 +161,10 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
  let dir=flow4.zw/max(.001,meanSpeed);
  let localDown=flow4.xy/max(.001,vel);
  let reach=min(fetchLength,duration);
- let projected=t*1000.*s.cam.z/s.screen.x/max(.012,abs(d.z));
+ let projected=t*1000.*s.cam.z/s.screen.x*sampleWidth()/max(.012,abs(d.z));
+ let irregular=smoothstep(7.,11.5,wind);
+ // Bound phase changes over steep depth gradients in strong winds.
+ let adjust=irregular;
  let coarse=max(smoothstep(1.15,2.8,t),smoothstep(3.,15.,projected));
  var shape=vec4f(0.);
  if(projected<160. && t<5.){shape=waveShape(p);}
@@ -154,6 +174,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
  var roll=vec2f(0.);var lift=0.;
  var whitewater=0.;
  var bank=0.;
+ var windBed=vec3f(100.,0.,0.);
  if(!lakeWater && s.swell[0].w>0. && projected<310. && s.shore.z>.002){
    let atSea=p*1000.;
    let grid=(atSea-s.shore.xy)*.1+112.;
@@ -186,34 +207,59 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
    let swellDir=s.swell[0].xy/k0;
    // Allow weak spill around oblique headlands, retaining a lee behind them.
    let shadow=smoothstep(.05,.86,dot(swellDir,offshore))*(1.-smoothstep(120.,520.,bed.y));
-   let exposed=s.shore.z*(1.-.79*rayBed.w)*(1.-.93*shadow);
+   // Preserve long-period head-on waves. Short seas lose coherence
+   // near shallow reefs and waves arriving obliquely carry less shoreward flux.
+   let shortBand=max(0.,s.transport.w-1.);
+   let coastalFade=(1.-smoothstep(35.,420.,bed.y))*smoothstep(.3,.85,length(offshore));
+   let glancing=1.-smoothstep(.05,.85,-dot(swellDir,offshore));
+   let shelter=max(glancing*.44,clamp(rayBed.w,0.,1.)*.6);
+   let transmission=(1.-.33*shortBand)*(1.-min(1.,s.transport.w)*coastalFade*
+      (shelter+.34*shortBand*(1.-shelter)));
+   let exposed=s.shore.z*(1.-.79*rayBed.w)*(1.-.93*shadow)*transmission;
    let hs=s.shore.w*exposed;
    let kd=k0*depthM;
    // Approximate finite-depth dispersion. Increase the shore-normal
    // wavenumber, preserving alongshore phase as the waves turn.
-   let ratioK=clamp(inverseSqrt(tanh(kd*sqrt(1.+kd*.5))),1.,5.);
-   let shoal=clamp(.86*sqrt(ratioK),.93,1.8);
+   let dispersion=finiteDepth(kd);
+   let ratioK=min(5.,dispersion.x);
+   // Local plane approximation on a gently sloping beach. On steep or
+   // poorly resolved coasts retain the bounded terrain correction.
+   let r=max(0.,bed.y);
+   let slope=(max(0.,bed.x)+.8)/(r+40.);
+   let shelf=smoothstep(.007,.015,slope)*(1.-smoothstep(.028,.06,slope))*
+     (1.-smoothstep(400.,800.,r))*smoothstep(.35,.8,length(offshore));
+   let onshore=smoothstep(-.15,.35,-dot(swellDir,offshore));
+   let weight=shelf*onshore;
+   let invSlope=1./clamp(slope,.015,.035);
+   windBed=vec3f(depthM,shelf*invSlope,-dot(dir,offshore));
+   let shoal=clamp(sqrt(.5*ratioK/dispersion.z),.9,1.8);
    let hLocal=hs*shoal;
    let energy=exposed*shoal*min(1.,.68*depthM/max(hLocal,.01));
    let seconds=s.windSea.x-1.;
-   let travel=p-swellDir*(seconds*.002);
+   // The group envelope is carried by the five interfering trains.
+   // Short-lived foam drifts locally instead of accumulating a
+   // depth-dependent position error as the clock runs.
+   let travel=p-.000035*s.transport.xy;
    let group=surfNoise(travel*30.);
-   let bend=rayBed.x;
+
+   let slopeGrad=mix(rayBed.yz,-offshore*(ratioK-1.),weight);
    var signal=0.;
    var facing=0.;
    for(var i=0u;i<5u;i++){
      let train=s.swell[i];
      let k=length(train.xy);
-     let footprintS=t*1000.*s.cam.z/s.screen.x;
+     let footprintS=t*1000.*s.cam.z/s.screen.x*sampleWidth();
      let spanS=length(vec2f(projected*dot(train.xy,d.xy),footprintS*k));
      let resolved=1.-smoothstep(1.25,3.35,spanS*ratioK);
-     let phaseS=dot(train.xy,atSea)+train.z+k*bend;
+     let depthPhase=finiteDepth(k*depthM).y*invSlope;
+     let delay=mix(k*rayBed.x,mix(depthPhase,2.4*depthPhase/(2.4+abs(depthPhase)),adjust),weight);
+     let phaseS=dot(train.xy,atSea)+train.z+delay;
      let wt=train.w*resolved;
      let c=cos(phaseS)*wt;
      let h=sin(phaseS)*wt;
      signal+=h;
      facing+=c;
-     roll+=(train.xy+k*rayBed.yz)*c*energy;
+     roll+=(train.xy+k*slopeGrad)*c*energy;
      lift+=h*energy;
    }
    bank=.12*tanh(lift*k0*min(2.,ratioK)*5.);
@@ -231,7 +277,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      let tear=patchFoam+.55*froth+.25*fineWash;
      let activeBreak=smoothstep(.12,.42,envelope+.36*group+.66*patchFoam+.25*froth);
      let limited=smoothstep(.48,1.04,hLocal/depthM*(.84+.55*envelope+.55*group));
-     let elapsedWash=age+.12*tear;
+     let elapsedWash=age+.12*tear+irregular*(.84*patchFoam+.43*froth);
      let startWash=smoothstep(-.52,.04,elapsedWash);
      let lip=exp(-4.6*elapsedWash*elapsedWash);
      let remain=exp(-max(0.,elapsedWash)*(.54-.28*group));
@@ -242,7 +288,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
      let drift=noise(vec3f(p*3.-localDown*wind*.002*seconds,.71));
      let spray=gust*lip*smoothstep(-.31,.36,drift+shape.z);
      let fade=smoothstep(-1.25,-.4,phaseAge)*(1.-smoothstep(3.4,5.,phaseAge))*(1.-smoothstep(3.,6.,age));
-     whitewater=limited*(.13+.87*activeBreak)*startWash*fade*min(.96,lip*(.27+.73*bubbles)+.86*wake+.25*spray);
+     whitewater=mix(1.,.12+.88*smoothstep(-.37,.24,tear+.42*group),irregular)*limited*(.13+.87*activeBreak)*startWash*fade*min(.96,lip*(.27+.73*bubbles)+.86*wake+.25*spray);
      // A distant pixel covers many fragments of a breaking crest. Preserve
      // mean foam coverage with slower variation alongshore as details vanish.
      let blur=smoothstep(4.,22.,projected);
@@ -279,7 +325,7 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
  var wavePower=.0001;
  let windChop=smoothstep(.25,7.5,wind);
  let steepness=(.117*sqrt(windChop)+.033*spindrift)*(.46+.54*growth);
- let footprint=max(.001,t*1000.*s.cam.z/s.screen.x);
+ let footprint=max(.001,t*1000.*s.cam.z/s.screen.x*sampleWidth());
  let grazing=1./max(.045,abs(d.z));
  var grad=vec2f(0.);
  var crest=0.;
@@ -295,23 +341,42 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
  // Modulate phase and amplitude over different distances to break up
  // long parallel crests. The existing 64³ weather texture is world fixed.
  let wide=shape.xy;let fine=shape.zw;let warp=wide*15.+fine*3.2;
+ // Moving wave groups disrupt the repeating intersections of the six
+ // longest wind trains. Independent phase shifts avoid bending all
+ // wavelengths into the same parallel rows. Keep spectral speeds intact.
+ var breakerNoise=vec3f(0.);
+ if(irregular>0.){
+   let adv=metres-.16*s.transport.xy;
+   let uv=vec2f(dot(adv,dir),dot(adv,vec2f(-dir.y,dir.x)));
+   let curl=surfNoise(adv*.023+vec2f(6.3,2.1));
+   let knots=surfNoise(uv*vec2f(.074,.042)+vec2f(curl,1.8*curl));
+   let tears=surfNoise((adv+vec2f(knots,curl)*5.)*.21);
+   breakerNoise=vec3f(curl,knots,tears)*irregular;
+ }
  let textureStrength=clamp(.95+.49*wide.x+.32*fine.y,.55,1.4);
  for(var i=0u;i<30u;i++){
     let c=waveTrain(i,dir);
     let k=length(c.xy);
     let ka=k*cap;
-    // ERA5 includes the wind sea. Remove overlapping long wind components,
-    // retaining short chop, local spray and lake waves.
+
     let archive=select(s.seaGrid.z,0.,lakeWater);
     let energy=smoothstep(1.9,7.2,ka)*mix(1.,smoothstep(.55,2.8,k/max(.001,length(s.swell[0].xy))),archive);
     let slope=steepness*c.w*energy;
     // Project one pixel along the wave vector. Short unresolved waves
     // broaden highlights instead of aliasing into moving stripes.
     let area=footprint*length(vec2f(dot(c.xy,d.xy)*grazing,dot(c.xy,vec2f(-d.y,d.x))))+footprint*k*abs(d.z);
-    let vis=1.-smoothstep(.65,3.5,area);
+    let vis=(1.-smoothstep(.65,3.5,area))*timeFilter(k);
     variance+=slope*slope*(1.-vis*vis);
     if(vis*slope>.0002){
-      let phase=dot(metres,c.xy)+c.z+dot(warp,c.xy)*min(1.,1.4/k);
+      var phase=dot(metres,c.xy)+c.z+dot(warp,c.xy)*min(1.,1.4/k);
+      if(irregular>0. && i<12u){
+        let v=select(breakerNoise.xy,breakerNoise.yx,(i&1u)==0u);
+        phase+=v.x*select(-2.9,2.9,(i&2u)==0u)+v.y*1.65;
+      }
+      if(windBed.y>0. && k*windBed.x<4.){
+        let turn=finiteDepth(k*windBed.x).y*windBed.y;
+        phase+=mix(turn,turn/(1.+abs(turn)*.6),adjust)*clamp(3.*windBed.z,-1.,1.);
+      }
 
       let w=slope*vis;
       grad+=c.xy*(w*cos(phase)/k);
@@ -363,13 +428,14 @@ fn localWaves(base:vec3f,p:vec2f,d:vec3f,t:f32,day:f32,beam:f32,lakeWater:bool)-
  var waterColour=lit;
  if(wind>3.8 && breaking>.001){
    let gain=inverseSqrt(wavePower+.0025)*(.98+wide.y*.39+fine.x*.55);
-   let threshold=mix(1.64,.63,sqrt(breaking));
+   let breakup=breakerNoise.y+.68*breakerNoise.z+.46*breakerNoise.x;
+   let threshold=mix(1.64,.63,sqrt(breaking))+.12*irregular-.83*breakup;
    let front=smoothstep(threshold,threshold+.46,foamCrest*gain);
    let trail=smoothstep(threshold-.09,threshold+.48,oldCrest*gain);
    let fade=1.-smoothstep(.7,2.35,footprint*grazing*.16);
    let foam=(front+.39*trail)*smoothstep(0.,.15,breaking)*min(1.,wavePower*180.);
    let white=vec3f(.715,.782,.82)*day*(.52+.48*direct);
-   waterColour=mix(lit,white,clamp(foam*fade,0.,.95));
+   waterColour=mix(lit,white,clamp(foam*fade*mix(1.,.13+.85*smoothstep(-.35,.23,breakup),irregular),0.,.95));
    if(wind>9.){
      // Short, evolving foam ribbons and faster spindrift. The broad gust
      // bends each patch and finer eddies shear its edges. Sample in world
@@ -431,8 +497,12 @@ export function compose(code){
          let shoreN=mix(outward,n.xy/max(.01,length(n.xy)),.65);
          let sj=idSand+50176u;
          let delay=mix(mix(beach[sj].x,beach[sj+1u].x,fSand.x),mix(beach[sj+224u].x,beach[sj+225u].x,fSand.x),fSand.y);
-         let front=shoreWash(x*1000.,runDistance,shoreN,s.shore.w*s.shore.z,delay);
-         let runup=(1.-smoothstep(78.,104.,sep))*(1.-smoothstep(.0004,.0018,hit.z))*smoothstep(.18,.7,s.shore.w*s.shore.z)*(1.-smoothstep(.52,.99,dot(shoreN,normalize(s.swell[0].xy))));
+         let sandLee=mix(mix(beach[sj].w,beach[sj+1u].w,fSand.x),mix(beach[sj+224u].w,beach[sj+225u].w,fSand.x),fSand.y);
+         let sandShort=max(0.,s.transport.w-1.);
+         let washHeight=s.shore.w*s.shore.z*(1.-.33*sandShort)*(1.-.34*sandShort)*
+           (1.-min(1.,s.transport.w)*max(.9*sandLee,.44*(1.-smoothstep(.05,.85,-dot(shoreN,normalize(s.swell[0].xy))))));
+         let front=shoreWash(x*1000.,runDistance,shoreN,washHeight,delay);
+         let runup=(1.-smoothstep(78.,104.,sep))*(1.-smoothstep(.0004,.0018,hit.z))*smoothstep(.18,.7,washHeight)*(1.-smoothstep(.52,.99,dot(shoreN,normalize(s.swell[0].xy))));
          let sunWash=vec3f(.78,.85,.88)*day*(.57+.43*clamp(directSun/max(.035,s.sun.z),0.,1.));
          // Attenuate bright breakers frozen into the aerial photograph.
          let marginSand=smoothstep(-49.,-27.,sand.y)*(1.-smoothstep(22.,40.,sand.y));

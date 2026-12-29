@@ -12,7 +12,7 @@ export function attachGuide(trigger) {
     close.onclick = () => dialog.close();
     const frame = document.createElement("iframe");
     frame.title = "User guide";
-    frame.src = "./guide.html?v=856031a0123e";
+    frame.src = "./guide.html?v=42e963cdd4f3";
     dialog.append(close, frame);
     document.body.append(dialog);
     dialog.onclose = () => { dialog.remove(); trigger.focus({preventScroll:true}); };

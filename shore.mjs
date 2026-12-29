@@ -1,9 +1,31 @@
-import {depthTiles} from './depths.mjs?v=856031a0123e';
+import {depthTiles} from './depths.mjs?v=42e963cdd4f3';
 // Shore grid in terrain coordinates. Rebuilt only after translation or terrain changes.
 // CE17, Dunedin coastal LiDAR DEM 2025, LINZ CC BY 4.0. 2 m averaged to 6 m, NZVD2016.
 const N=224,L=N*N;
+// z = deep-water wavenumber times depth. Solve x tanh x = z,
+// then integrate excess wavenumber towards shore. The phase correction
+// on a plane beach is integral(z)/bottom slope, in radians.
+export function dispersionTable(){
+ const table=new Float32Array(1025*4);
+ let integral=0,previous=0;
+ for(let i=1024;i>=0;i--){
+   const root=Math.max(i/512,1e-5),z=root*root;
+   let x=Math.max(z,root);
+   for(let j=0;j<5;j++){
+     const t=Math.tanh(x);
+     x-=(x*t-z)/(t+x*(1-t*t));
+   }
+   const ratio=x/z,derivative=2*root*(ratio-1);
+   if(i<1024)integral+=(previous+derivative)/1024;
+   previous=derivative;
+   table.set([ratio,integral,.5*(1+2*x/Math.sinh(2*x)),0],4*i);
+ }
+ return table;
+}
 export function coast(dev,refresh){
- const buffer=dev.createBuffer({size:64*L,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+ const table=dispersionTable();
+ const buffer=dev.createBuffer({size:64*L+table.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+ dev.queue.writeBuffer(buffer,64*L,table);
  const tiles=depthTiles(refresh);
  const near=ring(10,0),wide=ring(30,32*L);
  let ground;

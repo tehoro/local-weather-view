@@ -1,16 +1,16 @@
 const eclipse=null,eclipseModule=null;
-import {mount as mountSky} from './sky-day.mjs?v=856031a0123e';
-import { cinema } from "./cinema.mjs?v=856031a0123e";
-import {timelineLabels} from "./timeline.mjs?v=856031a0123e";
-import {estimateSnow, makeFlakes} from "./precipitation.mjs?v=856031a0123e";
-import {recoverView} from "./recovery.mjs?v=856031a0123e";
-import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs?v=856031a0123e";
-import {stationaryTerrain} from "./stationary-terrain.mjs?v=856031a0123e";
-import { encodePhoto, creditVideo, exportSources, creditSeconds } from "./export-credit.js?v=856031a0123e";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=856031a0123e";
-import { localClock } from "./time.mjs?v=856031a0123e";
-import { movie, movieSize } from "./movie.js?v=856031a0123e";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=856031a0123e";
+import {mount as mountSky} from './sky-day.mjs?v=42e963cdd4f3';
+import { cinema } from "./cinema.mjs?v=42e963cdd4f3";
+import {timelineLabels} from "./timeline.mjs?v=42e963cdd4f3";
+import {estimateSnow, makeFlakes} from "./precipitation.mjs?v=42e963cdd4f3";
+import {recoverView} from "./recovery.mjs?v=42e963cdd4f3";
+import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs?v=42e963cdd4f3";
+import {stationaryTerrain} from "./stationary-terrain.mjs?v=42e963cdd4f3";
+import { encodePhoto, creditVideo, exportSources, creditSeconds } from "./export-credit.js?v=42e963cdd4f3";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=42e963cdd4f3";
+import { localClock } from "./time.mjs?v=42e963cdd4f3";
+import { movie, movieSize } from "./movie.js?v=42e963cdd4f3";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=42e963cdd4f3";
 import {
   surfaceOffset, flightGround,
   half, encodeDetail, encodeFlightDetail,
@@ -31,7 +31,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=856031a0123e";
+} from "./view.mjs?v=42e963cdd4f3";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -88,7 +88,7 @@ const grindelwald =
   !!live &&
   Math.hypot((scene.lat - 46.624) * 111.16, (scene.lon - 8.041) * 76.5) < 2;
 const params = new URL(location.href).searchParams;
-let waveClock=0, lastWave=0, movingWater=false;
+let waveClock=0, lastWave=0, movingWater=false, waterInterval=0;
 const waterMotion=()=>playing && movingWater && !busy && !captureFrame && movieDelta==null && !document.hidden;
 const requestedHeight = Number(params.get("height"));
 
@@ -1680,7 +1680,7 @@ async function switchFlight(point,reason,relaunch=false) {
   const state={...point,az,pitch,fov,height:altitude,time,settings,
     hold:$("hold").value,speed:pilot.speed(),clock:localOption(time)};
   try {
-    const {offerModels}=await import("./flight-models.mjs?v=856031a0123e");
+    const {offerModels}=await import("./flight-models.mjs?v=42e963cdd4f3");
     if(latched)await offerModels(scene,state,reason,relaunch);
   } catch(e) {
     console.warn("Flight choices unavailable",e);
@@ -1692,7 +1692,7 @@ function showDroneMap(on) {
   if (navigatorMap) return navigatorMap.active(on);
   if (!on || mapLoading) return;
   mapLoading = true;
-  import("./drone-map.mjs?v=856031a0123e").then(({navigation}) => {
+  import("./drone-map.mjs?v=42e963cdd4f3").then(({navigation}) => {
     navigatorMap = navigation({
       scene,
       home: () => cameraCoordinates(scene, studyHome ?? launchCenter),
@@ -2218,23 +2218,23 @@ async function start() {
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
     try {
-      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=856031a0123e" : "woods-ray.wgsl?v=856031a0123e")).text())().catch(()=>null);
-      treeModule = await import("./nz-trees.js?v=856031a0123e");
+      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=42e963cdd4f3" : "woods-ray.wgsl?v=42e963cdd4f3")).text())().catch(()=>null);
+      treeModule = await import("./nz-trees.js?v=42e963cdd4f3");
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();invalidate()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
   let code = trees
-    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=856031a0123e" : "woods-ray.wgsl?v=856031a0123e")).text())
+    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=42e963cdd4f3" : "woods-ray.wgsl?v=42e963cdd4f3")).text())
     : typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=856031a0123e" : "ray.wgsl?v=856031a0123e")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=42e963cdd4f3" : "ray.wgsl?v=42e963cdd4f3")).text()
       : bundle.shader;
   const coastal=hosted && live && (scene.era || (!scene.global && !scene.day)) && !scene.study && !eclipse;
-  const waveModule=coastal ? await import("./surf-water.mjs?v=856031a0123e") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs?v=856031a0123e") : null;
+  const waveModule=coastal ? await import("./surf-water.mjs?v=42e963cdd4f3") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs?v=42e963cdd4f3") : null;
   const sea=waveModule?.windSea(scene,()=>{if(ready&&!busy)invalidate()});
   const refreshSea=()=>{if(ready&&!busy)invalidate()};
-  const shore=coastal?(await import("./shore.mjs?v=856031a0123e")).coast(dev,refreshSea):null;
+  const shore=coastal?(await import("./shore.mjs?v=42e963cdd4f3")).coast(dev,refreshSea):null;
   if(shore)shore.ground=(x,y)=>groundBits&&regionalBits?scene.base+flightTerrain(x,y):NaN;
-  const swell=coastal?(await import("./swell.mjs?v=856031a0123e")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
+  const swell=coastal?(await import("./swell.mjs?v=42e963cdd4f3")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
   if(sea){
     $("waterOption").hidden=false;
     if(coastal){
@@ -2242,15 +2242,15 @@ async function start() {
       link.href="./about.html#marine";
       link.target="_blank";
       link.rel="noopener";
-      link.textContent=scene.era ? "ERA5 ocean waves via Open-Meteo · Credits" : "Ocean swell · Open-Meteo and coastal credits";
+      link.textContent=scene.era ? "ERA5 combined waves via Open-Meteo · Credits" : "Météo-France MFWAM swell · Open-Meteo and coastal credits";
       $("waterOption").after(link);
     }
     $("waterMotion").checked=!paused;
     $("waterMotion").onchange=()=>{lastWave=0;if(!$("waterMotion").checked && idleOn)idleToggle(false);invalidate()};
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastWave=0;invalidate()}});
   }
-  const skyEngine=hosted ? await import("./night-sky.mjs?v=856031a0123e") : null;
-  const lightEngine=hosted ? await import("./night-lights.mjs?v=856031a0123e") : null;
+  const skyEngine=hosted ? await import("./night-sky.mjs?v=42e963cdd4f3") : null;
+  const lightEngine=hosted ? await import("./night-lights.mjs?v=42e963cdd4f3") : null;
   if(scene.era)code=code.replaceAll("let cover=snow(hit);",`
    let fractionOnGround=snow(hit);
    let variation=clamp(rough*2.4,-1.,1.)*(1.-smoothstep(1.,6.,t));
@@ -2658,7 +2658,7 @@ var<private> isWet:bool;
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=856031a0123e");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=42e963cdd4f3");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2762,7 +2762,7 @@ var<private> isWet:bool;
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=856031a0123e");
+      const module = await import("./aerial.js?v=42e963cdd4f3");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && (
         (scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179) ||
         (scene.lat>=-44.65 && scene.lat<=-43.5 && scene.lon>=-177.2 && scene.lon<=-175.6)
@@ -2827,9 +2827,9 @@ var<private> isWet:bool;
   let bridgeLayer, deckPhoto;
   if (nzLakes && drone && trees) {
     try {
-      try { scene.crossings = await import("./crossing-data.mjs?v=856031a0123e"); }
+      try { scene.crossings = await import("./crossing-data.mjs?v=42e963cdd4f3"); }
       catch (error) { console.warn("Using standard NZ crossings", error); }
-      const { bridges } = await import("./nz-bridges.mjs?v=856031a0123e");
+      const { bridges } = await import("./nz-bridges.mjs?v=42e963cdd4f3");
       bridgeLayer = bridges(dev, scene, () => { invalidate(); followPhoto?.(); });
       deckPhoto = {
         uploads: 0,
@@ -2853,7 +2853,7 @@ var<private> isWet:bool;
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=856031a0123e")
+    import("./lakes.js?v=42e963cdd4f3")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene,sea?.lakes))
       .then(loaded => {
         if (!loaded) return;
@@ -2999,7 +2999,7 @@ var<private> isWet:bool;
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=856031a0123e");
+      const { paris } = await import("./paris.js?v=42e963cdd4f3");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -3019,7 +3019,7 @@ var<private> isWet:bool;
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=856031a0123e"),
+        import("./buildings.js?v=42e963cdd4f3"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
@@ -3036,7 +3036,7 @@ var<private> isWet:bool;
       if (!area && !trees) return;
       const attribution=area?.name==="marchissy" ? "Marchissy · Buildings and roads © swisstopo" :
         area?.name==="geneva" ? "WMO · © swisstopo · "+defaultCredit : area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = trees ? await import("./woods-city.js?v=856031a0123e") : await import("./paris.js?v=856031a0123e");
+      const { renderer } = trees ? await import("./woods-city.js?v=42e963cdd4f3") : await import("./paris.js?v=42e963cdd4f3");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         if (trees) {
@@ -3133,7 +3133,7 @@ var<private> isWet:bool;
       if(!guide&&!guideLoading){
         guideLoading=true;
         try{
-          const {createGuide}=await import("./sky-labels.mjs?v=856031a0123e");
+          const {createGuide}=await import("./sky-labels.mjs?v=42e963cdd4f3");
           guide=await createGuide(dev,code+shadowCode,terrainConstants,guideLayer);
         }catch(e){
           console.warn("Sky guide failed",e);
@@ -3154,7 +3154,7 @@ var<private> isWet:bool;
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=856031a0123e");
+        const { landmarks } = await import("./landmarks.js?v=42e963cdd4f3");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants, error=>{
           console.warn("Label visibility unavailable",error);
           labels=null;
@@ -3567,11 +3567,17 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const enabled=$("waterMotion").checked;
       const moving=rippleOnly || enabled && !still &&
         (movieDelta!=null || (!document.hidden && (captureFrame || (playing && !busy))));
-      if(moving)waveClock+=movieDelta??(lastWave?Math.min(.16,(start-lastWave)/1000):0);
+      // A paused timeline freezes the weather, not the water clock.
+      // Keep the playback stall guard separate from the real-time view.
+      const elapsedWater=lastWave?Math.max(0,(start-lastWave)/1000):0;
+      if(moving)waveClock+=movieDelta??(rippleOnly?elapsedWater:Math.min(.16,elapsedWater));
+      if(!rippleOnly)waterInterval=0;
+      else if(elapsedWater)waterInterval+= (elapsedWater-waterInterval)*(waterInterval ? .22 : 1);
       lastWave=moving && movieDelta==null ? start : 0;
       const waveArgs=[scene.era?.records??series?.rows??[],(scene.era?current():steps.indexOf(current()))+f,intervalMinutes,home,flight,region,regionalBits,terrainRev,waveClock];
       waves=sea.frame(...waveArgs);
-      if(swell) marine=swell(waves,cameraCoordinates(scene,flight),Date.parse(scene.times[h])+f*stepMs,home,flight,waveClock,shore,sea,regionalBits,terrainRev);
+      if(coastal)waves[1154]=waterInterval; // transport.z, seconds between water samples
+      if(swell) marine=swell(waves,cameraCoordinates(scene,flight),Date.parse(scene.times[h])+f*stepMs,home,flight,waveClock,shore,sea,regionalBits,terrainRev,()=>sea.oceanAhead(flight,(home-az)*deg,pitch,fov,cameraMSL()));
       movingWater=enabled && waves[0]>0 && (waves[1]>.5 || !!marine) && altitude<2800 && (sea.visible?sea.visible(flight,(home-az)*deg,fov):sea.nearby());
     }
     q.writeBuffer(
@@ -3785,6 +3791,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     } else {lastSubmit=0;await q.onSubmittedWorkDone();}
     const cost=performance.now()-start;
     if(idleFrame && idleOK() && movingWater){
+      if(!hold)lastWave=start;
       if(hold && $("quality").value==="auto"){
         idleScale=waterStride(idleScale,idleCosts,cost);
       }
@@ -3809,7 +3816,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       show = true;
       update();
     }
-    import("./rainbow.js?v=856031a0123e").then(({mount}) => mount(() => {
+    import("./rainbow.js?v=42e963cdd4f3").then(({mount}) => mount(() => {
       const model = activeModel?.model || scene.model;
       const m = scene.sources[model].manifest;
       const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
@@ -4367,7 +4374,7 @@ async function recordMovie(flightClip = null) {
       fixedEncoder,
       appendCredits,
       fps,
-    } = await import("./movie.js?v=856031a0123e");
+    } = await import("./movie.js?v=42e963cdd4f3");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));
