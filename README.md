@@ -1,8 +1,16 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.10](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.10) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.11](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.11) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## v0.8.11 · European buildings and Time Machine rain
+
+With Buildings enabled, live forecasts and Time Machine load nearby roof geometry as you fly. The Netherlands uses 3DBAG, Bavaria uses its state LoD2 model, and Vienna and Linz use municipal data. Bonn has a local set of estimated roofs. Where the usual city coverage is missing in Germany and Austria, including Innsbruck, OpenStreetMap footprints provide simpler buildings with estimated heights. Historical scenes show the modern landscape. Detailed tiles can take time to arrive and individual buildings can be missing.
+
+Time Machine now uses the local hourly surface rainfall to supplement unusually weak rainwater samples near the camera. The adjustment fades from 100 to 500 m above ground. It can show drops during a lull in an intermittent shower. It leaves the reported weather and live forecast rain unchanged.
+
+The [survey Worker](worker/euro-roofs.mjs) fetches allowlisted sheets on demand, compresses geometry and uses temporary edge caching. Deploy it with worker/euro-roofs.toml and configure your viewer origin and endpoint in the Worker and pages/roof-worker.mjs. No new R2 dataset is needed. The Dutch viewer also uses mapped water to distinguish low land from open water.
 
 ## v0.8.10 · Breaking waves and backwash
 

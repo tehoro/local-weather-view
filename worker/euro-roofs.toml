@@ -1,0 +1,10 @@
+name = "lwv-euro-roofs"
+main = "euro-roofs.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[[ratelimits]]
+name = "STARTS"
+namespace_id = "10534"
+simple = { limit = 30, period = 60 }

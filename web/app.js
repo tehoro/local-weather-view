@@ -2,7 +2,7 @@ const eclipse=null,eclipseModule=null;
 import {mount as mountSky} from './sky-day.mjs';
 import { cinema } from "./cinema.mjs";
 import {timelineLabels} from "./timeline.mjs";
-import {estimateSnow, makeFlakes} from "./precipitation.mjs";
+import {nearRain, estimateSnow, makeFlakes} from "./precipitation.mjs";
 import {recoverView} from "./recovery.mjs";
 import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs";
 import {stationaryTerrain} from "./stationary-terrain.mjs";
@@ -2299,6 +2299,12 @@ async function start() {
    if(abs(oldStop-best)<.008*best){return old;}
  }
  let a=march(vec2f(pick)+.5,best,disc);`);
+  const europe=hosted && scene.lat>46 && scene.lat<56 && scene.lon>2 && scene.lon<18
+    ? await import("./roof-regions.mjs").catch(()=>null) : null;
+  const polder=europe?.regionalChoice(scene,null)==="nl";
+  if(polder)code=code.replaceAll('let shore=1.-smoothstep(.00015,.00065,abs(hit.z));',`let wetUV=vec2f(dot(x,vec2f(s.geo.x,-s.geo.y)),-dot(x,vec2f(s.geo.y,s.geo.x)))/16.;
+   let polderCoverage=textureSampleLevel(aerial,lin,wetUV+.5,3,0.).r;
+   let shore=mix(polderCoverage,1.,smoothstep(.46,.5,max(abs(wetUV.x),abs(wetUV.y))))*(1.-smoothstep(.00015,.00065,abs(hit.z)));`);
   const landSource=optimise(code);
   if(sea)code=waveModule.compose(code);
   code=optimise(code);
@@ -2871,7 +2877,7 @@ var<private> isWet:bool;
   const visibleBridges = () => bridgeLayer && blocks && $("buildings").checked && altitude <= 1800;
   const aerial = dev.createTexture({
     label: "Aerial imagery",
-    size: imagery ? [size, size, nzLakes ? 6 : 3] : [1, 1, 1],
+    size: imagery ? [size, size, nzLakes ? 6 : polder ? 4 : 3] : [1, 1, 1],
     format: "rgba8unorm",
     mipLevelCount: imagery ? 5 : 1,
     usage:
@@ -2890,6 +2896,7 @@ var<private> isWet:bool;
       })
       .catch(error => console.warn("Lake outlines unavailable", error));
   }
+  if(polder&&imagery)import("./polder-water.js").then(m=>m.surface(dev,aerial,scene,size)).then(()=>invalidate()).catch(e=>console.warn("Water map unavailable",e));
   const photoView = aerial.createView({ dimension: "2d-array" });
   const lin = dev.createSampler({
       magFilter: "linear",
@@ -3045,7 +3052,7 @@ var<private> isWet:bool;
   if (hosted && !city && drone) {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
-      const [{ district, stream, attribution: defaultCredit }, response] = await Promise.all([
+      const [{ district, stream, surveyAt, loadPack, attribution: defaultCredit }, response] = await Promise.all([
         import("./buildings.js"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
@@ -3059,7 +3066,17 @@ var<private> isWet:bool;
           Object.assign(a,national);
         areas.push({...national,name:"national",lat:scene.lat,lon:scene.lon,radius:0});
       }
-      const area = trees?.national ? district(areas.slice(0,-1),scene) || areas.at(-1) : district(areas,scene);
+      let area = trees?.national ? district(areas.slice(0,-1),scene) || areas.at(-1) : district(areas,scene);
+      scene.regionalChoice=europe?.regionalChoice(scene,area);
+      const kind=surveyAt(scene);
+      const source={osm:"OpenFreeMap · OpenMapTiles · © OpenStreetMap contributors",nl:"3DBAG · TU Delft & 3DGI CC BY 4.0 · OpenFreeMap / OpenMapTiles",wi:"Stadt Wien CC BY 4.0",by:"Bayerische Vermessungsverwaltung CC BY 4.0",li:"Stadt Linz CC BY 4.0"}[kind];
+      if(kind){
+        area ??= {name:"regional",lat:scene.lat,lon:scene.lon,tiles:[],radius:0};
+        area.survey=kind;
+        area.notify=()=>{};
+      }else if(area?.name==="bonn"){
+        try{await loadPack(area,scene)}catch(e){console.warn(e)}
+      }
       if (!area && !trees) return;
       const attribution=area?.name==="marchissy" ? "Marchissy · Buildings and roads © swisstopo" :
         area?.name==="geneva" ? "WMO · © swisstopo · "+defaultCredit : area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
@@ -3097,7 +3114,7 @@ var<private> isWet:bool;
       badge.href = "./about.html#building-data";
       badge.target = "_blank";
       badge.rel = "noopener";
-      badge.textContent = attribution;
+      badge.textContent = source ? source+" · "+attribution : attribution;
       badge.hidden = true;
       badge.id = "buildingCredit";
       badge.style.cssText = "position:absolute;left:var(--side);bottom:calc(142px + env(safe-area-inset-bottom));max-width:30%;font-size:10px;color:white;background:#091923df;padding:3px 6px;border-radius:4px;z-index:2";
@@ -3128,7 +3145,7 @@ var<private> isWet:bool;
         const n=((wand?-39.0560179:46.20739)-scene.lat)*111160;
         jet={wand,x:e*a+n*b,y:-e*b+n*a,a,b,base:()=>ground(e,n)};
       }
-      cityCredit = attribution;
+      cityCredit = badge.textContent;
       cv.parentElement.append(badge);
       label.replaceChildren(toggle, text);
       label.hidden = !area;
@@ -4218,11 +4235,12 @@ start().catch(fail);
 function snowDistance(t){const x=Math.min(1,Math.max(0,t));return x*x*(3-2*x)}
 function cameraWeather() {
   if(scene.era){
-    const f=fraction(),[,u,v,rate]=scene.era.at(current()+f);
+    const f=fraction(),[,u,v,rate,snowRate]=scene.era.at(current()+f);
     const sample=g=>sampleParticles(g.particles,flight.x,flight.y,cameraMSL());
-    const [solid,water]=mixed(sample(frames.get(current()).group),f?sample(following.group):null);
+    const [solid,rawRain]=mixed(sample(frames.get(current()).group),f?sample(following.group):null);
     const a=Math.sin(home*deg),b=Math.cos(home*deg);
     const value=scene.era.temperature(current()+f,flight.x,flight.y,cameraMSL());
+    const water=nearRain(rawRain,rate,altitude,value,snowRate,solid);
     const spectrum=solid>0 && show && air ? estimateSnow(solid,value,altitude,scene.era.records,current(),f,
       1-snowDistance((Math.hypot(flight.x,flight.y)-1500)/10500)):null;
     return {rate,temperature:{value},spectrum,amount:spectrum?.rate??(show?flakeAmount(solid,value):0),rain:show&&$("rain").checked?water:0,x:u*a+v*b,y:-u*b+v*a,solid,water,u,v};

@@ -112,6 +112,7 @@ for (const path of [
   "pages/terrain.js",
   "pages/highway-grade.mjs", "pages/scenery-index.mjs", "pages/road-dips.mjs", "pages/road-footprints.mjs", "pages/scenery-fixes.mjs", "pages/crossing-data.mjs",
   "pages/paris.js",
+  "pages/bonn-match.mjs","pages/bonn.bin","pages/roof-regions.mjs",
   "pages/buildings.js", "pages/landmark-meshes.js",
   "selector/area.json",
   "selector/explore.js",
@@ -175,6 +176,14 @@ for (const [region, south, north, west, east] of [
 }
 const waterLicences = ["@mapbox/point-geometry/LICENSE","@mapbox/vector-tile/LICENSE.txt","pbf/LICENSE"]
   .map(path=>text("node_modules/"+path)).join("\n");
+put("roof-licences.txt",[
+  "meshoptimizer/LICENSE.md","proj4/LICENSE.md","wkt-parser/LICENSE.md","mgrs/license.md",
+  "fflate/LICENSE","earcut/LICENSE","@mapbox/vector-tile/LICENSE.txt","@mapbox/point-geometry/LICENSE","pbf/LICENSE"
+].map(path=>path+"\n"+text("node_modules/"+path)).join("\n\n"));
+for(const name of ["roof-worker","polder-water"]){
+  buildSync({entryPoints:["pages/"+name+".mjs"],outfile:root+name+".js",bundle:true,
+    format:name==="roof-worker"?"iife":"esm",minify:true,target:"es2022"});
+}
 buildSync({entryPoints:["pages/water.mjs"],outfile:root+"water.mjs",bundle:true,
   format:"esm",target:"es2022",minify:true,banner:{js:"/*"+waterLicences+"*/"}});
 // Bundle only the MP4 writer parts of Mediabunny for movie.js.
@@ -334,6 +343,7 @@ const code = [
   "terrain.js",
   "highway-grade.mjs", "scenery-index.mjs", "road-dips.mjs", "road-footprints.mjs", "scenery-fixes.mjs", "crossing-data.mjs",
   "paris.js",
+  "roof-regions.mjs","bonn-match.mjs","roof-worker.js","polder-water.js",
   "buildings.js", "landmark-meshes.js", "global.js", "zones.js",
   "ray.wgsl",
   "meteogram.js",
