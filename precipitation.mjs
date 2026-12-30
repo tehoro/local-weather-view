@@ -323,3 +323,16 @@ export function rainBins(mass,surface,agl) {
  const scale=60000*Math.tanh(82*total/60000)/total*snowFade(mass/.025);
  return edges.slice(1).map((d,i)=>3*Math.round(scale*n*(Math.exp(-slope*edges[i])-Math.exp(-slope*d))));
 }
+
+// Visual lower bound only. A fraction of the liquid mass flux at 5 m/s.
+// Hour totals are not instantaneous measurements. Preserve stronger samples.
+export function nearRain(raw,rate,agl,temp,snow,solid){
+  if(![raw,rate,agl,temp,snow,solid].every(Number.isFinite) ||
+     raw<0 || rate<=0 || agl<0 || agl>=500 || temp<=0) return raw;
+  const fade=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+  const fraction=fade((rate-.03)/.17)*fade(temp/3)*
+    (1-fade((agl-100)/400))*(1-fade(snow/Math.max(.05,rate)))*
+    (1-fade(solid/.01));
+  const minimum=Math.min(.3,rate/18*.60);
+  return raw+fraction*Math.max(0,minimum-raw);
+}

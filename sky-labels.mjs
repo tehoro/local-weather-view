@@ -1,5 +1,5 @@
 // D3 Celestial XHIP and constellation lines. See stars-LICENSE.txt.
-import {project,sightEntries} from './landmarks.js?v=254fae806b88';
+import {project,sightEntries} from './landmarks.js?v=923634c46a4e';
 const planets=['Mercury','Venus','Mars','Jupiter','Saturn'];
 const rad=Math.PI/180,cos=Math.cos,sin=Math.sin;
 function vector([a,b,m]){

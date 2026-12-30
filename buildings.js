@@ -1,6 +1,6 @@
-import {removals} from "./scenery-fixes.mjs?v=254fae806b88";
-import {roadFootprints} from "./road-footprints.mjs?v=254fae806b88";
-import { wmo, skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand, modelAreas } from "./landmark-meshes.js?v=254fae806b88";
+import {removals} from "./scenery-fixes.mjs?v=923634c46a4e";
+import {roadFootprints} from "./road-footprints.mjs?v=923634c46a4e";
+import { wmo, skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand, modelAreas } from "./landmark-meshes.js?v=923634c46a4e";
 export { skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand };
 // Overture Maps buildings, ODbL. See tools/buildings.py for the tile layout.
 export const attribution =
@@ -246,7 +246,7 @@ export function mesh(data, tile, ground) {
     const ends = i + 5,
       xy = ends + rings,
       roof = xy + 2 * n;
-    if(legacy?.has(i)){i=roof+indices;continue}
+    if(tile.omit?.has(i)||legacy?.has(i)){i=roof+indices;continue}
     if (i === landmark) {
       out.set(tower,offset);
       offset += tower.length;
@@ -344,7 +344,7 @@ export function mesh(data, tile, ground) {
     i = roof + indices;
   }
   tile.starts?.set(data.length,offset);
-  return out;
+  return tile.omit?out.subarray(0,offset):out;
 }
 
 // A single skyline buffer spans the survey. Skip whole ranges when a
@@ -441,6 +441,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
   const group = [["boulder","denver"],["la","santamonica"],["wellington","lowerhutt"]].find(g=>g.includes(area.name));
   const districtGroup = areas.filter(a => group?.includes(a.name));
   const inColorado = group?.includes("boulder");
+  let lastPack,model,modelTerrain,followDetail;
   const loaded = new Map(),
     pending = new Map(),
     retries = new Map();
@@ -468,7 +469,9 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
     tile.crossingRecords=tile.refine && scene.crossings?.records[tile.key];
     const lod=tile.roofs?.size?roofLevels(data,tile,ground):null;
     lod?.pick(...eye);
-    const { vertices, ranges } = lod || (tile.key==="wmo" ? {vertices:stations(data,scene,ground,headquarters)} : tile.key==="stations" ? {vertices:stations(data,scene,ground,area.nationalTiles ? areas.find(a=>a.name==="otakicamp") : area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
+    const omit=area.survey && liveDetail(data,tile,ground,area);
+    const bonn=area.bonnRoofs && improved(data,tile,ground,area);
+    const { vertices, ranges } = bonn ? {vertices:bonn} : omit ? {vertices:mesh(data,{...tile,omit},ground)} : lod || (tile.key==="wmo" ? {vertices:stations(data,scene,ground,headquarters)} : tile.key==="stations" ? {vertices:stations(data,scene,ground,area.nationalTiles ? areas.find(a=>a.name==="otakicamp") : area)} : tile.key === "wand" ? {vertices:windWand(scene,ground,...data)} : tile.key === "east" ? {vertices:easternLandmarks(area.name,scene,ground,area.anchor)} : tile.key === "california" ? {vertices:california(area.name,scene,ground)} : tile.key === "colorado" ? {vertices:colorado(area.name,scene,ground)} : tile.key === "giza" ? {vertices:giza(scene,ground)} : tile.key === "bridge"
       ? { vertices: harbourBridge(scene, ground) }
       : tile.key === "skyline"
       ? skylineMesh(data, tile, ground) : { vertices: mesh(data, tile, ground) });
@@ -589,6 +592,27 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
         }
       }
       const active = enabled && height <= 1800;
+      if(area.survey){
+        if(active){
+          followDetail ??= streamSurvey(area,scene,redraw);
+          followDetail(east,north);
+        }
+        if(lastPack!==area.live || modelTerrain!==detail){
+          const changed=lastPack!==area.live;
+          lastPack=area.live;
+          modelTerrain=detail;
+          model?.buffer.destroy();
+          model=lastPack?detailedBuffer(lastPack,device,ground):null;
+          if(changed){
+            for(const entry of [...loaded.values()]){
+              if(/^[-0-9]+_[-0-9]+$/.test(entry.tile?.key))upload(entry.tile,entry.data);
+            }
+            last=null;
+          }
+        }
+        if(active&&model)loaded.set('survey',model);
+        else loaded.delete('survey');
+      }
       const skyline = enabled && area.skyline && height <= 10000;
       const wand = skyline && area.name === "newplymouth";
       if (wand) {
@@ -646,6 +670,7 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
       const version = ++epoch;
       const refresh = [];
       for (const [key, entry] of loaded) {
+        if(key==="survey")continue;
         if (!wanted.has(key)) {
           entry.buffer.destroy();
           loaded.delete(key);
@@ -665,4 +690,109 @@ export function stream(device, area, scene, ground, redraw, status, areas = [are
       pump();
     },
   };
+}
+
+// Only the local catalogue determines the survey source.
+export function surveyAt(scene){
+ const {lat:a,lon:b}=scene;
+ if(a>=48.10&&a<=48.33&&b>16.15&&b<16.61)return 'wi';
+ if(a>=48.20&&a<=48.39&&b>14.21&&b<14.43)return 'li';
+ if(!scene.regionalChoice)return;
+ return scene.regionalChoice
+}
+function streamSurvey(area,scene,redraw){
+ const worker=new Worker("./roof-worker.js?v=923634c46a4e"),kind=area.survey;
+ let previous,version=0;
+ worker.onerror=()=>{area.live=null;redraw()};
+ worker.onmessage=({data:r})=>{
+  if(r.version!==version)return;
+  if(r.error||!r.count){
+    if(r.done||r.error){area.live=null;area.notify('No local roof detail',false,true);redraw()}
+    return
+  }
+  area.live={data:r.data,mask:r.mask,x:r.x,y:r.y};
+  area.notify(r.count.toLocaleString()+' parts'+(r.done?(r.tiles<r.total?' · partial':''):' · loading…'),true,r.done);
+  redraw()
+ };
+ return (x,y)=>{
+  if(previous&&Math.hypot(previous[0]-x,previous[1]-y)<175)return;
+  previous=[x,y];area.notify('Loading roofs…',!!area.live,false);
+  worker.postMessage({lat:scene.lat,lon:scene.lon,position:previous,kind,version:++version})
+ }
+}
+function covered(data,tile,i,live){
+ const n=data[i+1],xy=i+5+data[i],end=xy+2*n,stop=end+data[i+2];
+ let sum=0,hit=0;
+ for(let j=end;j<stop;j+=3){
+  const a=xy+data[j]*2,b=xy+data[j+1]*2,c=xy+data[j+2]*2;
+  const size=Math.abs((data[b]-data[a])*(data[c+1]-data[a+1])-(data[c]-data[a])*(data[b+1]-data[a+1]));
+  const x=Math.floor(tile.x+tile.scale*(data[a]+data[b]+data[c])/30-live.x);
+  const y=Math.floor(tile.y+(data[a+1]+data[b+1]+data[c+1])/30-live.y);
+  if(x>=0&&y>=0&&x<1280&&y<1280&&live.mask[y*1280+x])hit+=size;
+  sum+=size
+ }
+ return hit>sum*.32
+}
+function liveDetail(data,tile,ground,area){
+ const live=area.live;
+ if(!live||!/^[-0-9]+_[-0-9]+$/.test(tile.key)||tile.x>live.x+1280||tile.x+tile.scale*1000<live.x||tile.y>live.y+1280||tile.y+1000<live.y)return;
+ const omit=new Set();
+ for(let i=0;i<data.length;i+=5+data[i]+2*data[i+1]+data[i+2])if(covered(data,tile,i,live))omit.add(i);
+ if(omit.size)return omit
+}
+function detailedBuffer(live,device,ground){
+ const out=new Float32Array(live.data.length),a=live.data;let k=0;
+ for(let i=0;i<a.length;){
+  const x=a[i++],y=a[i++],n=a[i++],z=ground(x,y);
+  const seed=(Math.round(x*7+y*13)>>>0)%127;
+  const roof=[0x705759,0x75645d,0x864f3b,0x616665,0x985947,0x666064][seed%6],wall=-1-(128+seed);
+  for(const end=i+n;i<end;i+=4){
+   out[k++]=a[i];out[k++]=a[i+1];out[k++]=z+(a[i+2]<.06?-3:a[i+2]);out[k++]=a[i+3]?roof:wall
+  }
+ }
+ const buffer=device.createBuffer({size:Math.max(16,k*4),usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST});
+ if(k)device.queue.writeBuffer(buffer,0,out.subarray(0,k));
+ return {buffer,count:k/4,tile:{key:"survey"}}
+}
+
+import {centers,match} from './bonn-match.mjs?v=923634c46a4e';
+export async function loadPack(area,scene){
+ if(!centers[area.name])return;
+ const [lat,lon]=centers[area.name],dx=(lon-scene.lon)*111320*Math.cos(scene.lat*rad),dy=(lat-scene.lat)*111160;
+ if(Math.hypot(dx,dy)>1600)return;
+ const r=await fetch('./'+area.name+'.bin',{signal:AbortSignal.timeout(12000)});
+ if(!r.ok)throw Error('Missing roof survey');
+ const raw=new Int16Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+ const scale=Math.cos(scene.lat*rad)/Math.cos(lat*rad);
+ const byKey=new Map();
+ for(let i=0;i<raw.length;){
+  let n=raw[i]&65535,cx=raw[i+2]/50*scale+dx,cy=raw[i+3]/50+dy;i+=4;
+  if(!n||n%3||i+n*4>raw.length)throw Error('Bad roof geometry');
+  let ix=Math.floor(((cx-dx)/scale+(lon-area.lon)*111320*Math.cos(lat*rad))*Math.cos(area.lat*rad)/Math.cos(lat*rad)/1000);
+  let iy=Math.floor(((cy-dy)+(lat-area.lat)*111160)/1000),key=ix+'_'+iy;
+  if(!byKey.has(key))byKey.set(key,[]);
+  byKey.get(key).push({cx,cy,i,n});i+=4*n;
+ }
+ area.bonnRoofs={byKey,raw,scale,dx,dy};
+}
+function improved(data,tile,ground,area){
+ const p=area.bonnRoofs;if(!p||!/^[-0-9]+_[-0-9]+$/.test(tile.key))return;
+ const {raw,byKey,scale,dx,dy}=p,items=byKey.get(tile.key)||[];
+ const [len,skip]=match[area.name][tile.key]||[];
+ if(!items.length&&!skip)return;
+ if(skip&&len!==data.length)return;
+ const base=mesh(data,{...tile,omit:new Set(skip)},ground);
+ const out=new Float32Array(base.length+items.reduce((s,v)=>s+v.n*4,0));
+ out.set(base);let k=base.length;
+ for(const {i,n,cx,cy} of items){
+  const level=ground(cx,cy),seed=(i>>2)%127;
+  const roof=[0x705759,0x75645d,0x864f3b,0x616665,0x985947,0x666064][seed%6];
+  const wall=-1-(128+seed);
+  for(let j=i;j<i+n*4;j+=4){
+   out[k++]=raw[j]/50*scale+dx;out[k++]=raw[j+1]/50+dy;
+   out[k++]=level+(raw[j+2]===0?-3:raw[j+2]/50);
+   out[k++]=raw[j+3]?roof:wall;
+  }
+ }
+ return out;
 }

@@ -1,5 +1,5 @@
-import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=254fae806b88';
-export {groundOnly} from './wind-water.mjs?v=254fae806b88';
+import {windSea as createSea, vectors as windSlots} from './wind-water.mjs?v=923634c46a4e';
+export {groundOnly} from './wind-water.mjs?v=923634c46a4e';
 export const vectors=windSlots+6;
 export const windSea=(scene,refresh)=>createSea(scene,refresh,vectors);
 // Reflection and slope shading at the actual terrain intersection. No
