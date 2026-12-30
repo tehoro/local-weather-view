@@ -28,3 +28,25 @@ test('Survey service rejects unknown sheets or origins before fetching',async()=
   assert.equal(r.status,404);
  }
 });
+
+import {nearAerialSurvey,tileURL,credits} from '../web/aerial.js';
+import {extra} from '../web/orthoborders.js';
+import {existsSync} from 'node:fs';
+test('Regional aerial masks have credits and usable tile coordinates',()=>{
+ for(const k of Object.keys(extra)){
+  assert.ok(credits[k]?.[1].startsWith("https://"));
+  const url=tileURL(k,18,135535,89342);
+  if(k==='LU')assert.ok(existsSync('pages/'+url));
+  else assert.ok(url.startsWith('https://')&&!url.includes('{bbox}'));
+ }
+ assert.match(tileURL('NL',18,123,456),/3857\/18\/123\/456.jpeg$/);
+ assert.match(tileURL('VL',18,123,456),/TILEROW=456&TILECOL=123/);
+ for(const [lat,lon] of [[52.37,4.89],[48.14,11.57],[51.054,3.722],[49.611,6.131]])
+  assert.ok(nearAerialSurvey({lat,lon,imagery:'Europe'},{east:0,north:0}));
+});
+test('Belgium and Luxembourg fill building gaps and preserve city districts',()=>{
+ for(const [lat,lon] of [[51.054,3.722],[50.464,4.866],[49.611,6.131],[50.85,4.35]]){
+  assert.equal(regionalChoice({lat,lon}),'osm');
+  assert.equal(regionalChoice({lat,lon},{lat,lon,radius:4}),undefined);
+ }
+});

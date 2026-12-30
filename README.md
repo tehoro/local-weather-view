@@ -1,8 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.11](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.11) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.12](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.12) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## v0.8.12 · European aerial photography and buildings
+
+Live forecasts and Time Machine now use regional aerial imagery in the Netherlands, nine German states and Flanders, plus a small central Luxembourg City sample. The opening map shows approximate coverage. The viewer requests imagery as needed and retains wider imagery if a service is unavailable. Luxembourg’s 2025 crop ships with the site. The new layers need no additional R2 storage.
+
+In Belgium and Luxembourg, areas beyond existing city coverage can now use OpenStreetMap footprints with estimated buildings. The [map data directory](https://localweatherview.neilgordon.me/about.html#map-sources) lists providers, coverage and limitations. Historical weather uses modern scenery.
 
 ## v0.8.11 · European buildings and Time Machine rain
 

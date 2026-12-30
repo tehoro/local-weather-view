@@ -133,6 +133,7 @@ for (const path of [
   "LICENSE",
 ])
   copyFileSync(path, root + path.split("/").at(-1));
+cpSync("pages/lux-2025",root+"lux-2025",{recursive:true});
 cpSync("pages/depth",root+"depth",{recursive:true});
 const historical = [
   "civil.mjs", "english-map.mjs", "era.mjs", "history.mjs", "iana.mjs",
