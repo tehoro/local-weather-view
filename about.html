@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.8.11">Version 0.8.11</a> · <a href="./era5.html#archive">Time Machine data and credits</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.8.12">Version 0.8.12</a> · <a href="./era5.html#archive">Time Machine data and credits</a> · <a href="#map-sources">Map data sources</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -186,7 +186,7 @@
         The model estimates convection over a grid cell. The viewer illustrates possible clouds within
         it, so the exact shape and position of a thunderstorm are uncertain. Under Weather &amp; sky,
         clear Enhanced ICON clouds to reload the standard view.</p>
-      <h2>New Zealand</h2>
+      <h2 id="new-zealand">New Zealand</h2>
       <p>Explore <a href="./?nz=1">Lower North Island at 1 km every 20 minutes</a>
         or <a href="./?nz=5">New Zealand at 5 km every 20 minutes</a>.
         Neil Gordon’s 49-level WRF forecast starts once both grids reach 30 hours and grows in whole hours up to 54 hours. Reopen the view for the latest available times. The viewer uses the latest published run when you open the map. It contains modified
@@ -391,6 +391,39 @@
         lets you save it again until you reload, leave the page or finish another recording.
         Desktop Chrome is recommended. Browser support determines whether you get
         an MP4 or WebM file.</p>
+      <section aria-labelledby="map-sources">
+        <h2 id="map-sources">Map data sources</h2>
+        <p>Live forecasts and Time Machine share the same modern landscape. Choose a source below for coverage, credits and reuse terms. The credits in the viewer show which imagery loaded for your view.</p>
+        <details open>
+          <summary><b>Aerial and satellite imagery</b></summary>
+          <p>Fly lower to see local photography. Outside survey areas, or if tiles fail to load, the wider view remains visible. Survey dates, camera height and display resolution all affect the detail you see.</p>
+          <ul>
+            <li><a href="#new-zealand">New Zealand · LINZ Basemaps</a></li>
+            <li><a href="#naip">Contiguous US · NAIP</a> and <a href="#canada">Canadian local and provincial surveys</a></li>
+            <li><a href="#benelux">Netherlands · PDOK, Flanders · Digitaal Vlaanderen and central Luxembourg City · ACT</a></li>
+            <li><a href="#german-photo">Germany · nine state services and coverage limits</a></li>
+            <li><a href="#at-es">Austria and Spain</a>, <a href="#swiss-photo">Switzerland</a> and <a href="#france">France</a></li>
+            <li><a href="#surveys">Local surveys and aerial coverage map</a> and <a href="#satellite">worldwide satellite background · EOX</a></li>
+          </ul>
+        </details>
+        <details open>
+          <summary><b>Buildings and trees</b></summary>
+          <ul>
+            <li><a href="#nz-buildings">New Zealand · building heights</a> and <a href="#tree-data">tree canopy</a></li>
+            <li><a href="#building-data">Netherlands, Bavaria, Vienna and Linz · detailed roof models</a></li>
+            <li><a href="#building-data">Germany, Austria, Belgium and Luxembourg · estimated buildings</a></li>
+            <li><a href="#france">Paris</a> and <a href="#cities">other city datasets and skylines</a></li>
+          </ul>
+        </details>
+        <details open>
+          <summary><b>Terrain, water and maps</b></summary>
+          <ul>
+            <li><a href="#terrain">Elevation · Mapterhorn and Copernicus DEM</a> and <a href="#swiss-photo">Swiss elevation · swissALTI3D</a></li>
+            <li><a href="#nz-coastal">New Zealand coastal depths</a>, <a href="#marine">wave data</a> and <a href="#world-water">water outlines and lighting</a></li>
+            <li><a href="#maps">Base maps and place search</a></li>
+          </ul>
+        </details>
+      </section>
       <h2 id="sources">Sources &amp; reuse</h2>
       <p>Photos and videos show compact credits for the scene. Flight and forecast videos end with four additional seconds of credits.
         A 15-second flight produces a 19-second video. PNG, JPEG and MP4 files also include detailed credits in their metadata.
@@ -429,7 +462,7 @@
             >Creative Commons Attribution 4.0 (CC BY 4.0)</a
           >.
         </dd>
-        <dt>Swiss imagery, boundaries and elevation · ©swisstopo</dt>
+        <dt id="swiss-photo">Swiss imagery, boundaries and elevation · ©swisstopo</dt>
         <dd>
           <a href="https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10"
             >SWISSIMAGE</a
@@ -447,18 +480,36 @@
           >
           require source attribution.
         </dd>
-        <dt>Satellite imagery outside the local photography areas</dt>
+        <dt id="satellite">Satellite imagery outside the local photography areas</dt>
         <dd><a href="https://cloudless.eox.at/">EOxCloudless</a> by EOX IT Services GmbH
           (contains modified Copernicus Sentinel data 2016). Maps from
           <a href="https://maps.eox.at/">EOX Maps</a>, 2016 mosaic under
           <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
           The viewer drapes and relights this imagery.</dd>
-        <dt>Contiguous United States · USDA NAIP and USGS The National Map</dt>
+        <dt id="naip">Contiguous United States · USDA NAIP and USGS The National Map</dt>
         <dd>Map services and data available from U.S. Geological Survey, National Geospatial Program.
           We stream <a href="https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer">USGS Imagery Only</a>
           tiles near the view, clip them to an approximate Natural Earth boundary and shade them over the terrain.
           Resolution and survey dates vary. Gaps use the wider imagery layers.</dd>
-        <dt>Austria and Spain</dt>
+        <dt id="benelux">Netherlands, Flanders and Luxembourg City</dt>
+        <dd>Netherlands · <a href="https://www.pdok.nl/">PDOK high-resolution aerial photography</a>, Kadaster / Beeldmateriaal.nl, CC BY 4.0.
+          Flanders · <a href="https://www.vlaanderen.be/">Bron: Digitaal Vlaanderen, bewerkt</a> (winter mosaic).
+          Luxembourg · a small crop around the city centre from
+          <a href="https://data.public.lu/en/datasets/orthophoto-officielle-du-grand-duche-de-luxembourg-edition-ete-2025/">ACT summer 2025 orthophotography</a>, 10 cm source, CC0.
+          All are clipped and relit over modern terrain. Boundaries are approximate (Natural Earth).</dd>
+        <dt id="german-photo">German regional aerial photography</dt>
+        <dd>Local imagery is available in the following states where the services return tiles. Photography is reprojected, clipped and shaded. The viewer uses the wider background elsewhere, including Bonn.</dd>
+        <dd><ul>
+          <li>Bavaria · <a href="https://geodaten.bayern.de/opengeodata/">Bayerische Vermessungsverwaltung DOP20</a>, CC BY 4.0</li>
+          <li>Berlin and Brandenburg · GeoBasis-DE/LGB, BB-BE DOP20c and Geoportal Berlin, DOP20, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a></li>
+          <li>Hesse · <a href="https://hvbg.hessen.de/">Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation, Digitale Orthophotos</a></li>
+          <li>Lower Saxony · <a href="https://ni-lgln-opengeodata.hub.arcgis.com/">© GeoBasis-DE/LGLN 2026</a></li>
+          <li>Mecklenburg-Western Pomerania · <a href="https://www.laiv-mv.de/">© GeoBasis-DE/MV 2026</a>, CC BY 4.0</li>
+          <li>Rhineland-Palatinate · <a href="https://www.lvermgeo.rlp.de/">© GeoBasis-DE / LVermGeoRP 2026</a>, dl-de/by-2-0</li>
+          <li>Saarland · © Saarländer Landesamt für Vermessung, Geoinformation und Landentwicklung, dl-de/by-2-0</li>
+          <li>Thuringia · © Thüringer Landesamt für Bodenmanagement und Geoinformation, dl-de/by-2-0</li>
+        </ul></dd>
+        <dt id="at-es">Austria and Spain</dt>
         <dd>Data source: <a href="https://basemap.at/">basemap.at</a> (Austria).
           <a href="https://pnoa.ign.es/">PNOA © Instituto Geográfico Nacional de España</a>.
           Imagery is clipped, draped and relit. Austrian data is available under
@@ -508,7 +559,7 @@
           The viewer requests tiles covering the approximate area in view from <a href="https://openfreemap.org/">OpenFreeMap</a>,
           using <a href="https://openmaptiles.org/">OpenMapTiles</a> and data ©
           <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</dd>
-        <dt>New Zealand buildings and residential greenery</dt>
+        <dt id="nz-buildings">New Zealand buildings and residential greenery</dt>
         <dd>Heights estimated from LINZ <a href="https://data.linz.govt.nz/layer/122082/">1 m DSM</a> and <a href="https://data.linz.govt.nz/layer/121859/">1 m DEM</a>, CC BY 4.0. Footprints adapted from <a href="https://data.linz.govt.nz/layer/101290-nz-building-outlines/">LINZ NZ Building Outlines</a> (CC BY 4.0) and Overture Maps, supplemented in Ōtaki by roofs detected in LINZ LiDAR and checked against aerial imagery, and by outlines around the Ōtaki pond traced from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0). Storeys or size guide missing heights. The viewer estimates roof slopes for 1,980,790 buildings from LINZ LiDAR. Other roofs retain simplified shapes. Colours are illustrative. The optional residential greenery layer combines the same LINZ elevations and aerial colours near buildings. <a href="https://github.com/tehoro/local-weather-view/blob/v0.6.17/docs/nz-residential.md">National tile data and licensing</a>. Shrubs and tree crowns are estimates and may miss newer planting or include other raised objects.</dd>
         <dt>Ōtaki Children’s Health Camp</dt>
         <dd>Building layout adapted from LINZ Basemaps aerial imagery © LINZ and Basemap contributors (CC BY 4.0).
@@ -520,11 +571,11 @@
           <a href="https://www.wien.gv.at/ma41datenviewer/public/">Stadt Wien</a> and
           <a href="https://www.data.gv.at/datasets/5f4440ca-90b7-4875-a0e4-bce7f8abb13e">Stadt Linz</a>
           under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Colours and windows are illustrative.
-          Regional footprints and Dutch water outlines via <a href="https://openfreemap.org/">OpenFreeMap</a> and OpenMapTiles.
+          In Germany, Austria, Belgium and Luxembourg, gaps beyond existing city coverage can use mapped footprints with estimated heights. Regional footprints and Dutch water outlines via <a href="https://openfreemap.org/">OpenFreeMap</a> and OpenMapTiles.
           © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL 1.0, including the
           <a href="bonn.bin">derived Bonn geometry</a>. Boundaries from Natural Earth. View the
           <a href="roof-licences.txt">decoder licences</a>.</dd>
-        <dt>3D buildings outside Paris</dt>
+        <dt id="cities">3D buildings outside Paris</dt>
         <dd>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,
           <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>,
           buildings release 2026-11-18.0. The simplified footprint tiles are available under
@@ -583,7 +634,7 @@
         search text, flight paths or individual visit records. The tab stores the visit day. Recent address results stay in page memory until you leave.
         Global Privacy Control and Do Not Track disable these counts. Hosting providers process network
         requests separately. <a href="https://github.com/tehoro/local-weather-view#usage-statistics">Details</a>.</dd>
-        <dt>Aerial coverage map and local photography</dt>
+        <dt id="surveys">Aerial coverage map and local photography</dt>
         <dd>On the location map, select <b>Aerial coverage</b> for an overview.
         Teal marks national and regional sources. Pink dots mark OpenAerialMap surveys.
         Tap a pink dot to zoom to approximate survey bounds and check the reported capture date and source resolution. The viewer may display coarser imagery. A survey can contain gaps, and some
@@ -597,7 +648,7 @@
         <a href="https://openaerialmap.org/about/">Open Imagery Network contributors via OpenAerialMap</a>,
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
         The viewer sends a coarse grid cell to the survey service and requests small image tiles for the view. Images are draped over terrain and relit. Coverage is local and buildings can have changed.</dd>
-        <dt>French photography and Paris building geometry</dt>
+        <dt id="france">French photography and Paris building geometry</dt>
         <dd>© IGN France, <a href="https://www.data.gouv.fr/datasets/bd-ortho-r">BD ORTHO®</a>
         and <a href="https://www.data.gouv.fr/datasets/bd-topo-r">BD TOPO®</a>
         via Géoplateforme under the
@@ -605,7 +656,7 @@
         We simplify footprints and extrude them using modelled heights.
         The <a href="https://www.toureiffel.paris/en/the-monument/key-figures">Eiffel Tower</a>
         is an illustrative geometric model.</dd>
-        <dt>Regional terrain</dt>
+        <dt id="terrain">Regional terrain</dt>
         <dd>
           <a href="https://mapterhorn.com/attribution/"
             >© Mapterhorn and contributing elevation providers</a
@@ -626,7 +677,7 @@
           provided under COPERNICUS by the European Union and ESA; all rights
           reserved.
         </dd>
-        <dt>Map and place search</dt>
+        <dt id="maps">Map and place search</dt>
         <dd>
           Map ©
           <a href="https://www.openstreetmap.org/copyright"

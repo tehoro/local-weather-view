@@ -1,6 +1,6 @@
-import {removals} from "./scenery-fixes.mjs?v=923634c46a4e";
-import {roadFootprints} from "./road-footprints.mjs?v=923634c46a4e";
-import { wmo, skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand, modelAreas } from "./landmark-meshes.js?v=923634c46a4e";
+import {removals} from "./scenery-fixes.mjs?v=b723b1933eeb";
+import {roadFootprints} from "./road-footprints.mjs?v=b723b1933eeb";
+import { wmo, skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand, modelAreas } from "./landmark-meshes.js?v=b723b1933eeb";
 export { skyTower, california, harbourBridge, giza, colorado, easternLandmarks, windWand };
 // Overture Maps buildings, ODbL. See tools/buildings.py for the tile layout.
 export const attribution =
@@ -701,7 +701,7 @@ export function surveyAt(scene){
  return scene.regionalChoice
 }
 function streamSurvey(area,scene,redraw){
- const worker=new Worker("./roof-worker.js?v=923634c46a4e"),kind=area.survey;
+ const worker=new Worker("./roof-worker.js?v=b723b1933eeb"),kind=area.survey;
  let previous,version=0;
  worker.onerror=()=>{area.live=null;redraw()};
  worker.onmessage=({data:r})=>{
@@ -755,7 +755,7 @@ function detailedBuffer(live,device,ground){
  return {buffer,count:k/4,tile:{key:"survey"}}
 }
 
-import {centers,match} from './bonn-match.mjs?v=923634c46a4e';
+import {centers,match} from './bonn-match.mjs?v=b723b1933eeb';
 export async function loadPack(area,scene){
  if(!centers[area.name])return;
  const [lat,lon]=centers[area.name],dx=(lon-scene.lon)*111320*Math.cos(scene.lat*rad),dy=(lat-scene.lat)*111160;

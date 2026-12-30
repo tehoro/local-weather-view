@@ -1,11 +1,11 @@
-import canada from "./canada.js?v=923634c46a4e";
-import {surveyDetails} from "./survey-details.js?v=923634c46a4e";
-import boundaries from "./orthoborders.js?v=923634c46a4e";
-import usa from "./us-border.js?v=923634c46a4e";
-import swiss from "./border.js?v=923634c46a4e";
-import nz from "./nz-coast.js?v=923634c46a4e";
-import england from "./ea-index.js?v=923634c46a4e";
-import index from "./aerial-index.js?v=923634c46a4e";
+import canada from "./canada.js?v=b723b1933eeb";
+import {surveyDetails} from "./survey-details.js?v=b723b1933eeb";
+import boundaries, {extra} from "./orthoborders.js?v=b723b1933eeb";
+import usa from "./us-border.js?v=b723b1933eeb";
+import swiss from "./border.js?v=b723b1933eeb";
+import nz from "./nz-coast.js?v=b723b1933eeb";
+import england from "./ea-index.js?v=b723b1933eeb";
+import index from "./aerial-index.js?v=b723b1933eeb";
 
 const national = "#008472",
   local = "#bc276f";
@@ -38,7 +38,7 @@ export function overlay(map, notice, expand) {
   const layer = L.layerGroup();
   const renderer = L.svg({ pane: "aerialSurveys", padding: 0.2 });
   layer.addLayer(renderer);
-  for (const rings of [...Object.values(boundaries), swiss, nz, usa, ...Object.values(canada).map(row => row[3])]) {
+  for (const rings of [...Object.values(boundaries), ...Object.values(extra), swiss, nz, usa, ...Object.values(canada).map(row => row[3])]) {
     L.polygon(
       rings.map((r) => r.map(([lon, lat]) => [lat, lon])),
       {
@@ -54,7 +54,7 @@ export function overlay(map, notice, expand) {
   const canvas = L.DomUtil.create("canvas", "leaflet-zoom-animated");
   const ctx = canvas.getContext("2d");
   const attribution =
-    '<a href="./about.html#sources" target="_blank" rel="noopener">Aerial coverage · OIN contributors CC BY 4.0 &amp; others</a>';
+    '<a href="./about.html#map-sources" target="_blank" rel="noopener">Aerial coverage · OIN contributors CC BY 4.0 &amp; others</a>';
   let timer,
     version = 0;
   const cache = new Map();

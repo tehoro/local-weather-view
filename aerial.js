@@ -1,4 +1,4 @@
-import { streets } from "./street-detail.mjs?v=923634c46a4e";
+import { streets } from "./street-detail.mjs?v=b723b1933eeb";
 // Bias only the finest mosaic towards the foreground. Preserve the original
 // aim for wider layers so the far side of the street stays in focus.
 export function fineSide(target){
@@ -12,12 +12,12 @@ export function detailAim(target){
   const retreat=Math.min(.20,.105/Math.max(.001,Math.hypot(dx,dy)));
   return {east:focus.east-dx*retreat,north:focus.north-dy*retreat};
 }
-import canada from "./canada.js?v=923634c46a4e";
+import canada from "./canada.js?v=b723b1933eeb";
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=923634c46a4e";
-import usa from "./us-border.js?v=923634c46a4e";
-import borders from "./orthoborders.js?v=923634c46a4e";
-import rings from "./border.js?v=923634c46a4e";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=b723b1933eeb";
+import usa from "./us-border.js?v=b723b1933eeb";
+import borders, {extra} from "./orthoborders.js?v=b723b1933eeb";
+import rings from "./border.js?v=b723b1933eeb";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
 export function inSwitzerland({ lat, lon }) {
@@ -268,7 +268,50 @@ function centred(maps, layer, target, curve) {
       maps[i + 1] - aerialNorth(target.north, curve) * maps[i + 3];
   return Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < 0.22;
 }
-const regions = { ...borders, Swiss: rings, USA: usa };
+// Regional orthophoto services. Natural Earth admin-1 outlines (public domain).
+const states={
+  "BB": [
+    "https://isk.geobasis-bb.de/mapproxy/dop20c/service/wms?FORMAT=image/png&TRANSPARENT=TRUE&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap&LAYERS=bebb_dop20c&STYLES=&crs=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox}",
+    "GeoBasis-DE/LGB / BB-BE DOP20c, dl-de/by-2-0; Geoportal Berlin / DOP20, dl-de/by-2-0",
+    ""
+  ],
+  "HE": [
+    "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows?LAYERS=he_dop20_rgb&STYLES=default&FORMAT=image/jpeg&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox}&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap",
+    "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation: Digitale Orthophotos",
+    "https://hvbg.hessen.de"
+  ],
+  "MV": [
+    "https://www.geodaten-mv.de/dienste/adv_dop?LAYERS=mv_dop&STYLES=&CRS=EPSG:3857&BBOX={bbox}&FORMAT=image/png&WIDTH=256&HEIGHT=256&TRANSPARENT=TRUE&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap",
+    "© GeoBasis-DE/MV <YEAR>, CC-by 4.0, www.laiv-mv.de",
+    "https://www.laiv-mv.de/"
+  ],
+  "NI": [
+    "https://opendata.lgln.niedersachsen.de/doorman/noauth/dop_wms?FORMAT=image/png&TRANSPARENT=TRUE&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap&LAYERS=ni_dop20&STYLES=&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox}",
+    "© GeoBasis-DE/LGLN YEAR",
+    "https://ni-lgln-opengeodata.hub.arcgis.com/"
+  ],
+  "RP": [
+    "https://geo4.service24.rlp.de/wms/rp_dop20.fcgi?LAYERS=rp_dop20&STYLES=&CRS=EPSG:3857&BBOX={bbox}&FORMAT=image/png&WIDTH=256&HEIGHT=256&TRANSPARENT=TRUE&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap",
+    "©GeoBasis-DE / LVermGeoRP<YEAR>, dl-de/by-2-0, www.lvermgeo.rlp.de",
+    "https://www.lvermgeo.rlp.de/"
+  ],
+  "SL": [
+    "https://geoportal.saarland.de/freewms/truedop?LAYERS=sl_dop20_rgb&STYLES=&CRS=EPSG:3857&BBOX={bbox}&FORMAT=image/png&WIDTH=256&HEIGHT=256&TRANSPARENT=TRUE&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap",
+    "© Saarländer Landesamt für Vermessung, Geoinformation und Landentwicklung - dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0)",
+    ""
+  ],
+  "TH": [
+    "https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP?LAYERS=th_dop&STYLES=&CRS=EPSG:3857&BBOX={bbox}&FORMAT=image/png&WIDTH=256&HEIGHT=256&TRANSPARENT=TRUE&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap",
+    "© Thüringer Landesamt für Bodenmanagement und Geoinformation - dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0)",
+    "https://inspire-geoportal.ec.europa.eu/srv/api/records/10cbd9e4-8a84-4771-8ed1-a3cf66a01766"
+  ],
+  "BE": [
+    "https://isk.geobasis-bb.de/mapproxy/dop20c/service/wms?FORMAT=image/png&TRANSPARENT=TRUE&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap&LAYERS=bebb_dop20c&STYLES=&crs=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox}",
+    "GeoBasis-DE/LGB / BB-BE DOP20c, dl-de/by-2-0; Geoportal Berlin / DOP20, dl-de/by-2-0",
+    ""
+  ]
+};
+const regions = { ...extra, ...borders, Swiss: rings, USA: usa };
 for (const [name, survey] of Object.entries(canada)) regions[name] = survey[3];
 // Reject distant countries before allocating a full-size mask on mobile.
 const bounds = Object.entries(regions).map(([source, paths]) => {
@@ -308,6 +351,10 @@ export function nearAerialSurvey(scene, target) {
 
 const eaSource = "https://environment.data.gov.uk/dataset/dae203a8-ba24-4c54-bab0-866b9faadb58";
 export const credits = {
+ NL:['Kadaster / Beeldmateriaal.nl · CC BY 4.0 · adapted','https://www.pdok.nl/'],
+ BY:['Bayerische Vermessungsverwaltung · DOP20 · CC BY 4.0','https://geodaten.bayern.de/opengeodata/'],
+ VL:['Bron: Digitaal Vlaanderen · bewerkt','https://www.vlaanderen.be/'],
+ LU:['ACT Luxembourg · 2025 · CC0','https://data.public.lu/'],
   USA: ["USDA NAIP · USGS The National Map", "https://www.usgs.gov/programs/national-geospatial-program/national-map"],
   EA2008: ["© Environment Agency 2022 · 2007–08 survey · OGL v3", eaSource],
   EA2018: ["© Environment Agency 2022 · 2018 survey · OGL v3", eaSource],
@@ -328,6 +375,9 @@ export const credits = {
     "https://cloudless.eox.at/",
   ],
 };
+for(const [k,[url,name,link]] of Object.entries(states)){
+ credits[k]=[name.replace(/<YEAR>|YEAR/g,'2026')+' · adapted',link||'https://www.govdata.de/dl-de/by-2-0'];
+}
 for (const [key, [layer, provider, slug]] of Object.entries(canada)) {
   credits[key] = key === "VAN"
     ? ["City of Vancouver · VanMap 2018 · Contains information licensed under the Open Government Licence – Vancouver.", "https://opendata.vancouver.ca/pages/licence/"]
@@ -347,6 +397,15 @@ function canadaURL(source, z, x, y) {
 }
 export function tileURL(source, z, x, y) {
   x=((x%2**z)+2**z)%2**z;
+  if(source==='NL')return `https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/${z}/${x}/${y}.jpeg`;
+  if(source==='VL')return `https://geo.api.vlaanderen.be/OMWRGBMRVL/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=omwrgbmrvl&STYLE=&FORMAT=image/png&TILEMATRIXSET=GoogleMapsVL&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`;
+  if(source==='LU')return './lux-2025/lu-'+z+'-'+x+'-'+y+'.jpg';
+  if(extra[source]){
+   const s=40075016.68557849/2**z,l=(x-2**(z-1))*s,t=(2**(z-1)-y)*s;
+   if(states[source])return states[source][0].replace('{bbox}',[l,t-s,l+s,t].join(','));
+   const [base,layer]=['https://geoservices.bayern.de/od/wms/dop/v1/dop20','by_dop20c'];
+   return base+'?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&FORMAT=image/jpeg&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&STYLES=&LAYERS='+layer+'&BBOX='+[l,t-s,l+s,t];
+  }
   if (Object.hasOwn(canada, source)) return canadaURL(source,z,x,y);
   if (source === "OAM" || source.startsWith("EA")) return surveyTile(z,x,y)?.url;
   const query = `&SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/jpeg&TILEMATRIX=${z}&TILECOL=${x}&TILEROW=${y}`;
@@ -461,7 +520,7 @@ async function europeanLayer(
   const n = 2 ** z;
   for (const { source, paths, left, right, top, bottom } of bounds) {
     if (
-      (source === "USA" && z > 16) ||
+      (source in extra && z===13) || (source === "USA" && z > 16) ||
       left * n >= west + side ||
       right * n <= west ||
       top * n >= north + side ||
@@ -470,6 +529,10 @@ async function europeanLayer(
       continue;
     const coverage = mask(z, west, north, width, paths);
     for (const job of jobs) {
+      if(source==='LU'){
+        const [x,y,n]=({16:[33883,22334,2],18:[135534,89341,4],19:[271069,178684,6]})[z]||[0,0,0];
+        if(west+job.x<x||west+job.x>=x+n||north+job.y<y||north+job.y>=y+n)continue;
+      }
       probe.clearRect(0, 0, 32, 32);
       probe.drawImage(
         coverage,
@@ -524,9 +587,11 @@ async function europeanLayer(
             probe.drawImage(scratch.canvas,0,0,32,32);
             if (!probe.getImageData(0,0,32,32).data.some((v,j) => j%4===3 && v)) return false;
           }
-          if (source === "USA") {
+          if (source === "USA" || extra[source]) {
+            probe.clearRect(0,0,32,32);
             probe.drawImage(scratch.canvas, 0, 0, 32, 32);
-            if (blankMargin(probe.getImageData(0,0,32,32).data)) return false;
+            const pixels = probe.getImageData(0,0,32,32).data;
+            if (blankMargin(pixels) || !pixels.some((v,i) => i%4 === 3 && v)) return false;
           }
           if (source === "FRA" && overlapsLeman(z, west+x, north+y)) {
             probe.drawImage(scratch.canvas, 0, 0, 32, 32);
@@ -631,7 +696,7 @@ export async function loadAerial(
     signal.throwIfAborted();
     if (basemaps && failures >= 10) throw Error("LINZ unavailable");
     const r = await fetch(url ?? tileURL(source, z, x, y), {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(source in extra ? 5000 : 9000)]),
     });
     if (source === "Basemaps" && [400, 401, 403, 429].includes(r.status)) failures = 10;
     if (!r.ok) throw Error("Imagery " + r.status);
