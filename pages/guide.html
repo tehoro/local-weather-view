@@ -53,7 +53,7 @@ main{display:flex;flex-direction:column}nav{display:none}#choose{display:block;m
 header small{display:none}#tools>*{font-size:13px;padding:4px 6px}#tools{gap:4px}#bar button{padding:6px;font-size:14px}}
 @media(max-height:500px){header{display:none}#bar{display:flex;padding:8px 94px 8px 10px}#bar button{font-size:13px;padding:4px}#choose{min-height:36px;margin:3px 12px}}
 </style>
-<header><strong>Local Weather View</strong> User guide <small>v0.8.18</small></header>
+<header><strong>Local Weather View</strong> User guide <small>v0.8.19</small></header>
 <div id="bar">
 <input type="search" id="query" maxlength="96" aria-label="Search the guide" placeholder="Search the guide, e.g. halos or waypoints" autocomplete="off">
 <button id="quick">Quick reference</button>
@@ -166,7 +166,13 @@ header small{display:none}#tools>*{font-size:13px;padding:4px 6px}#tools{gap:4px
 <aside><b>Try this</b> Open the Wahine storm and move back from 9 am towards dawn. Follow the wind and rain as the harbour entrance fades from view.</aside>
 </article>
 <article data-tags="astronomy stars moon sun paths horizon rise set sunrise sunset planets Milky Way constellations astrophotography night clear sky">
-<h2>Explore the Sun, Moon and stars</h2>
+<h2>Explore the Sun, Moon, stars and aurora</h2>
+<h3>Will I see an aurora?</h3>
+<p>Open a forecast. If there’s a potential display anywhere on the timeline, an <b>Aurora</b> button appears above the scene. <b>Later</b> means the opportunity is ahead. Green marks show when to look. Dim marks indicate poor viewing conditions. A quiet forecast or missing guidance leaves the button hidden.</p>
+<p>Tap <b>Best time</b> to jump to the most promising remaining time and face the display. <b>Find aurora</b> aims the camera at the selected time. <b>Nearby</b> compares eight viewpoints 40 km away. Some may be offshore or behind hills.</p>
+<p>The selected time uses the regional model’s cloud layers along the viewing direction. The timeline marks, Best time and Nearby use Open-Meteo, so the rating may change when you jump. Fairbanks has clear-sky scenery with separate guidance because the app’s HRRR coverage is limited to the contiguous US.</p>
+<p>Keep <b>Layers → Stars</b> on. Compare <b>Naked eye</b> and <b>Camera</b>, or switch off <b>Motion</b>. If cloud hides the display, turn Clouds off to explore the clear sky. In clear-sky scenes use <b>Show clear-sky potential</b> when available.</p>
+<p>NOAA guidance extends up to 72 hours. The forecast estimates viewing conditions. Curtain shapes, timing of individual rays and colours are illustrative. <a href="./about.html#live-aurora" target="_blank">How the forecast works</a></p>
 <p>Choose <b>Clear sky</b> on the map to explore a date without downloading weather. In the viewer, open <b>Sun and Moon</b> to see where to look.</p>
 <figure><button><img loading="lazy" src="guide/sun.jpg" data-shot alt="Sun and Moon panel with Find Sun, Find Moon and separate rise and set times for Open and Hills"></button><figcaption>Compare the level horizon with nearby hills. Tap a time to turn towards the event.</figcaption></figure>
 <p>Use <b>Find Sun</b> or <b>Find Moon</b> to aim at the current position. The bearing is measured clockwise from north. A negative elevation means the object is below the level horizon. Turn on <b>Paths</b> to follow the arcs across the sky.</p>
@@ -215,7 +221,7 @@ header small{display:none}#tools>*{font-size:13px;padding:4px 6px}#tools{gap:4px
 </article>
 <div id="turn"><button id="previous"></button><button id="next"></button></div>
 </div></main>
-<dialog id="media" aria-label="Guide media"><div id="tools"><button id="zoom">Enlarge</button><a class="save" href="controls.jpg" download="Local Weather View v0.8.18.jpg">Save card</a><button id="done">Done</button></div><div id="canvas"></div></dialog>
+<dialog id="media" aria-label="Guide media"><div id="tools"><button id="zoom">Enlarge</button><a class="save" href="controls.jpg" download="Local Weather View v0.8.19.jpg">Save card</a><button id="done">Done</button></div><div id="canvas"></div></dialog>
 <script type="module">
 const $=id=>document.getElementById(id);
 const articles=[...document.querySelectorAll('article')], nav=document.querySelector('nav');

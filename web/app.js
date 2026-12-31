@@ -2444,6 +2444,26 @@ async function start() {
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastWave=0;invalidate()}});
   }
   polar=hosted && scene.day && !eclipse ? await import('./aurora.mjs').then(m=>m.install(origin,scene.lat)).catch(err=>{console.warn("Aurora unavailable",err);return null}):null;
+  if(!scene.day){
+  polar=hosted && !scene.day && !eclipse && !scene.study ? await import('./live-aurora.mjs').then(m=>m.install(origin,scene.lat,{scene,endMinute,home,bar,origin,first,interval:intervalMinutes,
+   altitude:()=>cameraMSL(),
+   cloudPath(bearing){
+    return {a:frames.get(current())?.group?.cloudBytes,b:following?.group?.cloudBytes,
+      f:fraction(),angle:(home-bearing)*deg,x:flight.x-weatherCenter.x,y:flight.y-weatherCenter.y,z:cameraMSL()};
+   },
+   aim(b,e){az=b;pitch=clamp(e,-5,77);update()},
+   seek(m){$("smooth").checked=true;bar.step=1;seekTime(m,true)},
+   horizon(b){
+    const a=(home-b)*deg;let high=-1;
+    for(let d=120;d<15600;d*=1.55){
+     const x=flight.x+d*Math.cos(a),y=flight.y+d*Math.sin(a);
+     if(Math.max(Math.abs(x-region.x),Math.abs(y-region.y))>15800)break;
+     const z=scene.base+flightTerrain(x,y);
+     if(Number.isFinite(z))high=Math.max(high,Math.atan2(z-cameraMSL(),d)/deg);
+    }return high
+   }
+  })).catch(err=>{console.warn("Aurora unavailable",err);return null}):null;
+  }
   const skyEngine=hosted ? await import("./night-sky.mjs") : null;
   const lightEngine=hosted ? await import("./night-lights.mjs") : null;
   if(scene.era)code=code.replaceAll("let cover=snow(hit);",`
@@ -3188,7 +3208,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
   // Texture views never escape into future interpolation intervals.
   makeWeatherGroup=(r,ice,flags)=>{
     if(!hosted||(scene.global&&!scene.era))return uploadWeather(r,ice);
-    const group={axis:ice?.axis,particles:particleView(new Uint8Array(r)),
+    const group={axis:ice?.axis,cloudBytes:new Uint8Array(r,0,242*4096),particles:particleView(new Uint8Array(r)),
       dry:flags?.rainPresent===false, bare:!polarGround && flags?.snowPresent===false};
     function use(){
       let gpu=resident.get(group);

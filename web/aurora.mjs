@@ -142,7 +142,7 @@ export async function install(start,latitude){
  }}
 }
 
-const shader=`
+export const shader=`
 fn auVec(base:u32,idx:u32,w:f32)->vec3f{
  let i=base+3u*idx;
  let a=unpack2x16snorm(lunarMap[i]);
@@ -193,8 +193,8 @@ fn auLight(d:vec3f)->vec3f {
   let m=normalize(v0);let lat=abs(degrees(asin(clamp(m.z,-1.,1.))));
   if(lat<=40.){continue;}
   let lon=degrees(atan2(m.y,m.x));
-  let mx=fract((info.y+lon/15.)/24.)*96.;
-  let my=min(98.999,(lat-40.)*2.);
+  let nowcast=cfg.w<0.;let mx=select(fract((info.y+lon/15.)/24.)*96.,fract(lam/6.2831853)*96.,nowcast);
+  let my=select(min(98.999,(lat-40.)*2.),clamp((abs(degrees(phi))-15.)*1.32,0.,98.999),nowcast);
   let oq=mix(auOval(i+49156u,mx,my),auOval(i+58756u,mx,my),info.z);
   if(oq.x+oq.y<.004){continue;}
   let l=degrees(atan2(m.y*info.w-m.x*compass,m.x*info.w+m.y*compass));

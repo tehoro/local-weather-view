@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.8.18">Version 0.8.18</a> · <a href="./era5.html#archive">Time Machine data and credits</a> · <a href="#map-sources">Map data sources</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.8.19">Version 0.8.19</a> · <a href="./era5.html#archive">Time Machine data and credits</a> · <a href="#map-sources">Map data sources</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -96,7 +96,12 @@
         Future times and unavailable matches open the latest view. Your browser may use
         a tab instead. Click again after moving the timeline to update the comparison. The simulated scene and its exports
         do not contain webcam photographs.</p>
-      <h2 id="aurora">Aurora in Time Machine</h2>
+      <h2 id="live-aurora">Live aurora forecasts</h2>
+<p>Near the valid time of the <a href="https://www.swpc.noaa.gov/products/aurora-30-minute-forecast">NOAA Space Weather Prediction Center OVATION forecast</a> we use its auroral oval in both hemispheres, within 15 minutes either side. Otherwise we use available <a href="https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json">NOAA three-hour planetary Kp estimates and forecasts</a> with the Zhang–Paxton empirical oval, up to 72 hours ahead. The service caches the oval for five minutes and Kp for fifteen. The local weather timeline may end sooner.</p>
+<p>We sample directions from the drone using AACGM-v2 magnetic coordinates and local time, Earth curvature, estimated green and red emission heights, twilight, moonlight and nearby terrain. The ratings are relative viewing prospects. These calculations cannot predict a particular curtain, colour or sudden brightening.</p>
+<p>At the selected time we sample the regional model’s cloud and snow along the direction of the display, interpolating between the same two weather frames as the viewer. The result estimates how much light gets through. Outside regional coverage, including Alaska, the scene uses clear skies with separate guidance.</p>
+<p>For timeline marks, Best time and Nearby, the browser sends latitude and longitude rounded to 0.01° to <a href="https://open-meteo.com/en/docs">Open-Meteo</a> for hourly cloud cover, visibility and precipitation. Nearby checks eight more points at 40 km without checking their terrain. This guidance can differ from the weather drawn in the scene. Without it the panel reports clear-sky potential. Weather data by Open-Meteo and its contributors under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+<h2 id="aurora">Aurora in Time Machine</h2>
 <p>What might the sky have looked like that night? Historical measurements help locate the broad belt where charged particles enter the upper atmosphere. The changing folds, rays, colours and brightness are illustrations. A bright display here cannot establish that anyone at the selected location saw it.</p>
 <p>Choose a historical night, leave Stars on and tap <strong>Aurora</strong> to see the method for that time. Choose <strong>Naked eye</strong> or <strong>Camera</strong> in the Aurora pop-up to compare the same sky. Camera shows the stronger colours of astrophotography. Turn Clouds off to look through the ERA5 weather. Pause the timeline to hold conditions steady and switch Motion off to freeze the curtains. <a href="./aurora.html">Try Fairbanks and Dunedin</a>.</p>
 <h3>Where to look</h3>
