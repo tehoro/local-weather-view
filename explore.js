@@ -1,6 +1,6 @@
-import {configure} from "./picker.mjs?v=ddfe596e85e2";
-import { countVisit } from "./usage.js?v=ddfe596e85e2";
-import { midnight, fireworksStep } from "./fireworks.mjs?v=ddfe596e85e2";
+import {configure} from "./picker.mjs?v=e1ea8ee5b20f";
+import { countVisit } from "./usage.js?v=e1ea8ee5b20f";
+import { midnight, fireworksStep } from "./fireworks.mjs?v=e1ea8ee5b20f";
 countVisit();
 // Avoid a manifest request outside the New Year forecast window.
 async function featureFireworks(api){
@@ -20,11 +20,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=ddfe596e85e2";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=ddfe596e85e2";
-import { dataset } from "./nz.js?v=ddfe596e85e2";
-import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=ddfe596e85e2";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=ddfe596e85e2";
+} from "./regions.js?v=e1ea8ee5b20f";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=e1ea8ee5b20f";
+import { dataset } from "./nz.js?v=e1ea8ee5b20f";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=e1ea8ee5b20f";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=e1ea8ee5b20f";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -45,7 +45,7 @@ if (tour?.showModal) {
   };
 }
 
-import {viewpoints} from "./ross.js?v=ddfe596e85e2";
+import {viewpoints} from "./ross.js?v=e1ea8ee5b20f";
 const models = {
   amps: ["AMPS", "890 m", "Ross Island", "#036f8b"],
   hrrr: ["HRRR", "3 km", "US & southern Canada", "#b12e61"],
@@ -341,7 +341,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=ddfe596e85e2");
+            const {overlay} = await import("./aerial-coverage.js?v=e1ea8ee5b20f");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";

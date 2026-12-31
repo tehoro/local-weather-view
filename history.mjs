@@ -1,7 +1,7 @@
-import {localSurface} from './local-surface.mjs?v=ddfe596e85e2';
-import {civilDay} from './civil.mjs?v=ddfe596e85e2';
-import {zone,localClock} from './global.js?v=ddfe596e85e2';
-import {profileTemperature} from './era.mjs?v=ddfe596e85e2';
+import {localSurface} from './local-surface.mjs?v=e1ea8ee5b20f';
+import {civilDay} from './civil.mjs?v=e1ea8ee5b20f';
+import {zone,localClock} from './global.js?v=e1ea8ee5b20f';
+import {profileTemperature} from './era.mjs?v=e1ea8ee5b20f';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const startUTC=Date.parse('1940-01-01T07:00Z'), stopUTC=Date.parse('2026-09-01T06:00Z');
 export function bounds(tz){
@@ -74,7 +74,7 @@ export async function openDay(q,status,prepare){
        if(challenged)throw Error('Verification expired. Reopen the day to try again.');
        challenged=true;
        status('Waiting for verification…');
-       const {verifyDay}=await import('./verify-day.mjs?v=ddfe596e85e2');
+       const {verifyDay}=await import('./verify-day.mjs?v=e1ea8ee5b20f');
        options.headers['X-Turnstile-Response']=await verifyDay();
        status('Requesting ERA5 weather…\n'+title);
        const retry=await request('day',options);

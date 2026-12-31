@@ -1,4 +1,4 @@
-import {localSurface} from './local-surface.mjs?v=ddfe596e85e2';
+import {localSurface} from './local-surface.mjs?v=e1ea8ee5b20f';
 // Sample the local ERA5 pressure-level temperatures on the particle grid.
 // The outermost interval spans 7 km because the last cell is at +31 km.
 export function profileTemperature(data, hour, x, y, z) {

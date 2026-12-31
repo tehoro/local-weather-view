@@ -1,7 +1,7 @@
-import {organize} from "./settings.mjs?v=ddfe596e85e2";
-import { pilotControls } from "./pilot.js?v=ddfe596e85e2";
-import "./display.js?v=ddfe596e85e2";
-import { saved } from "./saved.js?v=ddfe596e85e2";
+import {organize} from "./settings.mjs?v=e1ea8ee5b20f";
+import { pilotControls } from "./pilot.js?v=e1ea8ee5b20f";
+import "./display.js?v=e1ea8ee5b20f";
+import { saved } from "./saved.js?v=e1ea8ee5b20f";
 const $ = (id) => document.getElementById(id);
 const path = {
   expand: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
@@ -159,7 +159,7 @@ function bindLayer(id,input){
   sync();
   item.hidden=false;
 }
-import {attachGuide} from "./help.mjs?v=ddfe596e85e2";
+import {attachGuide} from "./help.mjs?v=e1ea8ee5b20f";
 attachGuide($("help"));
 
 const options = $("options"),
