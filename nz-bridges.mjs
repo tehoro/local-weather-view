@@ -1,4 +1,4 @@
-import {ends,joins} from "./scenery-fixes.mjs?v=57b9547b149a";
+import {ends,joins} from "./scenery-fixes.mjs?v=1d379a7ee7a0";
 // New Zealand bridges. Input positions are 1e-7 degrees from 175 E, 41 S,
 // absolute centimetres NZVD2016 and decimetres above the bare-earth model.
 

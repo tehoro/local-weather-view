@@ -1,4 +1,4 @@
-import {depthTiles} from './depths.mjs?v=57b9547b149a';
+import {depthTiles} from './depths.mjs?v=1d379a7ee7a0';
 // Shore grid in terrain coordinates. Rebuilt only after translation or terrain changes.
 // CE17, Dunedin coastal LiDAR DEM 2025, LINZ CC BY 4.0. 2 m averaged to 6 m, NZVD2016.
 const N=224,L=N*N;

@@ -1,4 +1,4 @@
-import {groundPick,project,makeFlight} from './flight-path.mjs?v=57b9547b149a';
+import {groundPick,project,makeFlight} from './flight-path.mjs?v=1d379a7ee7a0';
 
 export function cinema({canvas,home,key,pose,base,terrain,allowed,apply,ready,brake,record,map,openMap}){
   const $=id=>document.getElementById(id), deck=$('pilot');
