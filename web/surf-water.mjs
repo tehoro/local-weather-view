@@ -40,8 +40,9 @@ fn surfNoise(coord:vec2f)->f32 {
  let cell=vec2u(vec2i(floor(coord)));
  let f=fract(coord);
  let u=f*f*(3.-2.*f);
+ // Last corner uses (1597334677 + 3812015801) modulo 2^32. Avoid overflow during pipeline specialization.
  let prime=vec2u(1597334677u,3812015801u);
- var h=vec4u(cell.x*prime.x+cell.y*prime.y)+vec4u(0u,prime.x,prime.y,prime.x+prime.y);
+ var h=vec4u(cell.x*prime.x+cell.y*prime.y)+vec4u(0u,prime.x,prime.y,1114383182u);
  h=(h^(h>>vec4u(16u)))*2246822519u;
  let v=vec4f(h^(h>>vec4u(13u)))*2.3283064e-10;
  return mix(mix(v.x,v.y,u.x),mix(v.z,v.w,u.x),u.y)-.5;

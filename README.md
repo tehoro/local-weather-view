@@ -1,10 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.16](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.16) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.17](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.17) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
 
-## v0.8.16 · Auckland Sky Tower fireworks
+## v0.8.17 · Firefox and Zen compatibility
+
+This patch fixes a water shader error that could prevent coastal scenes, including the Auckland fireworks, from opening in Firefox and Zen. It preserves the existing wave pattern.
+
+## Auckland Sky Tower fireworks
 
 [Share the Auckland fireworks countdown](https://localweatherview.neilgordon.me/view.html?fireworks=1) when New Year is in the forecast. The player opens paused at 23:59:50 NZDT. Portrait phones show more of the harbour reflections.
 
