@@ -1,18 +1,19 @@
-import { countVisit } from "./usage.js?v=c8d3dfa8adf7";
-import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=c8d3dfa8adf7";
-import { field, mountFields, windRows } from "./fields.js?v=c8d3dfa8adf7";
-import { solar } from "./weather.js?v=c8d3dfa8adf7";
-import { launch, zone } from "./global.js?v=c8d3dfa8adf7";
-import { linkedRun, retimeLink, archive } from "./icon.js?v=c8d3dfa8adf7";
-import { dataset } from "./nz.js?v=c8d3dfa8adf7";
-import "./shell.js?v=c8d3dfa8adf7";
+import {fireworksStep,harbourPitch} from "./fireworks.mjs?v=ddfe596e85e2";
+import { countVisit } from "./usage.js?v=ddfe596e85e2";
+import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js?v=ddfe596e85e2";
+import { field, mountFields, windRows } from "./fields.js?v=ddfe596e85e2";
+import { solar } from "./weather.js?v=ddfe596e85e2";
+import { launch, zone } from "./global.js?v=ddfe596e85e2";
+import { linkedRun, retimeLink, archive } from "./icon.js?v=ddfe596e85e2";
+import { dataset } from "./nz.js?v=ddfe596e85e2";
+import "./shell.js?v=ddfe596e85e2";
 // Decode the next forecast off the UI thread while the GPU draws the current pair.
 const sources = {};
 let study;
 function forecastLoader(p, manifest, run, model) {
   const source = {manifest};
   if (!p.center) sources[model] = source;
-  const worker = new Worker("./forecast-worker.js?v=c8d3dfa8adf7", { type: "module" });
+  const worker = new Worker("./forecast-worker.js?v=ddfe596e85e2", { type: "module" });
   if (study) worker.postMessage({files:study.files});
   let heights;
   const pending = new Map();
@@ -98,7 +99,7 @@ function forecastLoader(p, manifest, run, model) {
   };
   return load;
 }
-import { terrain, streamTerrain } from "./terrain.js?v=c8d3dfa8adf7";
+import { terrain, streamTerrain } from "./terrain.js?v=ddfe596e85e2";
 const status = (text) => (document.querySelector("#msg").textContent = text);
 // A one-degree tile contains many native cells. Decode it once per visit.
 
@@ -223,17 +224,23 @@ async function start() {
     history.replaceState(history.state,"",url);
   }
   const q=url.searchParams;
+  const directNY=q.get("fireworks")==="1" && !study && !q.has("era") && !q.has("lat");
+  if(directNY){
+    url.search=new URLSearchParams({nz:5,name:"Auckland",lat:-36.83765,lon:174.7644,
+      axis:189,bearing:189.4,height:2,pitch:harbourPitch(innerWidth,innerHeight),
+      fov:54,buildings:1,photo:0});
+  }
   function finish(){
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
-    Object.assign(scene,{sources,studyControls,countVisit,solar});
-    return import("./app.js?v=c8d3dfa8adf7");
+    Object.assign(scene,{sources,studyControls,countVisit,solar,directNY});
+    return import("./app.js?v=ddfe596e85e2");
   }
   let era,landJob,weatherProgress='',landProgress='',active=true;
   const report=()=>{if(active)status([landProgress,weatherProgress].filter(Boolean).join('\n'))};
   if(q.has('era')&&!study){
     if(q.get('era')==='archive'){
-      const {openDay}=await import('./history.mjs?v=c8d3dfa8adf7');
+      const {openDay}=await import('./history.mjs?v=ddfe596e85e2');
       try {
         era=await openDay(q,text=>{weatherProgress=text;report()},point=>{
           landProgress='Loading regional terrain…';report();
@@ -255,7 +262,7 @@ async function start() {
         document.querySelector('#msg').replaceChildren(box);
         return;
       }
-    }else era=await (await import('./era.mjs?v=c8d3dfa8adf7')).replay(q);
+    }else era=await (await import('./era.mjs?v=ddfe596e85e2')).replay(q);
   }
   if(q.get("global")==="1"){
     const ground=landJob?async()=>{const result=await landJob;active=false;if(result.error)throw result.error;return result.land}:terrain;
@@ -294,6 +301,17 @@ async function start() {
     };
   }
   const steps = study?.meta.visible ?? pair?.steps ?? manifest.steps;
+  if(directNY){
+    const step=fireworksStep(manifest);
+    if(step===null){
+      status("The current Auckland forecast does not cover New Year midnight. ");
+      const link=document.createElement("a");
+      link.href="./";link.textContent="Open the weather map";link.style.color="#a5eaff";
+      document.querySelector("#msg").append(link);
+      return;
+    }
+    q.set("step",step);q.set("spacing",manifest.minutes);
+  }
   // Legacy national links used hourly indices. Cook Strait started at ten minutes.
   const spacing = nz ? Number(q.get("spacing")) || (nz === 5 ? 60 : requested ? 20 : 10) : 60;
   const replaced = !study && /^\d{10}$/.test(requested) && requested !== manifest.run;
@@ -409,7 +427,7 @@ async function start() {
   async function firstTerrain(){
     if(typeof OffscreenCanvas!=="undefined")try{
       return await new Promise((resolve,reject)=>{
-        worker=new Worker("./terrain.js?v=c8d3dfa8adf7",{type:"module"});
+        worker=new Worker("./terrain.js?v=ddfe596e85e2",{type:"module"});
         worker.onerror=()=>reject(Error("Terrain worker unavailable"));
         worker.onmessage=({data})=>{
           if(data.progress)status(data.progress);
@@ -483,15 +501,15 @@ async function start() {
           : {}),
       };
     });
-  const cam = !nz && !iconAU && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=c8d3dfa8adf7") : null;
+  const cam = !nz && !iconAU && !iconNZ && q.has("webcam") ? await import("./webcam.js?v=ddfe596e85e2") : null;
   const camera = cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam = camera ? {camera, time: +time} : null;
   if (camera) document.getElementById("titleBlock").append(cam.cameraLink(camera, () => webcam.time));
   globalThis.localPack = {
     webcam,
     replaced,
-    erebus: amps ? (await import("./ross.js?v=c8d3dfa8adf7")).erebus(p,manifest) : null,
-    ampsSurface: amps ? await (await import("./ross.js?v=c8d3dfa8adf7")).surface(p,manifest) : null,
+    erebus: amps ? (await import("./ross.js?v=ddfe596e85e2")).erebus(p,manifest) : null,
+    ampsSurface: amps ? await (await import("./ross.js?v=ddfe596e85e2")).surface(p,manifest) : null,
     id: "pages",
     models,
     center,

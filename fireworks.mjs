@@ -150,3 +150,13 @@ export async function prepareFireworks(coastal,nyScene,idleToggle,waveSwitch,log
     return false;
   }
 }
+
+// Resolve the shared link against the available WRF cycle, never a fixed step.
+export function fireworksStep({run,minutes,steps}){
+  const start=Date.UTC(+run.slice(0,4),+run.slice(4,6)-1,+run.slice(6,8),+run.slice(8));
+  const step=(midnight(start)-start)/(minutes*60000);
+  return [step-1,step,step+1].every(k=>steps.includes(k)) ? step : null;
+}
+export function harbourPitch(width,height){
+  return width<=600 && height>width ? -11 : 3.5;
+}
