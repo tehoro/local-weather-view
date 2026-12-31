@@ -136,3 +136,17 @@ export function display(dev,fmt,mirror=false){
   pass.setPipeline(pipe);pass.setBindGroup(0,group);pass.setVertexBuffer(0,buffer);pass.draw(6,count/8);pass.end();
  };
 }
+
+// The building loader may still be waiting for the Auckland mesh. Initialise
+// from the forecast window so the first playback can reuse the skyline.
+export async function prepareFireworks(coastal,nyScene,idleToggle,waveSwitch,log=console){
+  if(!coastal || !nyScene || !waveSwitch)return false;
+  try {
+    await idleToggle(true);
+    waveSwitch.setAttribute("aria-pressed","false");
+    return true;
+  } catch(error) {
+    log.warn("Using adaptive fireworks playback without water reflections",error);
+    return false;
+  }
+}

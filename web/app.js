@@ -1,4 +1,4 @@
-import {midnight,display} from './fireworks.mjs';
+import {midnight,display,prepareFireworks} from './fireworks.mjs';
 const eclipse=null,eclipseModule=null;
 import {mount as mountSky} from './sky-day.mjs';
 import { cinema } from "./cinema.mjs";
@@ -716,7 +716,7 @@ async function draw(inFrame=false) {
     inFrame=false;
     if (busy || !dirty) break;
     dirty = false;
-    const fixedNY=nyActive();
+    const fixedNY=nyActive() && nyPrepared;
     const sustained = !fixedNY && hosted && playing && $("smooth").checked &&
       $("quality").value === "auto" && !captureFrame && movieDelta == null;
     const motion = waterMotion() || sustained || drag || (playing && (!!fraction() || (trees?.on && $("smooth").checked))),
@@ -982,7 +982,7 @@ function checkNY(){
  if(offerNY.hidden===visible)offerNY.hidden=!visible;
 }
 document.body.append(barNY);
-let nyGeneration=0;
+let nyGeneration=0,nyPrepared=false;
 const nyActive=()=>nyOpen&&eventAt()>=-10.01&&eventAt()<=300.01&&!busy&&!captureFrame&&movieDelta==null;
 $('nyView').onclick=()=>{
  const close=$('nyView').textContent==='Close up';
@@ -4048,10 +4048,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
     }
     return cost;
   };
-  if(coastal && tower && waveSwitch){
-    await idleToggle(true);
-    idleOn=false;waveSwitch.setAttribute("aria-pressed","false");
-  }
+  nyPrepared=await prepareFireworks(coastal,nyScene,idleToggle,waveSwitch);
+  if(nyPrepared)idleOn=false;
   await render(960, 540, true);
   if (failed) return;
   $("msg").textContent = "";

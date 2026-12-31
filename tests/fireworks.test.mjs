@@ -25,3 +25,17 @@ for(let year=2025;year<=2030;year++){
  assert.equal(midnight(utc-86400000),utc);
  assert.equal(midnight(utc+300000),utc);
 }
+
+import test from 'node:test';
+import {prepareFireworks as prepare} from '../web/fireworks.mjs';
+test('fireworks prepare once before buildings load and skip ordinary forecasts',async()=>{
+  const calls=[],toggle=async on=>calls.push(on),button={setAttribute(){}};
+  assert.equal(await prepare(true,true,toggle,button,console),true);
+  assert.equal(await prepare(true,false,toggle,button,console),false);
+  assert.equal(await prepare(false,true,toggle,button,console),false);
+  assert.deepEqual(calls,[true]);
+});
+test('failed reflection setup leaves adaptive playback available',async()=>{
+  const failed=async()=>{throw Error('shader unavailable')};
+  assert.equal(await prepare(true,true,failed,{}, {warn(){}}),false);
+});
