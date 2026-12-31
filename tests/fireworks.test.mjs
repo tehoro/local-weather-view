@@ -39,3 +39,14 @@ test('failed reflection setup leaves adaptive playback available',async()=>{
   const failed=async()=>{throw Error('shader unavailable')};
   assert.equal(await prepare(true,true,failed,{}, {warn(){}}),false);
 });
+import {fireworksStep,harbourPitch} from '../web/fireworks.mjs';
+test('Auckland countdown follows forecast changes and needs both sides of midnight',()=>{
+  const steps=Array.from({length:100},(_,i)=>i);
+  assert.equal(fireworksStep({run:'2026123006',minutes:20,steps}),87);
+  assert.equal(fireworksStep({run:'2026123018',minutes:20,steps}),51);
+  assert.equal(fireworksStep({run:'2026123006',minutes:20,steps:steps.slice(0,88)}),null);
+  assert.equal(fireworksStep({run:'2027010106',minutes:20,steps}),null);
+  assert.equal(harbourPitch(442,775),-11);
+  assert.equal(harbourPitch(844,390),3.5);
+  assert.equal(harbourPitch(820,1180),3.5);
+});

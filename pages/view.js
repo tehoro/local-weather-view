@@ -1,3 +1,4 @@
+import {fireworksStep,harbourPitch} from "./fireworks.mjs";
 import { countVisit } from "./usage.js";
 import { resumeStudy, restoreStudy, studyControls, studyURL } from "./study.js";
 import { field, mountFields, windRows } from "./fields.js";
@@ -223,10 +224,16 @@ async function start() {
     history.replaceState(history.state,"",url);
   }
   const q=url.searchParams;
+  const directNY=q.get("fireworks")==="1" && !study && !q.has("era") && !q.has("lat");
+  if(directNY){
+    url.search=new URLSearchParams({nz:5,name:"Auckland",lat:-36.83765,lon:174.7644,
+      axis:189,bearing:189.4,height:2,pitch:harbourPitch(innerWidth,innerHeight),
+      fov:54,buildings:1,photo:0});
+  }
   function finish(){
     const scene=globalThis.localPack;
     if(study)restoreStudy(scene,study);
-    Object.assign(scene,{sources,studyControls,countVisit,solar});
+    Object.assign(scene,{sources,studyControls,countVisit,solar,directNY});
     return import("./app.js");
   }
   let era,landJob,weatherProgress='',landProgress='',active=true;
@@ -294,6 +301,17 @@ async function start() {
     };
   }
   const steps = study?.meta.visible ?? pair?.steps ?? manifest.steps;
+  if(directNY){
+    const step=fireworksStep(manifest);
+    if(step===null){
+      status("The current Auckland forecast does not cover New Year midnight. ");
+      const link=document.createElement("a");
+      link.href="./";link.textContent="Open the weather map";link.style.color="#a5eaff";
+      document.querySelector("#msg").append(link);
+      return;
+    }
+    q.set("step",step);q.set("spacing",manifest.minutes);
+  }
   // Legacy national links used hourly indices. Cook Strait started at ten minutes.
   const spacing = nz ? Number(q.get("spacing")) || (nz === 5 ? 60 : requested ? 20 : 10) : 60;
   const replaced = !study && /^\d{10}$/.test(requested) && requested !== manifest.run;

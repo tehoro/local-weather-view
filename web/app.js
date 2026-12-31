@@ -398,8 +398,12 @@ function controls() {
   $("next").disabled = timeline.disabled || !steps.includes(live.step + 1);
 }
 
+// Keep the countdown shareable while the display runs. Restore the
+// resolved forecast URL when returning to ordinary weather playback.
+const forecastHref=location.href;
 function viewLink(step, minute = 0) {
-  const url = new URL(location.href);
+  if(scene.directNY && nyOpen)return new URL("?fireworks=1",forecastHref).href;
+  const url = new URL(scene.directNY && new URL(location.href).searchParams.has('fireworks') ? forecastHref : location.href);
   if (activeModel) {
     if (activeModel.model === "icon-eu") url.searchParams.set("icon", "eu");
     else url.searchParams.delete("icon");
@@ -1005,7 +1009,7 @@ barNY.hidden=true;
 const offerNY=document.createElement('button');
 offerNY.id='nyOffer';offerNY.hidden=true;offerNY.textContent='🎆 New Year fireworks';
 document.body.append(offerNY);
-let nyOpen=false,nyTower=null,previousNY,nyEditing=false;
+let nyPending=scene.directNY,nyOpen=false,nyTower=null,previousNY,nyEditing=false;
 const nyAvailable=origin<=showStart-10000&&origin+endMinute*60000>=showStart+300000;
 function relativeNY(){
  const s=Math.sin(home*deg),c=Math.cos(home*deg);
@@ -1018,6 +1022,10 @@ function checkNY(){
   const half=(d*Math.cos(p)+z*Math.sin(p))*Math.tan(fov*deg/2);
   visible=Math.hypot(e,n)<8000&&Math.abs(e*Math.cos(a)-n*Math.sin(a))<half&&Math.abs(z*Math.cos(p)-d*Math.sin(p))<half*cv.clientHeight/cv.clientWidth;
  }
+ if(visible && nyPending && !busy && !loadingHour && !failed){
+   nyPending=false;
+   queueMicrotask(()=>{if(!nyOpen)offerNY.click()});
+ }
  if(offerNY.hidden===visible)offerNY.hidden=!visible;
 }
 document.body.append(barNY);
@@ -1027,7 +1035,7 @@ $('nyView').onclick=()=>{
  expandNY(false);
  const close=$('nyView').textContent==='Close up';
  const [e,n,z]=relativeNY();
- az=(360+Math.atan2(e,n)/deg)%360;pitch=Math.atan2(z,Math.hypot(e,n))/deg-(close?0:8);fov=close?32:54;$('nyView').textContent=close?'Harbour':'Close up';nyGeneration++;update();
+ az=(360+Math.atan2(e,n)/deg)%360;pitch=!close && scene.directNY && innerWidth<=600 && innerHeight>innerWidth ? -11 : Math.atan2(z,Math.hypot(e,n))/deg-(close?0:8);fov=close?32:54;$('nyView').textContent=close?'Harbour':'Close up';nyGeneration++;update();
 };
 const eventAt=()=> (Date.parse(scene.times[h])+fraction()*stepMs-showStart)/1000;
 function nyLabel(t){
@@ -1066,7 +1074,11 @@ offerNY.onclick=()=>{
  previousNY={value:(current()-first+fraction())*intervalMinutes,smooth:$('smooth').checked,running:playing};
  $('nyView').textContent='Close up';
  nyOpen=true;offerNY.hidden=true;barNY.hidden=false;document.body.classList.add('nyMode');
- expandNY(false);setRate(1);nyJump(-10,false);
+ if(scene.directNY)history.replaceState(history.state,"",viewLink(current()));
+ expandNY(false);setRate(1);
+ $('nyGo').disabled=true;
+ nyLabel(-10);$('nyScrub').value=-10;
+ nyJump(-10,false).finally(()=>{$('nyGo').disabled=false});
 };
 $('nyClose').onclick=async()=>{
  if(busy||loadingHour)return;
