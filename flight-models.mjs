@@ -1,6 +1,6 @@
-import { dataset } from "./nz.js?v=e1ea8ee5b20f";
-import { iconRuns, roots } from "./icon.js?v=e1ea8ee5b20f";
-import { modelKey } from "./drone-map.mjs?v=e1ea8ee5b20f";
+import { dataset } from "./nz.js?v=972ad781ff09";
+import { iconRuns, roots } from "./icon.js?v=972ad781ff09";
+import { modelKey } from "./drone-map.mjs?v=972ad781ff09";
 
 const names={cook:"WRF 1 km",nz:"WRF 5 km",iconz:"ICON-NZ 13 km",iconau:"ICON-AU 13 km",
   ch:"ICON-CH1 1 km",eu:"ICON-EU 6.5 km",hrrr:"HRRR 3 km",amps:"AMPS 890 m"};
@@ -88,7 +88,7 @@ export async function offerModels(scene,state,reason,relaunch) {
   if(!scene.global || relaunch)options.append(choice("Terrain and clear skies","global"));
   status.textContent="Checking forecasts for this minute…";
   try {
-    const {footprints,available}=await import("./regions.js?v=e1ea8ee5b20f");
+    const {footprints,available}=await import("./regions.js?v=972ad781ff09");
     if (!dialog.open) return;
     const keys=available(footprints,lat,lon).filter(k=>
       (relaunch || k!==modelKey(scene)) && (km[k]||roots[k]));

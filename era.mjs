@@ -1,4 +1,4 @@
-import {localSurface} from './local-surface.mjs?v=e1ea8ee5b20f';
+import {localSurface} from './local-surface.mjs?v=972ad781ff09';
 // Sample the local ERA5 pressure-level temperatures on the particle grid.
 // The outermost interval spans 7 km because the last cell is at +31 km.
 export function profileTemperature(data, hour, x, y, z) {
@@ -25,7 +25,7 @@ export function profileTemperature(data, hour, x, y, z) {
 const size=4096*375;
 export async function replay(q){
   const id=q.get('era');
-  if(!['wahine','nyc','omaha','smoke','gabrielle'].includes(id))throw Error('Unknown historical example');
+  if(!['wahine','nyc','omaha','smoke','gabrielle','dunedin','fairbanks'].includes(id))throw Error('Unknown historical example');
   const path='./era-trial/'+id;
   const [meta,r]=await Promise.all([fetch(path+'.json'),fetch(path+'.bin')]);
   if(!meta.ok||!r.ok)throw Error('Historical sample unavailable. Return to the map.');
