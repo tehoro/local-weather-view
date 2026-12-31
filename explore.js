@@ -1,17 +1,35 @@
-import {configure} from "./picker.mjs?v=b723b1933eeb";
-import { countVisit } from "./usage.js?v=b723b1933eeb";
+import {configure} from "./picker.mjs?v=57b9547b149a";
+import { countVisit } from "./usage.js?v=57b9547b149a";
+import { midnight } from "./fireworks.mjs?v=57b9547b149a";
 countVisit();
+// Avoid a manifest request outside the New Year forecast window.
+async function featureFireworks(api){
+  const now=Date.now();
+  if(Math.abs(midnight(now)-now)>4*86400000)return;
+  const {base}=await dataset();
+  const {run,minutes,steps}=await api(base+"5/manifest.json");
+  const start=Date.UTC(+run.slice(0,4),+run.slice(4,6)-1,+run.slice(6,8),+run.slice(8));
+  const step=(midnight(start)-start)/(minutes*60000);
+  if(![step-1,step,step+1].every(k=>steps.includes(k)))return;
+  const query=new URLSearchParams({nz:5,name:"Auckland",lat:-36.83765,lon:174.7644,
+    axis:189,bearing:189.4,height:2,pitch:3.5,fov:54,buildings:1,photo:0,spacing:minutes,step,cycle:run});
+  for(const el of document.querySelectorAll(".nyFeature")){
+    el.href="./view.html?"+query;
+    el.hidden=false;
+  }
+}
+
 import {
   available,
   footprints,
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=b723b1933eeb";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=b723b1933eeb";
-import { dataset } from "./nz.js?v=b723b1933eeb";
-import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=b723b1933eeb";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=b723b1933eeb";
+} from "./regions.js?v=57b9547b149a";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=57b9547b149a";
+import { dataset } from "./nz.js?v=57b9547b149a";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=57b9547b149a";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=57b9547b149a";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -32,7 +50,7 @@ if (tour?.showModal) {
   };
 }
 
-import {viewpoints} from "./ross.js?v=b723b1933eeb";
+import {viewpoints} from "./ross.js?v=57b9547b149a";
 const models = {
   amps: ["AMPS", "890 m", "Ross Island", "#036f8b"],
   hrrr: ["HRRR", "3 km", "US & southern Canada", "#b12e61"],
@@ -93,6 +111,7 @@ function button(parent, text, click) {
 }
 
 export function init({ map, choose, sites, api, message, dot, cone, aim }) {
+  featureFireworks(api).catch(()=>{});
   let point,
     camera,
     choices = [],
@@ -327,7 +346,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=b723b1933eeb");
+            const {overlay} = await import("./aerial-coverage.js?v=57b9547b149a");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";

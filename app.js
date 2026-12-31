@@ -1,16 +1,17 @@
+import {midnight,display} from './fireworks.mjs?v=57b9547b149a';
 const eclipse=null,eclipseModule=null;
-import {mount as mountSky} from './sky-day.mjs?v=b723b1933eeb';
-import { cinema } from "./cinema.mjs?v=b723b1933eeb";
-import {timelineLabels} from "./timeline.mjs?v=b723b1933eeb";
-import {nearRain, estimateSnow, makeFlakes} from "./precipitation.mjs?v=b723b1933eeb";
-import {recoverView} from "./recovery.mjs?v=b723b1933eeb";
-import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs?v=b723b1933eeb";
-import {stationaryTerrain} from "./stationary-terrain.mjs?v=b723b1933eeb";
-import { encodePhoto, creditVideo, exportSources, creditSeconds } from "./export-credit.js?v=b723b1933eeb";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=b723b1933eeb";
-import { localClock } from "./time.mjs?v=b723b1933eeb";
-import { movie, movieSize } from "./movie.js?v=b723b1933eeb";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=b723b1933eeb";
+import {mount as mountSky} from './sky-day.mjs?v=57b9547b149a';
+import { cinema } from "./cinema.mjs?v=57b9547b149a";
+import {timelineLabels} from "./timeline.mjs?v=57b9547b149a";
+import {nearRain, estimateSnow, makeFlakes} from "./precipitation.mjs?v=57b9547b149a";
+import {recoverView} from "./recovery.mjs?v=57b9547b149a";
+import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs?v=57b9547b149a";
+import {stationaryTerrain} from "./stationary-terrain.mjs?v=57b9547b149a";
+import { encodePhoto, creditVideo, exportSources, creditSeconds } from "./export-credit.js?v=57b9547b149a";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=57b9547b149a";
+import { localClock } from "./time.mjs?v=57b9547b149a";
+import { movie, movieSize } from "./movie.js?v=57b9547b149a";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=57b9547b149a";
 import {
   surfaceOffset, flightGround,
   half, encodeDetail, encodeFlightDetail,
@@ -31,7 +32,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=b723b1933eeb";
+} from "./view.mjs?v=57b9547b149a";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -715,17 +716,18 @@ async function draw(inFrame=false) {
     inFrame=false;
     if (busy || !dirty) break;
     dirty = false;
-    const sustained = hosted && playing && $("smooth").checked &&
+    const fixedNY=nyActive();
+    const sustained = !fixedNY && hosted && playing && $("smooth").checked &&
       $("quality").value === "auto" && !captureFrame && movieDelta == null;
     const motion = waterMotion() || sustained || drag || (playing && (!!fraction() || (trees?.on && $("smooth").checked))),
       q = $("quality").value,
-      preview = q === "auto" && motion;
+      preview = !fixedNY && q === "auto" && motion;
     // Particle animation uses its own overlay. A stationary scene can
     // retain a single full-quality ray trace even while flakes move.
     const sharpen=pausedDetail && !playing && !motion && q==="auto" && !captureFrame && movieDelta==null && seeking===null;
     const steady=sustained && !drag && !flying() && !latched;
     const desired=steady ? cruise.width : preview ? interactive.cruise.width : 1440*Math.sqrt(fullScale);
-    const width = sharpen ? 1920 : q === "auto" ? motionWidth(desired,cv.clientWidth,cv.clientHeight,devicePixelRatio) : Number(q),
+    const width = (fixedNY||sharpen) ? 1920 : q === "auto" ? motionWidth(desired,cv.clientWidth,cv.clientHeight,devicePixelRatio) : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
     const ms = await render(width, height, preview, null, false, true);
     const done=performance.now();
@@ -740,7 +742,7 @@ async function draw(inFrame=false) {
       }
       if (playing && !drag) steer(ms,done,gpu);
     } else if(preview)interactive.steer(ms,done,gpu);
-    else if(q==="auto" && !sharpen)adaptFull(ms);
+    else if(!fixedNY && q==="auto" && !sharpen)adaptFull(ms);
     animate();
     const now = performance.now();
     times = times.filter((t) => now - t < 650);
@@ -931,6 +933,106 @@ const canPlay = first !== lastHour;
 const bar = $("progress"),
   origin = new Date(chartTimes[0]).getTime();
 const endMinute = (lastHour - first) * intervalMinutes;
+// Restrict the reflection pass to Auckland forecasts that overlap the event.
+const showStart=hosted && !scene.era && !scene.study && !scene.global &&
+ Math.abs(scene.lat+36.848466)<.1 && Math.abs(scene.lon-174.762184)<.13 ? midnight(origin) : Infinity;
+const nyScene=origin<showStart+300000 && origin+endMinute*60000>=showStart;
+let rate=1,fireStatus='';
+const barNY=document.createElement('div');
+barNY.id='showNY';
+barNY.innerHTML=`<style>
+body.nyMode #speedButton,body.nyMode #playGroup,body.nyMode #transport{display:none!important}body > div#showNY{display:block!important;pointer-events:auto;position:fixed;top:clamp(88px,11vh,134px);left:50%;transform:translateX(-50%);background:#081a2cec;border:1px solid #95ceec45;box-shadow:0 6px 22px #00142755;color:#e9faff;padding:5px 7px;border-radius:19px;font:13px system-ui;z-index:8;white-space:nowrap;text-align:center;max-width:96vw}
+#showNY button{min-width:0;min-height:36px;border:0;margin:1px 2px;padding:0 10px;border-radius:14px;background:#21394d;color:#e9faff;font:600 13px system-ui}
+#showNY #nyGo{background:#9de6ff;color:#09243b}
+#showNY small{display:block;color:#c3deed;font:12px system-ui;font-variant-numeric:tabular-nums;padding:3px}
+@media(max-width:480px){#showNY button{padding:0 6px;font-size:12px}}
+#showNY button[aria-pressed=true]{background:#9de6ff;color:#09243b}
+#showNY button:disabled{opacity:.6}
+@media(min-width:800px){body>div#showNY{left:3%;transform:none;top:94px}}
+@media(max-width:800px){body>div#showNY{top:84px;white-space:normal;width:345px}}
+body>div#showNY[hidden],body>button#nyOffer[hidden]{display:none!important}
+body>button#nyOffer:not([hidden]){display:block!important;position:fixed;top:94px;left:3%;background:#a2e8ff;color:#102637;box-shadow:0 3px 12px #001a3670;border:none;border-radius:22px;padding:10px 15px;pointer-events:auto;z-index:8;font:600 14px system-ui}
+body>div#showNY{width:min(340px,92vw);white-space:normal;padding:8px;max-height:55vh;overflow:auto}
+#showNY header{display:flex;align-items:center;justify-content:space-between;padding-left:8px;font-weight:600}
+#nyTime{font-variant-numeric:tabular-nums;color:#a5eaff}
+#showNY #nyScrub{width:93%;height:25px;accent-color:#abeaff;touch-action:none}
+#showNY #nyInfo{font-size:11px}
+</style><header>Sky Tower <span id="nyTime"></span><button id="nyClose" aria-label="Close fireworks">✕</button></header>
+<input type="range" id="nyScrub" aria-label="Seconds from midnight" min="-10" max="300" step="1">
+<div><button id="nyGo">▶ Play</button><button data-rate="1">1×</button><button data-rate="5">5×</button><button data-rate="20">20×</button></div>
+<div><button id="nyBack">Midnight</button><button id="nyEnd">Finale</button><button id="nyView">Close up</button></div>
+<small id="nyInfo"></small>`;
+barNY.hidden=true;
+const offerNY=document.createElement('button');
+offerNY.id='nyOffer';offerNY.hidden=true;offerNY.textContent='🎆 New Year fireworks';
+document.body.append(offerNY);
+let nyOpen=false,nyTower=null,previousNY,nyEditing=false;
+const nyAvailable=origin<=showStart-10000&&origin+endMinute*60000>=showStart+300000;
+function relativeNY(){
+ const s=Math.sin(home*deg),c=Math.cos(home*deg);
+ return [nyTower.e-flight.x*s+flight.y*c,nyTower.n-flight.x*c-flight.y*s,nyTower.base()+225-cameraMSL()];
+}
+function checkNY(){
+ let visible=false;
+ if(ready&&nyTower&&nyAvailable&&!nyOpen&&$('buildings').checked){
+  const [e,n,z]=relativeNY(),a=az*deg,p=pitch*deg,d=e*Math.sin(a)+n*Math.cos(a);
+  const half=(d*Math.cos(p)+z*Math.sin(p))*Math.tan(fov*deg/2);
+  visible=Math.hypot(e,n)<8000&&Math.abs(e*Math.cos(a)-n*Math.sin(a))<half&&Math.abs(z*Math.cos(p)-d*Math.sin(p))<half*cv.clientHeight/cv.clientWidth;
+ }
+ if(offerNY.hidden===visible)offerNY.hidden=!visible;
+}
+document.body.append(barNY);
+let nyGeneration=0;
+const nyActive=()=>nyOpen&&eventAt()>=-10.01&&eventAt()<=300.01&&!busy&&!captureFrame&&movieDelta==null;
+$('nyView').onclick=()=>{
+ const close=$('nyView').textContent==='Close up';
+ const [e,n,z]=relativeNY();
+ az=(360+Math.atan2(e,n)/deg)%360;pitch=Math.atan2(z,Math.hypot(e,n))/deg-(close?0:8);fov=close?32:54;$('nyView').textContent=close?'Harbour':'Close up';nyGeneration++;update();
+};
+const eventAt=()=> (Date.parse(scene.times[h])+fraction()*stepMs-showStart)/1000;
+function nyLabel(t){
+ $('nyTime').textContent=new Date((86400+Math.floor(t+.0001))*1000).toISOString().slice(11,19)+' NZDT';
+}
+function nySync(){
+ if(!nyOpen)return;
+ const t=eventAt();
+ if(!nyEditing){nyLabel(t);$('nyScrub').value=Math.floor(t+.0001)}
+ $('nyGo').textContent=playing?'Ⅱ Pause':t>=300?'▶ Replay':'▶ Play';
+ $('nyInfo').textContent=t<0?'Countdown to midnight':t>=300?'Happy New Year':fireStatus;
+
+}
+function setRate(n){
+ rate=n;for(const el of barNY.querySelectorAll('[data-rate]'))el.setAttribute('aria-pressed',String(+el.dataset.rate===n));
+}
+for(const el of barNY.querySelectorAll('[data-rate]'))el.onclick=()=>setRate(+el.dataset.rate);
+async function nyJump(sec,resume=true){
+ if(!ready||busy||loadingHour||failed)return;
+ if(playing)stopPlay();
+ $('smooth').checked=true;
+ if(await seekTime((showStart-origin)/60000+sec/60,true)&&resume&&nyOpen)play();
+ nySync();
+}
+offerNY.onclick=()=>{
+ if(!ready||busy||loadingHour||failed)return;
+ previousNY={value:(current()-first+fraction())*intervalMinutes,smooth:$('smooth').checked,running:playing};
+ $('nyView').textContent='Close up';
+ nyOpen=true;offerNY.hidden=true;barNY.hidden=false;document.body.classList.add('nyMode');
+ setRate(1);nyJump(-10,false);
+};
+$('nyClose').onclick=async()=>{
+ if(busy||loadingHour)return;
+ if(playing)stopPlay();
+ nyOpen=false;barNY.hidden=true;document.body.classList.remove('nyMode');nyGeneration++;
+ $('smooth').checked=previousNY.smooth;
+ if(await seekTime(previousNY.value,true)&&previousNY.running)play();
+ checkNY();
+};
+$('nyScrub').oninput=e=>{nyEditing=true;nyLabel(e.target.valueAsNumber)};
+$('nyScrub').onchange=e=>{nyEditing=false;nyJump(e.target.valueAsNumber,playing&&e.target.valueAsNumber<300)};
+$('nyScrub').onpointercancel=()=>{nyEditing=false;nySync()};
+$('nyGo').onclick=()=>{if(!ready||busy||loadingHour)return;if(playing)stopPlay();else if(eventAt()>=300)nyJump(-10);else play();nySync()};
+$('nyBack').onclick=()=>nyJump(0);
+$('nyEnd').onclick=()=>nyJump(272);
 let seeking = null,
   seekTimer;
 $("seek").hidden = !canPlay;
@@ -971,6 +1073,7 @@ function playbackSpeed() {
   return 3;
 }
 function showTime() {
+  nySync();
   const f = fraction();
   const minutes = eclipse ? f*intervalMinutes : Math.floor(f * intervalMinutes + 1e-8);
   const t = Date.parse(scene.times[h]) + minutes * 60000;
@@ -1460,7 +1563,7 @@ function seekTime(value, commit = false) {
       elapsed = minute / intervalMinutes;
       seeking = null;
       hourMessage("");
-      if (commit && hosted)
+      if (commit && hosted && !nyOpen)
         history.replaceState(history.state, "", viewLink(step, minute));
       if(commit && hosted)requestDetail();
       update(!commit);
@@ -1532,11 +1635,14 @@ async function play() {
           const now = await raf();
           if (id !== generation) return;
           const moment=eclipse?Date.parse(scene.times[h])+elapsed*stepMs:0;
-          elapsed = clock.advance(now, eclipse?eclipse.speed(moment,playbackSpeed()):playbackSpeed());
+          elapsed = clock.advance(now, nyOpen?3600/rate:eclipse?eclipse.speed(moment,playbackSpeed()):playbackSpeed());
           if(eclipse&&moment<eclipse.end&&Date.parse(scene.times[h])+elapsed*stepMs>=eclipse.end){seekTime((eclipse.end-origin)/60000,true);return}
+          if (nyOpen && Date.parse(scene.times[h])+elapsed*stepMs>=showStart+300000){
+            stopPlay();seekTime((showStart-origin)/60000+5,true);return;
+          }
           if (elapsed >= 1) break;
-          if (Math.floor(elapsed * intervalMinutes*(eclipse?60:1)) !== minute) {
-            minute = Math.floor(elapsed * intervalMinutes*(eclipse?60:1));
+          if (Math.floor(elapsed * intervalMinutes*((nyOpen||eclipse)?60:1)) !== minute) {
+            minute = Math.floor(elapsed * intervalMinutes*((nyOpen||eclipse)?60:1));
             showTime();
             if (hosted) cameraLabel();
             else {
@@ -1705,7 +1811,7 @@ async function switchFlight(point,reason,relaunch=false) {
   const state={...point,az,pitch,fov,height:altitude,time,settings,
     hold:$("hold").value,speed:pilot.speed(),clock:localOption(time)};
   try {
-    const {offerModels}=await import("./flight-models.mjs?v=b723b1933eeb");
+    const {offerModels}=await import("./flight-models.mjs?v=57b9547b149a");
     if(latched)await offerModels(scene,state,reason,relaunch);
   } catch(e) {
     console.warn("Flight choices unavailable",e);
@@ -1717,7 +1823,7 @@ function showDroneMap(on) {
   if (navigatorMap) return navigatorMap.active(on);
   if (!on || mapLoading) return;
   mapLoading = true;
-  import("./drone-map.mjs?v=b723b1933eeb").then(({navigation}) => {
+  import("./drone-map.mjs?v=57b9547b149a").then(({navigation}) => {
     navigatorMap = navigation({
       scene,
       home: () => cameraCoordinates(scene, studyHome ?? launchCenter),
@@ -2245,23 +2351,23 @@ async function start() {
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
     try {
-      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=b723b1933eeb" : "woods-ray.wgsl?v=b723b1933eeb")).text())().catch(()=>null);
-      treeModule = await import("./nz-trees.js?v=b723b1933eeb");
+      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=57b9547b149a" : "woods-ray.wgsl?v=57b9547b149a")).text())().catch(()=>null);
+      treeModule = await import("./nz-trees.js?v=57b9547b149a");
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();invalidate()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
   let code = trees
-    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=b723b1933eeb" : "woods-ray.wgsl?v=b723b1933eeb")).text())
+    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=57b9547b149a" : "woods-ray.wgsl?v=57b9547b149a")).text())
     : typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=b723b1933eeb" : "ray.wgsl?v=b723b1933eeb")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=57b9547b149a" : "ray.wgsl?v=57b9547b149a")).text()
       : bundle.shader;
   const coastal=hosted && live && (scene.era || (!scene.global && !scene.day)) && !scene.study && !eclipse;
-  const waveModule=coastal ? await import("./surf-water.mjs?v=b723b1933eeb") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs?v=b723b1933eeb") : null;
+  const waveModule=coastal ? await import("./surf-water.mjs?v=57b9547b149a") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs?v=57b9547b149a") : null;
   const sea=waveModule?.windSea(scene,()=>{if(ready&&!busy)invalidate()});
   const refreshSea=()=>{if(ready&&!busy)invalidate()};
-  const shore=coastal?(await import("./shore.mjs?v=b723b1933eeb")).coast(dev,refreshSea):null;
+  const shore=coastal?(await import("./shore.mjs?v=57b9547b149a")).coast(dev,refreshSea):null;
   if(shore)shore.ground=(x,y)=>groundBits&&regionalBits?scene.base+flightTerrain(x,y):NaN;
-  const swell=coastal?(await import("./swell.mjs?v=b723b1933eeb")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
+  const swell=coastal?(await import("./swell.mjs?v=57b9547b149a")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
   if(sea){
     $("waterOption").hidden=false;
     if(coastal){
@@ -2276,8 +2382,8 @@ async function start() {
     $("waterMotion").onchange=()=>{lastWave=0;if(!$("waterMotion").checked && idleOn)idleToggle(false);invalidate()};
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastWave=0;invalidate()}});
   }
-  const skyEngine=hosted ? await import("./night-sky.mjs?v=b723b1933eeb") : null;
-  const lightEngine=hosted ? await import("./night-lights.mjs?v=b723b1933eeb") : null;
+  const skyEngine=hosted ? await import("./night-sky.mjs?v=57b9547b149a") : null;
+  const lightEngine=hosted ? await import("./night-lights.mjs?v=57b9547b149a") : null;
   if(scene.era)code=code.replaceAll("let cover=snow(hit);",`
    let fractionOnGround=snow(hit);
    let variation=clamp(rough*2.4,-1.,1.)*(1.-smoothstep(1.,6.,t));
@@ -2300,7 +2406,7 @@ async function start() {
  }
  let a=march(vec2f(pick)+.5,best,disc);`);
   const europe=hosted && scene.lat>46 && scene.lat<56 && scene.lon>2 && scene.lon<18
-    ? await import("./roof-regions.mjs?v=b723b1933eeb").catch(()=>null) : null;
+    ? await import("./roof-regions.mjs?v=57b9547b149a").catch(()=>null) : null;
   const polder=europe?.regionalChoice(scene,null)==="nl";
   if(polder)code=code.replaceAll('let shore=1.-smoothstep(.00015,.00065,abs(hit.z));',`let wetUV=vec2f(dot(x,vec2f(s.geo.x,-s.geo.y)),-dot(x,vec2f(s.geo.y,s.geo.x)))/16.;
    let polderCoverage=textureSampleLevel(aerial,lin,wetUV+.5,3,0.).r;
@@ -2451,6 +2557,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   const fullPipe = await pipeline("fs",[fmt],[sceneLayout]);
   // Only allocate the still-scene cache on request. Its alpha doubles as
   // a full-resolution mask. Shore wash is animated along with open water.
+  const nyTexture=nyScene && dev.createTexture({size:[640,448],format:fmt,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
+  const nyView=nyScene && nyTexture.createView(),nySampler=nyScene && dev.createSampler({magFilter:'linear',minFilter:'linear'});
   let idlePipe,idleLayout,idleStore,idleTimer,idleOn=false,idleKey='';
   let resolvePipe,idleScale=1,idleCosts=[];
   const idleOK=()=>idleOn && !busy && !playing && !drag && !flying() && !latched &&
@@ -2471,11 +2579,24 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   }
   async function idleToggle(enabled){
     if(enabled && !idlePipe){
-      const shader=code.replace('@fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{',
+      const shader=(nyScene?code.replace('return light*darkness()',`let bendNY=vec2f(-across*(.28+abs(d.z)),along*1.38);
+   let uvNY=nyCoord+(bendNY/s.cam.z)*vec2f(1.,s.screen.x/s.screen.y);
+   let clipNY=all(uvNY>vec2f(.001)) && all(uvNY<vec2f(.999));
+   if(clipNY){
+    let widthNY=vec2f(.0018,.008+rough*.038);
+    var fireworks=textureSampleLevel(nyLight,nyFilter,uvNY,0.).rgb;
+    fireworks+=.58*textureSampleLevel(nyLight,nyFilter,uvNY+widthNY,0.).rgb;
+    fireworks+=.58*textureSampleLevel(nyLight,nyFilter,uvNY-widthNY,0.).rgb;
+    light+=fireworks*(.19+.26*glint);
+   }
+   return light*darkness()`):code).replace('@fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{',
         'fn idleColour(pix:vec4f)->vec4f{')
         .replace(/fn localWaves[^{}]+\{/,match=>match+'isWet=true;')
         .replaceAll('let front=shoreWash','isWet=true;let front=shoreWash')+shadowCode+`
 var<private> isWet:bool;
+${nyScene ? `var<private> nyCoord:vec2f;
+@group(1) @binding(3) var nyLight:texture_2d<f32>;
+@group(1) @binding(4) var nyFilter:sampler;` : ''}
 @group(1) @binding(2) var<storage,read_write> frozenScene:array<u32>;
 @fragment fn idleFS(@builtin(position) pix:vec4f)->@location(0) vec4f{
  let scale=max(1.,-s.localSnow.w-1.);
@@ -2485,13 +2606,14 @@ var<private> isWet:bool;
    let old=unpack4x8unorm(frozenScene[i]);
    if(old.a>.5){return select(old,vec4f(0.),scale>1.);}
  }
+ ${nyScene ? 'nyCoord=(xy+.5)/s.screen.xy;' : ''}
  let result=idleColour(vec4f(xy+.5,pix.zw));
  if(s.localSnow.w> -1.5){
    frozenScene[i]=pack4x8unorm(vec4f(result.rgb,select(1.,0.,isWet)));
  }
  return result;
 }`;
-      idleLayout=dev.createBindGroupLayout({entries:[{binding:2,visibility:GPUShaderStage.FRAGMENT,buffer:{type:'storage'}}]});
+      idleLayout=dev.createBindGroupLayout({entries:[{binding:2,visibility:GPUShaderStage.FRAGMENT,buffer:{type:'storage'}},...(nyScene?[{binding:3,visibility:GPUShaderStage.FRAGMENT,texture:{}},{binding:4,visibility:GPUShaderStage.FRAGMENT,sampler:{}}]:[])]});
       const resolveModule=dev.createShaderModule({code:`
 @group(0) @binding(0) var<storage,read> frozen:array<u32>;
 @group(0) @binding(1) var water:texture_2d<f32>;
@@ -2691,7 +2813,7 @@ var<private> isWet:bool;
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=b723b1933eeb");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=57b9547b149a");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2795,7 +2917,7 @@ var<private> isWet:bool;
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=b723b1933eeb");
+      const module = await import("./aerial.js?v=57b9547b149a");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && (
         (scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179) ||
         (scene.lat>=-44.65 && scene.lat<=-43.5 && scene.lon>=-177.2 && scene.lon<=-175.6)
@@ -2860,9 +2982,9 @@ var<private> isWet:bool;
   let bridgeLayer, deckPhoto;
   if (nzLakes && drone && trees) {
     try {
-      try { scene.crossings = await import("./crossing-data.mjs?v=b723b1933eeb"); }
+      try { scene.crossings = await import("./crossing-data.mjs?v=57b9547b149a"); }
       catch (error) { console.warn("Using standard NZ crossings", error); }
-      const { bridges } = await import("./nz-bridges.mjs?v=b723b1933eeb");
+      const { bridges } = await import("./nz-bridges.mjs?v=57b9547b149a");
       bridgeLayer = bridges(dev, scene, () => { invalidate(); followPhoto?.(); });
       deckPhoto = {
         uploads: 0,
@@ -2886,7 +3008,7 @@ var<private> isWet:bool;
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=b723b1933eeb")
+    import("./lakes.js?v=57b9547b149a")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene,sea?.lakes))
       .then(loaded => {
         if (!loaded) return;
@@ -2896,7 +3018,7 @@ var<private> isWet:bool;
       })
       .catch(error => console.warn("Lake outlines unavailable", error));
   }
-  if(polder&&imagery)import("./polder-water.js?v=b723b1933eeb").then(m=>m.surface(dev,aerial,scene,size)).then(()=>invalidate()).catch(e=>console.warn("Water map unavailable",e));
+  if(polder&&imagery)import("./polder-water.js?v=57b9547b149a").then(m=>m.surface(dev,aerial,scene,size)).then(()=>invalidate()).catch(e=>console.warn("Water map unavailable",e));
   const photoView = aerial.createView({ dimension: "2d-array" });
   const lin = dev.createSampler({
       magFilter: "linear",
@@ -3033,7 +3155,7 @@ var<private> isWet:bool;
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=b723b1933eeb");
+      const { paris } = await import("./paris.js?v=57b9547b149a");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -3048,12 +3170,13 @@ var<private> isWet:bool;
     $("camsOption").hidden=$("camsNote").hidden=false;
     $("cams").onchange=()=>update();
   }
+  let tower;
   let jet, sprayTimer, sprayTime=0, lastSpray=0;
   if (hosted && !city && drone) {
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, surveyAt, loadPack, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=b723b1933eeb"),
+        import("./buildings.js?v=57b9547b149a"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
@@ -3080,7 +3203,7 @@ var<private> isWet:bool;
       if (!area && !trees) return;
       const attribution=area?.name==="marchissy" ? "Marchissy · Buildings and roads © swisstopo" :
         area?.name==="geneva" ? "WMO · © swisstopo · "+defaultCredit : area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = trees ? await import("./woods-city.js?v=b723b1933eeb") : await import("./paris.js?v=b723b1933eeb");
+      const { renderer } = trees ? await import("./woods-city.js?v=57b9547b149a") : await import("./paris.js?v=57b9547b149a");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         if (trees) {
@@ -3139,6 +3262,10 @@ var<private> isWet:bool;
       city = await renderer(dev, buf, scene.eye / 1000, trees ? combined : streamData.loaded, true, shadowCode, compare, !!bridgeLayer,
         deckPhoto && {view:deckPhoto.texture.createView(), sampler:lin});
       blocks = streamData;
+      if(nyScene && area?.name==='auckland'){
+        const e=(174.762184-scene.lon)*111320*Math.cos(scene.lat*deg),n=(-36.848466-scene.lat)*111160;
+        nyTower=tower={e,n,x:e*a+n*b,y:-e*b+n*a,base:()=>ground(e,n),draw:display(dev,fmt),bounce:display(dev,fmt,true)};
+      }
       if (area?.name === "geneva" || area?.name === "newplymouth") {
         const wand = area.name === "newplymouth";
         const e=((wand?174.0719117:6.15590)-scene.lon)*111320*Math.cos(scene.lat*deg);
@@ -3177,7 +3304,7 @@ var<private> isWet:bool;
       if(!guide&&!guideLoading){
         guideLoading=true;
         try{
-          const {createGuide}=await import("./sky-labels.mjs?v=b723b1933eeb");
+          const {createGuide}=await import("./sky-labels.mjs?v=57b9547b149a");
           guide=await createGuide(dev,code+shadowCode,terrainConstants,guideLayer);
         }catch(e){
           console.warn("Sky guide failed",e);
@@ -3198,7 +3325,7 @@ var<private> isWet:bool;
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=b723b1933eeb");
+        const { landmarks } = await import("./landmarks.js?v=57b9547b149a");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants, error=>{
           console.warn("Label visibility unavailable",error);
           labels=null;
@@ -3468,7 +3595,8 @@ fn cloudSlope(a:f32,b:f32)->f32{
   });
   render = async (w, height, low, still, rippleOnly=false, interactiveDraw=false) => {
     clearTimeout(idleTimer);
-    if(!rippleOnly)idleKey='';
+    const nyFreeze=(nyActive()||(!playing&&ready&&!busy&&!still&&!captureFrame&&!drag&&eventAt()>=0&&eventAt()<300)) && !low && !!idlePipe && w*height<=8000000;
+    if(!rippleOnly&&!nyFreeze)idleKey='';
     if(pendingFrame){await pendingFrame;pendingFrame=null}
     const start = performance.now();
     if(drag && !low && !still && !captureFrame &&
@@ -3595,13 +3723,14 @@ fn cloudSlope(a:f32,b:f32)->f32{
     // A dry hour does not remove the model's rain controls.
     const unavailable = !a.dry && !b.dry && a.rain === noRain && b.rain === noRain;
     const dry = unavailable || (a.dry && b.dry);
-    if(low || playing || $("quality").value!=="auto"){
+    if(!nyFreeze && (low || playing || $("quality").value!=="auto")){
       idleScale=1;idleCosts.length=0;
     }
-    const idleFrame=idleOK() && !capture && !low && w*height<=8000000 &&
+    const idleFrame=nyFreeze || idleOK() && !capture && !low && w*height<=8000000 &&
       ($("quality").value!=="auto"||pausedDetail) && movingWater;
-    const frozenKey=[w,height,az,pitch,fov,flight.x,flight.y,groundOffset,altitude,terrainRev,h,f].join('/');
-    const hold=idleFrame && rippleOnly && idleKey===frozenKey;
+    const frozenKey=[w,height,az,pitch,fov,flight.x,flight.y,groundOffset,altitude,terrainRev,h,nyFreeze&&playing?'NY'+nyGeneration:f,blocks?.loaded.size,trees?.groundRevision,+show,+air,+photo,+$('buildings').checked,+$('lights')?.checked].join('/');
+    const hold=idleFrame && (nyFreeze||rippleOnly) && idleKey===frozenKey;
+    if(nyFreeze&&!hold){idleScale=playing?2:1;idleCosts=[]}
     const splitNow=!!previewPipes && low && show && !capture && !busy &&
       movieDelta==null && (playing||drag) && w<=1280;
     const fast=splitNow;
@@ -3698,16 +3827,16 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       blocks.follow(flight.x*a-flight.y*b, flight.x*b+flight.y*a,
         altitude, $("buildings").checked, detail, wandWind,
-        !!capture || movieDelta!=null || !(drag || playing),!!capture || movieDelta!=null,viewSettled && !playing && !drag);
+        nyFreeze || !!capture || movieDelta!=null || !(drag || playing),!!capture || movieDelta!=null,viewSettled && !playing && !drag);
       if(bridgeLayer)bridgeLayer.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,visibleBridges(),terrainRev);
       if(canopy)canopy.follow(flight.x*a-flight.y*b,flight.x*b+flight.y*a,detail,cameraMSL(),clamp(Math.tan(fov*deg/2)/.65*1200/Math.max(720,cv.clientWidth* Math.min(1.5,devicePixelRatio)),.58,1.4));
     }
     // Below civil twilight the city shader has constant ambient light.
     // During playback hold window occupancy for one simulated minute.
-    const nightKey=low && playing && !capture && mu < -.106
+    const nightKey=(nyFreeze||low) && playing && !capture && mu < -.106
       ? [w,height,az,pitch,fov,home,altitude,groundOffset,flight.x,flight.y,...cityOrigin,
          ...wandWind,$("buildings").checked,trees?.on,illumination?.on(),photo && maps?.deckImage,
-         Math.floor((Date.parse(scene.times[h])+f*stepMs)/60000)].join('/')
+         nyFreeze?nyGeneration:Math.floor((Date.parse(scene.times[h])+f*stepMs)/60000)].join('/')
       : null;
     // Extra samples for NZ drone flights only. Keep the weather pass and
     // its adaptive budget independent of the geometry buffer dimensions.
@@ -3767,13 +3896,41 @@ fn cloudSlope(a:f32,b:f32)->f32{
       pass.draw(3);
       pass.end();
     };
+    checkNY();let drawShow;
+    if(tower && $("buildings").checked && cityView!==noCity && stamp>=showStart && stamp<showStart+300000){
+      if(tower.source!==scene.surfaceAt && scene.surfaceAt){
+        const source=tower.source=scene.surfaceAt;
+        const point=surfaceCell(scene.locations,tower,cellKm());
+        tower.data=null;
+        if(point)source(point).then(data=>{if(source===tower.source){tower.data=data;invalidate()}}).catch(()=>{fireStatus='Tower wind unavailable'});
+      }
+      const base=tower.base(),idx=steps.indexOf(current());
+      const winds=new Map();
+      const wind=level=>{
+        const m=Math.round(level/5)*5;
+        if(!winds.has(m)){
+          const at=k=>particleWind(tower.data,k,base+m,base);
+          winds.set(m,mixed(at(idx),f?at(idx+1):null));
+        }
+        return winds.get(m);
+      };
+      const [u,v]=wind(225);
+      fireStatus=tower.data?.windProfile?'225 m AGL · '+Math.round(Math.hypot(u,v)*3.6)+' km/h from '+(Math.round(Math.atan2(-u,-v)/deg)+360)%360+'°':'Waiting for tower wind';
+      if(!playing)nySync();
+      const a=Math.sin(home*deg),b=Math.cos(home*deg);
+      const launch=[(stamp-showStart)/1000,
+        tower.e-flight.x*a+flight.y*b,tower.n-flight.x*b-flight.y*a,base-cameraMSL(),az*deg,pitch*deg,fov*deg,wind,cameraMSL()];
+      if(nyFreeze)tower.bounce(cmd,nyView,noCity,640,448,...launch);
+      drawShow=()=>tower.draw(cmd,slice?ctx.getCurrentTexture().createView():image,cityView,w,height,...launch);
+    }
+    if(nyScene&&idleFrame&&(!nyFreeze||!drawShow))cmd.beginRenderPass({colorAttachments:[{view:nyView,loadOp:'clear',clearValue:[0,0,0,0],storeOp:'store'}]}).end();
     const encode = () => {
       if(idleFrame){
         if(idleStore?.w!==w || idleStore?.height!==height){
           releaseIdle();
           const buffer=dev.createBuffer({size:w*height*4,usage:GPUBufferUsage.STORAGE});
           const dims=dev.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
-          idleStore={w,height,buffer,dims,group:dev.createBindGroup({layout:idleLayout,entries:[{binding:2,resource:{buffer}}]})};
+          idleStore={w,height,buffer,dims,group:dev.createBindGroup({layout:idleLayout,entries:[{binding:2,resource:{buffer}},...(nyScene?[{binding:3,resource:nyView},{binding:4,resource:nySampler}]:[])]})};
         }
         idleKey=frozenKey;
         const t=idleStore;
@@ -3831,6 +3988,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         if(row<height)staging.destroy();
       }
     }else encode();
+    drawShow?.();
     timing?.resolve();
     q.submit([cmd.finish()]);
     staging?.destroy();
@@ -3872,7 +4030,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
       }
     } else if(hosted && !busy && movieDelta == null && (playing||drag)){
       // Allow CPU work to overlap this submission. Drain before rendering again.
-      pendingFrame=q.onSubmittedWorkDone();
+      pendingFrame=q.onSubmittedWorkDone().then(()=>{
+       const elapsedMs=performance.now()-start;
+       if(nyFreeze&&hold)idleScale=Math.max(2,waterStride(idleScale,idleCosts,elapsedMs));
+      });
       const now=performance.now(),delta=now-(lastSubmit||start);
       lastSubmit=now;
       return Math.min(300,delta);
@@ -3887,6 +4048,10 @@ fn cloudSlope(a:f32,b:f32)->f32{
     }
     return cost;
   };
+  if(coastal && tower && waveSwitch){
+    await idleToggle(true);
+    idleOn=false;waveSwitch.setAttribute("aria-pressed","false");
+  }
   await render(960, 540, true);
   if (failed) return;
   $("msg").textContent = "";
@@ -3894,9 +4059,9 @@ fn cloudSlope(a:f32,b:f32)->f32{
   if (scene.replaced) globalThis.viewerUI.feedback("The original forecast has expired. Showing the latest available run.", 6500);
   scene.countVisit?.(scene);
   animate = makeFlakes(dev, fmt, $("flakes"), cv, cameraWeather, snowAppearance, () => ({
-    ready,show,air,scene,groundOffset,altitude,busy,captureFrame,failed,paused,movieDelta,home,az,deg,pitch,fov,
+    ready,show,air,scene,groundOffset,altitude,busy,captureFrame,failed,paused:paused||nyActive(),movieDelta,home,az,deg,pitch,fov,
   }));
-  ready = true;
+  ready = true;checkNY();
   if (hosted && live && !scene.study && !scene.global && scene.sources?.[scene.model]?.manifest) {
     if(params.has("haloSet")) {show=true;update();}
     if (params.has("bowSet")) {
@@ -3904,7 +4069,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       show = true;
       update();
     }
-    import("./rainbow.js?v=b723b1933eeb").then(({mount}) => mount(() => {
+    import("./rainbow.js?v=57b9547b149a").then(({mount}) => mount(() => {
       const model = activeModel?.model || scene.model;
       const m = scene.sources[model].manifest;
       const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
@@ -4464,7 +4629,7 @@ async function recordMovie(flightClip = null) {
       fixedEncoder,
       appendCredits,
       fps,
-    } = await import("./movie.js?v=b723b1933eeb");
+    } = await import("./movie.js?v=57b9547b149a");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));
