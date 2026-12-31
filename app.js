@@ -1,17 +1,17 @@
-import {midnight,display,prepareFireworks} from './fireworks.mjs?v=1d379a7ee7a0';
+import {midnight,display,prepareFireworks} from './fireworks.mjs?v=c8d3dfa8adf7';
 const eclipse=null,eclipseModule=null;
-import {mount as mountSky} from './sky-day.mjs?v=1d379a7ee7a0';
-import { cinema } from "./cinema.mjs?v=1d379a7ee7a0";
-import {timelineLabels} from "./timeline.mjs?v=1d379a7ee7a0";
-import {nearRain, estimateSnow, makeFlakes} from "./precipitation.mjs?v=1d379a7ee7a0";
-import {recoverView} from "./recovery.mjs?v=1d379a7ee7a0";
-import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs?v=1d379a7ee7a0";
-import {stationaryTerrain} from "./stationary-terrain.mjs?v=1d379a7ee7a0";
-import { encodePhoto, creditVideo, exportSources, creditSeconds } from "./export-credit.js?v=1d379a7ee7a0";
-import { lunarSky, lunarPixels } from "./moon.mjs?v=1d379a7ee7a0";
-import { localClock } from "./time.mjs?v=1d379a7ee7a0";
-import { movie, movieSize } from "./movie.js?v=1d379a7ee7a0";
-import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=1d379a7ee7a0";
+import {mount as mountSky} from './sky-day.mjs?v=c8d3dfa8adf7';
+import { cinema } from "./cinema.mjs?v=c8d3dfa8adf7";
+import {timelineLabels} from "./timeline.mjs?v=c8d3dfa8adf7";
+import {nearRain, estimateSnow, makeFlakes} from "./precipitation.mjs?v=c8d3dfa8adf7";
+import {recoverView} from "./recovery.mjs?v=c8d3dfa8adf7";
+import {motionController,motionWidth,frameTimer,waterStride} from "./adaptive.mjs?v=c8d3dfa8adf7";
+import {stationaryTerrain} from "./stationary-terrain.mjs?v=c8d3dfa8adf7";
+import { encodePhoto, creditVideo, exportSources, creditSeconds } from "./export-credit.js?v=c8d3dfa8adf7";
+import { lunarSky, lunarPixels } from "./moon.mjs?v=c8d3dfa8adf7";
+import { localClock } from "./time.mjs?v=c8d3dfa8adf7";
+import { movie, movieSize } from "./movie.js?v=c8d3dfa8adf7";
+import { meteogram, windFrom, speedText, tempText, heightText, unit } from "./meteogram.js?v=c8d3dfa8adf7";
 import {
   surfaceOffset, flightGround,
   half, encodeDetail, encodeFlightDetail,
@@ -32,7 +32,7 @@ import {
   sunlight,
   camsSampler, camsPoint, aerosolProfile,
   textureDrift,
-} from "./view.mjs?v=1d379a7ee7a0";
+} from "./view.mjs?v=c8d3dfa8adf7";
 const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
@@ -954,13 +954,52 @@ body>div#showNY[hidden],body>button#nyOffer[hidden]{display:none!important}
 body>button#nyOffer:not([hidden]){display:block!important;position:fixed;top:94px;left:3%;background:#a2e8ff;color:#102637;box-shadow:0 3px 12px #001a3670;border:none;border-radius:22px;padding:10px 15px;pointer-events:auto;z-index:8;font:600 14px system-ui}
 body>div#showNY{width:min(340px,92vw);white-space:normal;padding:8px;max-height:55vh;overflow:auto}
 #showNY header{display:flex;align-items:center;justify-content:space-between;padding-left:8px;font-weight:600}
+#nyTime::after{content:" NZDT"}
 #nyTime{font-variant-numeric:tabular-nums;color:#a5eaff}
 #showNY #nyScrub{width:93%;height:25px;accent-color:#abeaff;touch-action:none}
 #showNY #nyInfo{font-size:11px}
-</style><header>Sky Tower <span id="nyTime"></span><button id="nyClose" aria-label="Close fireworks">✕</button></header>
+#nyMore,#nyCycle{display:none}
+@media(max-width:600px),(max-height:500px) and (max-width:960px){
+ body.nyMode #bottom{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
+ body.nyMode:has(#showNY.expanded) #bottom{padding-bottom:calc(166px + env(safe-area-inset-bottom))}
+ body.nyMode:has(#showNY.expanded) #bottom #strip{display:none}
+ body>div#showNY:not([hidden]){
+   display:grid!important;grid-template-columns:auto 1fr 44px 48px 44px;align-items:center;
+   top:auto;bottom:calc(4px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+   width:min(330px,calc(100vw - 24px));padding:3px 5px;max-height:70dvh;border-radius:24px;
+   background:#081a2cfa;box-sizing:content-box;
+ }
+ #showNY header,#showNY .nyPlayback{display:contents}
+ #showNY :is(.nyName,[data-rate],.nyActions),#showNY #nyInfo,#showNY #nyScrub{display:none}
+ #showNY button{min-height:44px;margin:0;padding:0 6px;font-size:13px;border-radius:22px}
+ #showNY #nyGo{grid-area:1/1;min-width:70px}
+ #showNY #nyTime{grid-area:1/2;font-weight:600;color:white}
+ #showNY #nyTime::after{display:none}
+ #showNY #nyCycle{display:block;grid-area:1/3;background:transparent;color:#a5eaff}
+ #showNY #nyMore{display:block;grid-area:1/4;font-size:14px}
+ #showNY #nyClose{grid-area:1/5;background:transparent;font-size:16px}
+ #showNY.expanded #nyScrub{display:block;grid-area:2/1/3/-1;margin:auto;height:36px}
+ #showNY.expanded .nyActions{display:flex;grid-area:3/1/4/-1;justify-content:space-evenly}
+ #showNY.expanded .nyActions button{padding:0 12px}
+ #showNY.expanded #nyInfo{display:block;grid-area:4/1/5/-1;padding:6px}
+}
+@media(max-width:370px),(max-height:500px) and (max-width:960px){
+ body.nyMode #bottom #strip{display:none}
+}
+@media(max-height:500px) and (max-width:960px){
+ body.nyMode #bottom,body.nyMode:has(#showNY.expanded) #bottom{
+   padding-bottom:calc(6px + env(safe-area-inset-bottom));padding-left:calc(358px + env(safe-area-inset-left));
+ }
+ body.nyMode #bottom #stripCredits:not(:empty){max-height:25dvh;overflow:auto}
+
+ body>div#showNY:not([hidden]){left:max(8px,env(safe-area-inset-left));transform:none}
+}
+</style><header><span class="nyName">Sky Tower</span> <span id="nyTime"></span><button id="nyClose" aria-label="Close fireworks">✕</button></header>
 <input type="range" id="nyScrub" aria-label="Seconds from midnight" min="-10" max="300" step="1">
-<div><button id="nyGo">▶ Play</button><button data-rate="1">1×</button><button data-rate="5">5×</button><button data-rate="20">20×</button></div>
-<div><button id="nyBack">Midnight</button><button id="nyEnd">Finale</button><button id="nyView">Close up</button></div>
+<button id="nyCycle" aria-label="Change playback speed">1×</button>
+<button id="nyMore" aria-label="More fireworks controls" aria-expanded="false">•••</button>
+<div class="nyPlayback"><button id="nyGo">▶ Play</button><button data-rate="1">1×</button><button data-rate="5">5×</button><button data-rate="20">20×</button></div>
+<div class="nyActions"><button id="nyBack">Midnight</button><button id="nyEnd">Finale</button><button id="nyView">Close up</button></div>
 <small id="nyInfo"></small>`;
 barNY.hidden=true;
 const offerNY=document.createElement('button');
@@ -985,13 +1024,14 @@ document.body.append(barNY);
 let nyGeneration=0,nyPrepared=false;
 const nyActive=()=>nyOpen&&eventAt()>=-10.01&&eventAt()<=300.01&&!busy&&!captureFrame&&movieDelta==null;
 $('nyView').onclick=()=>{
+ expandNY(false);
  const close=$('nyView').textContent==='Close up';
  const [e,n,z]=relativeNY();
  az=(360+Math.atan2(e,n)/deg)%360;pitch=Math.atan2(z,Math.hypot(e,n))/deg-(close?0:8);fov=close?32:54;$('nyView').textContent=close?'Harbour':'Close up';nyGeneration++;update();
 };
 const eventAt=()=> (Date.parse(scene.times[h])+fraction()*stepMs-showStart)/1000;
 function nyLabel(t){
- $('nyTime').textContent=new Date((86400+Math.floor(t+.0001))*1000).toISOString().slice(11,19)+' NZDT';
+ $('nyTime').textContent=new Date((86400+Math.floor(t+.0001))*1000).toISOString().slice(11,19);
 }
 function nySync(){
  if(!nyOpen)return;
@@ -1001,7 +1041,16 @@ function nySync(){
  $('nyInfo').textContent=t<0?'Countdown to midnight':t>=300?'Happy New Year':fireStatus;
 
 }
+function expandNY(open){
+ barNY.classList.toggle('expanded',open);
+ $('nyMore').setAttribute('aria-expanded',String(open));
+ $('nyMore').textContent=open?'⌄':'•••';
+}
+$('nyMore').onclick=()=>expandNY(!barNY.classList.contains('expanded'));
+$('nyCycle').onclick=()=>setRate(rate===1?5:rate===5?20:1);
 function setRate(n){
+ $('nyCycle').textContent=n+'×';
+ $('nyCycle').setAttribute('aria-label','Playback speed '+n+'×. Tap to change.');
  rate=n;for(const el of barNY.querySelectorAll('[data-rate]'))el.setAttribute('aria-pressed',String(+el.dataset.rate===n));
 }
 for(const el of barNY.querySelectorAll('[data-rate]'))el.onclick=()=>setRate(+el.dataset.rate);
@@ -1017,7 +1066,7 @@ offerNY.onclick=()=>{
  previousNY={value:(current()-first+fraction())*intervalMinutes,smooth:$('smooth').checked,running:playing};
  $('nyView').textContent='Close up';
  nyOpen=true;offerNY.hidden=true;barNY.hidden=false;document.body.classList.add('nyMode');
- setRate(1);nyJump(-10,false);
+ expandNY(false);setRate(1);nyJump(-10,false);
 };
 $('nyClose').onclick=async()=>{
  if(busy||loadingHour)return;
@@ -1031,8 +1080,8 @@ $('nyScrub').oninput=e=>{nyEditing=true;nyLabel(e.target.valueAsNumber)};
 $('nyScrub').onchange=e=>{nyEditing=false;nyJump(e.target.valueAsNumber,playing&&e.target.valueAsNumber<300)};
 $('nyScrub').onpointercancel=()=>{nyEditing=false;nySync()};
 $('nyGo').onclick=()=>{if(!ready||busy||loadingHour)return;if(playing)stopPlay();else if(eventAt()>=300)nyJump(-10);else play();nySync()};
-$('nyBack').onclick=()=>nyJump(0);
-$('nyEnd').onclick=()=>nyJump(272);
+$('nyBack').onclick=()=>{expandNY(false);nyJump(0)};
+$('nyEnd').onclick=()=>{expandNY(false);nyJump(272)};
 let seeking = null,
   seekTimer;
 $("seek").hidden = !canPlay;
@@ -1811,7 +1860,7 @@ async function switchFlight(point,reason,relaunch=false) {
   const state={...point,az,pitch,fov,height:altitude,time,settings,
     hold:$("hold").value,speed:pilot.speed(),clock:localOption(time)};
   try {
-    const {offerModels}=await import("./flight-models.mjs?v=1d379a7ee7a0");
+    const {offerModels}=await import("./flight-models.mjs?v=c8d3dfa8adf7");
     if(latched)await offerModels(scene,state,reason,relaunch);
   } catch(e) {
     console.warn("Flight choices unavailable",e);
@@ -1823,7 +1872,7 @@ function showDroneMap(on) {
   if (navigatorMap) return navigatorMap.active(on);
   if (!on || mapLoading) return;
   mapLoading = true;
-  import("./drone-map.mjs?v=1d379a7ee7a0").then(({navigation}) => {
+  import("./drone-map.mjs?v=c8d3dfa8adf7").then(({navigation}) => {
     navigatorMap = navigation({
       scene,
       home: () => cameraCoordinates(scene, studyHome ?? launchCenter),
@@ -2351,23 +2400,23 @@ async function start() {
   if (drone && typeof bundle === "undefined" && scene.lat >= -47.5 && scene.lat <= -34 &&
       scene.lon >= 165 && scene.lon <= 179) {
     try {
-      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=1d379a7ee7a0" : "woods-ray.wgsl?v=1d379a7ee7a0")).text())().catch(()=>null);
-      treeModule = await import("./nz-trees.js?v=1d379a7ee7a0");
+      woodSource=(async()=>await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=c8d3dfa8adf7" : "woods-ray.wgsl?v=c8d3dfa8adf7")).text())().catch(()=>null);
+      treeModule = await import("./nz-trees.js?v=c8d3dfa8adf7");
       trees = await treeModule.openTrees(dev,scene,()=>{showLinzCredit();invalidate()});
     } catch (e) { console.warn("Canopy unavailable",e); }
   }
   let code = trees
-    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=1d379a7ee7a0" : "woods-ray.wgsl?v=1d379a7ee7a0")).text())
+    ? (await woodSource || await (await fetch(globalThis.enhancedClouds ? "woods-storm.wgsl?v=c8d3dfa8adf7" : "woods-ray.wgsl?v=c8d3dfa8adf7")).text())
     : typeof bundle === "undefined"
-      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=1d379a7ee7a0" : "ray.wgsl?v=1d379a7ee7a0")).text()
+      ? await (await fetch(globalThis.enhancedClouds ? "storm.wgsl?v=c8d3dfa8adf7" : "ray.wgsl?v=c8d3dfa8adf7")).text()
       : bundle.shader;
   const coastal=hosted && live && (scene.era || (!scene.global && !scene.day)) && !scene.study && !eclipse;
-  const waveModule=coastal ? await import("./surf-water.mjs?v=1d379a7ee7a0") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs?v=1d379a7ee7a0") : null;
+  const waveModule=coastal ? await import("./surf-water.mjs?v=c8d3dfa8adf7") : hosted && live && (scene.era || !scene.global) ? await import("./wind-water.mjs?v=c8d3dfa8adf7") : null;
   const sea=waveModule?.windSea(scene,()=>{if(ready&&!busy)invalidate()});
   const refreshSea=()=>{if(ready&&!busy)invalidate()};
-  const shore=coastal?(await import("./shore.mjs?v=1d379a7ee7a0")).coast(dev,refreshSea):null;
+  const shore=coastal?(await import("./shore.mjs?v=c8d3dfa8adf7")).coast(dev,refreshSea):null;
   if(shore)shore.ground=(x,y)=>groundBits&&regionalBits?scene.base+flightTerrain(x,y):NaN;
-  const swell=coastal?(await import("./swell.mjs?v=1d379a7ee7a0")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
+  const swell=coastal?(await import("./swell.mjs?v=c8d3dfa8adf7")).mount(origin,origin+endMinute*60000,refreshSea,scene.era ? params.get("era") || "archive" : null):null;
   if(sea){
     $("waterOption").hidden=false;
     if(coastal){
@@ -2382,8 +2431,8 @@ async function start() {
     $("waterMotion").onchange=()=>{lastWave=0;if(!$("waterMotion").checked && idleOn)idleToggle(false);invalidate()};
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastWave=0;invalidate()}});
   }
-  const skyEngine=hosted ? await import("./night-sky.mjs?v=1d379a7ee7a0") : null;
-  const lightEngine=hosted ? await import("./night-lights.mjs?v=1d379a7ee7a0") : null;
+  const skyEngine=hosted ? await import("./night-sky.mjs?v=c8d3dfa8adf7") : null;
+  const lightEngine=hosted ? await import("./night-lights.mjs?v=c8d3dfa8adf7") : null;
   if(scene.era)code=code.replaceAll("let cover=snow(hit);",`
    let fractionOnGround=snow(hit);
    let variation=clamp(rough*2.4,-1.,1.)*(1.-smoothstep(1.,6.,t));
@@ -2406,7 +2455,7 @@ async function start() {
  }
  let a=march(vec2f(pick)+.5,best,disc);`);
   const europe=hosted && scene.lat>46 && scene.lat<56 && scene.lon>2 && scene.lon<18
-    ? await import("./roof-regions.mjs?v=1d379a7ee7a0").catch(()=>null) : null;
+    ? await import("./roof-regions.mjs?v=c8d3dfa8adf7").catch(()=>null) : null;
   const polder=europe?.regionalChoice(scene,null)==="nl";
   if(polder)code=code.replaceAll('let shore=1.-smoothstep(.00015,.00065,abs(hit.z));',`let wetUV=vec2f(dot(x,vec2f(s.geo.x,-s.geo.y)),-dot(x,vec2f(s.geo.y,s.geo.x)))/16.;
    let polderCoverage=textureSampleLevel(aerial,lin,wetUV+.5,3,0.).r;
@@ -2813,7 +2862,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
     noise = texture(new Uint8Array(await raw("noise")), 64, 64, 64, "r8unorm");
   const launchBits = regionalBits;
   if (drone && globalThis.localData?.far) {
-    const { regionalLoader, nextRegion } = await import("./terrain.js?v=1d379a7ee7a0");
+    const { regionalLoader, nextRegion } = await import("./terrain.js?v=c8d3dfa8adf7");
     const load = regionalLoader(scene);
     // The DEM and live forecast volumes roll independently on the launch projection.
     region.limit = scene.global || scene.nextForecast || scene.center
@@ -2917,7 +2966,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
   // The global summer mosaic ends here in a hard seam across the ice.
   if (camera && scene.model !== "amps") {
     try {
-      const module = await import("./aerial.js?v=1d379a7ee7a0");
+      const module = await import("./aerial.js?v=c8d3dfa8adf7");
       if (hosted && (scene.km || scene.model === "icon-nz" || (scene.global && (
         (scene.lat>=-48 && scene.lat<=-34 && scene.lon>=166 && scene.lon<=179) ||
         (scene.lat>=-44.65 && scene.lat<=-43.5 && scene.lon>=-177.2 && scene.lon<=-175.6)
@@ -2982,9 +3031,9 @@ ${nyScene ? `var<private> nyCoord:vec2f;
   let bridgeLayer, deckPhoto;
   if (nzLakes && drone && trees) {
     try {
-      try { scene.crossings = await import("./crossing-data.mjs?v=1d379a7ee7a0"); }
+      try { scene.crossings = await import("./crossing-data.mjs?v=c8d3dfa8adf7"); }
       catch (error) { console.warn("Using standard NZ crossings", error); }
-      const { bridges } = await import("./nz-bridges.mjs?v=1d379a7ee7a0");
+      const { bridges } = await import("./nz-bridges.mjs?v=c8d3dfa8adf7");
       bridgeLayer = bridges(dev, scene, () => { invalidate(); followPhoto?.(); });
       deckPhoto = {
         uploads: 0,
@@ -3008,7 +3057,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
       GPUTextureUsage.RENDER_ATTACHMENT,
   });
   if (nzLakes) {
-    import("./lakes.js?v=1d379a7ee7a0")
+    import("./lakes.js?v=c8d3dfa8adf7")
       .then(({ loadLakes }) => loadLakes(dev, aerial, scene,sea?.lakes))
       .then(loaded => {
         if (!loaded) return;
@@ -3018,7 +3067,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
       })
       .catch(error => console.warn("Lake outlines unavailable", error));
   }
-  if(polder&&imagery)import("./polder-water.js?v=1d379a7ee7a0").then(m=>m.surface(dev,aerial,scene,size)).then(()=>invalidate()).catch(e=>console.warn("Water map unavailable",e));
+  if(polder&&imagery)import("./polder-water.js?v=c8d3dfa8adf7").then(m=>m.surface(dev,aerial,scene,size)).then(()=>invalidate()).catch(e=>console.warn("Water map unavailable",e));
   const photoView = aerial.createView({ dimension: "2d-array" });
   const lin = dev.createSampler({
       magFilter: "linear",
@@ -3155,7 +3204,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
   if (parisView) {
     $("cityOption").hidden = false;
     try {
-      const { paris } = await import("./paris.js?v=1d379a7ee7a0");
+      const { paris } = await import("./paris.js?v=c8d3dfa8adf7");
       city = await paris(dev, buf, scene.eye / 1000, shadowCode, compare);
       $("buildings").checked = params.get("buildings") !== "0";
       $("buildings").onchange = () => update();
@@ -3176,7 +3225,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
     // Keep the weather view usable even if the optional survey is offline.
     async function setupBuildings() {
       const [{ district, stream, surveyAt, loadPack, attribution: defaultCredit }, response] = await Promise.all([
-        import("./buildings.js?v=1d379a7ee7a0"),
+        import("./buildings.js?v=c8d3dfa8adf7"),
         fetch("./buildings-v1/index.json", { cache: "no-cache", signal: AbortSignal.timeout(9000) }).catch(e => { if (!trees) throw e; return null; }),
       ]);
       if (!response?.ok && !trees) throw Error("Building index unavailable");
@@ -3203,7 +3252,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
       if (!area && !trees) return;
       const attribution=area?.name==="marchissy" ? "Marchissy · Buildings and roads © swisstopo" :
         area?.name==="geneva" ? "WMO · © swisstopo · "+defaultCredit : area?.nationalTiles ? "LINZ Building Outlines & LiDAR CC BY 4.0 · "+defaultCredit : area?.name==="otakicamp" ? "Ōtaki Health Camp · adapted from LINZ CC BY 4.0" : area?.name==="ross" ? "© OpenStreetMap contributors · LINZ" : defaultCredit;
-      const { renderer } = trees ? await import("./woods-city.js?v=1d379a7ee7a0") : await import("./paris.js?v=1d379a7ee7a0");
+      const { renderer } = trees ? await import("./woods-city.js?v=c8d3dfa8adf7") : await import("./paris.js?v=c8d3dfa8adf7");
       const a = Math.sin(home*deg), b = Math.cos(home*deg);
       function ground(e, n) {
         if (trees) {
@@ -3304,7 +3353,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
       if(!guide&&!guideLoading){
         guideLoading=true;
         try{
-          const {createGuide}=await import("./sky-labels.mjs?v=1d379a7ee7a0");
+          const {createGuide}=await import("./sky-labels.mjs?v=c8d3dfa8adf7");
           guide=await createGuide(dev,code+shadowCode,terrainConstants,guideLayer);
         }catch(e){
           console.warn("Sky guide failed",e);
@@ -3325,7 +3374,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
     if (!labels) {
       loadingLabels = true;
       try {
-        const { landmarks } = await import("./landmarks.js?v=1d379a7ee7a0");
+        const { landmarks } = await import("./landmarks.js?v=c8d3dfa8adf7");
         labels = await landmarks(dev, scene, code + shadowCode, terrainConstants, error=>{
           console.warn("Label visibility unavailable",error);
           labels=null;
@@ -4067,7 +4116,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       show = true;
       update();
     }
-    import("./rainbow.js?v=1d379a7ee7a0").then(({mount}) => mount(() => {
+    import("./rainbow.js?v=c8d3dfa8adf7").then(({mount}) => mount(() => {
       const model = activeModel?.model || scene.model;
       const m = scene.sources[model].manifest;
       const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
@@ -4627,7 +4676,7 @@ async function recordMovie(flightClip = null) {
       fixedEncoder,
       appendCredits,
       fps,
-    } = await import("./movie.js?v=1d379a7ee7a0");
+    } = await import("./movie.js?v=c8d3dfa8adf7");
     const supportsFixed = !!(await videoConfig(
       ...movieSize(cv.clientWidth, cv.clientHeight),
     ));

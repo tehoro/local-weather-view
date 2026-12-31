@@ -1,6 +1,6 @@
-import {configure} from "./picker.mjs?v=1d379a7ee7a0";
-import { countVisit } from "./usage.js?v=1d379a7ee7a0";
-import { midnight } from "./fireworks.mjs?v=1d379a7ee7a0";
+import {configure} from "./picker.mjs?v=c8d3dfa8adf7";
+import { countVisit } from "./usage.js?v=c8d3dfa8adf7";
+import { midnight } from "./fireworks.mjs?v=c8d3dfa8adf7";
 countVisit();
 // Avoid a manifest request outside the New Year forecast window.
 async function featureFireworks(api){
@@ -25,11 +25,11 @@ import {
   validTime,
   nearest,
   origin,
-} from "./regions.js?v=1d379a7ee7a0";
-import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=1d379a7ee7a0";
-import { dataset } from "./nz.js?v=1d379a7ee7a0";
-import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=1d379a7ee7a0";
-import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=1d379a7ee7a0";
+} from "./regions.js?v=c8d3dfa8adf7";
+import { iconRuns, pairedRuns, archive, roots } from "./icon.js?v=c8d3dfa8adf7";
+import { dataset } from "./nz.js?v=c8d3dfa8adf7";
+import { localClock, zone, picker, applyLandmarkView } from "./global.js?v=c8d3dfa8adf7";
+import { cameras, cameraLink, latestImageTime } from "./webcam.js?v=c8d3dfa8adf7";
 
 const $ = (id) => document.getElementById(id);
 const tour = $("tour");
@@ -50,7 +50,7 @@ if (tour?.showModal) {
   };
 }
 
-import {viewpoints} from "./ross.js?v=1d379a7ee7a0";
+import {viewpoints} from "./ross.js?v=c8d3dfa8adf7";
 const models = {
   amps: ["AMPS", "890 m", "Ross Island", "#036f8b"],
   hrrr: ["HRRR", "3 km", "US & southern Canada", "#b12e61"],
@@ -346,7 +346,7 @@ export function init({ map, choose, sites, api, message, dot, cone, aim }) {
           notice.textContent = "Loading overview…";
           toggle.disabled = true;
           try {
-            const {overlay} = await import("./aerial-coverage.js?v=1d379a7ee7a0");
+            const {overlay} = await import("./aerial-coverage.js?v=c8d3dfa8adf7");
             surveys = overlay(map,notice, () => { if (small.matches) sheet(false); });
           } catch {
             notice.textContent = "Coverage unavailable";

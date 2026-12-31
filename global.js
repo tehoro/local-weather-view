@@ -1,11 +1,11 @@
-import {civilDay} from "./civil.mjs?v=1d379a7ee7a0";
-import { solar } from "./weather.js?v=1d379a7ee7a0";
-import { replayCover } from "./study.js?v=1d379a7ee7a0";
-import { localClock } from "./time.mjs?v=1d379a7ee7a0";
+import {civilDay} from "./civil.mjs?v=c8d3dfa8adf7";
+import { solar } from "./weather.js?v=c8d3dfa8adf7";
+import { replayCover } from "./study.js?v=c8d3dfa8adf7";
+import { localClock } from "./time.mjs?v=c8d3dfa8adf7";
 export { localClock };
-import {destination} from "./terrain.js?v=1d379a7ee7a0";
+import {destination} from "./terrain.js?v=c8d3dfa8adf7";
 // Local civil time at the launch point. No geolocation or time service required.
-import tzlookup from "./zones.js?v=1d379a7ee7a0";
+import tzlookup from "./zones.js?v=c8d3dfa8adf7";
 export const duration = 36*60;
 export function zone(lat,lon) {
   if(lat>=-78.45 && lat<=-76.55 && lon>=164.6 && lon<=170.4) return "Pacific/Auckland";
@@ -124,7 +124,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
     throw Error("Choose a point on the world map.");
   const day=q.has("day")?civilDay(q.get("day"),zone(p.lat,p.lon)):null;
   if(era && (day?.start!==era.start||day.length/day.minutes!==(era.count??24)))throw Error("Historical time zone mismatch");
-  const sky=day?await import("./sky-day.mjs?v=1d379a7ee7a0"):null;
+  const sky=day?await import("./sky-day.mjs?v=c8d3dfa8adf7"):null;
   const start=day?.start??(+q.get("start")||startMinute());
   const minutes=day?.minutes??60,count=day?day.length/minutes:36;
   if(day && (!q.has("step")||p.step>count)){
@@ -171,7 +171,7 @@ export async function launch(url,adapter,status,terrain,streamTerrain,solar,stud
   const iso=step=>new Date(start+step*minutes*60000).toISOString();
   const light=(step,east=0,north=0)=>solar(new Date(start+step*minutes*60000),p.lat+north/111160,
     p.lon+east/(111320*Math.cos(p.lat*Math.PI/180)),a,b);
-  const cam=q.has("webcam") ? await import("./webcam.js?v=1d379a7ee7a0") : null;
+  const cam=q.has("webcam") ? await import("./webcam.js?v=c8d3dfa8adf7") : null;
   const camera=cam?.cameras.find(c=>c.id===q.get("webcam") && c.lat===p.lat && c.lon===p.lon);
   const webcam=camera ? {camera,time:start+p.step*3600000+(+q.get("minute")||0)*60000} : null;
   if(camera)$("titleBlock").append(cam.cameraLink(camera,()=>webcam.time));
