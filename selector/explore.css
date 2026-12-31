@@ -491,3 +491,6 @@ h2 {
 #map .cityPanel button:hover {background:#28628a}
 #map .cityPanel small {color:#465865}
 #map:has(.cityPanel) .surveyControl {visibility:hidden}
+
+#discover .nyFeature:not([hidden]){display:block;background:#a5eaff;color:#092338;border-radius:13px;padding:12px;text-align:center;font:600 15px system-ui;text-decoration:none;order:2}
+#discover .nyFeature[hidden],#discover:has(#featured[open])>.nyFeature,.past #discover .nyFeature{display:none!important}

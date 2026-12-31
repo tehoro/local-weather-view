@@ -1,8 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.12](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.12) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.13](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.13) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## v0.8.13 · Auckland Sky Tower fireworks
+
+When the forecast spans New Year in Auckland, choose **Auckland · New Year fireworks** on the map. The camera starts 2 m above the harbour. Turn towards the Sky Tower with Buildings enabled to find the same button from other nearby viewpoints.
+
+Tap **New Year fireworks** and press **Play** for a ten-second countdown. The five-minute simulation starts at midnight local time. Model winds carry the smoke and the harbour reflects the bursts. Watch in real time or at 5× or 20×, scrub by the second, jump to the finale or switch between close-up and harbour views. Closing the panel restores the previous forecast time.
 
 ## v0.8.12 · European aerial photography and buildings
 

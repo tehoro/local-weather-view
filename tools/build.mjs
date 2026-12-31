@@ -57,6 +57,7 @@ const js = [
   "const solarCrossings = ((A)=>{"+text("sky-day.mjs").replace(/^import .*;/gm, "").replace(/^export /gm, "")+"\nreturn solarCrossings})(lunarAstro);",
   text("timeline.mjs").replace(/^import .*;/gm, "").replace(/^export /gm, ""),
   text("adaptive.mjs").replace(/^export /gm, ""),
+  "const {midnight,display}=(()=>{"+text("fireworks.mjs").replace(/^export /gm,"")+"\nreturn {midnight,display}})();",
   text("app.js").replace(/^import [^;]+;/gm, ""),
 ].join("\n");
 if (/\bimport\s|<\/script/i.test(js))
