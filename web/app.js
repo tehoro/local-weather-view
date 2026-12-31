@@ -954,13 +954,52 @@ body>div#showNY[hidden],body>button#nyOffer[hidden]{display:none!important}
 body>button#nyOffer:not([hidden]){display:block!important;position:fixed;top:94px;left:3%;background:#a2e8ff;color:#102637;box-shadow:0 3px 12px #001a3670;border:none;border-radius:22px;padding:10px 15px;pointer-events:auto;z-index:8;font:600 14px system-ui}
 body>div#showNY{width:min(340px,92vw);white-space:normal;padding:8px;max-height:55vh;overflow:auto}
 #showNY header{display:flex;align-items:center;justify-content:space-between;padding-left:8px;font-weight:600}
+#nyTime::after{content:" NZDT"}
 #nyTime{font-variant-numeric:tabular-nums;color:#a5eaff}
 #showNY #nyScrub{width:93%;height:25px;accent-color:#abeaff;touch-action:none}
 #showNY #nyInfo{font-size:11px}
-</style><header>Sky Tower <span id="nyTime"></span><button id="nyClose" aria-label="Close fireworks">✕</button></header>
+#nyMore,#nyCycle{display:none}
+@media(max-width:600px),(max-height:500px) and (max-width:960px){
+ body.nyMode #bottom{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
+ body.nyMode:has(#showNY.expanded) #bottom{padding-bottom:calc(166px + env(safe-area-inset-bottom))}
+ body.nyMode:has(#showNY.expanded) #bottom #strip{display:none}
+ body>div#showNY:not([hidden]){
+   display:grid!important;grid-template-columns:auto 1fr 44px 48px 44px;align-items:center;
+   top:auto;bottom:calc(4px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+   width:min(330px,calc(100vw - 24px));padding:3px 5px;max-height:70dvh;border-radius:24px;
+   background:#081a2cfa;box-sizing:content-box;
+ }
+ #showNY header,#showNY .nyPlayback{display:contents}
+ #showNY :is(.nyName,[data-rate],.nyActions),#showNY #nyInfo,#showNY #nyScrub{display:none}
+ #showNY button{min-height:44px;margin:0;padding:0 6px;font-size:13px;border-radius:22px}
+ #showNY #nyGo{grid-area:1/1;min-width:70px}
+ #showNY #nyTime{grid-area:1/2;font-weight:600;color:white}
+ #showNY #nyTime::after{display:none}
+ #showNY #nyCycle{display:block;grid-area:1/3;background:transparent;color:#a5eaff}
+ #showNY #nyMore{display:block;grid-area:1/4;font-size:14px}
+ #showNY #nyClose{grid-area:1/5;background:transparent;font-size:16px}
+ #showNY.expanded #nyScrub{display:block;grid-area:2/1/3/-1;margin:auto;height:36px}
+ #showNY.expanded .nyActions{display:flex;grid-area:3/1/4/-1;justify-content:space-evenly}
+ #showNY.expanded .nyActions button{padding:0 12px}
+ #showNY.expanded #nyInfo{display:block;grid-area:4/1/5/-1;padding:6px}
+}
+@media(max-width:370px),(max-height:500px) and (max-width:960px){
+ body.nyMode #bottom #strip{display:none}
+}
+@media(max-height:500px) and (max-width:960px){
+ body.nyMode #bottom,body.nyMode:has(#showNY.expanded) #bottom{
+   padding-bottom:calc(6px + env(safe-area-inset-bottom));padding-left:calc(358px + env(safe-area-inset-left));
+ }
+ body.nyMode #bottom #stripCredits:not(:empty){max-height:25dvh;overflow:auto}
+
+ body>div#showNY:not([hidden]){left:max(8px,env(safe-area-inset-left));transform:none}
+}
+</style><header><span class="nyName">Sky Tower</span> <span id="nyTime"></span><button id="nyClose" aria-label="Close fireworks">✕</button></header>
 <input type="range" id="nyScrub" aria-label="Seconds from midnight" min="-10" max="300" step="1">
-<div><button id="nyGo">▶ Play</button><button data-rate="1">1×</button><button data-rate="5">5×</button><button data-rate="20">20×</button></div>
-<div><button id="nyBack">Midnight</button><button id="nyEnd">Finale</button><button id="nyView">Close up</button></div>
+<button id="nyCycle" aria-label="Change playback speed">1×</button>
+<button id="nyMore" aria-label="More fireworks controls" aria-expanded="false">•••</button>
+<div class="nyPlayback"><button id="nyGo">▶ Play</button><button data-rate="1">1×</button><button data-rate="5">5×</button><button data-rate="20">20×</button></div>
+<div class="nyActions"><button id="nyBack">Midnight</button><button id="nyEnd">Finale</button><button id="nyView">Close up</button></div>
 <small id="nyInfo"></small>`;
 barNY.hidden=true;
 const offerNY=document.createElement('button');
@@ -985,13 +1024,14 @@ document.body.append(barNY);
 let nyGeneration=0,nyPrepared=false;
 const nyActive=()=>nyOpen&&eventAt()>=-10.01&&eventAt()<=300.01&&!busy&&!captureFrame&&movieDelta==null;
 $('nyView').onclick=()=>{
+ expandNY(false);
  const close=$('nyView').textContent==='Close up';
  const [e,n,z]=relativeNY();
  az=(360+Math.atan2(e,n)/deg)%360;pitch=Math.atan2(z,Math.hypot(e,n))/deg-(close?0:8);fov=close?32:54;$('nyView').textContent=close?'Harbour':'Close up';nyGeneration++;update();
 };
 const eventAt=()=> (Date.parse(scene.times[h])+fraction()*stepMs-showStart)/1000;
 function nyLabel(t){
- $('nyTime').textContent=new Date((86400+Math.floor(t+.0001))*1000).toISOString().slice(11,19)+' NZDT';
+ $('nyTime').textContent=new Date((86400+Math.floor(t+.0001))*1000).toISOString().slice(11,19);
 }
 function nySync(){
  if(!nyOpen)return;
@@ -1001,7 +1041,16 @@ function nySync(){
  $('nyInfo').textContent=t<0?'Countdown to midnight':t>=300?'Happy New Year':fireStatus;
 
 }
+function expandNY(open){
+ barNY.classList.toggle('expanded',open);
+ $('nyMore').setAttribute('aria-expanded',String(open));
+ $('nyMore').textContent=open?'⌄':'•••';
+}
+$('nyMore').onclick=()=>expandNY(!barNY.classList.contains('expanded'));
+$('nyCycle').onclick=()=>setRate(rate===1?5:rate===5?20:1);
 function setRate(n){
+ $('nyCycle').textContent=n+'×';
+ $('nyCycle').setAttribute('aria-label','Playback speed '+n+'×. Tap to change.');
  rate=n;for(const el of barNY.querySelectorAll('[data-rate]'))el.setAttribute('aria-pressed',String(+el.dataset.rate===n));
 }
 for(const el of barNY.querySelectorAll('[data-rate]'))el.onclick=()=>setRate(+el.dataset.rate);
@@ -1017,7 +1066,7 @@ offerNY.onclick=()=>{
  previousNY={value:(current()-first+fraction())*intervalMinutes,smooth:$('smooth').checked,running:playing};
  $('nyView').textContent='Close up';
  nyOpen=true;offerNY.hidden=true;barNY.hidden=false;document.body.classList.add('nyMode');
- setRate(1);nyJump(-10,false);
+ expandNY(false);setRate(1);nyJump(-10,false);
 };
 $('nyClose').onclick=async()=>{
  if(busy||loadingHour)return;
@@ -1031,8 +1080,8 @@ $('nyScrub').oninput=e=>{nyEditing=true;nyLabel(e.target.valueAsNumber)};
 $('nyScrub').onchange=e=>{nyEditing=false;nyJump(e.target.valueAsNumber,playing&&e.target.valueAsNumber<300)};
 $('nyScrub').onpointercancel=()=>{nyEditing=false;nySync()};
 $('nyGo').onclick=()=>{if(!ready||busy||loadingHour)return;if(playing)stopPlay();else if(eventAt()>=300)nyJump(-10);else play();nySync()};
-$('nyBack').onclick=()=>nyJump(0);
-$('nyEnd').onclick=()=>nyJump(272);
+$('nyBack').onclick=()=>{expandNY(false);nyJump(0)};
+$('nyEnd').onclick=()=>{expandNY(false);nyJump(272)};
 let seeking = null,
   seekTimer;
 $("seek").hidden = !canPlay;
