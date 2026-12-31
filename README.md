@@ -1,8 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.17](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.17) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.18](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.18) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## v0.8.18 · Aurora in Time Machine
+
+[Compare Fairbanks and Dunedin](https://localweatherview.neilgordon.me/aurora.html) or choose a historical night on the map. Open **Aurora** to compare **Naked eye** and **Camera**, freeze the curtains or inspect the available observations. Keep Stars on. Clouds and daylight affect visibility.
+
+The oval uses historical magnetic coordinates, Kp and, where available, solar wind and magnetic field measurements. Fine structure and colour are illustrative. See the [methods, credits and limits](https://localweatherview.neilgordon.me/about.html#aurora) and [data notes](time-machine/aurora/README.md).
 
 ## v0.8.17 · Firefox and Zen compatibility
 

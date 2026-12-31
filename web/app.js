@@ -37,7 +37,7 @@ const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
   home = scene.bearing;
-let trees = null;
+let polar=null;let trees = null;
 let city = null, blocks = null, cityCredit = "IGN BD TOPO® Dec 2026";
 let movieDelta = null,
   captureFrame = null,
@@ -731,7 +731,7 @@ async function draw(inFrame=false) {
     const sharpen=pausedDetail && !playing && !motion && q==="auto" && !captureFrame && movieDelta==null && seeking===null;
     const steady=sustained && !drag && !flying() && !latched;
     const desired=steady ? cruise.width : preview ? interactive.cruise.width : 1440*Math.sqrt(fullScale);
-    const width = (fixedNY||sharpen) ? 1920 : q === "auto" ? motionWidth(desired,cv.clientWidth,cv.clientHeight,devicePixelRatio) : Number(q),
+    const width = polar?.active&&q==="auto"&&!captureFrame?960:(fixedNY||sharpen) ? 1920 : q === "auto" ? motionWidth(desired,cv.clientWidth,cv.clientHeight,devicePixelRatio) : Number(q),
       height = Math.round((width * cv.clientHeight) / cv.clientWidth);
     const ms = await render(width, height, preview, null, false, true);
     const done=performance.now();
@@ -2443,13 +2443,14 @@ async function start() {
     $("waterMotion").onchange=()=>{lastWave=0;if(!$("waterMotion").checked && idleOn)idleToggle(false);invalidate()};
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){lastWave=0;invalidate()}});
   }
+  polar=hosted && scene.day && !eclipse ? await import('./aurora.mjs').then(m=>m.install(origin,scene.lat)).catch(err=>{console.warn("Aurora unavailable",err);return null}):null;
   const skyEngine=hosted ? await import("./night-sky.mjs") : null;
   const lightEngine=hosted ? await import("./night-lights.mjs") : null;
   if(scene.era)code=code.replaceAll("let cover=snow(hit);",`
    let fractionOnGround=snow(hit);
    let variation=clamp(rough*2.4,-1.,1.)*(1.-smoothstep(1.,6.,t));
    let cover=fractionOnGround+min(fractionOnGround,1.-fractionOnGround)*variation;`);
-  if(skyEngine)code=lightEngine.composeSky(code,skyEngine.withStars);
+  if(skyEngine)code=lightEngine.composeSky(code,skyEngine.withStars);if(polar)code=code.replaceAll('+cityGlow(d);','+cityGlow(d)+auLight(d);')+polar.shader;
   // Motion-only uniforms use two spare lanes. Preserve the stationary geometry generator's anchors.
   const optimise=source=>source
     .replaceAll("for(var j=0;j<7;j++){","for(var j=0;j<select(7,5,s.localSnow.z>0. && t>.55);j++){")
@@ -2482,6 +2483,18 @@ async function start() {
     $("spectral").closest('label').after(label);
     globalThis.viewerUI.rememberSetting("nightSky",option);
     skyEngine.nightControls(scene,option,()=>update());
+    if(polar){
+     if(['fairbanks','dunedin'].includes(params.get('era'))){option.checked=true;$('nightMode').value='photo'}
+     polar.mount(()=>update());
+     let prior=0;
+     function polarTick(now){
+      if(polar.active&&ready&&!busy&&!running&&!playing&&!failed&&!document.hidden&&now-prior>75){
+       prior=now;dirty=true;draw(true).catch(fail)
+      }
+      requestAnimationFrame(polarTick)
+     }
+     requestAnimationFrame(polarTick)
+    }
   }
   // All three passes use the same sun projection. Coordinates are in km
   // along/across the launch bearing, with z above mean sea level.
@@ -3095,7 +3108,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
     });
   const pixels = lunarPixels();
   const moonBytes=pixels.byteLength+(skyEngine?128:0);
-  const fullBytes=moonBytes+(skyEngine?8910420+lightEngine.lightBytes:0);
+  const fullBytes=moonBytes+(skyEngine?8910420+lightEngine.lightBytes+(polar?.size||0):0);
   function newAtlas(size){
     const extra=eclipse?.profile?.atlas;
     const buffer=dev.createBuffer({size:size+(extra?.byteLength||0),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
@@ -3716,11 +3729,11 @@ fn cloudSlope(a:f32,b:f32)->f32{
     let guideSky;
     if(skyEngine){
       const night=light[2]<.005 && scene.night();
-      if(night)loadAtlas();
+      if(polar)ensureNight();if(night)loadAtlas();
       const optical=night?skyEngine.optics(cameraMSL(),z=>flightTemperature(frames.get(current())?.thermal,following?.thermal,f,cell,z)?.value):null;
       const skyFrame=skyEngine.celestial(Date.parse(scene.times[h])+f*stepMs,cameraCoordinates(scene,flight),home,night,optical,
         night && scene.astroPhoto(),night && showHaze ? skyEngine.hazeColumn(cameraMSL(),aerosol) : 0);
-      q.writeBuffer(lunarBuffer,pixels.byteLength,skyFrame);
+      q.writeBuffer(lunarBuffer,pixels.byteLength,skyFrame);polar?.write(q,lunarBuffer,Date.parse(scene.times[h])+f*stepMs,cameraCoordinates(scene,flight),home*deg,cameraMSL()/1000,night,light[2]);
       if(guide && $("skyLabels").checked && night && atlasReady)guideSky=skyFrame;
     }
     const spectral = $("spectral").checked && mu < 0.32 && mu > -0.07;

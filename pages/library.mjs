@@ -23,7 +23,7 @@ export function validate(data){
   if(typeof r.params!=='string'||!Number.isFinite(r.offset)||r.image)fail();
   const q=new URLSearchParams(r.params);
   if(!q.has('lat')||!q.has('lon')||!(Math.abs(+q.get('lat'))<=85&&Math.abs(+q.get('lon'))<=180))fail();
-  if(q.has('era') && (!q.has('day') || !['archive','wahine','nyc','omaha','smoke','gabrielle'].includes(q.get('era'))))fail();
+  if(q.has('era') && (!q.has('day') || !['archive','wahine','nyc','omaha','smoke','gabrielle','dunedin','fairbanks'].includes(q.get('era'))))fail();
   if(q.has('day') && (q.get('global')!=='1'||!/^\d{4}-\d{2}-\d{2}$/.test(q.get('day'))))fail();
   for(const [key,max] of [['step',52],['minute',59]])if(q.has(key)&&(!q.has('day')||!/^\d+$/.test(q.get(key))||Number(q.get(key))>max))fail();
   for(const k of q.keys())if(!'name lat lon nz global model icon pair preview cycle axis bearing pitch height flyX flyY fov photo haze buildings day era step minute'.split(' ').includes(k))fail()

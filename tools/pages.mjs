@@ -92,6 +92,7 @@ for (const path of [
   ].map((f) => "pages/" + f),
   "web/surf-water.mjs", "web/swell.mjs", "web/shore.mjs", "web/depths.mjs", "web/surf-ce17.bin",
   "web/cinema.mjs", "web/flight-path.mjs", "web/app.js", "web/adaptive.mjs", "web/timeline.mjs", "web/precipitation.mjs", "web/wind-water.mjs", "web/recovery.mjs", "web/stationary-terrain.mjs",
+  "web/aurora.mjs", "pages/aurora.html",
   "web/time.mjs", "web/night-sky.mjs", "web/sky-labels.mjs", "web/sky-figures.json", "web/night-lights.mjs", "web/stars-LICENSE.txt",
   "web/meteogram.js",
   "web/movie.js",
@@ -150,6 +151,10 @@ for (const id of ["wahine","nyc","omaha","smoke","gabrielle"]) {
     copyFileSync("time-machine/examples/"+id+suffix,root+"era-trial/"+id+suffix);
   copyFileSync("pages/replay-cards/"+id+".jpg",root+"replay-cards/"+id+".jpg");
 }
+cpSync("time-machine/aurora/data",root+"aur-data",{recursive:true});
+for (const id of ["dunedin","fairbanks"])
+  for (const suffix of [".bin",".json"])
+    copyFileSync("time-machine/examples/"+id+suffix,root+"era-trial/"+id+suffix);
 rmSync(root+"eclipse.html",{force:true});
 
 if(widget){
@@ -335,7 +340,7 @@ const code = [
   "ross.js", "view.js",
   "surf-water.mjs", "swell.mjs", "shore.mjs", "depths.mjs",
   "fireworks.mjs", "cinema.mjs", "flight-path.mjs", "app.js", "adaptive.mjs", "timeline.mjs", "precipitation.mjs", "wind-water.mjs", "recovery.mjs", "stationary-terrain.mjs",
-  "time.mjs", "night-sky.mjs", "sky-labels.mjs", "night-lights.mjs",
+  "aurora.mjs", "time.mjs", "night-sky.mjs", "sky-labels.mjs", "night-lights.mjs",
   "view.mjs", "moon.mjs", "moon-data.mjs",
   "forecast-worker.js",
   "wrf.js",
