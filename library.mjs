@@ -64,5 +64,5 @@ export function library(d,viewer=false){
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const n=await merge(JSON.parse(await f.text()));say(n+' added. Duplicates skipped.');if(n)dispatchEvent(new Event('librarychange'))}catch(err){say('Import failed. '+err.message)}
  };
- if(!viewer)import('./sync.mjs?v=972ad781ff09').then(m=>m.init($('sync')))
+ if(!viewer)import('./sync.mjs?v=70624ab96c65').then(m=>m.init($('sync')))
 }

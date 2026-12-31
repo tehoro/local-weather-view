@@ -19,7 +19,7 @@ body {
 body > * {
   font-size: 16px;
 }
-body > :not(#archiveVerify, #archiveLoad, #guide, #bows, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
+body > :not(#forecastAu, #archiveVerify, #archiveLoad, #guide, #bows, figure, #top, #bottom, #panel, #movieDialog, #notice, script) {
   display: none !important;
 }
 body [hidden] {
@@ -1728,3 +1728,23 @@ body:has(#archiveLoad) :is(#playback,#play,#prev,#next,#sunTimes,#record,#graph,
   #idleWaves span{max-width:none}
   #top #layerRow #idleWaves[hidden]{display:none}
 }
+
+#forecastAu{position:fixed;z-index:24;left:50%;top:clamp(78px,12vh,114px);transform:translateX(-50%);background:#0b2032f5;color:#e3f6ff;border:1px solid #62859975;border-radius:19px;box-shadow:0 5px 24px #0012224a;font:14px/1.45 system-ui;max-width:92vw;max-height:58dvh;overflow:auto;pointer-events:auto;margin:0;padding:0}
+#forecastAu:not([hidden]){display:block!important}
+#forecastAu summary{padding:10px 17px;font-weight:600;cursor:pointer;text-align:center;color:#a6f3d6;white-space:nowrap}
+#forecastAu .inside{width:345px;max-width:88vw;padding:0 13px 11px;box-sizing:border-box}
+#forecastAu .forecast{white-space:pre-line;margin:4px 0 9px;color:#bcd5e6}
+#forecastAu :is(.actions,.appearance){display:flex;gap:5px;margin-top:5px}
+#forecastAu button{border:0;background:#24435a;color:white;padding:6px 8px;font:600 13px system-ui;border-radius:12px;flex:auto;cursor:pointer;min-height:41px}
+#forecastAu button[aria-pressed=true],#forecastAu #pointAu:enabled{background:#a4edda;color:#0a2633}
+#forecastAu button:disabled{opacity:.45}
+#forecastAu label{display:inline-flex;gap:6px;align-items:center;padding:8px}
+#forecastAu input{width:19px;height:19px}
+#forecastAu a{color:#a6e8ff}
+#forecastAu small,#forecastAu footer{display:block;position:static;background:none;color:#b3c9d9;font-size:12px;padding:4px 0;pointer-events:auto}
+#forecastAu .places a{display:block;padding:7px 0}
+#auTrack{position:absolute;pointer-events:none;height:4px;z-index:3;overflow:hidden}
+#auTrack i{position:absolute;height:4px;background:#72ffd5}
+@media(max-width:620px){#forecastAu{top:116px;max-height:calc(100dvh - 195px)}}
+
+#forecastAu [hidden]{display:none!important}#forecastAu .forecast{white-space:pre-line}

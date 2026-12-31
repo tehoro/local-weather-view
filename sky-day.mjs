@@ -1,7 +1,7 @@
-import {civilDay,dateAt} from './civil.mjs?v=972ad781ff09';
-import {localClock} from './time.mjs?v=972ad781ff09';
-import {lunarAstro as A} from './moon-data.mjs?v=972ad781ff09';
-import {lunarSky} from './moon.mjs?v=972ad781ff09';
+import {civilDay,dateAt} from './civil.mjs?v=70624ab96c65';
+import {localClock} from './time.mjs?v=70624ab96c65';
+import {lunarAstro as A} from './moon-data.mjs?v=70624ab96c65';
+import {lunarSky} from './moon.mjs?v=70624ab96c65';
 const rad=Math.PI/180, sin=Math.sin,cos=Math.cos;
 function frame(ms,p,z=0){
   const o=new A.Observer(p.lat,p.lon,z),t=new Date(ms);
@@ -96,7 +96,7 @@ export function mount(scene,{aim,go,link,refresh,terrain,origin,endMinute,syncSu
     const update=()=>{prev.disabled=pick.value<=pick.min;next.disabled=pick.value>=pick.max;apply.disabled=!pick.validity.valid};
     trigger.onclick=async e=>{
       e.stopPropagation();
-      if(scene.era){const {bounds}=await import('./history.mjs?v=972ad781ff09');[pick.min,pick.max]=bounds(scene.zone)}
+      if(scene.era){const {bounds}=await import('./history.mjs?v=70624ab96c65');[pick.min,pick.max]=bounds(scene.zone)}
       pick.value=day;update();dialog.showModal();
     };
     trigger.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();trigger.click()}};
