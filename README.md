@@ -1,8 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.19](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.19) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.20](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.20) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## v0.8.20 · Rain and Time Machine playback
+
+Live forecasts and Time Machine show shorter rain streaks, with more visible drops in downpours and lighting that follows the scene. The surface rain rate helps estimate intensity near the ground where airborne liquid rain is present. That influence fades with altitude. These are visual estimates and leave the weather readings unchanged.
+
+Rain updates independently of the landscape, aiming for 30 updates per second during playback or camera movement and up to 60 when still. Time Machine can reuse terrain intersections while the camera stays fixed. A changed viewpoint or new terrain triggers a fresh calculation.
 
 ## v0.8.19 · Live aurora forecasts
 

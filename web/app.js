@@ -667,7 +667,9 @@ function panReady(){
   if(ptr.size)return;
   if(drag)update(false);
 }
+let rainRevision=0;
 function update(moving = false) {
+  rainRevision++;
   if (busy) return;
   sync();
   const justStopped=drag && !moving && hosted && !playing && !captureFrame &&
@@ -704,6 +706,7 @@ function update(moving = false) {
   if (!running && ready) draw().catch(fail);
 }
 function invalidate(){
+  rainRevision++;
  if(busy)return;
  if(settleUntil && !playing && !drag && movieDelta==null && !captureFrame){
    settleView();
@@ -2493,7 +2496,32 @@ async function start() {
   if(polder)code=code.replaceAll('let shore=1.-smoothstep(.00015,.00065,abs(hit.z));',`let wetUV=vec2f(dot(x,vec2f(s.geo.x,-s.geo.y)),-dot(x,vec2f(s.geo.y,s.geo.x)))/16.;
    let polderCoverage=textureSampleLevel(aerial,lin,wetUV+.5,3,0.).r;
    let shore=mix(polderCoverage,1.,smoothstep(.46,.5,max(abs(wetUV.x),abs(wetUV.y))))*(1.-smoothstep(.00015,.00065,abs(hit.z)));`);
-  const landSource=optimise(code);
+  // Store optical distance in metres and the pre-rain background brightness.
+  // No depth readback or second ray march.
+  const withRain = text => {
+    for (const entry of ['fs','compositePass']) {
+      const signature='@fragment fn '+entry+'(@builtin(position) pix:vec4f)->@location(0) vec4f{';
+      if(entry==='compositePass' && !text.includes(signature))continue;
+      if(!text.includes(signature))throw Error('Missing scene entry '+entry);
+      text=text.replace(signature,'fn rain_'+entry+'(pix:vec4f)->vec4f{')+
+       '@fragment fn '+entry+'(@builtin(position) pix:vec4f)->RainSurface{let c=rain_'+entry+'(pix);return RainSurface(c,vec2f(rainStop,dot(c.rgb,vec3f(.2126,.7152,.0722))));}';
+    }
+    text+='@fragment fn plainFS(@builtin(position) pix:vec4f)->@location(0) vec4f{return rain_fs(pix);}';
+    return 'struct RainSurface{@location(0) color:vec4f,@location(1) info:vec2f} var<private> rainStop:f32;\n'+text
+      .replace('stop=min(stop,airEnd);','rainStop=min(stop*1000.,1000.);stop=min(stop,airEnd);')
+      .replace('let stop=bitcast<f32>(packed.z);','let stop=bitcast<f32>(packed.z);rainStop=min(stop*1000.,1000.);');
+  };
+  let rememberedRain='';
+  let rainMap,rainInfo=null,nightLight=1,solar=[0,0,1];
+  function sceneOutputs(image,w,h){
+    if(rainMap?.width!==w||rainMap.height!==h){
+      rainMap?.destroy();rainInfo=null;
+      rainMap=dev.createTexture({size:[w,h],format:'rg16float',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
+      rainMap.sample=rainMap.createView();
+    }
+    return [image,rainMap.sample]
+  }
+  const landSource=withRain(optimise(code));
   if(sea)code=waveModule.compose(code);
   code=optimise(code);
   if(hosted){
@@ -2598,6 +2626,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
 }
 `;
   if(eclipse)code=eclipseModule.compose(code);
+  const originalScene=code;
+  code=withRain(code);
   const module = dev.createShaderModule({ code: code + shadowCode });
   const errs = (await module.getCompilationInfo()).messages.filter(
     (m) => m.type === "error",
@@ -2648,7 +2678,8 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
       targets: formats.map((format) => ({ format })),
     },
   });
-  const fullPipe = await pipeline("fs",[fmt],[sceneLayout]);
+  const plainPipe=await pipeline("plainFS",[fmt],[sceneLayout]);
+  const fullPipe = await pipeline("fs",[fmt,"rg16float"],[sceneLayout]);
   // Only allocate the still-scene cache on request. Its alpha doubles as
   // a full-resolution mask. Shore wash is animated along with open water.
   const nyTexture=nyScene && dev.createTexture({size:[640,448],format:fmt,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
@@ -2673,7 +2704,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
   }
   async function idleToggle(enabled){
     if(enabled && !idlePipe){
-      const shader=(nyScene?code.replace('return light*darkness()',`let bendNY=vec2f(-across*(.28+abs(d.z)),along*1.38);
+      const shader=(nyScene?originalScene.replace('return light*darkness()',`let bendNY=vec2f(-across*(.28+abs(d.z)),along*1.38);
    let uvNY=nyCoord+(bendNY/s.cam.z)*vec2f(1.,s.screen.x/s.screen.y);
    let clipNY=all(uvNY>vec2f(.001)) && all(uvNY<vec2f(.999));
    if(clipNY){
@@ -2683,7 +2714,7 @@ fn citySun(p:vec3f,n:vec3f)->f32 {
     fireworks+=.58*textureSampleLevel(nyLight,nyFilter,uvNY-widthNY,0.).rgb;
     light+=fireworks*(.19+.26*glint);
    }
-   return light*darkness()`):code).replace('@fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{',
+   return light*darkness()`):originalScene).replace('@fragment fn fs(@builtin(position) pix:vec4f)->@location(0) vec4f{',
         'fn idleColour(pix:vec4f)->vec4f{')
         .replace(/fn localWaves[^{}]+\{/,match=>match+'isWet=true;')
         .replaceAll('let front=shoreWash','isWet=true;let front=shoreWash')+shadowCode+`
@@ -2745,7 +2776,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
   }
 
   let terrainRev=0;
-  const groundCache=hosted && !scene.global && !scene.erebus && code.includes("fn backdropPass(")
+  const groundCache=hosted && (scene.era || !scene.global) && !scene.erebus && code.includes("fn backdropPass(")
     ? stationaryTerrain(dev,code+shadowCode,sceneLayout,terrainConstants,fmt) : null;
   // Keep the full pipeline available while the optional motion passes compile.
   let previewPipes;
@@ -2753,7 +2784,7 @@ ${nyScene ? `var<private> nyCoord:vec2f;
     Promise.all([
       pipeline("backdropPass", ["rgba32uint"], [sceneLayout]),
       pipeline("airPass", ["rgba32uint"], [airLayout, splitLayout]),
-      pipeline("compositePass", [fmt], [airLayout, splitLayout]),
+      pipeline("compositePass", [fmt,"rg16float"], [airLayout, splitLayout]),
     ]).then(pipes => { previewPipes = pipes; })
       .catch(error => console.warn("Using full cloud detail", error));
   }
@@ -2765,11 +2796,12 @@ ${nyScene ? `var<private> nyCoord:vec2f;
     const source=landSource+shadowCode;
     const dry=dev.createShaderModule({code:source});
     landPending=Promise.all([
-      pipeline("fs",[fmt],[sceneLayout],dry),
+      pipeline("fs",[fmt,"rg16float"],[sceneLayout],dry),
+      pipeline("plainFS",[fmt],[sceneLayout],dry),
       groundCache && pipeline("backdropPass",["rgba32uint"],[sceneLayout],dry)
-    ]).then(([full,backdrop])=>{
+    ]).then(([full,plain,backdrop])=>{
       const cache=groundCache && stationaryTerrain(dev,source,sceneLayout,terrainConstants,fmt);
-      landPipes={full,backdrop,cache};
+      landPipes={full,plain,backdrop,cache};
     }).catch(e=>console.warn("Keeping water renderer",e));
   }
   let airBound,previousAir,phase=0;
@@ -3962,7 +3994,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     const frameTex=target||staging||ctx.getCurrentTexture(),sceneGroup=bind(a,b),image=frameTex.createView();
     // Terrain only. The regional DEM and streamed canopy can change
     // in place even when the camera is stationary.
-    const stable=(!!captureFrame && !still || playing) && !drag && !flying() && !latched;
+    const stable=(!scene.era || (!captureFrame && movieDelta==null)) && (!!captureFrame && !still || playing) && !drag && !flying() && !latched;
     const groundKey=stable ? [az,pitch,fov,home,altitude,groundOffset,flight.x,flight.y,
       +low,region.x,region.y,detail?.patch.x,detail?.patch.y,terrainRev,terrainCeiling,
       trees?.on,trees?.groundRevision].join("/") : null;
@@ -4018,6 +4050,13 @@ fn cloudSlope(a:f32,b:f32)->f32{
       drawShow=()=>tower.draw(cmd,slice?ctx.getCurrentTexture().createView():image,cityView,w,height,...launch);
     }
     if(nyScene&&idleFrame&&(!nyFreeze||!drawShow))cmd.beginRenderPass({colorAttachments:[{view:nyView,loadOp:'clear',clearValue:[0,0,0,0],storeOp:'store'}]}).end();
+    // Exact reuse only for a stationary, unchanged camera and weather time.
+    // Invalidation also covers asynchronous terrain, imagery and layer changes.
+    const rainKey=[frozenKey,signature,rainRevision,+low,trees?.on,detail?.patch.x,
+       detail?.patch.y,region.x,region.y,terrainCeiling,nightLight>0].join('/');
+    const needMap=!dry && show && air && $('rain').checked;
+    const reuseRain=needMap && !idleFrame && !capture && !splitNow && !playing &&
+      !drag && !flying() && !latched && rainInfo && rainKey===rememberedRain;
     const encode = () => {
       if(idleFrame){
         if(idleStore?.w!==w || idleStore?.height!==height){
@@ -4045,13 +4084,14 @@ fn cloudSlope(a:f32,b:f32)->f32{
         pass.setPipeline(resolvePipe);pass.setBindGroup(0,t.resolve);pass.draw(3);pass.end();
         return;
       }
-      if (!splitNow) return run(cachedGround?.full ?? landPass?.full ?? fullPipe, [image]);
+      if(!splitNow && (!needMap || reuseRain))return run(cachedGround?.plain ?? landPass?.plain ?? plainPipe,[image]);
+      if (!splitNow) return run(cachedGround?.full ?? landPass?.full ?? fullPipe, sceneOutputs(image,w,height));
       const [backdropPipe, airPipe, compositePipe] = previewPipes;
       airBound??=dev.createBindGroup({layout:airLayout,entries:entries.filter(e=>e.binding!==13)});
       const t = targets;
       run(cachedGround?.backdrop ?? landPass?.backdrop ?? backdropPipe, [t.backdrop]);
       run(airPipe, [t.air[phase]], t.groups[1-phase]);
-      run(compositePipe, [image], t.groups[phase]);
+      run(compositePipe, sceneOutputs(image,w,height), t.groups[phase]);
     };
     if(slice){
       // Yield the GPU between strips, not just the JavaScript thread.
@@ -4085,6 +4125,12 @@ fn cloudSlope(a:f32,b:f32)->f32{
     drawShow?.();
     timing?.resolve();
     q.submit([cmd.finish()]);
+    if(!idleFrame && !capture){
+      rememberedRain=needMap?rainKey:'';
+      rainInfo=needMap?rainMap?.sample:null;
+      nightLight=Math.max(0,Math.min(1,(mu+.09)*6));
+      solar=light;
+    }
     staging?.destroy();
     timing?.read();
     trimWeather();
@@ -4151,6 +4197,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
   if (scene.replaced) globalThis.viewerUI.feedback("The original forecast has expired. Showing the latest available run.", 6500);
   scene.countVisit?.(scene);
   animate = makeFlakes(dev, fmt, $("flakes"), cv, cameraWeather, snowAppearance, () => ({
+    cameraMoving:drag||flying()||latched,sceneMoving:playing,rainInfo,nightLight,solar,
     ready,show,air,scene,groundOffset,altitude,busy,captureFrame,failed,paused:paused||nyActive(),movieDelta,home,az,deg,pitch,fov,
   }));
   ready = true;checkNY();
