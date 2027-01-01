@@ -41,10 +41,10 @@ export function stationaryTerrain(dev,code,sceneLayout,constants,format) {
     if(errors.length)throw Error(errors.map(m=>m.lineNum+" "+m.message).join("; "));
     const pipe=(entryPoint,format,bindGroupLayouts)=>dev.createRenderPipelineAsync({
       layout:dev.createPipelineLayout({bindGroupLayouts}),vertex:{module,entryPoint:"vs"},
-      fragment:{module,entryPoint,constants:{...constants},targets:[{format}]},
+      fragment:{module,entryPoint,constants:{...constants},targets:entryPoint==='fs'?[{format},{format:'rg16float'}]:[{format}]},
     });
     pipes=await Promise.all([pipe("traceGround","rgba32uint",[sceneLayout]),
-      pipe("fs",format,[sceneLayout,layout]),pipe("backdropPass","rgba32uint",[sceneLayout,layout])]);
+      pipe("plainFS",format,[sceneLayout,layout]),pipe("fs",format,[sceneLayout,layout]),pipe("backdropPass","rgba32uint",[sceneLayout,layout])]);
   })().catch(error=>{failed=true;console.warn("Terrain cache unavailable",error)});
   function clear(){
     stored?.texture.destroy();stored=null;
@@ -65,7 +65,7 @@ export function stationaryTerrain(dev,code,sceneLayout,constants,format) {
       pass.setPipeline(pipes[0]);pass.setBindGroup(0,group);pass.draw(3);pass.end();
       stored.key=key;
     }
-    return {full:pipes[1],backdrop:pipes[2],binding:stored.binding};
+    return {plain:pipes[1],full:pipes[2],backdrop:pipes[3],binding:stored.binding};
   }
   return {select,clear,complete};
 }
