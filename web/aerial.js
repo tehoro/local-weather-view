@@ -270,6 +270,7 @@ function centred(maps, layer, target, curve) {
 }
 // Regional orthophoto services. Natural Earth admin-1 outlines (public domain).
 const states={
+ WAL:["https://geoservices.wallonie.be/arcgis/services/IMAGERIE/ORTHO_LAST/MapServer/WmsServer?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&FORMAT=image/jpeg&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&STYLES=&LAYERS=0&BBOX={bbox}","SPW \u00b7 Orthophotos de Wallonie (adapted), CC BY 4.0","https://geoportail.wallonie.be/"],
   "BB": [
     "https://isk.geobasis-bb.de/mapproxy/dop20c/service/wms?FORMAT=image/png&TRANSPARENT=TRUE&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap&LAYERS=bebb_dop20c&STYLES=&crs=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox}",
     "GeoBasis-DE/LGB / BB-BE DOP20c, dl-de/by-2-0; Geoportal Berlin / DOP20, dl-de/by-2-0",

@@ -1748,3 +1748,8 @@ body:has(#archiveLoad) :is(#playback,#play,#prev,#next,#sunTimes,#record,#graph,
 @media(max-width:620px){#forecastAu{top:116px;max-height:calc(100dvh - 195px)}}
 
 #forecastAu [hidden]{display:none!important}#forecastAu .forecast{white-space:pre-line}
+
+@media (max-width:530px) and (orientation:portrait){
+ body:has(#findRainbow) #top {gap:1px}
+ body:has(#findRainbow) #top .orb {width:min(36px,calc((100vw - 2 * var(--side) - 14px)/10));min-width:0}
+}

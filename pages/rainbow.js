@@ -47,7 +47,7 @@ function jump(start, p, key, halos) {
     q.set(k, v);
   return url.href;
 }
-export function mount(context) {
+export function mount(context,archive=false) {
   const button = document.createElement("button");
   button.id = "findRainbow";
   button.className = "orb";
@@ -66,22 +66,22 @@ export function mount(context) {
   document.body.append(panel);
   const [header, info, status, list, foot] = panel.children;
   let worker, set;
-  let halos=false, key;
+  let halos=false, key,kind;
   const cache=new Map();
   const menu=document.createElement("nav");
   header.after(menu);
-  function choose(isHalo) {
+  function choose(isHalo,mode) {
     worker?.terminate();
     worker=null;
-    halos=isHalo;
-    key=new URL(location.href).searchParams.get(halos?"haloSet":"bowSet");
-    set=cache.get(halos);
+    halos=isHalo;kind=mode;
+    key=new URL(location.href).searchParams.get(kind?"mistSet":halos?"haloSet":"bowSet");
+    set=cache.get(kind||halos);
     try {
       if(!set && key) set=JSON.parse(sessionStorage.getItem("bows:"+key));
-      if(set?.previewVersion!==(halos?3:context().m.rainColumns?4:2) || !!set?.halos!==halos)set=null;
+      if(set?.kind!==kind || set?.previewVersion!==(halos?3:context().m.rainColumns?4:2) || !!set?.halos!==halos)set=null;
     }catch{set=null}
     menu.hidden=true;
-    header.querySelector("strong").textContent=halos?"Find halos & sundogs":"Find a rainbow";
+    header.querySelector("strong").textContent=kind?({bow:"Nearest fogbows",person:"Nearest Brocken spectres",glory:"Nearest glories"})[kind]:halos?"Find halos & sundogs":"Find a rainbow";
     open();
   }
   function dropdown(){
@@ -90,7 +90,7 @@ export function mount(context) {
     header.querySelector("strong").textContent=button.title;
     menu.hidden=false;
     menu.replaceChildren();
-    for(const [id,title] of [["rainbows","Rainbows"],["halos","Halos & sundogs"]]){
+    for(const [id,title,mode] of [...(archive?[]:[["rainbows","Rainbows"],["halos","Halos & sundogs"]]),["glorySwitch","Fogbows","bow"],["glorySwitch","Glories","glory"],["glorySwitch","Brocken spectres","person"]]){
       const row=document.createElement("section");
       const toggle=document.createElement("button"), find=document.createElement("button");
       const input=document.getElementById(id);
@@ -99,15 +99,15 @@ export function mount(context) {
         toggle.setAttribute("aria-pressed",String(input.checked));
         toggle.disabled=input.disabled;
       }
-      toggle.onclick=()=>{input.click();sync()};
+      toggle.onclick=()=>{input.click();dropdown()};
       sync();
-      find.textContent="Find ›";
-      find.setAttribute("aria-label","Find "+title);
-      find.onclick=()=>choose(id==="halos");
+      find.textContent=mode?"Find nearest ›":"Find ›";
+      find.setAttribute("aria-label",(mode?"Find nearest ":"Find ")+title);
+      find.onclick=()=>choose(id==="halos",mode);
       row.append(toggle,find);menu.append(row);
     }
     info.replaceChildren();list.replaceChildren();foot.replaceChildren();
-    status.textContent="Tap a layer to switch it on or off. Find searches the forecast nearby.";
+    status.textContent="The three mist effects share one switch. Find nearest checks model clouds and sunlight.";
     position();
   }
   function close() {
@@ -137,9 +137,18 @@ export function mount(context) {
     if(halos)status.textContent=(missed?"Incomplete search. ":"")+
       (results.length?"Lunar results favour thin, widespread cloud. Crystal orientation is uncertain.":"No promising cold cloud found.")+
       (limited?" Sampled times and areas.":"");
+    if(kind)status.textContent=(missed?"Incomplete search. ":"")+(results.length?"Possible viewpoints, nearest first. Cloud and terrain may hide the effect.":"No promising sunlit cloud found.")+(limited?" Sampled forecast times and areas.":"");
     for (const p of results) {
       const a = document.createElement("a");
       a.href = jump(start, p, id, halos);
+      if(kind){
+        const url=new URL(a.href);url.searchParams.delete("rainbows");
+        for(const k of ["bowSet","haloSet","drone","mist","flights"])url.searchParams.delete(k);
+        url.searchParams.set("mistSet",id);url.searchParams.set("fov",kind==="bow"?95:24);
+        url.searchParams.set("glories",1);
+        a.href=url.href;
+        if(archive){a.href="#";a.onclick=e=>{e.preventDefault();close();context().visit({...p,mode:kind})}}
+      }
       a.innerHTML = "<b></b><span></span><small></small>";
       a.children[0].textContent = fmt(p).option(
         Date.parse(run) + p.step * minutes * 60000,
@@ -151,9 +160,7 @@ export function mount(context) {
           Math.cos((origin.lat * Math.PI) / 180),
       );
       a.children[2].textContent =
-        Math.round(p.dist) +
-        " km " +
-        dir +
+        (p.dist<.05?"Here":(p.dist<1?Math.round(1000*p.dist)+" m ":Math.round(p.dist)+" km ")+dir) +
         " · Look " +
         p.bearing +
         "° · " +
@@ -161,7 +168,7 @@ export function mount(context) {
         " m AGL";
       list.append(a);
     }
-    if (key === id && new URL(start).origin === location.origin) {
+    if (!archive && key === id && new URL(start).origin === location.origin) {
       const back = document.createElement("a");
       back.href = start;
       back.textContent = "↶ Original view";
@@ -184,14 +191,14 @@ export function mount(context) {
         ? set.radius || 50
         : 50;
     const previous = resize && same ? set : null;
-    const title = m.km ? "WRF " + m.km + " km" : model.toUpperCase();
+    const title = archive?"ERA5":m.km ? "WRF " + m.km + " km" : model.toUpperCase();
     panel.hidden = false;
     button.setAttribute("aria-expanded", "true");
     position();
     list.replaceChildren();
     foot.replaceChildren();
     panel.scrollTop = 0;
-    info.textContent = title + (!halos && m.rainColumns ? " · Estimated rain" : "") + " · " + radius + " km · ";
+    info.textContent = title + (!kind && !halos && m.rainColumns ? " · Estimated rain" : "") + " · " + (archive?14:radius) + " km · ";
     const range = document.createElement("button");
     range.id = "bowRange";
     range.textContent = radius === 50 ? "Extend to 80 km" : "Limit to 50 km";
@@ -199,8 +206,8 @@ export function mount(context) {
     range.setAttribute("aria-label", range.title);
     range.disabled = true;
     range.onclick = () => open(true, true);
-    info.append(range);
-    if (!halos && m.precipitationProfiles === false && !m.rainColumns) {
+    info.append(range);range.hidden=archive;if(current.pending){status.textContent="Wait for the full ERA5 day to load, then try again.";return;}
+    if (!kind && !halos && m.precipitationProfiles === false && !m.rainColumns) {
       status.textContent =
         "This run has no 3D rain data. Try a newer forecast or another model.";
       return;
@@ -216,7 +223,7 @@ export function mount(context) {
     )
       return render();
     set = null;
-    status.textContent = halos?"Checking ice cloud…":"Looking for sun and showers…";
+    status.textContent = kind?"Looking for sunlit cloud…":halos?"Checking ice cloud…":"Looking for sun and showers…";
     const places = fetch(m.km ? "towns-nz.json" : "towns.json", {
       signal: AbortSignal.timeout(7000),
     })
@@ -234,6 +241,11 @@ export function mount(context) {
     w.onerror = failed;
     w.onmessage = async ({ data }) => {
       if (w !== worker) return;
+      if(data.hour!=null){
+        status.textContent="Checking loaded ERA5 clouds · "+data.hour+" / "+steps.at(-1);
+        try{const air=current.sample(data.hour);w.postMessage(air,[air.raw]);}catch{failed();}
+        return;
+      }
       if (data.error) return failed();
       if (data.progress) {
         status.textContent = data.progress;
@@ -246,7 +258,7 @@ export function mount(context) {
       const id = previous?.id || crypto.randomUUID();
       set = {
         ...data,
-        halos,previewVersion: halos?3:m.rainColumns?4:2,
+        kind,halos,previewVersion: halos?3:m.rainColumns?4:2,
         radius,
         id,
         start,
@@ -258,14 +270,14 @@ export function mount(context) {
         minutes: m.minutes || 60,
       };
       try {
-        cache.set(halos,set);
+        cache.set(kind||halos,set);
         sessionStorage.setItem("bows:" + id, JSON.stringify(set));
       } catch {}
       render();
     };
     if (previous && radius === 80) {
-      w.postMessage({ halos,m, origin, steps, run, radius, prior: previous.results });
-    } else w.postMessage({ halos,m, origin, steps, run, radius });
+      w.postMessage({ kind,halos,m, origin, steps, run, radius, prior: previous.results });
+    } else w.postMessage({ kind,halos,m, origin, steps, run, radius });
   }
   button.onclick = () => (panel.hidden ? dropdown() : close());
   header.querySelector("button").onclick = close;

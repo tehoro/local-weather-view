@@ -1,6 +1,6 @@
 // NZVD2016, decimetres below zero. Each 10 m tile has a local inverse
 // projection around its own centre, so crossing an NZTM sheet is seamless.
-export function depthTiles(refresh){
+export function depthTiles(refresh,international=false){
  const cache=new Map();
  let index,version=0,loading=false,pending=0,previous;
  async function get(tile){
@@ -18,10 +18,10 @@ export function depthTiles(refresh){
  function follow({lat,lon}){
    if(previous&&Math.abs(lat-previous.lat)<.003&&Math.abs(lon-previous.lon)<.004)return;
    previous={lat,lon};
-   if(lat < -48 || lat > -33 || lon<165 || lon>180)return;
+   if(international?!targetCoast({lat,lon}):lat < -48 || lat > -33 || lon<165 || lon>180)return;
    if(!index&&!loading){
      loading=true;
-     fetch('./depth/nz.json',{signal:AbortSignal.timeout(8000)}).then(r=>r.json()).then(a=>{
+     fetch(international?'./depth/international.json':'./depth/nz.json',{signal:AbortSignal.timeout(8000)}).then(r=>r.json()).then(a=>{
        index=a;previous=null;version++;
      }).catch(()=>{index=[]}).finally(()=>{loading=false;refresh()});
      return;
@@ -60,4 +60,10 @@ export function depthTiles(refresh){
    }:null;
  }
  return {follow,sampler,get version(){return version},get loading(){return loading||pending>0}};
+}
+
+export function targetCoast({lat:y,lon:x}){
+ return (y>=24&&y<=84&&x>=-169&&x<=-52) || (y>=50&&y<=72&&(x<=-169||x>=172)) ||
+   (y>=18&&y<=23&&x>=-161&&x<=-154) || (y>=-45&&y<=-10&&x>=112&&x<=154) ||
+   (y>=35&&y<=72&&x>=-25&&x<=42);
 }

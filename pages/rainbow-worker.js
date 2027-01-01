@@ -228,7 +228,7 @@ export async function search({
   steps,
   radius = 50,
   prior = [],
-  halos = false,
+  halos = false,kind,
 }) {
   const wrf = !!m.km,
     inline = ["hrrr", "amps"].includes(m.model);
@@ -244,7 +244,7 @@ export async function search({
     }))
     .filter((t) => {
       const { alt } = aim(t.date, origin);
-      return halos || alt > 0 && alt < 43;
+      return kind ? alt>4 && alt<(kind==="bow"?36:84) : halos || alt > 0 && alt < 43;
     });
   const tiles = new Map(),
     jobs = [],
@@ -336,8 +336,8 @@ export async function search({
   // Halo candidates need cold cloud, including dry surface periods.
   // Sample the nearest tiles first and spread the budget across the timeline.
   let lunarSky;
-  if (halos) {
-    ({lunarSky}=await import("./moon.mjs"));
+  if (halos || kind) {
+    if(halos)({lunarSky}=await import("./moon.mjs"));
     for (const tile of tiles.values()) {
       const chunks=new Map();
       const near=tile.cells.reduce((d,c)=>Math.min(c.dist,d),Infinity);
@@ -412,7 +412,7 @@ export async function search({
     lined.add(j.chunk);
   }
   jobs.sort((a, b) => Number(b.first) - Number(a.first));
-  const shortlist = jobs.slice(0, halos ? (wrf ? 28 : 36) : wrf ? 36 : 14);
+  const shortlist = jobs.slice(0, halos || kind ? (wrf ? 28 : 36) : wrf ? 36 : 14);
   await pool(
     shortlist,
     async ({ tile, chunk, frames, key }) => {
@@ -429,7 +429,7 @@ export async function search({
         : 1;
       if (wrf && m.deltaHeight) restoreHeights(buf, width, n, count);
       const separate =
-        halos || wrf || inline
+        kind || halos || wrf || inline
           ? null
           : tile.columns ? estimatedRain(tile.grid,buf,tile.columns,m.steps.indexOf(chunk),n,levels,halves)
           : new Uint8Array(
@@ -453,7 +453,7 @@ export async function search({
           cloud.byteOffset + levels * n,
           levels * n,
         );
-        const rain = halos ? null :
+        const rain = kind || halos ? null :
           separate ||
           new Uint8Array(
             buf,
@@ -471,6 +471,19 @@ export async function search({
             ? low[k * n + i] + 256 * low[(k + 49) * n + i]
             : heights[(levels - 1 - k) * n + i];
         const sample = (a, k, i) => a[(wrf ? k : levels - 1 - k) * n + i];
+        if(kind){
+          const offset=wrf?(245*count+49*(step%m.interval))*n:snow.byteOffset+levels*n;
+          const temp=buf.byteLength>=offset+levels*n?new Uint8Array(buf,offset,levels*n):null;
+          const near=(p,x,y)=>Math.hypot(x,y)<km*.48?p:bins.get(id(p.x+x,p.y+y));
+          for(const p of cells){
+            const hit=probeMist(p,step,date,kind,levels,z,(j,i)=>mass[sample(cloud,j,i)],(j,i)=>{
+              const code=temp?sample(temp,j,i):255;
+              return code===255?12-.0065*z(j,i):code*.5-75;
+            },near);
+            if(hit)rows.push(hit);
+          }
+          continue;
+        }
         if (halos) {
           const offset=wrf?(245*count+49*(step%m.interval))*n:snow.byteOffset+levels*n;
           if (buf.byteLength<offset+levels*n) throw Error("Temperature profile missing");
@@ -589,8 +602,17 @@ export async function search({
         }
       }
     },
-    halos?"Checking cold cloud around the Sun and Moon":"Checking sunlight and falling rain",
+    kind?"Checking cloud tops and sunlight":halos?"Checking cold cloud around the Sun and Moon":"Checking sunlight and falling rain",
   );
+  if(kind){
+    const results=closest([...prior,...rows],minutes,kind==="person"?18:8);
+    await pool(results,async p=>{
+      if(p.height===2){if(!p.checked)await ledge(p,origin);return;}if(p.corrected)return;
+      const patch=await raster({...p,bearing:90,global:true},11,{width:32,height:32,x:16,y:16,dx:.375},()=>{});
+      p.height=Math.round(p.msl-patch[528]);p.corrected=true;
+    },"Checking viewpoint elevations");
+    return {results:results.filter(p=>kind==="person"?p.checked:p.height>=2).sort((a,b)=>a.dist-b.dist).slice(0,8),missed,limited:jobs.length>shortlist.length};
+  }
   if(halos)return {results:select([...prior,...rows],minutes),missed,limited:jobs.length>shortlist.length};
   const checked = prior.filter(
     (p) => heightsAGL.includes(p.height) && p.signal >= minimumSignal,
@@ -612,8 +634,132 @@ export async function search({
 if (typeof self !== "undefined" && typeof document === "undefined")
   self.onmessage = async (e) => {
     try {
-      postMessage(await search(e.data));
+      postMessage(await (e.data.m.historyMist?historyMist:search)(e.data));
     } catch (err) {
       postMessage({ error: err.message });
     }
   };
+
+// Score cloud edges and the sunward column. Values are proxies, not visibility probabilities.
+function probeMist(p,step,date,kind,levels,z,water,temp,near){
+ const sun=aim(date,p),a=sun.alt*rad;
+ if((kind==="person"&&sun.alt>24) || a<.075 || (kind==='bow' && sun.alt>36) || !Number.isFinite(p.ground))return;
+ const person=kind==='person',bow=kind==='bow';
+ let best;
+ for(let k=0;k<levels;k++){
+   let h=z(k,p.i);
+   if(h>5400)break;
+   if(h<p.ground-80 || (person && h>p.ground+450))continue;
+   const q=water(k,p.i),t=temp(k,p.i);
+   if(q<.032 || t < -10 || t>55 || !Number.isFinite(t))continue;
+   if(k+1<levels && water(k+1,p.i)>Math.max(.033,q*.58))continue;
+   // Favour a clear gap above a deck. A small minimum between two
+   // optically thick layers is not a useful perch.
+   let over=0;
+   for(let m=k+1;m<levels;m++){
+     const dz=z(m,p.i)-z(m-1,p.i);
+     over+=Math.max(0,dz)*.009*water(m,p.i);
+     if(over>1.8)break;
+   }
+   if(over>1.8)continue;
+   const offset=person?2:Math.max(20,Math.round(h-p.ground+Math.min(280,75+Math.sin(a)*135)));
+   if(offset>5000)continue;
+   const eye=person?h+2:p.ground+offset;
+   if(!person){
+    let l=k;
+    while(l+1<levels&&z(l,p.i)<eye)l++;
+    if(water(l,p.i)>.012)continue;
+   }
+   if(person && (q<.06 || p.ground<4))continue;
+   let tau=0,known=0;
+   for(let r=.06;r<28 && tau<3.8;r=r*1.27+.08){
+     const c=near(p,sun.east*r,sun.north*r);
+     if(!c)continue;
+     const y=eye+1000*r*Math.sin(a);
+     if(y<c.ground){tau=8;break}
+     let j=0;while(j+1<levels && z(j,c.i)<y)j++;
+     if(z(j,c.i)+200<y)break;
+     known++;
+     const lo=Math.max(0,j-1),f=Math.max(0,Math.min(1,(y-z(lo,c.i))/Math.max(1,z(j,c.i)-z(lo,c.i))));
+     tau+=9*((1-f)*water(lo,c.i)+f*water(j,c.i))*(.08+r*.28);
+   }
+   if(known<3 || tau>(person?.85:1.1))continue;
+   let signal=0;
+   for(const f of (bow?[-1,0,1]:[0])){
+     const r=person?.04:Math.min(3,Math.max(.15,(eye-h)/1000/Math.sin(a)));
+     const c=near(p,r*(-sun.east+f*.62*sun.north),r*(-sun.north-f*.62*sun.east));
+     if(!c || c.ground>eye-1000*r*Math.sin(a)+30)continue;
+     signal+=Math.min(.4,water(k,c.i));
+   }
+   const strength=Math.min(1,signal/.15)*Math.min(1,(t+16)/10)*Math.exp(-tau-.55*over);
+   if(strength<.08)continue;
+   const score=strength/(1+p.dist/18);
+   if(!best||score>best.score)best={lat:p.lat,lon:p.lon,dist:p.dist,step,score,height:offset,layer:h,msl:eye,
+      x:p.fx,y:p.fy,bearing:+sun.bearing.toFixed(2),pitch:+((bow?14:0)-sun.alt).toFixed(2)};
+ }
+ return best;
+}
+function closest(rows,minutes,limit=8){
+ const picks=[];
+ for(const p of rows.sort((a,b)=>b.score-a.score||a.dist-b.dist)){
+  if(picks.some(q=>Math.abs(q.step-p.step)*minutes<75 && distance(q,p)<4))continue;
+  picks.push(p);if(picks.length===limit)break;
+ }
+ return picks.sort((a,b)=>a.dist-b.dist);
+}
+async function ledge(p,origin,axis){
+ const patch=await raster({...p,global:true},13,{width:97,height:97,x:48,y:48,dx:.008},()=>{});
+ const fall=8*Math.tan(-p.pitch*rad);
+ let best=0,du,dv;
+ for(let i=4;i<=92;i++)for(let j=5;j<=92;j++){
+  const n=i*97+j,base=patch[n];
+  if(base<4 || Math.abs(base-p.layer)>60)continue;
+  let margin=50;
+  for(let k=1;k<=4;k++)margin=Math.min(margin,base+1.8-k*fall-patch[n+k],base+1.8+k*fall-patch[n-k]);
+  const score=Math.min(margin,2.5)-.009*Math.hypot(i-48,j-48)-.016*Math.abs(base-p.layer);
+  if(score>best){best=score;du=8*(j-48);dv=8*(i-48)}
+ }
+ if(best<=0)return;
+ const b=p.bearing*rad,e=du*Math.sin(b)-dv*Math.cos(b),n=du*Math.cos(b)+dv*Math.sin(b);
+ p.lat+=n/111320;p.lon+=e/(111320*Math.cos(p.lat*rad));
+ p.dist=distance(p,origin);
+ if(axis!=null){
+  p.x+=e*Math.sin(axis*rad)+n*Math.cos(axis*rad);
+  p.y+=n*Math.sin(axis*rad)-e*Math.cos(axis*rad);
+ }
+ p.checked=true;
+}
+async function historyMist({m,origin,kind,run,steps}){
+ const {points,axis}=m;
+ const ca=Math.cos(axis*rad),sa=Math.sin(axis*rad);
+ const bins=new Map(points.map(p=>[p.i,p]));
+ const near=(p,e,n)=>{
+   const x=(p.i%64)+Math.round(e*sa+n*ca),y=Math.floor(p.i/64)+Math.round(n*sa-e*ca);
+   if(x>=0&&x<64&&y>=0&&y<64)return bins.get(y*64+x);
+ };
+ const rows=[];
+ for(const step of steps){
+  const date=new Date(Date.parse(run)+step*m.minutes*60000);
+  if(aim(date,origin).alt<4)continue;
+  const data=await new Promise(resolve=>{
+    self.onmessage=e=>resolve(e.data); postMessage({hour:step});
+  });
+  if(!data.raw)continue;
+  const bytes=new Uint8Array(data.raw);
+  const water=(j,i)=>mass[bytes[j*4096+i]];
+  for(const p of points){
+    const u=p.fx/8000+4,v=p.fy/8000+4;
+    const x=Math.floor(u),y=Math.floor(v),a=u-x,b=v-y;
+    const temp=j=>{
+      const i=j*81+y*9+x,t=data.temps;
+      return (1-b)*((1-a)*t[i]+a*t[i+1])+b*((1-a)*t[i+9]+a*t[i+10]);
+    };
+    const hit=probeMist(p,step,date,kind,121,j=>j<=80?j*100:8000+(j-80)*200,water,temp,near);
+    if(hit)rows.push(hit);
+  }
+ }
+ const results=closest(rows,m.minutes,kind==="person"?12:8);
+ if(kind!=="person")return {results};
+ let missed=0;for(const p of results){try{await ledge(p,origin,axis)}catch{missed++}}
+ return {results:closest(results.filter(p=>p.checked),m.minutes),missed};
+}

@@ -1,8 +1,14 @@
 # Local Weather View
 
-**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.20](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.20) · [How it was built](docs/history.md)
+**[Open the map](https://localweatherview.neilgordon.me/)** · [Watch the 2 min 15 s tour](https://localweatherview.neilgordon.me/?tour=1) · [Controls](pages/controls.jpg) · [Sources and credits](https://localweatherview.neilgordon.me/about.html) · [Release v0.8.21](https://github.com/tehoro/local-weather-view/releases/tag/v0.8.21) · [How it was built](docs/history.md)
 
 What might the view from a mountain pass look like when the cloud rolls in? Local Weather View lets you stand at a point on a map, look in any direction and play the forecast through time. You can also fly a virtual drone through the scene. The browser draws the landscape and weather in 3D using WebGPU.
+
+## v0.8.21 · Cloud optics, European scenery and coastal depths
+
+In forecasts and Time Machine, open **Atmospheric optics** to find nearby fogbows, glories and Brocken spectres in model clouds. Look away from the Sun towards sunlit mist. For the observer’s shadow, use an eye height of about 2 m.
+
+Wallonia gains aerial photography. More European locations stream building footprints where detailed regional models are unavailable. Waves use 156 additional depth tiles along selected US, Canadian, Australian, French and British coasts. Satellite depths supplement coverage where available, with estimated slopes filling gaps. Depths are approximate and unsuitable for navigation. See [sources](https://localweatherview.neilgordon.me/about.html#coastal-depths).
 
 ## v0.8.20 · Rain and Time Machine playback
 

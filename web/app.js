@@ -37,6 +37,7 @@ const $ = (id) => document.getElementById(id),
   cv = $("view"),
   deg = Math.PI / 180,
   home = scene.bearing;
+
 let polar=null;let trees = null;
 let city = null, blocks = null, cityCredit = "IGN BD TOPO® Dec 2026";
 let movieDelta = null,
@@ -1826,6 +1827,9 @@ $("driftOption").hidden = !scene.windProfile;
 $("drift").onchange = $("spectral").onchange = () => update();
 $("halos").checked = params.get("halos")!=="0";
 $("haloOption").hidden = !!scene.global;
+const glorySwitch=$("glorySwitch");
+glorySwitch.checked=params.get('glories')!=='0';
+glorySwitch.onchange=()=>update();
 $("halos").onchange = () => update();
 $("rainbows").checked = new URLSearchParams(location.search).get("rainbows")!=="0";
 $("rainbows").onchange = $("rain").onchange = () => update();
@@ -2490,7 +2494,7 @@ async function start() {
    if(abs(oldStop-best)<.008*best){return old;}
  }
  let a=march(vec2f(pick)+.5,best,disc);`);
-  const europe=hosted && scene.lat>46 && scene.lat<56 && scene.lon>2 && scene.lon<18
+  const europe=hosted && scene.lat>35 && scene.lat<72 && scene.lon>-12 && scene.lon<32
     ? await import("./roof-regions.mjs").catch(()=>null) : null;
   const polder=europe?.regionalChoice(scene,null)==="nl";
   if(polder)code=code.replaceAll('let shore=1.-smoothstep(.00015,.00065,abs(hit.z));',`let wetUV=vec2f(dot(x,vec2f(s.geo.x,-s.geo.y)),-dot(x,vec2f(s.geo.y,s.geo.x)))/16.;
@@ -3689,7 +3693,11 @@ fn cloudSlope(a:f32,b:f32)->f32{
   // forecast requests or GPU textures. 99 marks unavailable/disabled.
   const profile = new Float32Array(16);
   function haloTemperatures(f){
-    if (!show || !$("halos").checked || !cell || scene.global) return profile.fill(99);
+    if(show && scene.era && glorySwitch.checked && !scene.era.pending){
+      for(let i=0;i<16;i++)profile[i]=scene.era.temperature(current()+f,flight.x,flight.y,i*1000);
+      return profile;
+    }
+    if (!show || (!glorySwitch.checked && !$("halos").checked) || !cell || scene.global) return profile.fill(99);
     const a=frames.get(current())?.thermal;
     for(let i=0;i<16;i++) {
       const t=flightTemperature(a,following?.thermal,f,cell,i*1000);
@@ -3863,7 +3871,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
     const targets=splitNow?splitTargets(w,height):null;
     const pose=flightPose();
     const stamp=Date.parse(scene.times[h])+f*stepMs;
-    const signature=[home,az,pitch,fov,showHaze,air,$("rain").checked,$("rainbows").checked,spectral,terrainRev,region.x,region.y].join('/');
+    const signature=[glorySwitch.checked,home,az,pitch,fov,showHaze,air,$("rain").checked,$("rainbows").checked,spectral,terrainRev,region.x,region.y].join('/');
     const prev=previousAir;
     const reuse=fast && !drag && !document.hidden && prev && signature===prev.signature &&
       start-prev.start<180 && Math.abs(stamp-prev.stamp)<90e3 && prev.vol===a.vol &&
@@ -3912,7 +3920,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
         f,
         ...(maps ?? []), ...Array(20 - (maps?.length ?? 0)).fill(0),
         // Rain mode 0 off, 1 diffuse, 2 diffuse plus angular scattering.
-        $("rain").checked && show && !dry ? ($("rainbows").checked ? 2 : 1) : 0,
+        ($("rain").checked && show && !dry ? ($("rainbows").checked ? 2 : 1) : 0)+(glorySwitch.checked?4:0)+(altitude>=1.5&&altitude<=2.25?8:0)+($("halos").checked&&!scene.global?16:0)+32*Math.round(31*clamp((12-altitude)/10,0,1)),
         +spectral,
         // The Paris mesh uses east/north km relative to the Eiffel Tower.
         cityOrigin[0] +
@@ -4201,6 +4209,36 @@ fn cloudSlope(a:f32,b:f32)->f32{
     ready,show,air,scene,groundOffset,altitude,busy,captureFrame,failed,paused:paused||nyActive(),movieDelta,home,az,deg,pitch,fov,
   }));
   ready = true;checkNY();
+  if(scene.era){
+    import("./rainbow.js").then(({mount})=>mount(()=>{
+      if(playing)stopPlay();
+      const data=scene.era, origin=cameraCoordinates(scene,flight);
+      const points=[];
+      for(let j=-29;j<=29;j++)for(let i=-29;i<=29;i++){
+        const x=i*1000,y=j*1000,dist=Math.hypot(x-flight.x,y-flight.y)/1000;
+        if(dist>14 || Math.max(Math.abs(x-region.x),Math.abs(y-region.y))>15500)continue;
+        const pos=flightPosition(scene.patch,x,y,region);
+        if(pos.edge)continue;
+        points.push({...cameraCoordinates(scene,pos),fx:x,fy:y,i:(j+32)*64+i+32,dist,ground:scene.base+flightTerrain(x,y)});
+      }
+      const m={historyMist:true,points,axis:home,minutes:intervalMinutes,base:scene.run};
+      return {m,model:'ERA5',steps:[...steps],run:scene.run,zone:scene.zone,origin,start:viewLink(current()),
+        sample(step){
+          const b=frames.get(step).group.cloudBytes,packed=new Uint8Array(121*4096);
+          for(let j=0;j<packed.length;j++)packed[j]=b[2*j];
+          const raw=packed.buffer;
+          const temps=new Float32Array(54*81);
+          for(let k=0;k<54;k++)for(let j=0;j<9;j++)for(let i=0;i<9;i++)
+            temps[k*81+j*9+i]=data.temperature(step,Math.min(31,i*8-32)*1000,Math.min(31,j*8-32)*1000,k*100);
+          return {raw,temps};
+        },
+        visit(p){
+          resetAGL();show=true;glorySwitch.checked=true;
+          moveEye(p.x,p.y);altitude=p.height;showAltitude();az=p.bearing;pitch=p.pitch;fov=p.mode==='bow'?95:24;
+          seekTime((p.step-first)*intervalMinutes,true);update();
+        },pending:data.pending};
+    },true));
+  }
   if (hosted && live && !scene.study && !scene.global && scene.sources?.[scene.model]?.manifest) {
     if(params.has("haloSet")) {show=true;update();}
     if (params.has("bowSet")) {
@@ -4214,7 +4252,7 @@ fn cloudSlope(a:f32,b:f32)->f32{
       const url = new URL(viewLink(live.step,Math.floor(fraction()*intervalMinutes)));
       url.searchParams.set("cycle",m.run);
       url.searchParams.delete("bowSet");
-      url.searchParams.delete("haloSet");
+      url.searchParams.delete("haloSet");url.searchParams.delete("mistSet");
       if (playing) stopPlay();
       return {model,m,steps,origin:cameraCoordinates(scene,flight),run:scene.run,zone:scene.zone,start:url.href};
     }));

@@ -141,7 +141,7 @@ fn coordinates(p:vec3f)->vec3f{
 // Rainwater content in g/m³. Extinction in km^-1 using the
 // Stoelinga and Warner (1999) rain parameterisation.
 fn rainExtinction(p:vec3f)->f32{
- if(s.options.x==0.){return 0.;}
+ if((s.options.x%4.)==0.){return 0.;}
  let point=coordinates(p);
  var mass=textureSampleLevel(rain,lin,point,0.).x;
 // #if ENHANCED
@@ -565,7 +565,7 @@ fn bowSpectrum(angle:f32, centres:vec3f, width:f32)->vec3f{
 // phase once per ray. The cloud march supplies local opacity and shadow.
 struct IcePhase { ring:vec3f, dog:vec3f }
 fn icePhase(d:vec3f)->IcePhase{
- if(s.thermal[0].x>90. || s.sun.w<=0.){return IcePhase();}
+ if((u32(s.options.x)&16u)==0u || s.thermal[0].x>90. || s.sun.w<=0.){return IcePhase();}
  let lunar=s.sun.z<-.06;
  let src=select(s.sun.xyz,s.moon.xyz,lunar);
  let mu=dot(d,src);
@@ -629,7 +629,7 @@ fn iceScatter(phase:IcePhase,p:vec3f,depth:f32,direct:vec3f)->vec3f{
 }
 fn rainbowPhase(d:vec3f,sun:vec3f)->vec3f{
  let ca=-dot(d,sun);
- if(s.options.x<1.5 || sun.z<=0. || ca<.55){return vec3f(0.);}
+ if((s.options.x%4.)<1.5 || sun.z<=0. || ca<.55){return vec3f(0.);}
  let angle=degrees(acos(clamp(ca,-1.,1.)));
  let blur=min(.65,degrees(s.cam.z/s.screen.x)*.45);
  let primary=bowSpectrum(angle,vec3f(42.0,41.22,40.38),.39+blur);
@@ -641,6 +641,77 @@ fn rainbowPhase(d:vec3f,sun:vec3f)->vec3f{
 }
 // Probe along the solar beam from the drops, not from the observer.
 // Reuse each estimate over a short stretch of the viewing ray.
+fn mistPhase(c:f32)->vec3f{
+ if(c<.68){return vec3f(0.);}
+ let a=degrees(acos(min(c,1.)));
+ if(a>7. && a<30.){return vec3f(0.);}
+ let f=select(a*4.,a-1.,a>7.);
+ switch(u32(f)){
+  case 0:{return mix(vec3f(0.5259,0.4881,0.4755),vec3f(0.4804,0.4352,0.4104),fract(f));}
+  case 1:{return mix(vec3f(0.4804,0.4352,0.4104),vec3f(0.3782,0.3266,0.2908),fract(f));}
+  case 2:{return mix(vec3f(0.3782,0.3266,0.2908),vec3f(0.2699,0.2377,0.2242),fract(f));}
+  case 3:{return mix(vec3f(0.2699,0.2377,0.2242),vec3f(0.2103,0.2305,0.2651),fract(f));}
+  case 4:{return mix(vec3f(0.2103,0.2305,0.2651),vec3f(0.2256,0.3052,0.3611),fract(f));}
+  case 5:{return mix(vec3f(0.2256,0.3052,0.3611),vec3f(0.3002,0.4025,0.4084),fract(f));}
+  case 6:{return mix(vec3f(0.3002,0.4025,0.4084),vec3f(0.3875,0.4484,0.3504),fract(f));}
+  case 7:{return mix(vec3f(0.3875,0.4484,0.3504),vec3f(0.4362,0.4054,0.2198),fract(f));}
+  case 8:{return mix(vec3f(0.4362,0.4054,0.2198),vec3f(0.4169,0.2922,0.0970),fract(f));}
+  case 9:{return mix(vec3f(0.4169,0.2922,0.0970),vec3f(0.3339,0.1635,0.0381),fract(f));}
+  case 10:{return mix(vec3f(0.3339,0.1635,0.0381),vec3f(0.2187,0.0711,0.0408),fract(f));}
+  case 11:{return mix(vec3f(0.2187,0.0711,0.0408),vec3f(0.1119,0.0353,0.0657),fract(f));}
+  case 12:{return mix(vec3f(0.1119,0.0353,0.0657),vec3f(0.0429,0.0434,0.0768),fract(f));}
+  case 13:{return mix(vec3f(0.0429,0.0434,0.0768),vec3f(0.0203,0.0672,0.0646),fract(f));}
+  case 14:{return mix(vec3f(0.0203,0.0672,0.0646),vec3f(0.0330,0.0830,0.0408),fract(f));}
+  case 15:{return mix(vec3f(0.0330,0.0830,0.0408),vec3f(0.0597,0.0816,0.0202),fract(f));}
+  case 16:{return mix(vec3f(0.0597,0.0816,0.0202),vec3f(0.0810,0.0667,0.0094),fract(f));}
+  case 17:{return mix(vec3f(0.0810,0.0667,0.0094),vec3f(0.0863,0.0466,0.0059),fract(f));}
+  case 18:{return mix(vec3f(0.0863,0.0466,0.0059),vec3f(0.0752,0.0289,0.0050),fract(f));}
+  case 19:{return mix(vec3f(0.0752,0.0289,0.0050),vec3f(0.0547,0.0170,0.0045),fract(f));}
+  case 20:{return mix(vec3f(0.0547,0.0170,0.0045),vec3f(0.0335,0.0115,0.0038),fract(f));}
+  case 21:{return mix(vec3f(0.0335,0.0115,0.0038),vec3f(0.0182,0.0107,0.0027),fract(f));}
+  case 22:{return mix(vec3f(0.0182,0.0107,0.0027),vec3f(0.0111,0.0122,0.0002),fract(f));}
+  case 23:{return mix(vec3f(0.0111,0.0122,0.0002),vec3f(0.0104,0.0135,0.0000),fract(f));}
+  case 24:{return mix(vec3f(0.0104,0.0135,0.0000),vec3f(0.0123,0.0127,0.0000),fract(f));}
+  case 25:{return mix(vec3f(0.0123,0.0127,0.0000),vec3f(0.0132,0.0092,0.0000),fract(f));}
+  case 26:{return mix(vec3f(0.0132,0.0092,0.0000),vec3f(0.0116,0.0037,0.0000),fract(f));}
+  case 27:{return mix(vec3f(0.0116,0.0037,0.0000),vec3f(0.0078,0.0000,0.0000),fract(f));}
+  case 28:{return mix(vec3f(0.0078,0.0000,0.0000),vec3f(0.0035,0.0000,0.0000),fract(f));}
+  case 29:{return mix(vec3f(0.0036,0.0176,0.0566),vec3f(0.0000,0.0000,0.0043),fract(f));}
+  case 30:{return mix(vec3f(0.0000,0.0000,0.0043),vec3f(0.0000,0.0000,0.0000),fract(f));}
+  case 31:{return mix(vec3f(0.0000,0.0000,0.0000),vec3f(0.0291,0.0000,0.0000),fract(f));}
+  case 32:{return mix(vec3f(0.0291,0.0000,0.0000),vec3f(0.0910,0.0761,0.0614),fract(f));}
+  case 33:{return mix(vec3f(0.0910,0.0761,0.0614),vec3f(0.1855,0.1646,0.1735),fract(f));}
+  case 34:{return mix(vec3f(0.1855,0.1646,0.1735),vec3f(0.2674,0.2629,0.2770),fract(f));}
+  case 35:{return mix(vec3f(0.2674,0.2629,0.2770),vec3f(0.3081,0.3216,0.3533),fract(f));}
+  case 36:{return mix(vec3f(0.3081,0.3216,0.3533),vec3f(0.3180,0.3343,0.3466),fract(f));}
+  case 37:{return mix(vec3f(0.3180,0.3343,0.3466),vec3f(0.2927,0.2992,0.2989),fract(f));}
+  case 38:{return mix(vec3f(0.2927,0.2992,0.2989),vec3f(0.2538,0.2361,0.2091),fract(f));}
+  case 39:{return mix(vec3f(0.2538,0.2361,0.2091),vec3f(0.1891,0.1554,0.1054),fract(f));}
+  case 40:{return mix(vec3f(0.1891,0.1554,0.1054),vec3f(0.1047,0.0792,0.0231),fract(f));}
+  case 41:{return mix(vec3f(0.1047,0.0792,0.0231),vec3f(0.0359,0.0000,0.0000),fract(f));}
+  case 42:{return mix(vec3f(0.0359,0.0000,0.0000),vec3f(0.0000,0.0000,0.0000),fract(f));}
+  case 43:{return mix(vec3f(0.0000,0.0000,0.0000),vec3f(0.0000,0.0000,0.0000),fract(f));}
+  case 44:{return mix(vec3f(0.0000,0.0000,0.0000),vec3f(0.0000,0.0000,0.0000),fract(f));}
+  case 45:{return mix(vec3f(0.0000,0.0000,0.0000),vec3f(0.0000,0.0000,0.0000),fract(f));}
+  case 46:{return mix(vec3f(0.0000,0.0000,0.0000),vec3f(0.0000,0.0000,0.0000),fract(f));}
+  default:{return vec3f(0.);}
+ }
+}
+fn humanShade(delta:vec3f,sun:vec3f)->f32{
+ let side=normalize(vec3f(-sun.y,sun.x,0.));
+ let up=cross(sun,side);
+ let m=1000.*length(delta);
+ let xy=vec2f(abs(dot(delta,side)),dot(delta,up))*1000.;
+ let y=xy.y/max(.1,up.z);
+ let head=length(vec2f(xy.x,y+.035))-.132;
+ let torso=length(vec2f(xy.x,y+clamp(-y,.39,.89)))-.226;
+ let arms=length(vec2f(xy.x-.245,y+clamp(-y,.32,.94)))-.074;
+ let legs=length(vec2f(xy.x-.11,y+clamp(-y,.98,1.88)))-.096;
+ let pen=.035+.00465*m;
+ let shape=min(min(head,torso),min(arms,legs));
+ return (1.-smoothstep(-pen,pen,shape))*(1.-smoothstep(12.,72.,m));
+}
+
 fn bowSun(p:vec3f,sun:vec3f)->f32{
  var depth=0.;
  var clear=1.;
@@ -990,7 +1061,15 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
  // Keep the weather volume bounded even with clear-air scattering off.
  stop=min(stop,airEnd);
  if(s.hideHaze>0. && s.sun.w==0.){stop=0.;}
- var col=vec3f(0.);var tr=1.;var dist=entry+.03;
+ var col=vec3f(0.);var tr=1.;let flags=u32(s.options.x);
+
+ let optics=(flags&4u)!=0u && s.thermal[0].x<90. && s.sun.w>0. && sun.z>.005;
+ let caFog=-dot(d,sun);
+ let groundMist=f32(flags>>5u)/31.;
+ let person=optics && (flags&8u)!=0u && caFog>.95;
+ var haloFog=vec3f(0.);
+ if(optics){haloFog=mistPhase(caFog);}
+ var dist=entry+.03; if(groundMist>0. && optics){dist=entry+mix(.03,.002,groundMist);}
  let iceOptics=icePhase(d);
  let lunarRing=s.sun.z<-.06 && iceOptics.ring.x>.00008;
  var sheet=vec3f(0.);
@@ -1019,7 +1098,7 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
   // Resolve nearby cloud edges at 9–36 m, reverting to normal spacing
   // after one kilometre. Keep the faster flight preview bounded too.
   let spacing=min(.185,min(.009+dist*.027,.029+dist*.007));
-  let step=min(stop-dist,spacing*select(1.,2.3,low));
+  let step=min(stop-dist,select(spacing*select(1.,2.3,low),.004,dist<.05 && groundMist>0. && optics));
   let p=eye+d*(dist+step*jitter);
   if(p.z>16. || (s.sun.w>0. && weatherEdge(p)>31.5)){break;}
   let sampleAir=volume(p);let q=sampleAir.x;
@@ -1037,6 +1116,10 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
    let warp=cloudWarp(p);
    let shift=drift(p.z);
    ext=cloudExtinction(p,q,warp,shift);
+   if(dist<.12 && groundMist>0. && optics){
+     let fraction=groundMist*(1.-coldCloud(p.z))*(1.-smoothstep(.025,.12,dist));
+     ext=mix(ext,176.47*q,fraction);
+   }
    if(ext>.0002){
     var depth=0.;var above=0.;var ds=.075;
     let grazing=s.options.y*(1.-smoothstep(.02,.12,sun.z));
@@ -1089,6 +1172,11 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
 // #else
       +direct*mix(1.,clearance,grazing)*((.62+.61*pow(mu,12.))*rim+.41*exp(-depth*.18)+pow(mu,100.)*2.*rim);
 // #endif
+    if(optics && caFog>.68){
+     let beam=rim*clearance*(1.-coldCloud(p.z));
+     scatter+=haloFog*direct*beam;
+     if(person && dist<.15){scatter*=1.-.62*beam*humanShade(p-eye,sun);}
+    }
     if(s.sun.z>=-.06 && any(iceOptics.ring+iceOptics.dog>vec3f(.0001)) && p.z>1.){
      scatter+=iceScatter(iceOptics,p,depth,direct);
     }
@@ -1154,7 +1242,7 @@ fn bowSun(p:vec3f,sun:vec3f)->f32{
 // #endif
  // Diffuse lunar aureole. Apply the full-resolution sky fraction after
  // upsampling the weather so a neighbouring sky ray cannot light a ridge.
- if(skyShare>0. && s.sun.z<-.06 && s.thermal[0].x<90. && s.moon.z>0. && d.z>0.){
+ if((u32(s.options.x)&16u)!=0u && skyShare>0. && s.sun.z<-.06 && s.thermal[0].x<90. && s.moon.z>0. && d.z>0.){
    let a=max(0.,1.-dot(d,s.moon.xyz));
    let aureole=.107*exp(-840.*a)+.023*exp(-105.*a);
    let veil=.48+.52*(1.-exp(-3.*cloudPath));
