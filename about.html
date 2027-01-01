@@ -75,7 +75,7 @@
     </nav>
     <main>
       <h1>Local Weather View</h1>
-      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.8.20">Version 0.8.20</a> · <a href="./era5.html#archive">Time Machine data and credits</a> · <a href="#map-sources">Map data sources</a> · Neil Gordon</p>
+      <p><a href="https://github.com/tehoro/local-weather-view/releases/tag/v0.8.21">Version 0.8.21</a> · <a href="./era5.html#archive">Time Machine data and credits</a> · <a href="#map-sources">Map data sources</a> · Neil Gordon</p>
       <p>
         What might the weather look like from a particular hillside, village or
         valley? Neil Gordon built this open-source experiment to explore that
@@ -316,6 +316,7 @@
         Flying sideways can change the whole meteogram. Climbing in place leaves it unchanged.
       </p>
       <p id="optics"><strong>Atmospheric optics</strong> · Tap the icon beside Layers in a supported forecast. Tap a layer name to switch it on or off. Choose <strong>Find ›</strong> beside Rainbows or Halos &amp; sundogs to search the active forecast within 50 km, or extend to 80 km. Select a result to jump to the destination at its local time. Reopen the same finder to return to your original view.</p>
+      <p><strong>Fogbows, glories and Brocken spectres</strong> · The viewer checks model cloud, temperature and sunlight along the view. Small liquid droplets can produce a broad pale fogbow or tight coloured rings around the point opposite the Sun. The Brocken spectre is the observer’s shadow projected onto mist. Its shape is simulated at 1.5–2.25 m above ground. The model cannot resolve individual droplets or guarantee a sighting.</p>
       <p><strong>Halos &amp; sundogs</strong> · Ice crystals can bend light into a ring about 22° from the Sun or Moon. Sundogs are bright spots to either side of the Sun. The simulation uses cloud and temperature to estimate where suitable crystals might occur. The finder samples the sky and favours thin, widespread ice cloud for lunar halos. Crystal orientation is unknown and search coverage is limited, so a suggestion is no guarantee.</p>
       <p id="rainbows"><strong>Rainbows</strong> · Turn on clouds and rain and look opposite the Sun. Results marked <strong>Estimated rain</strong> use the total rainwater in each column, hourly rainfall, clouds and temperature to estimate where drops occur. Treat individual shower locations as approximate.</p>
       <p>Sunlit liquid drops can produce a primary bow about 42° from the point opposite the Sun. A fainter secondary bow has its colours reversed. The browser checks shortlisted showers for visible arcs at 50 and 150 m above ground, plus 5 m where native rain profiles are available. It favours nearby low viewpoints on land. This quick check samples terrain, rain and cloud but omits trees and buildings. A suggestion does not guarantee a rainbow in the view or outdoors.</p>
@@ -437,7 +438,7 @@
           <summary><b>Terrain, water and maps</b></summary>
           <ul>
             <li><a href="#terrain">Elevation · Mapterhorn and Copernicus DEM</a> and <a href="#swiss-photo">Swiss elevation · swissALTI3D</a></li>
-            <li><a href="#nz-coastal">New Zealand coastal depths</a>, <a href="#marine">wave data</a> and <a href="#world-water">water outlines and lighting</a></li>
+            <li><a href="#nz-coastal">New Zealand coastal depths</a>, <a href="#coastal-depths">regional and satellite depths</a>, <a href="#marine">wave data</a> and <a href="#world-water">water outlines and lighting</a></li>
             <li><a href="#maps">Base maps and place search</a></li>
           </ul>
         </details>
@@ -571,7 +572,7 @@
           <a href="https://registry.opendata.aws/nz-coastal/">https://registry.opendata.aws/nz-coastal</a>.
           Licensed by Toitū Te Whenua Land Information New Zealand for re-use under
           <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY-4.0</a>.
-          <p>Local Weather View resamples and compresses the survey data to simulate waves breaking near shore. Where survey data is missing, it estimates depths from the shape of the coast.</p></dd>
+          <p>Local Weather View resamples and compresses the survey data to simulate waves breaking near shore. In selected regions, <a href="#coastal-depths">regional grids and satellite data</a> supplement the depth estimates. Gaps use the shape of the coast.</p></dd>
         <dt id="world-water">Water and night lighting</dt>
         <dd>At night, mapped water suppresses simulated ground lights while allowing shoreline reflections.
           The viewer requests tiles covering the approximate area in view from <a href="https://openfreemap.org/">OpenFreeMap</a>,
@@ -752,7 +753,7 @@
         providers. A shared link includes your selected coordinates, place label
         and view settings.
       </p>
-    </main>
+    <section id="coastal-depths"><h2>Additional imagery, buildings and coastal depths</h2><p>OpenFreeMap, OpenMapTiles, © OpenStreetMap contributors. <a href="https://geoportail.wallonie.be/">Orthophotos de Wallonie · SPW</a>, adapted under CC BY 4.0. Natural Earth boundaries.</p><div>Adapted from <a href="https://open.canada.ca/data/dataset/e6e11b99-f0cc-44f7-f5eb-3b995fb1637e">Natural Resources Canada west coast DEM v2.0</a> (contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a>), <a href="https://www.data.nsw.gov.au/data/dataset/marine-lidar-topo-bathy-2018">NSW Marine LiDAR 2018</a> © State of NSW, CC BY 4.0 (interpolated 5 m depth contours), <a href="https://www.ncei.noaa.gov/products/coastal-elevation-models">NOAA NCEI CUDEM</a>, <a href="https://emodnet.ec.europa.eu/en/bathymetry">EMODnet Bathymetry</a> (BGS, SHOM, 2018 high-resolution grids referenced to lowest astronomical tide, blended near shore) and LINZ NZ Coastal Elevation CC BY 4.0. Contains modified Copernicus Marine Service information (2026), <a href="https://doi.org/10.48670/mds-00364">global coastal satellite bathymetry</a>. <a href="numcodecs-license.txt">Numcodecs</a></div><p>The 156 regional grids cover selected stretches of coast. Depths use different vertical references and omit tidal corrections. For visualisation only.</p></section></main>
     <footer>
       <a href="./">← Back to the map</a
       ><a href="https://github.com/tehoro/local-weather-view/issues"

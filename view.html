@@ -2196,6 +2196,11 @@ body:has(#archiveLoad) :is(#playback,#play,#prev,#next,#sunTimes,#record,#graph,
 @media(max-width:620px){#forecastAu{top:116px;max-height:calc(100dvh - 195px)}}
 
 #forecastAu [hidden]{display:none!important}#forecastAu .forecast{white-space:pre-line}
+
+@media (max-width:530px) and (orientation:portrait){
+ body:has(#findRainbow) #top {gap:1px}
+ body:has(#findRainbow) #top .orb {width:min(36px,calc((100vw - 2 * var(--side) - 14px)/10));min-width:0}
+}
 </style><style>body>header:has(#tourLink){position:relative;flex-wrap:nowrap}
 header #tourLink{position:absolute;left:50%;transform:translateX(-50%);display:flex;margin:0;gap:8px;padding:5px 10px 5px 6px;border-radius:24px;background:#193547;border:1px solid #42667b;font-size:14px;white-space:nowrap}
 header #tourLink span{width:27px;height:27px;font-size:12px}
@@ -2433,7 +2438,7 @@ body>header #mapGuide{margin-left:0;flex:none}
       <label hidden id="treeOption"><input type="checkbox" id="showTrees" checked> 3D trees <small id="treeStatus"></small></label>
       <label hidden id="cityOption"><input type="checkbox" id="buildings" checked> Paris buildings · IGN BD TOPO®</label>
       <label id="rainOption" hidden><input type="checkbox" id="rain" checked> Rain haze and drops</label>
-      <label id="haloOption"><input type="checkbox" id="halos" checked> Solar and lunar halos &amp; sundogs</label>
+      <label><input type="checkbox" id="glorySwitch" checked> Fogbows, glories and Brocken spectres</label><label id="haloOption"><input type="checkbox" id="halos" checked> Solar and lunar halos &amp; sundogs</label>
       <label id="bowOption" hidden><input type="checkbox" id="rainbows" checked> Show rainbows</label>
       <label class="alt">Height above ground<input type="range" id="height" min="0" max="1000" step="1"><output id="heightReadout" for="height"></output></label>
       <div class="group"><button id="villageView">Across the valley</button><button id="summitView">Eiger</button></div>
@@ -2517,7 +2522,7 @@ body>header #mapGuide{margin-left:0;flex:none}
     if (message.textContent === initial)
       recover("Still waiting for the viewer to start. You can wait or retry.");
   }, 18000);
-  import("./view.js?v=c3af044889a1").catch(() => {
+  import("./view.js?v=75c0c1cf55ab").catch(() => {
     clearTimeout(slow);
     recover("The viewer files did not load. Check your connection and retry.");
   });

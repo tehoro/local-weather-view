@@ -1,4 +1,4 @@
-import { streets } from "./street-detail.mjs?v=c3af044889a1";
+import { streets } from "./street-detail.mjs?v=75c0c1cf55ab";
 // Bias only the finest mosaic towards the foreground. Preserve the original
 // aim for wider layers so the far side of the street stays in focus.
 export function fineSide(target){
@@ -12,12 +12,12 @@ export function detailAim(target){
   const retreat=Math.min(.20,.105/Math.max(.001,Math.hypot(dx,dy)));
   return {east:focus.east-dx*retreat,north:focus.north-dy*retreat};
 }
-import canada from "./canada.js?v=c3af044889a1";
+import canada from "./canada.js?v=75c0c1cf55ab";
 // SWISSIMAGE ©swisstopo. See about.html for source details.
-import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=c3af044889a1";
-import usa from "./us-border.js?v=c3af044889a1";
-import borders, {extra} from "./orthoborders.js?v=c3af044889a1";
-import rings from "./border.js?v=c3af044889a1";
+import { discover, nearSurvey, surveyTile, surveyTiles } from "./surveys.js?v=75c0c1cf55ab";
+import usa from "./us-border.js?v=75c0c1cf55ab";
+import borders, {extra} from "./orthoborders.js?v=75c0c1cf55ab";
+import rings from "./border.js?v=75c0c1cf55ab";
 const rad = Math.PI / 180;
 const mercator = (lat) => 0.5 - Math.asinh(Math.tan(lat * rad)) / (2 * Math.PI);
 export function inSwitzerland({ lat, lon }) {
@@ -270,6 +270,7 @@ function centred(maps, layer, target, curve) {
 }
 // Regional orthophoto services. Natural Earth admin-1 outlines (public domain).
 const states={
+ WAL:["https://geoservices.wallonie.be/arcgis/services/IMAGERIE/ORTHO_LAST/MapServer/WmsServer?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&FORMAT=image/jpeg&CRS=EPSG:3857&WIDTH=256&HEIGHT=256&STYLES=&LAYERS=0&BBOX={bbox}","SPW \u00b7 Orthophotos de Wallonie (adapted), CC BY 4.0","https://geoportail.wallonie.be/"],
   "BB": [
     "https://isk.geobasis-bb.de/mapproxy/dop20c/service/wms?FORMAT=image/png&TRANSPARENT=TRUE&VERSION=1.3.0&SERVICE=WMS&REQUEST=GetMap&LAYERS=bebb_dop20c&STYLES=&crs=EPSG:3857&WIDTH=256&HEIGHT=256&BBOX={bbox}",
     "GeoBasis-DE/LGB / BB-BE DOP20c, dl-de/by-2-0; Geoportal Berlin / DOP20, dl-de/by-2-0",

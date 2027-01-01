@@ -1,4 +1,4 @@
-import {shader} from './aurora.mjs?v=c3af044889a1';
+import {shader} from './aurora.mjs?v=75c0c1cf55ab';
 const rad=Math.PI/180,clip=(v,l=0,h=1)=>Math.min(h,Math.max(l,v)),mix=(a,b,t)=>a+(b-a)*t;
 const YEAR=ms=>new Date(ms).getUTCFullYear(),hr=3600000,day=hr*24,base=Date.UTC(1939,0);
 const N=180*91,W=96,H=100,grid=N*3,area=W*H;
@@ -77,8 +77,8 @@ function magnetic(model,p){
  });
  return {lon:Math.atan2(mag[1],mag[0])/rad,lat:Math.atan2(mag[2],Math.hypot(...mag.slice(0,2)))/rad}
 }
-import {lunarSky} from './moon.mjs?v=c3af044889a1';
-import {sunAt} from './sky-day.mjs?v=c3af044889a1';
+import {lunarSky} from './moon.mjs?v=75c0c1cf55ab';
+import {sunAt} from './sky-day.mjs?v=75c0c1cf55ab';
 const minute=60000,quarter=15*minute;
 const distancePoint=(p,b,d)=>{
  const a=b*rad,f=p.lat*rad,s=d/6371;

@@ -1,8 +1,8 @@
 // One worker per expanded map, tied to one immutable model and run.
 // Only reduced fields survive a pan. Never send 3-D fields to the UI thread.
-import { halves } from "./weather.js?v=c3af044889a1";
-import { surfaceRoot, volumeRoot } from "./fields.js?v=c3af044889a1";
-import { restoreHeights } from "./wrf.js?v=c3af044889a1";
+import { halves } from "./weather.js?v=75c0c1cf55ab";
+import { surfaceRoot, volumeRoot } from "./fields.js?v=75c0c1cf55ab";
+import { restoreHeights } from "./wrf.js?v=75c0c1cf55ab";
 
 const rad=Math.PI/180;
 const mercator=lat=>Math.asinh(Math.tan(lat*rad))/rad;

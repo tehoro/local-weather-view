@@ -85,7 +85,7 @@ export function mount(start,end,refresh,historyId=null){
      out.set([x,y,phases[n],ramp*H*weight/norm],out.length-24+n*4);
    });
    before=clock;
-   return {linz:source.startsWith("LINZ"),H,T,B,exposure};
+   return {source,linz:source.startsWith("LINZ"),H,T,B,exposure};
  };
 
 }

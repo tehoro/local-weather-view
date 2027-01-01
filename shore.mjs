@@ -1,4 +1,5 @@
-import {depthTiles} from './depths.mjs?v=c3af044889a1';
+import {shelf} from './shelf.mjs?v=75c0c1cf55ab';
+import {depthTiles,targetCoast} from './depths.mjs?v=75c0c1cf55ab';
 // Shore grid in terrain coordinates. Rebuilt only after translation or terrain changes.
 // CE17, Dunedin coastal LiDAR DEM 2025, LINZ CC BY 4.0. 2 m averaged to 6 m, NZVD2016.
 const N=224,L=N*N;
@@ -26,15 +27,19 @@ export function coast(dev,refresh){
  const table=dispersionTable();
  const buffer=dev.createBuffer({size:64*L+table.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
  dev.queue.writeBuffer(buffer,64*L,table);
- const tiles=depthTiles(refresh);
+ const nz=depthTiles(refresh),other=depthTiles(refresh,true),sat=shelf(refresh);
+ let tiles=nz;
  const near=ring(10,0),wide=ring(30,32*L);
  let ground;
  return {buffer,set ground(fn){ground=fn},prepare(...args){
+   tiles=targetCoast(args[1])?other:nz;
+   if(tiles===other)sat.follow(args[1]);
    tiles.follow(args[1]);
    const result=near(...args);
    wide(...args);
-   if(tiles.loading)result[3]='Loading depths…';
-   else if(wide.hits||near.hits)result[3]='LINZ + estimated';
+   if(tiles.loading||(tiles===other&&sat.loading))result[3]='Loading depths…';
+   else if(wide.hits||near.hits)result[3]=tiles===nz?'LINZ + estimated':'Regional depths + estimates';
+   else if(near.coarse||wide.coarse)result[3]='Copernicus + estimates';
    return result;
  }};
  function ring(step,offset){
@@ -117,9 +122,10 @@ export function coast(dev,refresh){
    }
    const X=Math.round(flight.x/320)*320,Y=Math.round(flight.y/320)*320;
    const sn=Math.sin(home*rad),cs=Math.cos(home*rad);
-   if(prepare.tiles!==tiles.version||X!==cx||Y!==cy||bits!==prevBits||rev!==revision||version!==last){
-     prepare.tiles=tiles.version;cx=X;cy=Y;prevBits=bits;revision=rev;last=version;angle=null;
+   if(prepare.store!==tiles||prepare.sat!==sat.version||prepare.tiles!==tiles.version||X!==cx||Y!==cy||bits!==prevBits||rev!==revision||version!==last){
+     prepare.store=tiles;prepare.sat=sat.version;prepare.tiles=tiles.version;cx=X;cy=Y;prevBits=bits;revision=rev;last=version;angle=null;
      const sample=tiles.sampler(pos,sn,cs);
+     const blend=tiles===other?sat.sampler(pos,sn,cs):null;prepare.coarse=0;
      let hits=0;
      for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++){
        const wx=X+(x-N/2)*step,wy=Y+(y-N/2)*step;
@@ -178,7 +184,13 @@ export function coast(dev,refresh){
            const area=(sums[e+b]+sums[c+a]-sums[e+a]-sums[c+b])/((b-a)*(e-c)/stride);
            slope-=.008*Math.min(1,Math.max(0,(area-.09)/.17));
          }
-         field[j]=d*slope;
+         const estimated=d*slope;
+         field[j]=estimated;
+         if(blend&&!land[i]){
+           const x=X+(i%N-N/2)*step-flight.x,y=Y+(Math.floor(i/N)-N/2)*step-flight.y;
+           field[j]=blend(x,y,d,estimated);
+           if(Math.abs(field[j]-estimated)>.001)prepare.coarse++;
+         }
        }
      }
      {
